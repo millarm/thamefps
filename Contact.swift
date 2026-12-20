@@ -64,6 +64,10 @@ extension World {
                 for b in grid[key] ?? [] where seen.insert(b.id).inserted {
                     let centre=b.points.reduce(P.zero,+)/Double(b.points.count)
                     let eave=wallHeight(b), base=survey.height(centre)+eave
+                    if b.id==Hall.id {
+                        for (a,c,d) in hallShell {cast(a,c,d)}
+                        continue
+                    }
                     if b.id==StMary.id {
                         for (a,c,d) in churchShell {cast(a,c,d)}
                         continue

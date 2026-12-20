@@ -1,96 +1,81 @@
 import SceneKit
 import simd
 
+enum Hall {
+    static let id=220669954
+    static let along=normalize(P(16.06,15.66)), across=P(along.y,-along.x)
+    static let origin=P(-1.99,-1.94)
+    static func point(_ x:Double,_ z:Double)->P {origin+across*x+along*z}
+    // The pair of intermediate vertices in way 220669954 marks the
+    // change from the high hall to the single-storey rear extension.
+    static let rear=8.34, end=11.215, parapet=3.12
+}
+
 extension World {
     func townHall(_ m:Batch) {
         // Local x runs across the High Street frontage. Local z follows the ridge.
-        let along=normalize(P(16.06,15.66)), across=P(along.y,-along.x)
-        let origin=P(-1.99,-1.94)
-        func pt(_ x:Double,_ z:Double)->P {origin+across*x+along*z}
+        let along=Hall.along, across=Hall.across, pt=Hall.point
         let stone=0xd3c2a7, red=0x9b4832, slate=0x454451, glass=0x465465
         func block(_ x:Double,_ z:Double,_ w:Double,_ d:Double,_ y:Double,_ top:Double,_ tint:Int) {
             let p=[pt(x-w/2,z-d/2),pt(x-w/2,z+d/2),pt(x+w/2,z+d/2),pt(x+w/2,z-d/2)]
             for (a,b) in edges(p) {m.wall(a,b,y,top,tint)}
             m.quad(v(p[0],top),v(p[1],top),v(p[2],top),v(p[3],top),tint)
         }
-        block(0,0,9.7,22.43,-0.45,8.4,red)
-        for h in [0.55,3.8,8.3] {block(0,0,10,22.64,h,h+0.15,stone)}
-        for s in [-1.0,1.0] {
-            let a=pt(-5.05,s*11.35), b=pt(5.05,s*11.35), peak=v(pt(0,s*11.35),12.65)
-            m.tri(v(a,8.4),v(b,8.4),peak,red)
-            for x in [-5.05,5.05] {
-                let edge=v(pt(x,s*11.4),8.35), ridge=v(pt(0,s*11.4),12.7)
-                m.quad(edge,ridge,ridge+V(0,0.27,0),edge+V(0,0.27,0),stone)
-            }
-            m.quad(v(pt(5.05*s,-11.35),8.45),v(pt(5.05*s,11.35),8.45),v(pt(0,11.35),12.65),v(pt(0,-11.35),12.65),slate)
-            for side in [true,false] {
-                if !side && s<0 {continue}
-                let count=side ? 6:3
-                for i in 0..<count {
-                    let pos=side ? (Double(i)-2.5)*3.58:Double(i-1)*3.05
-                    for level in 0...2 {
-                        if level==2 && (side || pos != 0) {continue}
-                        let door = !side && pos==0 && level==0
-                        let low=door ? 0.08:Double(level)*3.76+0.88
-                        let high=Double(level)*3.76+(level==2 ? 2.75:3.12)
-                        func face(_ off:Double,_ w:Double,_ y:Double,_ t:Double,_ depth:Double,_ tint:Int){
-                            if side {block(s*(4.85+depth),pos+off,0.09,w,y,t,tint)}
-                            else {block(pos+off,s*(11.35+depth),w,0.1,y,t,tint)}
-                        }
-                        let front=side ? Front(m,pt(s*4.85,pos),-along*s) : Front(m,pt(pos,s*11.35),across*s)
-                        let rise=level==2 || (side && level==1) ? 0.73:0.31
-                        for j in 0..<24 {
-                            let t=Double(j)*Double.pi/24, next=Double(j+1)*Double.pi/24
-                            m.tri(v(front.point(0,0.12),high),v(front.point(cos(next),0.12),high+rise*sin(next)),v(front.point(cos(t),0.12),high+rise*sin(t)),glass)
-                        }
-                        front.arch(0,0.185,high,1,rise,0.12,stone)
-                        front.arch(0,0.19,high,1.12,rise+0.12,0.13,0x793928)
-                        front.arch(0,0.20,high,1.25,rise+0.25,0.085,stone)
-                        front.box(0,0.22,0.18,0.10,high+rise+0.14,high+rise+0.39,stone)
-                        face(0,2.25,low-0.1,high,0.05,stone)
-                        face(0,1.95,low,high,0.11,door ? 0x282534:glass)
-                        for offset in [-0.34,0.34] {face(offset,0.1,low,high+rise*0.92,0.18,stone)}
-                        face(0,2,high-0.73,high-0.66,0.17,stone)
-                        if !door {
-                            for q in [-0.66,0,0.66] {face(q,0.027,low,high,0.17,0xcac7bb)}
-                            face(0,2,high-1.42,high-1.38,0.17,0xdedacc)
-                            face(0,2.04,high-0.03,high+0.025,0.17,stone)
-                        }
-                        face(0,2.42,low-0.14,low,0.2,stone)
-                        if door {
-                            for k in [-1.0,1.0] {face(k*1.18,0.24,0,3.8,0.27,stone)}
-                            face(0,2.8,3.54,4.12,0.3,stone)
-                            front.box(0,0.35,3.2,0.44,3.48,3.64,0xa08c73)
-                            front.sign("THAME TOWN HALL",2.5,0.20,0.38,3.87,0x40352c)
-                            for k in [-1.0,1.0] {
-                                front.box(1.33*k,0.23,0.28,0.35,0,3.5,stone)
-                                front.box(1.33*k,0.24,0.44,0.43,0,0.88,red)
-                                front.box(1.33*k,0.24,0.44,0.43,3.28,3.48,stone)
-                                for j in 0..<3 {
-                                    let y=0.25+Double(j)*0.82
-                                    front.panel(k*0.32,0.21,0.56,y,y+0.68,0x402931)
-                                    front.panel(k*0.32,0.22,0.47,y+0.05,y+0.63,0x241d24)
-                                }
-                            }
-                        }
-                    }
-                }
+        // Save the structural triangles before attaching fine trim. The
+        // surveyed generic roof covers the annex and would block shots in air.
+        func structure(_ draw:()->Void) {
+            let start=m.vert.count
+            draw()
+            for i in stride(from:start,to:m.vert.count,by:3) {
+                hallShell.append((V(m.vert[i].pos),V(m.vert[i+1].pos),V(m.vert[i+2].pos)))
             }
         }
+        let mid=(Hall.rear-Hall.end)/2, length=Hall.end+Hall.rear
+        structure {
+            block(0,mid,9.7,length,-0.45,8.4,red)
+            block(0,(Hall.rear+Hall.end)/2,9.7,Hall.end-Hall.rear,-0.45,2.98,0x964633)
+            block(0,9.78,9.86,3.01,2.98,Hall.parapet,0x907963)
+        }
+        for h in [3.8,8.3] {block(0,mid,9.99,length+0.21,h,h+0.15,h>8 ? stone:0x754537)}
         for s in [-1.0,1.0] {
-            for z in [-10.94,-7.16,-3.58,0,3.58,7.16,10.94] {
-                block(s*4.9,z,0.42,0.46,-0.1,4.34,red)
-                block(s*4.9,z,0.49,0.53,4.3,4.47,stone)
-                block(s*4.9,z,0.46,0.51,0.44,0.65,stone)
+            let z=s<0 ? -11.35:Hall.rear+0.13
+            let a=pt(-5.05,z), b=pt(5.05,z), peak=v(pt(0,z),12.65)
+            structure {
+                m.tri(v(a,8.4),v(b,8.4),peak,red)
+                m.quad(v(pt(5.05*s,-11.35),8.45),v(pt(5.05*s,Hall.rear+0.13),8.45),
+                       v(pt(0,Hall.rear+0.13),12.65),v(pt(0,-11.35),12.65),slate)
             }
-            for z in [-10.72,10.72] {block(s*5.13,z,0.105,0.105,0.05,8.46,0x29282a)}
-            block(s*3.86,0,0.86,1.17,8.25,12.55,red)
-            block(s*3.86,0,1.01,1.32,12.42,12.75,0x62382b)
+            for x in [-5.05,5.05] {
+                let edge=v(pt(x,z+s*0.05),8.35), ridge=v(pt(0,z+s*0.05),12.7)
+                m.quad(edge,ridge,ridge+V(0,0.27,0),edge+V(0,0.27,0),stone)
+            }
             for i in 0..<30 {
                 let x=Double(i)*0.326-4.73
                 let h=8.27+(5.05-abs(x))*0.85
-                block(x,s*11.39,0.115,0.2,h-0.09,h+0.07,stone)
+                block(x,z+0.04*s,0.115,0.2,h-0.09,h+0.07,stone)
             }
+            let side=Front(m,pt(s*4.85,mid),-along*s)
+            hallSide(side)
+            for k in [-1.0,1.0] {
+                let x=k*(length/2-0.11)
+                side.box(x,0.145,0.102,0.114,0.04,8.52,0x29282a)
+                for h in [0.42,3.63,5.14,7.53] {side.box(x,0.153,0.142,0.148,h,h+0.069,0x3e3935)}
+            }
+            // Raised gable and circular vent below the chimney stack.
+            let chimney=Front(m,pt(s*4.38,4.36),-along*s)
+            structure {
+                chimney.box(0,-0.33,2.67,0.68,8.39,9.44,red)
+                chimney.box(0,-0.37,0.76,0.81,9.39,12.13,red)
+                chimney.box(0,-0.37,0.89,0.92,12.12,12.33,0x6a3d32)
+            }
+            for k in [-1.0,1.0] {
+                for j in 0..<10 {
+                    let t=Double(j)/10, w=0.98*(1-sqrt(1-(1-t)*(1-t)))
+                    chimney.box(k*(0.37+w/2),-0.325,w+0.025,0.65,9.43+t*1.04,9.55+t*1.04,red)
+                }
+            }
+            chimney.circle(0,0.032,9.48,0.276,stone)
+            chimney.circle(0,0.039,9.48,0.194,0x272327)
             let f=Front(m,pt(s*4.85,-8.95),-along*s)
             f.box(0,-1.02,3.18,2.24,8.24,9.98,red)
             f.panel(0,0.13,2.56,8.46,9.85,stone)
@@ -100,9 +85,11 @@ extension World {
                 m.quad(v(f.point(k*1.78,0.25),9.96),v(f.point(k*1.78,-2.61),9.96),v(f.point(0,-2.61),11.45),v(f.point(0,0.25),11.45),slate)
             }
         }
+        hallRear(Front(m,pt(0,Hall.rear+0.13),across))
+        hallAnnex(Front(m,pt(0,Hall.end),across))
         marketGable(Front(m,pt(0,-11.35),-across))
         let turret=pt(0,-9.6)
-        block(0,-9.6,2.5,2.5,11.3,15.3,0x474446)
+        structure {block(0,-9.6,2.5,2.5,11.3,15.3,0x474446)}
         block(0,-9.6,2.93,2.93,15.35,15.44,0x242529)
         block(0,-9.6,2.74,2.74,12.76,12.85,0x292a30)
         for x in [-1.21,1.21] {for z in [-10.81,-8.39] {block(x,z,0.17,0.17,11.32,15.4,0x242429)}}
@@ -157,8 +144,10 @@ extension World {
             f.circle(0,0.061,14.12,0.038,0xc0a363)
             let left=turret+normal*1.62+tangent*1.62, right=turret+normal*1.62-tangent*1.62
             let l=turret+normal*0.49+tangent*0.49, r=turret+normal*0.49-tangent*0.49
-            m.quad(v(left,15.4),v(right,15.4),v(r,16.0),v(l,16.0),slate)
-            m.tri(v(l,16),v(r,16),v(turret,19.5),slate)
+            structure {
+                m.quad(v(left,15.4),v(right,15.4),v(r,16.0),v(l,16.0),slate)
+                m.tri(v(l,16),v(r,16),v(turret,19.5),slate)
+            }
         }
         block(0,-9.6,0.075,0.075,19.4,20.7,0x292b2e)
         for i in 0..<7 {
@@ -183,38 +172,10 @@ extension World {
     func marketGable(_ f:Front) {
         let red=0x9b4832, buff=0xccb698, cream=0xe6d7bf, iron=0x26272b
         let glass=0x465465, shade=0x73432e
-        func window(_ x:Double,_ bottom:Double,_ spring:Double,_ rise:Double,_ radius:Double,_ trim:Bool) {
-            let frame=trim ? buff:cream
-            f.panel(x,0.041,2*radius+0.18,bottom-0.1,spring,shade)
-            f.panel(x,0.058,2*radius,bottom,spring,glass)
-            for i in 0..<32 {
-                func rim(_ j:Int)->V {
-                    let a=Double(j)*Double.pi/32
-                    return v(f.point(x+radius*cos(a),0.058),spring+rise*sin(a))
-                }
-                f.m.tri(v(f.point(x,0.058),spring),rim(i+1),rim(i),glass)
-            }
-            f.arch(x,0.166,spring,radius,rise,0.125,frame)
-            f.arch(x,0.135,spring,radius+0.125,rise+0.125,0.095,shade)
-            f.arch(x,0.146,spring,radius+0.22,rise+0.22,0.094,buff)
-            f.box(x,0.145,0.2,0.19,spring+rise+0.07,spring+rise+0.36,buff)
-            for sign in [-1.0,1.0] {
-                f.box(x+sign*(radius+0.056),0.098,0.12,0.17,bottom-0.09,spring,frame)
-                f.box(x+sign*radius/3,0.113,0.10,0.155,bottom,spring+rise*0.945,frame)
-                f.panel(x+sign*radius*2/3,0.112,0.025,bottom,spring+rise*0.755,cream)
-            }
-            f.panel(x,0.112,0.025,bottom,spring+rise,cream)
-            let mid=(bottom+spring)*0.5
-            for y in [(bottom+mid)/2,mid,(mid+spring)/2,spring] {
-                f.panel(x,0.118,2*radius,y-0.016,y+0.016,cream)
-            }
-            f.box(x,0.12,2*radius,0.092,mid-0.034,mid+0.034,frame)
-            f.box(x,0.14,radius*2+0.43,0.32,bottom-0.132,bottom+0.016,buff)
-        }
         for sign in [-1.0,1.0] {
             let x=sign*3.13
-            window(x,1.13,2.77,0.22,1.01,false)
-            window(x,4.96,6.45,0.23,1.01,false)
+            hallWindow(f,x,1.13,2.77,0.22,1.01,false)
+            hallWindow(f,x,4.96,6.45,0.23,1.01,false)
             f.box(x,0.075,3.55,0.15,0.79,0.88,0x713823)
             f.box(x,0.085,3.55,0.175,3.83,3.93,shade)
             f.box(x,0.105,3.55,0.21,3.93,4.04,red)
@@ -254,8 +215,8 @@ extension World {
                 f.panel(sign*0.952,0.151,0.22,y,y+0.02,shade)
             }
         }
-        window(0,4.86,6.38,0.18,1.04,true)
-        window(0,7.92,9.21,0.62,1.04,true)
+        hallWindow(f,0,4.86,6.38,0.18,1.04,true)
+        hallWindow(f,0,7.92,9.21,0.62,1.04,true)
         f.box(0,0.138,2.31,0.27,6.57,7.85,buff)
         for i in [-0.71,0.0,0.71] {
             f.panel(i,0.279,0.63,6.71,7.72,0x998365)
@@ -290,4 +251,172 @@ extension World {
         }
         f.box(0,0.27,1.55,0.55,-0.25,0.215,0x84786c)
     }
+}
+
+extension World {
+    func hallWindow(_ f:Front,_ x:Double,_ bottom:Double,_ spring:Double,_ rise:Double,_ radius:Double,_ trim:Bool) {
+        let buff=0xccb698, cream=0xe6d7bf, shade=0x73432e, glass=0x465465
+        let frame=trim ? buff:cream
+        f.panel(x,0.041,2*radius+0.18,bottom-0.1,spring,shade)
+        f.panel(x,0.058,2*radius,bottom,spring,glass)
+        for i in 0..<32 {
+            func rim(_ j:Int)->V {
+                let a=Double(j)*Double.pi/32
+                return v(f.point(x+radius*cos(a),0.058),spring+rise*sin(a))
+            }
+            f.m.tri(v(f.point(x,0.058),spring),rim(i+1),rim(i),glass)
+        }
+        f.arch(x,0.166,spring,radius,rise,0.125,frame)
+        f.arch(x,0.135,spring,radius+0.125,rise+0.125,0.095,shade)
+        f.arch(x,0.146,spring,radius+0.22,rise+0.22,0.094,buff)
+        f.box(x,0.145,0.2,0.19,spring+rise+0.07,spring+rise+0.36,buff)
+        for sign in [-1.0,1.0] {
+            f.box(x+sign*(radius+0.056),0.098,0.12,0.17,bottom-0.09,spring,frame)
+            f.box(x+sign*radius/3,0.113,0.10,0.155,bottom,spring+rise*0.945,frame)
+            f.panel(x+sign*radius*2/3,0.112,0.025,bottom,spring+rise*0.755,cream)
+        }
+        f.panel(x,0.112,0.025,bottom,spring+rise,cream)
+        let mid=(bottom+spring)*0.5
+        for y in [(bottom+mid)/2,mid,(mid+spring)/2,spring] {
+            f.panel(x,0.118,2*radius,y-0.016,y+0.016,cream)
+        }
+        f.box(x,0.12,2*radius,0.092,mid-0.034,mid+0.034,frame)
+        f.box(x,0.14,radius*2+0.43,0.32,bottom-0.132,bottom+0.016,buff)
+    }
+
+    func hallSide(_ f:Front) {
+        let buff=0xccb698, red=0x9b4832
+        for i in -2...2 {
+            let x=Double(i)*3.91
+            hallWindow(f,x,1.07,2.95,0.35,1.16,false)
+            hallWindow(f,x,5.08,7.02,0.66,1.13,true)
+            for s in [-1.0,1.0] {
+                f.box(x+s*1.35,0.09,0.32,0.15,6.92,7.043,buff)
+                f.box(x+s*1.32,0.09,0.23,0.15,2.87,2.963,buff)
+            }
+        }
+        for i in 1...4 {
+            let x=(Double(i)-2.5)*3.91
+            f.box(x,0.103,0.46,0.26,-0.05,4.2,red)
+            f.box(x,0.127,0.58,0.32,3.98,4.24,buff)
+            f.box(x,0.124,0.51,0.29,0.64,0.75,buff)
+            if i==1 || i==4 {hallLamp(f,x,4.29)}
+        }
+        f.box(0,0.088,19.65,0.18,4.93,5.04,buff)
+        f.box(0,0.062,19.64,0.123,6.96,7.03,buff)
+        f.box(0,0.21,19.97,0.17,8.39,8.56,0x353330)
+        for i in -42...42 {
+            f.box(Double(i)*0.229,0.113,0.11,0.13,8.17,8.32,buff)
+        }
+    }
+
+    private func hallLamp(_ f:Front,_ x:Double,_ h:Double) {
+        let iron=0x26272b
+        f.box(x,0.128,0.13,0.38,h-0.1,h+0.03,iron)
+        f.box(x,0.128,0.13,0.38,h+0.31,h+0.42,iron)
+        f.box(x,0.31,0.112,0.16,h-0.18,h+0.58,iron)
+        f.box(x,0.56,0.066,0.64,h+0.46,h+0.53,iron)
+        f.box(x,0.84,0.24,0.24,h+0.01,h+0.41,iron)
+        f.box(x,0.84,0.265,0.265,h+0.072,h+0.35,0xc3b899)
+        for s in [-0.12,0.12] {f.box(x+s,0.97,0.023,0.028,h+0.05,h+0.39,iron)}
+        f.box(x,0.84,0.335,0.32,h+0.36,h+0.43,iron)
+        f.box(x,0.84,0.064,0.064,h-0.063,h+0.03,iron)
+    }
+
+    // Southeast elevation facing the crossing. Three separate lights in
+    // the tall central opening, with a blind panel below the sill.
+    func hallRear(_ f:Front) {
+        let buff=0xd0bda0, cream=0xe6d7bf, red=0x9b4832
+        for s in [-1.0,1.0] {
+            let x=s*1.92
+            f.box(x,0.027,0.42,0.42,3.11,8.49,red)
+            for y in [4.57,5.63,6.71,7.79,8.41] {f.box(x,0.038,0.49,0.46,y,y+0.093,buff)}
+            f.box(x,0.068,0.56,0.51,8.42,8.59,buff)
+            for j in 0..<13 {
+                let w=0.38-Double(j)*0.021
+                f.box(x,0.115,w,0.24,8.59+Double(j)*0.16,8.76+Double(j)*0.16,cream)
+            }
+            f.box(s*3.48,-0.029,2.88,0.29,8.03,8.16,0x713823)
+            for i in 0..<13 {f.box(s*(2.18+0.22*Double(i)),0.089,0.11,0.137,8.13,8.29,buff)}
+            hallLamp(f,s*3.56,4.29)
+        }
+        f.arch(0,0.12,8.23,1.64,1.25,0.153,cream)
+        f.arch(0,0.097,8.23,1.81,1.42,0.11,0x743c2e)
+        f.box(0,0.142,0.19,0.18,9.43,9.77,buff)
+        f.box(0,0.096,3.65,0.21,6.19,6.34,buff)
+        for j in -1...1 {
+            let x=Double(j)*1.07
+            let h=j==0 ? 8.44:8.31
+            f.panel(x,0.041,1.06,6.31,h,cream)
+            f.panel(x,0.052,0.86,6.36,h-0.1,0x465465)
+            f.arch(x,0.154,h-0.06,0.444,0.142,0.094,buff)
+            f.box(x,0.142,0.119,0.137,h+0.04,h+0.25,cream)
+            for s in [-1.0,1.0] {
+                f.box(x+s*0.484,0.125,0.116,0.18,6.31,h,buff)
+                f.panel(x+s*0.144,0.068,0.029,6.36,h-0.1,cream)
+            }
+            for y in [6.82,7.29,7.79] {f.panel(x,0.076,0.9,y,y+0.039,cream)}
+            f.box(x,0.114,0.94,0.12,7.73,7.81,buff)
+        }
+        f.panel(0,0.021,3.22,5.05,6.08,buff)
+        f.panel(0,0.034,3.05,5.13,6.00,red)
+        f.box(0,0.068,3.55,0.17,4.78,4.92,0x713823)
+    }
+
+    func hallAnnex(_ f:Front) {
+        let buff=0xceba9d, cream=0xe7d9c3
+        f.box(0,0.057,9.77,0.13,2.81,2.92,0x784632)
+        f.box(0,0.094,9.82,0.16,2.96,3.072,buff)
+        for i in -2...2 {
+            let x=Double(i)*1.86
+            if abs(i)==1 {
+                hallWindow(f,x,1.32,2.11,0.185,0.64,false)
+                continue
+            }
+            let w=i==0 ? 1.28:1.04
+            f.panel(x,0.023,w+0.14,0.095,2.155,0x422f28)
+            f.arch(x,0.07,2.155,w/2+0.044,0.145,0.14,0x773b2d)
+            f.arch(x,0.08,2.155,w/2+0.184,0.285,0.026,buff)
+            for j in 0..<10 {
+                let t=(Double(j)-4.5)/5
+                let h=2.15+0.146*sqrt(1-t*t)
+                f.panel(x+t*w/2,0.031,w/10-0.008,0.134,h,j%3==0 ? 0x224583:0x264f91)
+            }
+            if i==0 {
+                for j in -2...2 {
+                    let k=x+Double(j)*0.235
+                    f.panel(k,0.043,0.195,1.93,2.14,0x435769)
+                    f.panel(k,0.051,0.02,1.93,2.14,cream)
+                }
+                f.box(0,0.065,0.036,0.071,0.14,2.24,0x173565)
+            }
+            f.box(x+w*0.34,0.075,0.054,0.079,1.01,1.16,0xb6a073)
+            f.box(x,0.08,w+0.12,0.18,0.085,0.158,0xab9f8c)
+        }
+        for s in [-1.0,1.0] {
+            let g=Front(f.m,f.point(s*4.85,-1.44),-f.n*s)
+            hallWindow(g,0,1.36,2.1,0.18,0.66,false)
+            g.box(0,0.071,2.9,0.145,2.95,3.07,buff)
+            g.box(s*1.11,0.092,0.096,0.104,0.1,3.08,0x323336)
+        }
+    }
+}
+
+func checkHall() {
+    let point=Hall.point
+    let level=world.survey.height(.zero)
+    func ray(_ x:Double,_ z:Double,_ y:Double)->V {v(point(x,z),level+y)}
+    let top=world.contact(ray(0,10,9),ray(0,10,1))!
+    let upper=world.contact(ray(0,16,5.5),ray(0,5,5.5))!
+    let lower=world.contact(ray(0,16,1.5),ray(0,5,1.5))!
+    precondition(abs(top.point.y-level-Hall.parapet)<0.02)
+    precondition(distance(upper.point,ray(0,Hall.rear,5.5))<0.03)
+    precondition(distance(lower.point,ray(0,Hall.end,1.5))<0.03)
+    precondition(world.unobstructed(ray(-6,10,4),ray(6,10,4)))
+    precondition(!world.unobstructed(ray(-6,10,2),ray(6,10,2)))
+    for h in [14.1,17.0] {
+        precondition(!world.unobstructed(ray(-4,-9.6,h),ray(4,-9.6,h)))
+    }
+    precondition(world.clear(point(0,12)) && !world.clear(point(0,11.3)))
+    print("Validated Town Hall rear setback, parapet, lower and upper walls and shot clearance")
 }

@@ -111,12 +111,21 @@ extension World {
             m.offset=0
             obstacles.append((p,radius))
         }
-        for (p,d) in [(P(-5.15,7.75),axis),(P(-34.34,-6.79),-axis)] {
-            place(p,d,0.0){f in
-                f.shelter()
-                for x in [-2.0,-1,0,1,2] {obstacles.append((f.point(x,-0.65),0.23))}
-                for x in [-2.0,2.0] {obstacles.append((f.point(x,0.55),0.08))}
-            }
+        townHallStop()
+        hallBay()
+        place(P(-34.34,-6.79),-axis,0.0){f in
+            f.shelter()
+            for x in [-2.0,-1,0,1,2] {obstacles.append((f.point(x,-0.65),0.23))}
+            for x in [-2.0,2.0] {obstacles.append((f.point(x,0.55),0.08))}
+        }
+        let sign=HallStop.point(4.46,-0.41)
+        place(sign,Hall.across,0.064) { f in
+            f.box(0,0,0.074,0.075,-0.05,2.88,0x93918a)
+            f.circle(0,0.048,2.56,0.362,0xf4eee2)
+            f.circle(0,0.054,2.56,0.338,0xbc272b)
+            f.panel(0,0.064,0.51,2.497,2.623,0xfffaeb)
+            let back=Front(f.m,sign,-Hall.across)
+            back.circle(0,0.047,2.56,0.362,0x797875)
         }
         addCover(P(-8.76,-13.57),0.50,2.44+streetRise(P(-8.76,-13.57)))
         place(P(-8.76,-13.57),P(-0.7,0.71),0.61){$0.telephone()}
@@ -196,5 +205,163 @@ extension Front {
             }
         }
         return w
+    }
+}
+
+// The mapped stop is on the kerb. Place the shelter on the stone paving,
+// with its short northwest end beyond the mapped litter bin.
+enum HallStop {
+    static let u=normalize(P(0.68,0.73)), n=P(-u.y,u.x)
+    static let kerb=P(-5.15,7.75)
+    static let centre=kerb+u*4.33-n*2.05
+    static func bay(_ x:Double,_ z:Double)->P {kerb+u*(x+3.06)+n*(z-1.14)}
+    static func point(_ x:Double,_ z:Double)->P {centre+u*x+n*z}
+}
+
+extension World {
+    func townHallStop() {
+        let c=HallStop.centre, p=HallStop.point
+        let base=survey.height(c)+streetRise(c)
+        let ink=0x202734, trim=0x424a53
+        parkMesh(c,HallStop.u) { f in
+            let m=f.m
+            m.offset=base
+            for i in -2...2 {
+                f.box(Double(i)*1.12,-0.68,0.072,0.076,-0.09,2.29,ink)
+            }
+            for s in [-1.0,1.0] {
+                f.box(s*2.24,0.62,0.071,0.074,-0.09,2.29,ink)
+                f.box(s*2.24,-0.03,0.07,1.38,2.17,2.27,ink)
+                barrier(p(s*2.24,-0.68),p(s*2.24,0.62),0.039)
+            }
+            barrier(p(-2.24,-0.68),p(2.24,-0.68),0.04)
+            for y in [0.26,1.02,2.16] {
+                f.box(0,-0.68,4.52,0.072,y,y+0.061,ink)
+                for s in [-1.0,1.0] {f.box(s*2.24,-0.03,0.064,1.33,y,y+0.061,ink)}
+            }
+            // Shallow barrel canopy with projecting dark fascias.
+            func roof(_ x:Double,_ i:Int,_ dy:Double)->V {
+                let t=Double(i)/8-1
+                return v(p(x,t*0.887),2.52-0.218*t*t+dy)
+            }
+            for i in 0..<16 {
+                for h in [-0.06,0.0] {
+                    m.quad(roof(-2.38,i,h),roof(2.38,i,h),roof(2.38,i+1,h),roof(-2.38,i+1,h),h<0 ? 0x666967:trim)
+                }
+                for x in [-2.38,2.38] {
+                    m.quad(roof(x,i,0),roof(x,i+1,0),roof(x,i+1,-0.111),roof(x,i,-0.111),ink)
+                }
+            }
+            for z in [-0.86,0.86] {f.box(0,z,4.8,0.12,2.172,2.315,ink)}
+            f.box(0,0.923,1.56,0.03,2.167,2.323,0x354150)
+            f.sign("TOWN HALL",1.25,0.114,0.944,2.244,0xf5ebd7)
+            f.box(-0.56,-0.602,0.83,0.086,1.01,2.136,ink)
+            f.panel(-0.56,-0.552,0.725,1.075,2.074,0xd4d8ca)
+            for i in 0..<14 {
+                let h=1.13+0.065*Double(i)
+                f.panel(-0.56,-0.549,0.627,h,h+0.021,i%4==0 ? 0x385155:0x848582)
+            }
+            for x in [-1.62,0.64] {f.box(x,-0.423,0.063,0.42,0.05,0.48,ink)}
+            f.box(-0.49,-0.39,2.54,0.35,0.45,0.51,trim)
+            barrier(p(-1.76,-0.39),p(0.78,-0.39),0.17)
+            f.box(3.24,0.46,0.086,0.086,-0.14,3.04,ink)
+            f.box(3.24,0.46,0.61,0.1,2.49,3.055,ink)
+            f.panel(3.24,0.517,0.555,2.55,3.01,0xf0f0dd)
+            f.panel(3.24,0.521,0.555,2.558,2.631,0x69914c)
+            f.sign("BUS STOP",0.482,0.106,0.53,2.864,ink,3.24)
+            f.sign("Town Hall",0.381,0.085,0.53,2.72,ink,3.24)
+            barrier(p(3.24,0.46),p(3.24,0.46),0.045)
+        }
+        // Opposite faces of the same single sheet reflect different streets.
+        // Add one impact surface, keeping clear glazing out of the sun map.
+        func sheet(_ mid:P,_ axis:P,_ width:Double,_ count:Int) {
+            for s in [-1.0,1.0] {
+                let dir=axis*s, normal=P(-dir.y,dir.x)
+                let batch=tile(c)
+                batch.offset=base
+                let face=Front(batch,mid-normal*0.174,dir)
+                let probe=glazing.register(face,1.39,"Town Hall shelter")
+                for i in 0..<count {
+                    let x=(Double(i)-Double(count-1)/2)*width
+                    glazing.pane(probe,face,x,width-0.034,0.29,2.18)
+                }
+                batch.offset=0
+            }
+            let a=mid-axis*(width*Double(count)/2), b=mid+(mid-a)
+            let lo=v(a,base+0.29), hi=v(b,base+2.18)
+            let one=(lo,v(b,base+0.29),hi), two=(lo,hi,v(a,base+2.18))
+            for key in Set([PKey(floor(a/20)),PKey(floor(b/20))]) {
+                parkShell[key,default:[]].append(contentsOf:[one,two])
+            }
+        }
+        sheet(p(0,-0.68),HallStop.u,1.12,4)
+        for x in [-2.24,2.24] {sheet(p(x,-0.03),HallStop.n,1.30,1)}
+    }
+}
+
+func checkHallStop() {
+    let p=HallStop.point
+    for i in -18...10 {
+        for z in [1.48,4.02] {precondition(world.streetRise(HallStop.bay(Double(i)/2,z))==0.066)}
+    }
+    for x in [-2.24,2.24] {
+        for z in [-0.68,0.62] {
+            precondition(world.streetRise(p(x,z))>0.145 && !world.clear(p(x,z)))
+        }
+    }
+    let base=world.survey.height(HallStop.centre)+world.streetRise(HallStop.centre)
+    func at(_ x:Double,_ z:Double,_ y:Double)->V {v(p(x,z),y+base)}
+    let pane=world.contact(at(1.6,1,1.48),at(1.6,-1,1.48))!
+    precondition(distance(pane.point,at(1.6,-0.68,1.48))<0.01)
+    precondition(world.unobstructed(at(1.6,1,1.48),at(1.6,-0.35,1.48)))
+    precondition(!world.unobstructed(at(1.6,0,1.48),at(2.6,0,1.48)))
+    let canopy=world.contact(at(0,0,4),at(0,0,1))!
+    precondition(abs(canopy.point.y-base-2.52)<0.01)
+    var run=Run(exploring:true)
+    run.position=p(1.6,1.94)
+    run.yaw=atan2(HallStop.n.x,HallStop.n.y)
+    for _ in 0..<90 {_=run.advance(Run.step,Controls(move:P(0,1)))}
+    let depth=dot(run.position-HallStop.centre,HallStop.n)
+    precondition(depth < -0.21 && depth > -0.36)
+    print("Validated Town Hall shelter pavement, boarding, rear and side panes and curved canopy")
+}
+
+extension World {
+    /// Longitudinal lettering on the Cornmarket bus bay. Local x follows
+    /// the bus direction, positive z points to the driver's right.
+    func hallBay() {
+        let p=HallStop.bay, yellow=0xdec575
+        let paths:[Character:[[P]]]=[
+            "B":[[P(0,0),P(0,1),P(0.78,1),P(1,0.88),P(1,0.61),P(0.8,0.5),P(0,0.5)],
+                 [P(0.8,0.5),P(1,0.4),P(1,0.1),P(0.79,0),P(0,0)]],
+            "U":[[P(0,1),P(0,0.12),P(0.21,0),P(0.79,0),P(1,0.12),P(1,1)]],
+            "S":[[P(1,0.84),P(0.79,1),P(0.19,1),P(0,0.88),P(0,0.63),P(0.17,0.54),P(0.81,0.45),P(1,0.35),P(1,0.12),P(0.8,0),P(0.2,0),P(0,0.11)]],
+            "T":[[P(0,1),P(1,1)],[P(0.5,1),P(0.5,0)]],
+            "O":[[P(0.22,0),P(0,0.12),P(0,0.88),P(0.22,1),P(0.78,1),P(1,0.88),P(1,0.12),P(0.78,0),P(0.22,0)]],
+            "P":[[P(0,0),P(0,1),P(0.76,1),P(1,0.89),P(1,0.62),P(0.8,0.49),P(0,0.49)]]
+        ]
+        for (text,along) in [("STOP",-2.23),("BUS",-0.16)] {
+            for (i,ch) in text.enumerated() {
+                let centre=2.74+(Double(i)-Double(text.count-1)/2)*0.49
+                for path in paths[ch]! {
+                    let points=path.map{p(along+$0.y*1.48,centre+($0.x-0.5)*0.309)}
+                    for (a,b) in zip(points,points.dropFirst()) {
+                        let d=normalize(b-a)*0.024
+                        ribbon(a-d,b+d,0.079,0.078,yellow)
+                    }
+                }
+            }
+        }
+        ribbon(p(-9.45,1.48),p(5.47,1.48),0.17,0.077,yellow)
+        for j in 0..<15 {
+            let x=Double(j)-9.45
+            ribbon(p(x,4.02),p(x+0.54,4.02),0.097,0.077,yellow)
+        }
+        for x in [-9.45,5.47] {
+            for j in 0..<3 {
+                let z=Double(j)*0.91+1.7
+                ribbon(p(x,z),p(x,z+0.51),0.093,0.077,yellow)
+            }
+        }
     }
 }

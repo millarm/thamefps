@@ -47,6 +47,8 @@ if CommandLine.arguments.contains("--test") {
     checkElms()
     checkPlayground()
     checkRail()
+    checkHall()
+    checkHallStop()
     world.sunlight.checkRegistration()
     checkMuseum()
     checkChurch()
@@ -159,6 +161,10 @@ if CommandLine.arguments.contains("--test") {
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
         for (name,p,look,rise,pitch) in [
+            ("hall-rear",Hall.point(-15.7,16.9),Hall.point(0,3.54),1.65,0.196),
+            ("hall-bay",HallStop.bay(-8.2,3.2),HallStop.bay(0,2.15),1.67,-0.162),
+            ("hall-stop",HallStop.point(3.2,6.4),HallStop.point(0,0),1.67,-0.065),
+            ("hall-annex",Hall.point(-1,23),Hall.point(0,9),1.63,0.271),
             ("rail-arch",Rail.point(6.6,-19.8),Rail.point(6.73,-5),1.53,0.012),
             ("rail-steps",Rail.point(4.78,-14.5),Rail.point(1.0,-2.5),1.65,0.114),
             ("rail-deck",Rail.point(13.71,-0.83),Rail.point(0,-0.61),1.67,-0.095),
@@ -199,6 +205,17 @@ if CommandLine.arguments.contains("--test") {
             camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0));camera.camera!.fieldOfView=fov
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
+        do {
+            // Fixed pixel comparison with the southeast view in hall_camera.py.
+            let p=Hall.point(-16.79153783,18.26449566)
+            let yaw=0.80135355
+            let dir=Hall.across*sin(yaw)-Hall.along*cos(yaw)
+            camera.position=sc(v(p,world.survey.height(.zero)+2.02986435))
+            camera.eulerAngles=sc(V(0.14603237,atan2(-dir.x,-dir.y),0))
+            camera.camera!.fieldOfView=49.25272251
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:768,height:576),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/hall-photo.png"))
         }
         do {
             // Figure 33, cropped as in bell_camera.py.

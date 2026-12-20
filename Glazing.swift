@@ -108,7 +108,8 @@ final class Glazing {
 
 func checkRetail() {
     let panes=world.glazing
-    precondition(panes.probes.count==60 && panes.paneCount==279)
+    precondition(panes.probes.count==66 && panes.paneCount==291)
+    precondition(panes.probes.filter{$0.name=="Town Hall shelter"}.count==6)
     precondition(panes.probes.filter{$0.name=="Sainsbury's"}.count==2)
     let shop=world.town.buildings.first{$0.id==158796971}!
     let centre=shop.points.reduce(P.zero,+)/Double(shop.points.count)
@@ -131,5 +132,5 @@ func checkRetail() {
         precondition(!world.unobstructed(a,b))
     }
     for i in -28...28 {precondition(world.clear(Crossing.point(Double(i)*0.2,0)))}
-    print("Validated 279 panes, 60 shopfronts, both supermarket ridges, dropped kerbs and signal posts")
+    print("Validated 279 shop panes, 12 shelter faces, 60 shopfronts, both supermarket ridges, dropped kerbs and signal posts")
 }

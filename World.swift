@@ -342,6 +342,7 @@ final class World {
     var churchCover=[PKey:[(P,Double)]]()
     var churchPlan=[P]()
     var churchShell=[(V,V,V)]()
+    var hallShell=[(V,V,V)]()
     var jettyPlan=[P](), bayPlan=[P]()
     var bellShell=[Int:[(V,V,V)]]()
     var bankPlan=[P]()
