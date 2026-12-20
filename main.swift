@@ -606,6 +606,17 @@ if CommandLine.arguments.contains("--test") {
         camera.camera!.fieldOfView=41.44308133
         let bankImage=renderer.daylightShot(atTime:0,with:CGSize(width:1100,height:778),antialiasingMode:.multisampling4X)
         try NSBitmapImageRep(data:bankImage.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/bank-photo.png"))
+        for (name,x,z,target,h,fov) in [("bank-stone",4.1,6.72,2.38,7.12,28.0),
+                                       ("bank-crown",0.31,9.5,3.64,9.87,26.0),
+                                       ("bank-entry",0.6,6.55,2.45,2.28,38.0)] {
+            let at=world.survey.point(Bank.point(x,z),1.67)
+            let dir=v(Bank.point(target,0),world.survey.height(Bank.centre)+h)-at
+            camera.position=sc(at)
+            camera.eulerAngles=sc(V(atan2(dir.y,hypot(dir.x,dir.z)),atan2(-dir.x,-dir.z),0))
+            camera.camera!.fieldOfView=fov
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
         for (name,x,z,target,pitch,fov) in [("church-photo",-3.34035209,69.89098066,0.0,8.23474506*Double.pi/180,50.54486721),("porch",-14.88,21.5,-14.88,0.167,53.0),("vault",-14.88,15.55,-14.88,0.156,61.0),("belfry-photo",-16.24256907,25.29602778,0.0,23.11297652*Double.pi/180,51.09787832),("belfry",4.0,40.0,0.0,0.472,29.0),("church-wall",-12.46,63.0,6.0,0.129,47.0)] {
             let p=StMary.point(x,z), dir=normalize(StMary.point(target,0)-p)
             let tower=name=="belfry-photo", photo=tower || name=="church-photo"
@@ -666,7 +677,7 @@ if CommandLine.arguments.contains("--test") {
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
-        for (name,p,look,fov) in [("bank",Bank.point(1.3,17.4),Bank.point(0.94,0),41.0),("passage",Bank.point(4.78,-3.3),Bank.point(4.78,0),70.0),("bank-angle",Bank.point(10.3,12.4),Bank.centre,53.0),("buttons",Crossing.point(1.34,1.94),Crossing.point(4.24,1.94),68.0),("crossing",P(25,49),P(14,36),51.0),("supermarket",P(15,18),P(-1,35),46.0),("boots",P(-24,4),P(-29,8),57.0),("display",P(-26,7),P(-29,8),61.0),("terrace",P(-11,20),P(-26,9),55.0),("museum",P(-193.63,-159.41),P(-187.28,-174.32),37.0),("kerb",P(-23,-5),P(-18,-7),64.0),("hall",P(-34,-13),P(-5,-5),49.0),("turret",P(-32,-12),P(-8.86,-8.64),15.0),("market",P(-71.16,-55.52),P(-10,-8),61.0),("parking",P(-69,-61),P(-45,-42),57.0),("cornmarket",P(1,21),P(45,69),57.0)] {
+        for (name,p,look,fov) in [("bank",Bank.point(1.3,17.4),Bank.point(0.94,0),41.0),("passage",Bank.point(Bank.aisle(-3.3),-3.3),Bank.point(Bank.archX,0),70.0),("bank-angle",Bank.point(10.3,12.4),Bank.centre,53.0),("buttons",Crossing.point(1.34,1.94),Crossing.point(4.24,1.94),68.0),("crossing",P(25,49),P(14,36),51.0),("supermarket",P(15,18),P(-1,35),46.0),("boots",P(-24,4),P(-29,8),57.0),("display",P(-26,7),P(-29,8),61.0),("terrace",P(-11,20),P(-26,9),55.0),("museum",P(-193.63,-159.41),P(-187.28,-174.32),37.0),("kerb",P(-23,-5),P(-18,-7),64.0),("hall",P(-34,-13),P(-5,-5),49.0),("turret",P(-32,-12),P(-8.86,-8.64),15.0),("market",P(-71.16,-55.52),P(-10,-8),61.0),("parking",P(-69,-61),P(-45,-42),57.0),("cornmarket",P(1,21),P(45,69),57.0)] {
             let dir=normalize(look-p)
             camera.position=sc(world.survey.point(p,1.67))
             camera.eulerAngles=sc(V(name=="bank" ? 0.222:name=="bank-angle" ? 0.24:name=="crossing" ? -0.07:name=="display" ? -0.056:name=="kerb" ? -0.39:name=="turret" ? 0.49:name=="hall" ? 0.235:name=="museum" ? 0.128:0.09,atan2(-dir.x,-dir.y),0))

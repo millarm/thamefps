@@ -889,6 +889,12 @@ final class World {
                 bankFront(m,b)
                 continue
             }
+            // The common wall beside the carriage arch has no exterior
+            // windows. Generated frames here would pierce the passage.
+            if (a==Bank.right && c==Bank.party) || (a==Bank.party && c==Bank.right) {
+                m.wall(a,c,-0.6,h,brick)
+                continue
+            }
             if b.id==9000000824 {
                 m.wall(a,c,-0.62,h,0xe6dcc6)
                 continue

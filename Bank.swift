@@ -8,16 +8,25 @@ enum Bank {
     static let u=normalize(right-left), n=P(-u.y,u.x)
     static let centre=(left+right)/2, half=distance(left,right)/2
     static let sashes=[-5.0,-2.085,0.19,2.38,5.16]
-    static let archX=4.78, radius=1.235, spring=2.57, depth=4.75
+    // Figure 8 of the design code, back-projected at the outer arch courses.
+    static let arches=[-4.91,-1.96,0.19,2.36,5.14]
+    static let gables=[-3.55,3.64]
+    static let archX=arches[4], radius=1.235, spring=2.57, depth=4.75
     static let west=archX-radius, east=archX+radius
     static func point(_ x:Double,_ z:Double)->P {centre+u*x+n*z}
+    // The party wall recedes 1.60 m along the frontage in 11.76 m.
+    // Allow a slightly shallower skew for the unsurveyed inner lining.
+    static let party=P(43.74,101.66)
+    static func aisle(_ z:Double)->Double {archX+z*0.095}
     static func passage(_ p:P)->Bool {
         let q=p-centre
-        return abs(dot(q,u)-archX)<radius && dot(q,n) <= 0 && dot(q,n) >= -depth
+        return abs(dot(q,u)-aisle(dot(q,n)))<radius && dot(q,n) <= 0 && dot(q,n) >= -depth
     }
     static func footprint(_ b:Building)->[P] {
         precondition(b.points[0]==left && b.points[1]==right)
-        return [left,point(west,0),point(west,-depth),point(east,-depth),point(east,0)]+b.points.dropFirst()
+        let back=aisle(-depth)
+        precondition(b.points[2]==party && inside(point(back+radius+0.12,-depth),b.points))
+        return [left,point(west,0),point(back-radius,-depth),point(back+radius,-depth),point(east,0)]+b.points.dropFirst()
     }
 }
 
@@ -31,6 +40,7 @@ extension World {
         let red=0x9e503d, deep=0x793d32, brick=0xa65440, buff=0xd4bf9e
         let stone=0xb9a68c, dark=0x2a292c, glass=0x344451, trim=0xe6dcc8
         let span=Bank.half, c=Bank.archX, r=Bank.radius, spring=Bank.spring, end = -Bank.depth
+        let back=Bank.aisle(end)
         func p(_ x:Double,_ z:Double,_ y:Double)->V {v(f.point(x,z),y)}
         func rect(_ a:Double,_ b:Double,_ z:Double,_ low:Double,_ high:Double,_ tint:Int) {
             f.panel((a+b)/2,z,b-a,low,high,tint)
@@ -42,14 +52,14 @@ extension World {
         for j in 0..<32 {
             func rim(_ k:Int,_ z:Double)->V {
                 let a=Double(k)*Double.pi/32
-                return p(c+r*cos(a),z,spring+r*sin(a))
+                return p(Bank.aisle(z)+r*cos(a),z,spring+r*sin(a))
             }
             let a=rim(j,0),b=rim(j+1,0)
             m.quad(a,b,V(b.x,8.05,b.z),V(a.x,8.05,a.z),red)
             m.quad(a,b,rim(j+1,end),rim(j,end),0x58453a)
         }
-        for x in [c-r,c+r] {m.wall(f.point(x,0),f.point(x,end),-0.42,spring,0x773f31)}
-        rect(c-r,c+r,end,-0.52,4.1,0x25231f)
+        for x in [c-r,c+r] {m.wall(f.point(x,0),f.point(x-c+back,end),-0.42,spring,0x773f31)}
+        rect(back-r,back+r,end,-0.52,4.1,0x25231f)
         // Transverse ridge and full-width front slope above the older fitted hip.
         let ridge=10.96
         for s in [-1.0,1.0] {
@@ -59,9 +69,8 @@ extension World {
             m.wall(f.point(s*span,0),f.point(s*span,-6.48),6.87,8.05,red)
         }
         rect(-span,span,-6.48,6.88,8.05,red)
-        for side in [-1.0,1.0] {
-            let x=side*3.48
-            let profile:[P]=[P(0,11.86),P(0.75,11.42),P(0.66,11.30),P(0.66,10.72),P(0.89,10.53),P(1.47,10.53),P(1.47,10.19),P(1.83,10.12),P(1.99,9.97),P(2.12,9.70),P(2.34,9.48),P(2.61,9.40),P(2.61,8.03)]
+        for x in Bank.gables {
+            let profile:[P]=[P(0,11.86),P(0.84,11.42),P(0.73,11.30),P(0.73,10.72),P(0.89,10.53),P(1.47,10.53),P(1.47,10.19),P(1.69,10.17),P(1.84,10.12),P(1.96,10.03),P(2.04,9.91),P(2.13,9.72),P(2.24,9.57),P(2.37,9.48),P(2.49,9.44),P(2.61,9.43),P(2.61,8.03)]
             for s in [-1.0,1.0] {
                 for (a,b) in zip(profile,profile.dropFirst()) {
                     let ax=x+a.x*s,bx=x+b.x*s
@@ -69,6 +78,7 @@ extension World {
                     m.quad(l,q,p(bx,0.055,7.99),p(ax,0.055,7.99),red)
                     m.quad(l,q,p(bx,-0.33,b.y),p(ax,-0.33,a.y),stone)
                     m.quad(l,q,p(bx,-0.33,8),p(ax,-0.33,8),deep)
+                    m.quad(p(ax,0.108,a.y+0.078),p(bx,0.108,b.y+0.078),p(bx,-0.33,b.y+0.078),p(ax,-0.33,a.y+0.078),stone)
                     m.quad(p(ax,0.108,a.y),p(bx,0.108,b.y),p(bx,0.108,b.y+0.078),p(ax,0.108,a.y+0.078),buff)
                 }
                 m.quad(p(x+s*2.52,0,8.19),p(x,0,11.20),p(x,-3.38,11.20),p(x+s*2.52,-3.38,8.19),0x514f57)
@@ -102,14 +112,35 @@ extension World {
             }
         }
         func rosette(_ x:Double,_ y:Double,_ z:Double) {
-            f.circle(x,z,y,0.169,0x9c8062)
-            for i in 0..<8 {
-                let a=Double(i)*Double.pi/4
-                f.circle(x+cos(a)*0.103,z+0.008,y+sin(a)*0.103,0.043,0xe2ccaa)
+            // Carved fan panels flank a raised flower in the tympanum.
+            let base=y-0.246
+            f.arch(x,z,base,0.536,0.504,0.047,0x927c63)
+            f.arch(x,z+0.011,base,0.49,0.46,0.043,trim)
+            f.box(x,z,1.21,0.095,base-0.063,base+0.015,stone)
+            for s in [-1.0,1.0] {
+                let a=p(x+s*0.246,z+0.012,base+0.058)
+                let b=p(x+s*0.464,z+0.012,base+0.058)
+                let c=p(x+s*0.324,z+0.012,base+0.314)
+                m.tri(a,b,c,0x8e785f)
+                let d=p(x+s*0.332,z+0.052,base+0.128)
+                m.tri(a,b,d,buff);m.tri(a,c,d,stone);m.tri(b,c,d,trim)
             }
-            f.circle(x,z+0.016,y,0.06,stone)
+            f.circle(x,z+0.012,y,0.224,stone)
+            f.circle(x,z+0.018,y,0.196,0x79614b)
+            func petal(_ i:Double,_ radius:Double,_ depth:Double)->V {
+                let a=i*Double.pi/5
+                return p(x+cos(a)*radius,z+depth,y+sin(a)*radius)
+            }
+            for i in 0..<10 {
+                let a=Double(i)
+                let l=petal(a-0.4,0.12,0.021),r=petal(a+0.4,0.12,0.021)
+                let tip=petal(a,0.188,0.033),root=petal(a,0.031,0.035),mid=petal(a,0.133,0.079)
+                m.tri(l,tip,mid,buff);m.tri(mid,tip,r,stone)
+                m.tri(l,mid,root,trim);m.tri(mid,r,root,buff)
+            }
+            f.circle(x,z+0.083,y,0.051,trim)
         }
-        for (a,b) in [(-6.66,-5.95),(-5.11,1.398),(2.882,3.54)] {
+        for (a,b) in [(-6.66,-5.92),(-5.08,1.619),(3.101,Bank.west)] {
             f.box((a+b)/2,0.058,b-a,0.12,0.13,0.71,deep)
             f.box((a+b)/2,0.098,b-a,0.12,0.65,0.76,stone)
         }
@@ -117,9 +148,9 @@ extension World {
         f.box(0,0.108,9.42,0.158,4.38,4.83,stone)
         for y in [4.32,4.84,8.0] {f.box(0,0.117,span*2,0.153,y,y+0.058,0x795b49)}
         // Historic fascia as photographed in the council design code.
-        for x in [-2.32,2.32] {f.sign("LLOYDS BANK",2.57,0.222,0.202,4.605,0x194439,x)}
+        for x in [-2.01,2.39] {f.sign("LLOYDS BANK",2.57,0.222,0.202,4.605,0x194439,x)}
         let probe=glazing.register(f,1.65,"13–14 Cornmarket")
-        for (i,x) in [-4.94,-2.14,0.0,2.14,4.78].enumerated() {
+        for (i,x) in Bank.arches.enumerated() {
             let outside=i==0 || i==4
             let w=outside ? r:0.741, y=outside ? spring:2.93
             voussoirs(x,y,w,0.324,outside ? 17:11,0.092)
@@ -167,13 +198,18 @@ extension World {
             f.panel(sx,0.058,width+0.15,5.25,sy,0x4c403b)
             f.panel(sx,0.081,width,5.32,sy,trim)
             f.panel(sx,0.096,width-0.125,5.38,sy-0.08,glass)
-            f.box(sx,0.116,width,0.05,6.14,6.195,trim)
+            // Project the meeting rail and stiles beyond the reflective surface.
+            f.box(sx,0.188,width,0.049,6.14,6.192,trim)
+            f.box(sx,0.18,width,0.046,5.339,5.403,trim)
+            for side in [-1.0,1.0] {
+                f.box(sx+side*(width/2-0.035),0.148,0.071,0.103,5.36,sy,trim)
+            }
             f.box(sx,0.137,width+0.23,0.251,5.216,5.335,stone)
             if i==2 {f.box(sx,0.12,1.08,0.16,sy,sy+0.24,buff)}
             else {
                 roundHead(sx,sy,width/2+0.038,0.067,buff)
                 voussoirs(sx,sy,width/2+0.042,0.305,11,0.092)
-                rosette(sx,sy+0.27,0.17)
+                rosette(sx,sy+0.286,0.17)
                 for s in [-1.0,1.0] {
                     f.box(sx+s*0.88,0.111,0.24,0.141,6.14,sy,deep)
                     f.box(sx+s*0.88,0.137,0.274,0.155,6.11,6.37,stone)
@@ -183,53 +219,78 @@ extension World {
         for (i,x) in Bank.sashes.enumerated() {
             glazing.pane(probe,f,x,i==2 ? 0.704:1.04,5.384,6.886)
         }
-        for s in [-1.0,1.0] {
-            let x=s*3.48
-            f.box(x,0.093,0.21,0.126,7.99,10.64,deep)
+        for x in Bank.gables {
+            let s:Double=x<0 ? -1:1
+            // Stepped pediment, paired stone shoulders and the brick attic spine.
+            f.box(x,0.093,0.21,0.126,7.99,11.33,deep)
+            for k in [-1.0,1.0] {
+                let a=x+k*0.81
+                m.quad(p(x,0.192,11.92),p(a,0.192,11.50),p(a,0.192,11.34),p(x,0.192,11.76),buff)
+                m.quad(p(x,0.192,11.76),p(a,0.192,11.34),p(a,0.095,11.34),p(x,0.095,11.76),0x89705c)
+                let j=x+k*0.643
+                f.box(j,0.126,0.149,0.131,10.58,11.39,stone)
+                f.box(j,0.144,0.234,0.171,11.21,11.35,buff)
+                f.box(j,0.137,0.197,0.152,10.54,10.68,buff)
+            }
             f.box(x,0.097,1.18,0.134,10.36,11.38,brick)
             for k in [-1.0,1.0] {
                 f.box(x+k*1.41,0.128,0.18,0.232,8.05,10.58,deep)
                 f.box(x+k*1.41,0.141,0.23,0.254,10.55,10.69,stone)
             }
-            f.circle(x,0.19,9.28,0.544,deep)
+            let eye=x<0 ? 9.38:9.45
+            f.circle(x,0.19,eye,0.544,deep)
             for i in 0..<16 {
                 func ray(_ j:Int,_ size:Double)->V {
                     let a=Double(j)*Double.pi/8
-                    return p(x+cos(a)*size,0.197,9.28+sin(a)*size)
+                    return p(x+cos(a)*size,0.197,eye+sin(a)*size)
                 }
                 m.quad(ray(i,0.266),ray(i+1,0.266),ray(i+1,0.508),ray(i,0.508),i%2==0 ? buff:red)
             }
-            f.circle(x,0.206,9.28,0.276,0x211c1b)
-            f.circle(x,0.213,9.28,0.229,glass)
+            f.circle(x,0.206,eye,0.276,0x211c1b)
+            f.circle(x,0.213,eye,0.229,glass)
             for k in [-1.0,1.0] {
                 let t=v(Bank.u*0.019,0)
-                let a=p(x-0.179,0.225,9.28+k*0.18),b=p(x+0.179,0.225,9.28-k*0.18)
+                let a=p(x-0.179,0.225,eye+k*0.18),b=p(x+0.179,0.225,eye-k*0.18)
                 m.quad(a-t,a+t,b+t,b-t,stone)
             }
+            f.box(x,0.17,0.339,0.165,8.05,eye-0.503,stone)
+            for k in -1...1 {
+                f.box(x+Double(k)*0.086,0.254,0.041,0.037,8.119,eye-0.565,0x826a56)
+            }
+            f.box(x,0.205,0.407,0.168,8.016,8.122,buff)
             f.box(s*5.96,-3.02,0.562,0.84,8.16,11.73,red)
             f.box(s*5.96,-3.02,0.67,0.96,11.59,11.83,deep)
             for k in [-0.19,0.19] {f.box(s*5.96,-3.02+k,0.218,0.202,11.81,12.19,0x924e39)}
-            f.box(s*1.14,0.238,0.073,0.098,0.12,5.38,dark)
-            f.box(s*0.82,0.212,0.077,0.095,5.64,8.14,dark)
-            let a=p(s*1.14,0.231,5.36),b=p(s*0.82,0.231,5.66),t=V(0,0.058,0)
+            f.box(0.19+s*1.09,0.238,0.073,0.098,0.12,5.38,dark)
+            f.box(0.19+s*0.82,0.212,0.077,0.095,5.64,8.14,dark)
+            let a=p(0.19+s*1.09,0.231,5.36),b=p(0.19+s*0.82,0.231,5.66),t=V(0,0.058,0)
             m.quad(a-t,b-t,b+t,a+t,dark)
             f.box(s*(span-0.065),0.103,0.111,0.127,0,8.0,dark)
         }
         let ribs=m.vert.count
+        func lining(_ x:Double,_ z:Double,_ width:Double,_ depth:Double,_ y:Double,_ top:Double,_ tint:Int) {
+            func corner(_ i:Double,_ j:Double)->P {
+                let d=z+j*depth/2
+                return f.point(Bank.aisle(d)+x+i*width/2,d)
+            }
+            let a=corner(-1,-1), b=corner(-1,1), e=corner(1,-1), g=corner(1,1)
+            for (p,q) in [(a,b),(b,g),(g,e),(e,a)] {m.wall(p,q,y,top,tint)}
+            m.quad(v(a,top),v(b,top),v(g,top),v(e,top),tint)
+            m.quad(v(e,y),v(g,y),v(b,y),v(a,y),tint)
+        }
         for s in [-1.0,1.0] {
-            f.box(c+s*(r-0.045),end/2,0.09,-end,0.07,0.39,0x433832)
+            lining(s*(r-0.045),end/2,0.09,-end,0.07,0.39,0x433832)
             for d in [-0.28,-2.36,-4.57] {
-                f.box(c+s*(r-0.051),d,0.102,0.22,0.14,spring,0x65372c)
-                f.box(c+s*(r-0.085),d,0.17,0.274,spring-0.146,spring,0x76614b)
+                lining(s*(r-0.051),d,0.102,0.22,0.14,spring,0x65372c)
+                lining(s*(r-0.085),d,0.17,0.274,spring-0.146,spring,0x76614b)
             }
         }
         for d in [-0.28,-2.36,-4.57] {
-            f.arch(c,d,spring,r-0.11,r-0.11,0.137,0x604634)
-            f.arch(c,d-0.15,spring,r-0.11,r-0.11,0.137,0x604634)
+            for z in [d,d-0.15] {f.arch(Bank.aisle(z),z,spring,r-0.11,r-0.11,0.137,0x604634)}
             for j in 0..<24 {
                 func vault(_ k:Int,_ z:Double)->V {
                     let a=Double(k)*Double.pi/24
-                    return p(c+cos(a)*(r-0.11),z,spring+sin(a)*(r-0.11))
+                    return p(Bank.aisle(z)+cos(a)*(r-0.11),z,spring+sin(a)*(r-0.11))
                 }
                 m.quad(vault(j,d),vault(j+1,d),vault(j+1,d-0.15),vault(j,d-0.15),0x433126)
             }
@@ -249,9 +310,13 @@ extension World {
             f.box(x,0.177,0.387,0.206,6.5,6.59,buff)
             f.box(x,0.162,0.343,0.186,7.84,8.0,stone)
         }
-        for x in [-4.94,-2.14,0.0,2.14,4.78] {
+        for x in Bank.arches {
             let outer=abs(x)>3, y=outer ? spring+r:2.93+0.741
-            f.box(x,0.175,0.17,0.096,y+0.015,y+0.386,stone)
+            f.box(x,0.175,0.214,0.096,y+0.015,y+0.415,stone)
+            for k in -1...1 {
+                f.panel(x+Double(k)*0.059,0.226,0.023,y+0.037,y+0.204,0x776451)
+            }
+            f.box(x,0.194,0.248,0.107,y+0.359,y+0.409,buff)
             f.circle(x,0.231,y+0.26,0.066,0x89745d)
             f.circle(x,0.238,y+0.26,0.041,buff)
         }
@@ -261,7 +326,7 @@ extension World {
             let vert=m.vert[i], pos=V(vert.pos)
             let local=P(pos.x,pos.z)-Bank.centre
             let depth=max(0,-dot(local,Bank.n))
-            let inVault=abs(dot(local,Bank.u)-c)<r+0.05 && pos.y-m.offset<4.2
+            let inVault=abs(dot(local,Bank.u)-Bank.aisle(-depth))<r+0.05 && pos.y-m.offset<4.2
             let floor=max(0,1-(pos.y-m.offset)/3.3)
             let shade=Float(max(0.31,1-floor*0.074-(inVault ? min(0.56,depth*0.17):0)))
             if shade<1 {
@@ -270,14 +335,14 @@ extension World {
         }
         // A short, shaded carriageway. The internal boundary is an estimate.
         for j in 0..<16 {
-            let x=c-r+(Double(j)+0.5)*r/8
+            let x=back-r+(Double(j)+0.5)*r/8
             f.panel(x,end+0.018,r/8-0.009,0,3.98,j%3==0 ? 0x3e3731:0x38332e)
         }
-        for y in [0.42,1.49,2.52] {f.box(c,end+0.05,2*r,0.071,y,y+0.106,0x181a1b)}
-        f.box(c,end+0.063,0.062,0.115,0,3.8,0x171719)
+        for y in [0.42,1.49,2.52] {f.box(back,end+0.05,2*r,0.071,y,y+0.106,0x181a1b)}
+        f.box(back,end+0.063,0.062,0.115,0,3.8,0x171719)
         // surface() uses absolute elevations, unlike the façade batch.
         m.offset=0
-        surface([f.point(c-r,0),f.point(c-r,end),f.point(c+r,end),f.point(c+r,0)],0.163,0x57534c)
+        surface([f.point(c-r,0),f.point(back-r,end),f.point(back+r,end),f.point(c+r,0)],0.163,0x57534c)
     }
 
     /// Two short edges make up the slightly bowed front of number 15.
@@ -345,19 +410,29 @@ extension World {
 
 func checkBank() {
     precondition(world.bankPlan.count==12 && world.bankShell.count>150)
+    precondition(Bank.east+0.324<=Bank.half && Bank.west-Bank.arches[3]>1.4)
     let centre=Bank.archX
     for i in -19...20 {precondition(world.clear(Bank.point(centre,Double(i)*0.215)))}
     precondition(!world.clear(Bank.point(centre,-4.62)))
-    precondition(!world.clear(Bank.point(centre-1.18,-2)))
+    precondition(!world.clear(Bank.point(Bank.aisle(-2)-1.18,-2)))
     precondition(!world.clear(Bank.point(2.14,-0.01)))
+    for z in [-0.65,-1.7,-3.3,-4.26] {
+        let x=Bank.aisle(z),mid=world.survey.point(Bank.point(x,z),1.67)
+        for side in [-1.0,1.0] {
+            let face=Bank.point(x+side*Bank.radius,z)
+            precondition(Bank.passage(face-Bank.u*side*0.01) && !Bank.passage(face+Bank.u*side*0.01))
+            let hit=world.contact(mid,mid+v(Bank.u*side*1.6,0))!
+            precondition(distance(P(hit.point.x,hit.point.z),face)<0.002)
+        }
+    }
     let eye=world.survey.point(Bank.point(centre,1.81),1.71)
-    let inside=world.survey.point(Bank.point(centre,-2.55),1.71)
+    let inside=world.survey.point(Bank.point(Bank.aisle(-2.55),-2.55),1.71)
     precondition(world.unobstructed(eye,inside))
     let gate=world.contact(eye,world.survey.point(Bank.point(centre,-6),1.71))!
     precondition(abs(dot(P(gate.point.x,gate.point.z)-Bank.centre,Bank.n)+Bank.depth)<0.002)
     let vault=world.contact(inside,inside+V(0,5,0))!
     precondition(abs(vault.point.y-world.survey.height(Bank.centre)-Bank.radius-Bank.spring)<0.002)
-    let ribEye=world.survey.point(Bank.point(centre,-2.43),1.71)
+    let ribEye=world.survey.point(Bank.point(Bank.aisle(-2.43),-2.43),1.71)
     let rib=world.contact(ribEye,ribEye+V(0,5,0))!
     precondition(abs(vault.point.y-rib.point.y-0.11)<0.002)
     let edge=world.survey.point(Bank.point(Bank.east-0.052,0.64),1.71)
