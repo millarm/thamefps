@@ -78,6 +78,7 @@ final class Soundscape {
     private var players=[AVAudioPlayerNode]()
     private var next=0
     private var available=false
+    var active:Bool {available && engine.isRunning}
     init(offline:Bool=false){
         let format=AVAudioFormat(standardFormatWithSampleRate:Synthesis.rate,channels:1)!
         for cue in Cue.allCases {

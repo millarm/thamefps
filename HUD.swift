@@ -2,6 +2,7 @@ import Cocoa
 import simd
 
 final class HUD:NSView {
+    private(set) var paints=0
     var mapOpen=false, selection=0
     var state=Run(), running=false, street="CORNMARKET"
     let white=color(0xf6f5ee), accent=color(0x87e8e2), orange=color(0xff9d60)
@@ -25,6 +26,7 @@ final class HUD:NSView {
         try bitmap.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
     }
     override func draw(_ dirtyRect:NSRect) {
+        paints+=1
         if mapOpen {drawMap();return}
         let w=bounds.width, h=bounds.height, cx=w/2, cy=h/2
         let r=state

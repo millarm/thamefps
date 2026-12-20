@@ -181,13 +181,15 @@ if CommandLine.arguments.contains("--test") {
 }
 
 let app=NSApplication.shared
-app.setActivationPolicy(.regular)
+let profiling=CommandLine.arguments.contains("--live-profile")
+app.setActivationPolicy(profiling ? .accessory:.regular)
 let window=NSWindow(contentRect:NSRect(x:0,y:0,width:1200,height:720),styleMask:[.titled,.closable,.resizable,.miniaturizable],backing:.buffered,defer:false)
 window.title="Thame • High Street"
 window.contentMinSize=NSSize(width:800,height:540)
-let game=Game(frame:window.contentView!.bounds)
-window.contentView=game; game.setup(); window.acceptsMouseMovedEvents=true
-window.center(); window.makeKeyAndOrderFront(nil); window.makeFirstResponder(game)
-NotificationCenter.default.addObserver(forName:NSWindow.willCloseNotification,object:window,queue:.main){_ in game.capture(false);app.terminate(nil)}
-app.activate(ignoringOtherApps:true)
+let game=Game(frame:window.contentView!.bounds,device:MTLCreateSystemDefaultDevice())
+window.contentView=game; game.setup(profileMode:profiling); window.acceptsMouseMovedEvents=true
+window.center(); window.makeFirstResponder(game)
+NotificationCenter.default.addObserver(forName:NSWindow.didResignKeyNotification,object:window,queue:.main){_ in game.lostFocus()}
+NotificationCenter.default.addObserver(forName:NSWindow.willCloseNotification,object:window,queue:.main){_ in game.shutdown();app.terminate(nil)}
+if profiling {window.orderFrontRegardless()} else {window.makeKeyAndOrderFront(nil);app.activate(ignoringOtherApps:true)}
 app.run()

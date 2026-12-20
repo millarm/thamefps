@@ -1,8 +1,15 @@
 import Cocoa
 import SceneKit
 import GameController
+import MetalKit
 
-final class Game: SCNView {
+final class Game: MTKView {
+    private var clock:CADisplayLink!
+    private var depth:MTLTexture?, multisample:MTLTexture?
+    private var renderer:SCNRenderer!
+    private var queue:MTLCommandQueue!
+    private var profile:LiveProfile?
+    private var testing=false
     private var keys=Set<UInt16>()
     private var run=Run()
     private var captured=false, firing=false, aiming=false, running=false
@@ -12,12 +19,83 @@ final class Game: SCNView {
     private let sounds=Soundscape()
 
     override var acceptsFirstResponder:Bool {true}
-    func setup(){
-        scene=world.scene; pointOfView=camera; antialiasingMode = .multisampling2X
-        preferredFramesPerSecond=60; isPlaying=true; rendersContinuously=true
-        hud.frame=bounds; hud.autoresizingMask=[.width,.height]; addSubview(hud)
-        let timer=Timer(timeInterval:Run.step,repeats:true){[weak self] _ in self?.tick()}
-        RunLoop.main.add(timer,forMode:.common)
+    func setup(profileMode:Bool){
+        guard let device,let commands=device.makeCommandQueue() else {fatalError("Thame needs a Metal device")}
+        queue=commands
+        renderer=SCNRenderer(device:device,options:nil)
+        renderer.scene=world.scene;renderer.pointOfView=camera
+        colorPixelFormat = .bgra8Unorm_srgb
+        depthStencilPixelFormat = .depth32Float
+        sampleCount=device.supportsTextureSampleCount(2) ? 2:1
+        preferredFramesPerSecond=60
+        hud.wantsLayer=true; hud.frame=bounds; hud.autoresizingMask=[.width,.height]; addSubview(hud)
+        if profileMode {
+            profile=LiveProfile(hud)
+            if profile!.verifyFrame {framebufferOnly=false}
+            print("Profiling \(device.name), \(sampleCount)× MSAA, audio engine running: \(sounds.active), connected controllers: \(GCController.controllers().count)")
+        }
+        isPaused=true
+        enableSetNeedsDisplay=false
+        if profileMode && CommandLine.arguments.contains("--full-hd") {
+            autoResizeDrawable=false
+            drawableSize=CGSize(width:1920,height:1080)
+        }
+        let surface=layer as! CAMetalLayer
+        surface.presentsWithTransaction=false
+        surface.maximumDrawableCount=2
+        clock=displayLink(target:self,selector:#selector(drawFrame))
+        clock.preferredFrameRateRange=CAFrameRateRange(minimum:30,maximum:60,preferred:60)
+        clock.add(to:.main,forMode:.common)
+    }
+    func lostFocus() {
+        if profile == nil && running {pause()}
+    }
+    func shutdown() {clock.invalidate(); capture(false)}
+
+    // Allocate attachments only when the backing pixel dimensions change.
+    private func renderPass(_ target:MTLTexture)->MTLRenderPassDescriptor {
+        if depth?.width != target.width || depth?.height != target.height {
+            func attachment(_ format:MTLPixelFormat)->MTLTexture {
+                let d=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:format,width:target.width,height:target.height,mipmapped:false)
+                d.storageMode = .private
+                d.usage = .renderTarget
+                d.sampleCount=sampleCount
+                if sampleCount>1 {d.textureType = .type2DMultisample}
+                return target.device.makeTexture(descriptor:d)!
+            }
+            depth=attachment(depthStencilPixelFormat)
+            multisample=sampleCount>1 ? attachment(colorPixelFormat):nil
+        }
+        let pass=MTLRenderPassDescriptor()
+        let color=pass.colorAttachments[0]!
+        color.texture=multisample ?? target
+        color.loadAction = .clear
+        color.storeAction=sampleCount>1 ? .multisampleResolve:.store
+        if sampleCount>1 {color.resolveTexture=target}
+        pass.depthAttachment.texture=depth
+        pass.depthAttachment.loadAction = .clear
+        pass.depthAttachment.storeAction = .dontCare
+        pass.depthAttachment.clearDepth=1
+        return pass
+    }
+    @objc func drawFrame() {
+        let now=CACurrentMediaTime()
+        guard let drawable=(layer as? CAMetalLayer)?.nextDrawable(),let buffer=queue.makeCommandBuffer() else {profile?.missingDrawable();return}
+        let target=drawable.texture
+        let pass=renderPass(target)
+        let size=CGSize(width:target.width,height:target.height)
+        if let profile {
+            if profile.ready(now) {
+                if !testing {testing=true;running=true;last=now-Run.step}
+                let input=replayInput(&run)
+                simulate(now,now-last,input)
+                last=now
+            }
+        } else {tick()}
+        renderer.render(atTime:now,viewport:CGRect(origin:.zero,size:size),commandBuffer:buffer,passDescriptor:pass)
+        profile?.record(now,run,buffer,drawable)
+        buffer.present(drawable)
+        buffer.commit()
     }
     func capture(_ on:Bool){
         guard captured != on else {return}
@@ -51,6 +129,7 @@ final class Game: SCNView {
         running=true; capture(true)
     }
     override func keyDown(with e:NSEvent){
+        if profile != nil {if e.keyCode==53 {NSApp.terminate(nil)};return}
         if e.keyCode==46 && !e.isARepeat {toggleMap();return}
         if hud.mapOpen {
             switch e.keyCode {
@@ -78,6 +157,7 @@ final class Game: SCNView {
     override func mouseDragged(with e:NSEvent){mouseMoved(with:e)}
     override func rightMouseDragged(with e:NSEvent){mouseMoved(with:e)}
     override func mouseDown(with e:NSEvent){
+        if profile != nil {return}
         if !captured {start(explore:run.exploring)}
         else if !hud.mapOpen {firing=true;run.pendingFire=true}
     }
@@ -113,6 +193,9 @@ final class Game: SCNView {
                            aim:aiming || pad?.leftTrigger.isPressed==true,
                            fire:firing || pad?.rightTrigger.isPressed==true,
                            reload:keys.contains(15) || pad?.buttonX.isPressed==true)
+        simulate(now,dt,input)
+    }
+    func simulate(_ now:Double,_ dt:Double,_ input:Controls) {
         let delta=run.target-run.eye
         let pan=dot(P(delta.x,delta.z),run.right)/max(1,length(delta))
         let events=run.advance(dt,input)

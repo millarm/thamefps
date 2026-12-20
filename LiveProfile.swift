@@ -1,0 +1,124 @@
+import Cocoa
+import MetalKit
+import SceneKit
+
+/// Metal invokes completion and presentation callbacks on separate queues.
+/// Only the main thread adds samples to the list or exports the run.
+private final class FrameSample: @unchecked Sendable {
+    let start:Double, simulation:Double
+    private let lock=NSLock()
+    private var presented=0.0, gpu=0.0, failure=false, delivered=false
+    var encoded=0.0
+    init(_ start:Double,_ simulation:Double) {self.start=start;self.simulation=simulation}
+    func timing(_ buffer:MTLCommandBuffer,_ drawable:CAMetalDrawable) {
+        buffer.addCompletedHandler { [self] b in
+            lock.lock(); defer {lock.unlock()}
+            gpu=b.gpuEndTime-b.gpuStartTime
+            failure=b.status == .error
+        }
+        drawable.addPresentedHandler { [self] d in
+            lock.lock();defer {lock.unlock()}
+            presented=d.presentedTime
+            delivered=true
+        }
+        encoded=CACurrentMediaTime()-start
+    }
+    func read()->(Double,Double,Bool,Bool) {
+        lock.lock();defer {lock.unlock()}
+        return (presented,gpu,failure,delivered)
+    }
+}
+
+final class LiveProfile {
+    private var frames=[FrameSample]()
+    private var warmup=0, finished=false
+    private var begin=0.0
+    private var resolution=CGSize.zero
+    private var failures=0
+    private var activity:NSObjectProtocol?
+    private let hud:HUD
+    let verifyFrame=CommandLine.arguments.contains("--verify-frame")
+    private var pixels:MTLBuffer?
+    private var imageWidth=0,imageHeight=0
+    init(_ hud:HUD) {
+        self.hud=hud
+        activity=ProcessInfo.processInfo.beginActivity(options:[.userInitiated,.latencyCritical],reason:"Thame frame timing")
+        DispatchQueue.main.asyncAfter(deadline:.now()+45) {[weak self] in
+            guard let self, !self.finished else {return}
+            print("Live profile did not finish in 45 seconds. Submitted \(self.frames.count) frames.")
+            exit(2)
+        }
+    }
+    func missingDrawable() {failures+=1}
+    func ready(_ now:Double)->Bool {
+        if warmup==0 {begin=now}
+        warmup+=1
+        return !finished && warmup>35 && now-begin>1.0
+    }
+    func record(_ start:Double,_ run:Run,_ buffer:MTLCommandBuffer,_ drawable:CAMetalDrawable) {
+        if verifyFrame && warmup==20 {
+            let t=drawable.texture
+            imageWidth=t.width;imageHeight=t.height
+            let bytes=t.width*t.height*4
+            pixels=t.device.makeBuffer(length:bytes,options:.storageModeShared)
+            let encoder=buffer.makeBlitCommandEncoder()!
+            encoder.copy(from:t,sourceSlice:0,sourceLevel:0,sourceOrigin:MTLOrigin(),
+                         sourceSize:MTLSize(width:t.width,height:t.height,depth:1),to:pixels!,
+                         destinationOffset:0,destinationBytesPerRow:t.width*4,destinationBytesPerImage:bytes)
+            encoder.endEncoding()
+        }
+        guard !finished,run.elapsed>0 else {return}
+        let item=FrameSample(start,run.elapsed)
+        item.timing(buffer,drawable)
+        frames.append(item)
+        resolution=CGSize(width:drawable.texture.width,height:drawable.texture.height)
+        if run.result != .playing {
+            finished=true
+            DispatchQueue.main.asyncAfter(deadline:.now()+0.55) {self.report(run)}
+        }
+    }
+    private func report(_ run:Run) {
+        print("HUD paint calls including warm-up: \(hud.paints)")
+        if let pixels {
+            let data=Data(bytes:pixels.contents(),count:pixels.length)
+            let info=CGBitmapInfo.byteOrder32Little.union(CGBitmapInfo(rawValue:CGImageAlphaInfo.premultipliedFirst.rawValue))
+            let cg=CGImage(width:imageWidth,height:imageHeight,bitsPerComponent:8,bitsPerPixel:32,bytesPerRow:imageWidth*4,
+                           space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:info,provider:CGDataProvider(data:data as CFData)!,
+                           decode:nil,shouldInterpolate:false,intent:.defaultIntent)!
+            do {try NSBitmapImageRep(cgImage:cg).representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/live-frame.png"))}
+            catch {print(error);exit(3)}
+        }
+        let start=frames[0].start
+        var output="frame,simulation_s,draw_s,encode_ms,gpu_ms,presented_s,draw_to_present_ms,interval_ms,callback,error\n"
+        var delivered=[Double](), gpu=[Double](), latency=[Double](), errors=0, skipped=0, pending=0
+        for (i,s) in frames.enumerated() {
+            let (time,cost,error,callback)=s.read()
+            let interval=time>0 && !delivered.isEmpty ? (time-delivered.last!)*1000:0
+            if error {errors+=1}
+            if cost>0 {gpu.append(cost*1000)}
+            if time>0 {delivered.append(time);latency.append(1000*(time-s.start))}
+            else if callback {skipped+=1} else {pending+=1}
+            output+="\(i),\(s.simulation),\(s.start-start),\(s.encoded*1000),\(cost*1000),\(time>0 ? time-start:0),\(time>0 ? (time-s.start)*1000:0),\(interval),\(callback),\(error)\n"
+        }
+        do {try output.write(toFile:"build/live.csv",atomically:true,encoding:.utf8)}
+        catch {print(error);exit(3)}
+        print("Live Metal run: \(Int(resolution.width)) × \(Int(resolution.height)), \(run.index) drones, \(run.shots) shots, \(run.shield) shield.")
+        print("Submitted \(frames.count), presented \(delivered.count), skipped \(skipped), missing callbacks \(pending), unavailable drawables \(failures), Metal errors \(errors).")
+        func summary(_ name:String,_ times:[Double]) {
+            guard !times.isEmpty else {return}
+            let values=times.sorted(), n=times.count
+            print(String(format:"%@ ms: median %.2f, p95 %.2f, p99 %.2f, max %.2f",name,values[n/2],values[n*95/100],values[n*99/100],values.last!))
+        }
+        summary("Main thread encoding",frames.map{$0.encoded*1000})
+        summary("GPU",gpu)
+        summary("Draw to presentation",latency)
+        if delivered.count>1 {
+            let intervals=zip(delivered,delivered.dropFirst()).map{($1-$0)*1000}
+            summary("Presentation interval",intervals)
+            let fps=Double(intervals.count)/(delivered.last!-delivered.first!)
+            print(String(format:"%.2f presented fps, %d intervals over 25 ms.",fps,intervals.filter{$0>25}.count))
+        }
+        if let activity {ProcessInfo.processInfo.endActivity(activity)}
+        exit(run.result == .clear && delivered.count>100 && errors==0 && hud.paints>100 && pending==0 && (!verifyFrame || pixels != nil) ? 0:2)
+    }
+}
