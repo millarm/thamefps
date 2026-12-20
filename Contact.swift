@@ -87,6 +87,10 @@ extension World {
                         for (a,c,d) in greyhoundShell {cast(a,c,d)}
                         continue
                     }
+                    if b.id==1355446716 {
+                        for (a,c,d,kind) in museumShell {cast(a,c,d,kind)}
+                        continue
+                    }
                     if b.id==Hall.id {
                         for (a,c,d) in hallShell {cast(a,c,d)}
                         continue

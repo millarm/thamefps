@@ -587,6 +587,20 @@ if CommandLine.arguments.contains("--test") {
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/stop-\(i+1).png"))
         }
+        let court=world.town.buildings.first{$0.id==1355446716}!
+        let entrance=Front(Batch(),(court.points[0]+court.points.last!)/2,court.points.last!-court.points[0])
+        for (name,x,z,y,aimX,aimZ,aimY,fov) in [
+            ("gallery",-13.1,-12.1,13.8,-2.09,-16.46,7.6,44.0),
+            ("gallery-plan",-2.09,-16.46,21.0,-2.09,-16.46,7.1,57.0),
+            ("court-west",-9.8,5.95,1.58,-2.4,0.0,2.77,57.0)] {
+            let dir=entrance.point(aimX,aimZ)-entrance.point(x,z)
+            camera.position=sc(v(entrance.point(x,z),world.survey.height(entrance.origin)+y))
+            let yaw=name=="gallery-plan" ? atan2(entrance.n.x,entrance.n.y):atan2(-dir.x,-dir.y)
+            camera.eulerAngles=sc(V(atan2(aimY-y,length(dir)),yaw,0))
+            camera.camera!.fieldOfView=fov
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
         for (name,p,look,fov) in [("bank",Bank.point(1.3,17.4),Bank.point(0.94,0),41.0),("passage",Bank.point(4.78,-3.3),Bank.point(4.78,0),70.0),("bank-angle",Bank.point(10.3,12.4),Bank.centre,53.0),("buttons",Crossing.point(1.34,1.94),Crossing.point(4.24,1.94),68.0),("crossing",P(25,49),P(14,36),51.0),("supermarket",P(15,18),P(-1,35),46.0),("boots",P(-24,4),P(-29,8),57.0),("display",P(-26,7),P(-29,8),61.0),("terrace",P(-11,20),P(-26,9),55.0),("museum",P(-193.63,-159.41),P(-187.28,-174.32),37.0),("kerb",P(-23,-5),P(-18,-7),64.0),("hall",P(-34,-13),P(-5,-5),49.0),("turret",P(-32,-12),P(-8.86,-8.64),15.0),("market",P(-71.16,-55.52),P(-10,-8),61.0),("parking",P(-69,-61),P(-45,-42),57.0),("cornmarket",P(1,21),P(45,69),57.0)] {
             let dir=normalize(look-p)
             camera.position=sc(world.survey.point(p,1.67))

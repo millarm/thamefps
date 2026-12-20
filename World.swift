@@ -36,7 +36,7 @@ final class Batch {
     private func wallFinish(_ tint:Int)->Float {
         switch tint {
         // Town Hall, brick arch, bank, museum and Bell Lane.
-        case 0x9b4832,0x964633,0x9e503d,0xa65440,0xb36343,0x9b5137,
+        case 0x9b4832,0x964633,0x9e503d,0xa65440,0xb36343,0x9b5137,0xb96c49,0x964f3a,0x914931,0xa3593b,
              0xa45b41,0xa56145,0x93553e,0xa05d40,0xa16a4d: return 1
         // Residential palettes in Home.brick and the generic ranges.
         case 0x9f4f37,0xa05039,0xad5941,0x964632,0xb57453,0xa45a3d,0xb06548,
@@ -633,6 +633,8 @@ final class World {
     var churchCover=[PKey:[(P,Double)]]()
     var churchPlan=[P]()
     var churchShell=[(V,V,V)]()
+    var museumApproach:MuseumApproach?
+    var museumShell=[(V,V,V,SurfaceKind)]()
     var hallShell=[(V,V,V)]()
     var jettyPlan=[P](), bayPlan=[P]()
     var bazaarPlans=[Int:[P]]()
