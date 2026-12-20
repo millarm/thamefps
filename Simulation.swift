@@ -1,0 +1,170 @@
+import Foundation
+import simd
+
+struct Controls {
+    var move=P.zero, look=P.zero
+    var sprint=false, aim=false, fire=false, reload=false
+    static func stick(_ x:Float?,_ y:Float?,curve:Double)->P {
+        let v=P(Double(x ?? 0),Double(y ?? 0)), radius=length(v)
+        guard radius>0.13 else { return .zero }
+        return v/radius * pow((min(radius,1)-0.13)/0.87,curve)
+    }
+}
+
+enum Cue: String, CaseIterable {
+    case pulse, hit, reload, ready, left, right, warning, damage, success, failure
+}
+enum ResultState { case playing, clear, timeout, depleted }
+
+struct Run {
+    static let step=1.0/120.0
+    var exploring=false
+    var position=spawn, velocity=P.zero
+    var yaw=0.53, pitch=0.0, time=0.0, bob=0.0, strideDistance=0.0
+    var zoom=0.0, kick=0.0, flash=0.0, impact=0.0, hurt=0.0
+    var ammo=12, index=0, shield=100, shots=0
+    var cooldown=0.0, reload=0.0, elapsed=0.0, lock=0.0, grace=0.0
+    var result=ResultState.playing
+    var hitPoint=V.zero
+    var leftFoot=false, pendingFire=false, pendingReload=false
+    var remainder=0.0
+    var forward:P {P(-sin(yaw),-cos(yaw))}
+    var right:P {P(cos(yaw),-sin(yaw))}
+    var eye:V {world.survey.point(position,1.67+sin(bob*2)*0.023*min(1,length(velocity)/4))}
+    var direction:V {v(forward*cos(pitch),sin(pitch))}
+    var target:V {
+        let base=route[min(index,route.count-1)]
+        let phase=elapsed*1.65+Double(index)*1.13
+        let travel=normalize(base-(index==0 ? spawn:route[min(index-1,route.count-1)]))
+        let p=base+P(-travel.y,travel.x)*(sin(phase)*1.22)
+        return world.survey.point(p,2.4+0.38*sin(phase*1.57))
+    }
+    var damageWarning:Bool {lock>=1.55}
+    mutating func turn(_ delta:P){
+        yaw-=delta.x
+        pitch=max(-1.4,min(1.4,pitch+delta.y))
+    }
+    mutating func advance(_ dt:Double,_ input:Controls)->[Cue] {
+        var cues=[Cue]()
+        guard result == .playing else {return cues}
+        remainder+=max(0,min(dt,0.25))
+        pendingFire = pendingFire || input.fire
+        pendingReload = pendingReload || input.reload
+        while remainder+1e-10>=Self.step && result == .playing {
+            remainder-=Self.step
+            update(input,&cues)
+            pendingFire=false; pendingReload=false
+        }
+        return cues
+    }
+    private mutating func update(_ input:Controls,_ cues:inout [Cue]) {
+        let dt=Self.step
+        elapsed+=dt
+        let desiredZoom:Double=input.aim && reload<=0 ? 1:0
+        zoom+=(desiredZoom-zoom)*(1-exp(-dt*21))
+        turn(input.look*(dt*(2.9-1.6*zoom)))
+        let requested=forward*input.move.y+right*input.move.x
+        let speed=(input.sprint ? 7.3:4.6)*(1-zoom)+2.4*zoom
+        let desired=requested/max(1,length(requested))*speed
+        velocity+=(desired-velocity)*(1-exp(-dt*(length(desired)<0.01 ? 26:18)))
+        if length_squared(velocity)<0.00001 {velocity = .zero}
+        let before=position
+        for axis in 0...1 where velocity[axis] != 0 {
+            var next=position
+            next[axis]+=velocity[axis]*dt
+            if world.clear(next) {position=next} else {velocity[axis]=0}
+        }
+        let metres=distance(position,before)
+        bob+=metres*1.95
+        strideDistance+=metres
+        if strideDistance>=1.58 {
+            strideDistance-=1.58; leftFoot.toggle()
+            cues.append(leftFoot ? .left:.right)
+        }
+        if exploring {return}
+        time+=dt
+        if time>=90-1e-8 {result = .timeout; cues.append(.failure); return}
+        cooldown=max(0,cooldown-dt)
+        kick*=exp(-dt*22); flash=max(0,flash-dt)
+        impact=max(0,impact-dt); hurt=max(0,hurt-dt)
+        grace=max(0,grace-dt)
+        if reload>0 {
+            reload=max(0,reload-dt)
+            if reload<1e-8 {reload=0; ammo=12; cues.append(.ready)}
+        }
+        if (input.reload || pendingReload || ammo==0) && ammo<12 && reload==0 {
+            reload=1.1; cues.append(.reload)
+        }
+        let dronePosition=target
+        if (input.fire || pendingFire) && cooldown<=0 && reload==0 {
+            ammo-=1; shots+=1; cooldown=0.158; flash=0.046; kick=1
+            cues.append(.pulse)
+            if confirmedHit(eye,direction,dronePosition) {
+                hitPoint=dronePosition
+                index+=1; impact=0.19; lock=0; grace=0.65
+                cues.append(.hit)
+                if index==route.count {result = .clear; cues.append(.success)}
+                return
+            }
+        }
+        if grace>0 {return}
+        // A visible drone charges a pulse. Breaking line of sight dissipates it.
+        if distance(eye,dronePosition)<32 && world.unobstructed(eye,dronePosition) {
+            let previous=lock
+            lock+=dt
+            if previous<1.55 && damageWarning {cues.append(.warning)}
+            if lock>=2.45 {
+                shield=max(0,shield-20); hurt=0.45; lock=0; cues.append(.damage)
+                if shield==0 {result = .depleted; cues.append(.failure)}
+            }
+        } else {lock=max(0,lock-dt*3)}
+    }
+}
+
+func replayInput(_ run:inout Run)->Controls {
+    let delta=run.target-run.eye
+    let flat=P(delta.x,delta.z)
+    let yaw=atan2(-flat.x,-flat.y), pitch=atan2(delta.y,length(flat))
+    run.turn(P(run.yaw-yaw,pitch-run.pitch))
+    let close=length(flat)<11
+    return Controls(move:P(0,close ? 0:1),sprint:true,aim:close,fire:close && run.zoom>0.8)
+}
+
+func playtest(){
+    precondition(Controls.stick(0.06,0.05,curve:1) == .zero)
+    precondition(abs(length(Controls.stick(1,1,curve:1.55))-1)<0.0001)
+    var quiet=Run(exploring:true)
+    for _ in 0..<400 {_=quiet.advance(0.25,Controls(fire:true))}
+    precondition(quiet.result == .playing && quiet.time==0 && quiet.ammo==12 && quiet.shield==100)
+    var loss=Run()
+    var events=[Cue]()
+    for _ in 0..<60 {events+=loss.advance(0.25,Controls())}
+    precondition(loss.result == .depleted && events.filter{$0 == .damage}.count==5 && events.contains(.warning))
+    var timeout=Run()
+    timeout.position=P(-71.16,-55.52)
+    for _ in 0..<360 {_=timeout.advance(0.25,Controls())}
+    precondition(timeout.result == .timeout && timeout.shield==100)
+    var miss=Run()
+    miss.pitch = -0.75
+    for _ in 0..<8 {_=miss.advance(0.25,Controls(fire:true))}
+    precondition(miss.shots==12 && miss.ammo==0 && miss.reload>0 && miss.index==0)
+    for _ in 0..<5 {_=miss.advance(0.25,Controls())}
+    precondition(miss.ammo==12 && miss.reload==0)
+    var reference=P.zero
+    for rate in [30,60,120,144] {
+        var run=Run()
+        var history=[Cue]()
+        for frame in 0..<(rate*50) {
+            if run.result != .playing {break}
+            let input=replayInput(&run)
+            history+=run.advance(1/Double(rate),input)
+            precondition(world.clear(run.position))
+            if frame==rate-1 {
+                if rate==30 {reference=run.position}
+                precondition(distance(run.position,reference)<0.1)
+            }
+        }
+        print("Replay \(rate) Hz: \(run.index) drones, \(run.shots) shots, \(run.shield) shield, \(String(format:"%.2f",run.time)) s")
+        precondition(run.result == .clear && run.shots==6 && history.contains(.success) && history.contains(.left) && history.contains(.right))
+    }
+}
