@@ -12,6 +12,12 @@ struct SceneClock {
 
 final class Game: MTKView {
     private let sceneClock=SceneClock(origin:CACurrentMediaTime())
+    // Let AppKit continue delivering mouse and keyboard events while the
+    // compositor owns both textures. Only the drawable wait leaves the main
+    // thread. Never queue another wait behind a stalled frame.
+    private let acquisition=DispatchQueue(label:"uk.thame.drawable",qos:.userInteractive)
+    private var pending=false, closed=false
+    private var inlineWait=false
     private var clock:CADisplayLink!
     private var depth:MTLTexture?, multisample:MTLTexture?
     private var renderer:SCNRenderer!
@@ -42,16 +48,16 @@ final class Game: MTKView {
         hud.wantsLayer=true; hud.frame=bounds; hud.autoresizingMask=[.width,.height]; addSubview(hud)
         hud.drawMap(prepareOnly:true)
         if profileMode {
+            inlineWait=CommandLine.arguments.contains("--inline-wait")
             profile=LiveProfile(hud)
             if profile!.verifyFrame {framebufferOnly=false}
             print("Profiling \(device.name), \(sampleCount)× MSAA, audio engine running: \(sounds.active), connected controllers: \(GCController.controllers().count)")
         }
         isPaused=true
         enableSetNeedsDisplay=false
-        if profileMode && CommandLine.arguments.contains("--full-hd") {
-            autoResizeDrawable=false
-            drawableSize=LiveProfile.fullHD
-        }
+        // This view bypasses MTKView.draw(). Drive the backing size ourselves
+        // so resizing or moving between Retina and 1x screens stays sharp.
+        autoResizeDrawable=false
         let surface=layer as! CAMetalLayer
         surface.presentsWithTransaction=true
         surface.maximumDrawableCount=2
@@ -62,7 +68,7 @@ final class Game: MTKView {
     func lostFocus() {
         if profile == nil && running {pause()}
     }
-    func shutdown() {clock.invalidate(); capture(false)}
+    func shutdown() {closed=true; clock.invalidate(); capture(false)}
 
     // Allocate attachments only when the backing pixel dimensions change.
     private func renderPass(_ target:MTLTexture)->MTLRenderPassDescriptor {
@@ -90,15 +96,39 @@ final class Game: MTKView {
         pass.depthAttachment.clearDepth=1
         return pass
     }
+    private var renderSize:CGSize {
+        if let fixed=profile?.targetSize {return fixed}
+        let pixels=convertToBacking(bounds).size
+        return CGSize(width:pixels.width.rounded(),height:pixels.height.rounded())
+    }
     @objc func drawFrame() {
+        guard !closed else {return}
+        guard !pending else {profile?.busyTick();return}
         let now=CACurrentMediaTime()
         guard let surface=layer as? CAMetalLayer else {profile?.missingDrawable();return}
-        // Window ordering can restore the backing size after setup. Enforce
-        // the benchmark resolution on the layer that supplies the drawable.
-        if let requested=profile?.targetSize, surface.drawableSize != requested {
-            surface.drawableSize=requested
+        let size=renderSize
+        guard size.width>0 && size.height>0 else {return}
+        if drawableSize != size {drawableSize=size}
+        if surface.drawableSize != size {surface.drawableSize=size}
+        if inlineWait {renderFrame(surface.nextDrawable(),now);return}
+        pending=true
+        acquisition.async { [weak self] in
+            autoreleasepool {
+                let drawable=surface.nextDrawable()
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else {return}
+                    self.pending=false
+                    // A live resize can replace the backing store while we wait.
+                    // Retry on the next display tick without advancing the game.
+                    guard surface === self.layer, surface.drawableSize==size, self.renderSize==size else {return}
+                    self.renderFrame(drawable,now)
+                }
+            }
         }
-        guard let drawable=surface.nextDrawable() else {profile?.missingDrawable();return}
+    }
+    private func renderFrame(_ acquired:CAMetalDrawable?,_ now:Double) {
+        guard !closed else {return}
+        guard let drawable=acquired else {profile?.missingDrawable();return}
         guard let buffer=queue.makeCommandBuffer() else {profile?.missingDrawable();return}
         let target=drawable.texture
         let pass=renderPass(target)

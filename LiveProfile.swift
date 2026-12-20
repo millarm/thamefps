@@ -82,12 +82,29 @@ final class LiveProfile {
         }
         return Controls(look:P(2*Double.pi/(sweep*2.9),0))
     }
+    // Synthetic main-queue deliveries probe event starvation without posting
+    // input to the user's desktop. No polling or timer in ordinary gameplay.
+    private var probe:DispatchSourceTimer?
+    private var deliveries=[(Double,Double)]()
+    private func startProbe() {
+        let timer=DispatchSource.makeTimerSource(flags:.strict,queue:DispatchQueue(label:"uk.thame.probe",qos:.userInteractive))
+        timer.schedule(deadline:.now(),repeating:.milliseconds(4))
+        timer.setEventHandler { [weak self] in
+            let sent=CACurrentMediaTime()
+            DispatchQueue.main.async { [weak self] in self?.deliveries.append((sent,CACurrentMediaTime())) }
+        }
+        probe=timer
+        timer.resume()
+    }
     private var warmup=0, finished=false
     private var begin=0.0
     static let fullHD=CGSize(width:1920,height:1080)
     let targetSize:CGSize?=CommandLine.arguments.contains("--full-hd") ? LiveProfile.fullHD:nil
+    private let resizeTest=CommandLine.arguments.contains("--resize-test")
+    private var resizeCount=0
     private var resolution=CGSize.zero
-    private var failures=0
+    private var failures=0, busy=0
+    func busyTick() {if !frames.isEmpty && !finished {busy+=1}}
     private var activity:NSObjectProtocol?
     private let hud:HUD
     let verifyFrame=CommandLine.arguments.contains("--verify-frame")
@@ -95,7 +112,10 @@ final class LiveProfile {
     private var imageWidth=0,imageHeight=0
     init(_ hud:HUD) {
         self.hud=hud
+        if CommandLine.arguments.contains("--event-probe") {startProbe()}
         precondition(!mapTour || !tour)
+        precondition(!resizeTest || (targetSize==nil && !tour && !mapTour),
+                     "Use --resize-test with a native-resolution course")
         if controller != nil && !tour {print("Using a writable extended gamepad snapshot for combat")}
         activity=ProcessInfo.processInfo.beginActivity(options:[.userInitiated,.latencyCritical],reason:"Thame frame timing")
         DispatchQueue.main.asyncAfter(deadline:.now()+45) {[weak self] in
@@ -131,6 +151,24 @@ final class LiveProfile {
             print("Wrong Metal drawable size, expected \(requested), received \(actual) at frame \(frames.count)")
             exit(4)
         }
+        if resizeTest {
+            let view=hud.window!.contentView!
+            let pixels=view.convertToBacking(view.bounds).size
+            precondition(actual==CGSize(width:pixels.width.rounded(),height:pixels.height.rounded()),
+                         "Metal texture does not match the live window backing")
+            if actual != resolution && resolution != .zero {
+                resizeCount+=1
+                print("Verified resized drawable",actual)
+            }
+            // Change the test window only after the current presentation is
+            // scheduled. Check every later frame against the new backing.
+            if frames.count%28==0 && frames.count<=18*28 {
+                let k=CGFloat((frames.count/28-1)%4)
+                DispatchQueue.main.async {
+                    view.window?.setContentSize(CGSize(width:854+80*k,height:560+44*k))
+                }
+            }
+        }
         resolution=actual
         if mapTour ? frames.count==48*(viewpoints.count+1) : (tour ? (site==sites.count-1 && run.elapsed>=sweep) : run.result != .playing) {
             finished=true
@@ -138,6 +176,7 @@ final class LiveProfile {
         }
     }
     private func report(_ run:Run) {
+        if resizeTest {precondition(resizeCount==18,"Incomplete drawable resize test")}
         print("HUD paint calls including warm-up: \(hud.paints)")
         if let pixels {
             let data=Data(bytes:pixels.contents(),count:pixels.length)
@@ -191,6 +230,7 @@ final class LiveProfile {
         } else {
             print("Live Metal run: \(Int(resolution.width)) × \(Int(resolution.height)), \(run.index) drones, \(run.shots) shots, \(run.shield) shield.")
         }
+        print("Display ticks while a drawable was pending: \(busy)")
         print("Submitted \(frames.count), presented \(delivered.count), skipped \(skipped), missing callbacks \(pending), unavailable drawables \(failures), Metal errors \(errors).")
         func summary(_ name:String,_ times:[Double]) {
             guard !times.isEmpty else {return}
@@ -208,6 +248,25 @@ final class LiveProfile {
             summary("Presentation interval",intervals)
             let fps=Double(intervals.count)/(delivered.last!-delivered.first!)
             print(String(format:"%.2f presented fps, %d intervals over 25 ms.",fps,intervals.filter{$0>25}.count))
+        }
+        if let probe {
+            probe.cancel()
+            let presentation=frames.map{$0.read().0}
+            var events="sent_s,received_s,frame\n", i=0
+            var dispatch=[Double](), lag=[Double](), total=[Double]()
+            for (sent,received) in deliveries where sent>=frames[0].sampled {
+                while i<frames.count && frames[i].sampled<received {i+=1}
+                if i==frames.count {break}
+                events+="\(sent-start),\(received-start),\(i)\n"
+                dispatch.append(1000*(received-sent))
+                lag.append(1000*(frames[i].sampled-sent))
+                if presentation[i]>0 {total.append(1000*(presentation[i]-sent))}
+            }
+            do {try events.write(toFile:"build/events.csv",atomically:true,encoding:.utf8)}
+            catch {print(error);exit(3)}
+            summary("Main dispatch",dispatch)
+            summary("Probe to poll",lag)
+            summary("Probe to display",total)
         }
         if let activity {ProcessInfo.processInfo.endActivity(activity)}
         let completed=mapTour ? (frames.count==48*(viewpoints.count+1) && run.exploring && !hud.mapOpen) : tour ? (siteStarts.count==sites.count && run.exploring):(run.result == .clear && run.index==run.course.anchors.count && run.shots==run.course.minimumShots)

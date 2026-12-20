@@ -85,6 +85,47 @@ The game uses an AppKit display link to acquire each Metal drawable before polli
 
 Run `bash check_courses.sh` after building to exercise all five courses consecutively with the controller driver. It saves each course’s log and CSV separately. Run `python3 check_frames.py` after profiling both combat and the tour. It checks the raw timestamps against the recorded intervals and detects skipped, failed or out-of-order presentations. Pass specific CSV paths to compare saved runs. Both combat drivers write `build/live.csv`, so preserve that file before switching drivers.
 
+### Input delivery during drawable waits
+
+[Game.swift](Game.swift) requests a drawable on a serial queue. When the display server still owns both textures, AppKit can process mouse movement, buttons and keys during the wait. There is at most one outstanding request. Additional display ticks during that request are counted in live profiles. A resize that changes the backing dimensions discards the old request, and shutdown suppresses late rendering. The main thread still samples controls, advances play, encodes the frame and presents it with the HUD.
+
+To compare the two paths, run each pair of commands from the repository root after building. Save both CSV files together if you want to keep a run. Another live test can overwrite the frame trace.
+
+```sh
+app=build/Thame.app/Contents/MacOS/Thame
+"$app" --live-profile --full-hd --controller-replay --course 5 --event-probe --inline-wait
+python3 -B check_events.py
+"$app" --live-profile --full-hd --controller-replay --course 5 --event-probe
+python3 -B check_events.py
+```
+
+Both switches only affect live profiling. `--inline-wait` restores the former main-thread wait. `--event-probe` sends timestamped messages to the main queue every 4 ms and records receipt times in `build/events.csv`. The probe does not inject controls. The reported delay to display estimates when an event could first influence a frame. It includes the time to receive the message, reach the next poll and display that frame. It excludes device latency, AppKit event coalescing, simulation ticks required by a particular action and panel response. A physical mouse or gamepad can behave differently.
+
+[check_events.py](check_events.py) first audits every presentation using [check_frames.py](check_frames.py). It then finds the earliest poll after each message was sent and the first one after receipt. A message misses a poll when those indices differ. It also checks the delivery rate, timestamps and receiving frame indices. Pass the matching frame and event CSV paths in that order to check a saved run.
+
+Two 1080p Business Park pairs on the M4 ran in opposite orders. The first pair used the initial implementation. The repeat added a resize guard and a count of busy display ticks. Every submitted frame was presented in these four runs.
+
+| Run | Missed poll | Delay to poll, p95 | Delay to display, median / p95 | Display intervals over 25 ms |
+|---|---:|---:|---:|---:|
+| Main thread 1 | 551 / 7,030 | 24.83 ms | 62.32 / 81.18 ms | 9 |
+| Serial queue 1 | 16 / 7,044 | 18.10 ms | 65.27 / 73.81 ms | 4 |
+| Serial queue 2 | 20 / 7,030 | 18.10 ms | 46.28 / 54.84 ms | 3 |
+| Main thread 2 | 332 / 7,030 | 18.99 ms | 62.17 / 73.73 ms | 4 |
+
+Of the messages sent during drawable setup lasting at least 5 ms, all 779 missed the next poll on the main thread. The serial queue missed 35 of 11,055 during those waits. Across all messages the missed share fell from 6.28% to 0.26%. The main benefit is more consistent input delivery. Median GPU completion to display varied from 29.58 to 48.57 ms between the serial queue runs, so the shorter median delay to display on the second run is unreliable as a prediction.
+
+A separate High Street repeat with the probe hit a 220.63 ms GPU stall at 10.46 s and skipped two presentations. The frame audit rejected it. Forcing a Core Animation flush after painting the HUD in an experimental build also skipped two presentations during a 211.89 ms GPU stall. That change was discarded. These stalls remain unresolved.
+
+With the probe off, the 1080p controller replays before the native resize fix cleared 41 drones in 72 shots and presented all 7,081 submitted frames at 52.31–52.64 fps. Across the five courses, median sampling to presentation was 36.70 ms. There were 21 intervals over 25 ms with a 56.92 ms maximum. The 16-stop tour presented 2,020 frames at 52.39 fps, including six arrivals over 25 ms. All eleven map confirmations took 18.97 ms from the preceding presentation. These tests used a simulated gamepad on one M4 Mac.
+
+### Native rendering during a resize
+
+The game uses a custom render loop. With automatic sizing the 3D image stayed at 1200 × 720 through 18 changes of the window dimensions on this Mac. The view now converts its bounds to backing pixels before acquiring a texture and checks them again when it returns. This also accounts for the display scale factor. The fixed 1080p profiling option still takes precedence.
+
+Run `build/Thame.app/Contents/MacOS/Thame --live-profile --controller-replay --resize-test` to change the test window every 28 measured frames through four sizes. This test checks the actual Metal texture against the view backing on every measured frame and requires 18 changes. Use it separately from the fixed-size profiles. The 1× display test matched all 18 changes and cleared High Street in six shots. Of 859 submitted frames, 25 were skipped during these resizes, all within the last two submissions at the old size. The longest display interval was 113.84 ms. The test verifies resolution and completion. It does not guarantee smooth resizing or verify moving between physical monitors.
+
+The rebuilt app repeated the 1080p map tour and Business Park replay. All eleven travel confirmations took one display interval. Business Park presented all 1,472 frames at 52.35 fps, with eight intervals over 25 ms and a 75.89 ms maximum. Of 7,030 probe messages, 17 missed the next poll and median sampling to display was 36.72 ms.
+
 ### Camera motion between simulation ticks
 
 At 52.7 Hz, a display frame spans about 2.28 simulation ticks. Showing only completed ticks makes a constant turn advance by two ticks on some frames and three on others. [Simulation.swift](Simulation.swift) now previews one movement step in a copy of the current run. It blends position, turn, zoom, sprint, foot motion and floor clearance by the remaining fraction. The preview checks the interpolated position and weapon clearance again. It can show an obstruction early. Only a completed step can clear a blocked weapon, spend ammunition, score a hit, play audio or change the challenge clock. The camera, hands, drone animation, HUD and shadows use the same pose. The mouse still contributes its measured deltas directly.
