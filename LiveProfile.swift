@@ -5,12 +5,12 @@ import SceneKit
 /// Metal invokes completion and presentation callbacks on separate queues.
 /// Only the main thread adds samples to the list or exports the run.
 private final class FrameSample: @unchecked Sendable {
-    let start:Double, simulation:Double
+    let start:Double, sampled:Double, simulation:Double
     private let lock=NSLock()
     private var presented=0.0, gpu=0.0, failure=false, delivered=false
     let sunlightUpdates=world.sunlight.updates
     var encoded=0.0
-    init(_ start:Double,_ simulation:Double) {self.start=start;self.simulation=simulation}
+    init(_ start:Double,_ sampled:Double,_ simulation:Double) {self.start=start;self.sampled=sampled;self.simulation=simulation}
     func timing(_ buffer:MTLCommandBuffer,_ drawable:CAMetalDrawable) {
         buffer.addCompletedHandler { [self] b in
             lock.lock(); defer {lock.unlock()}
@@ -34,6 +34,7 @@ final class LiveProfile {
     private var frames=[FrameSample]()
     // Exercise the same travel, simulation, sunlight and presentation paths as
     // normal play. Include the first frame after each long-distance jump.
+    private let controller=CommandLine.arguments.contains("--controller-replay") ? ControllerReplay():nil
     private let tour=CommandLine.arguments.contains("--tour")
     private let sites=viewpoints+[
         Viewpoint("Play area",PlayArea.at(23.64,5.2),PlayArea.at(25.24,13.8),0.084),
@@ -44,7 +45,10 @@ final class LiveProfile {
     private var siteStarts=[Int]()
     private let sweep=2.4
     func controls(_ run:inout Run)->Controls {
-        guard tour else {return replayInput(&run)}
+        guard tour else {
+            if let controller {return controller.input(run)}
+            return replayInput(&run)
+        }
         if site<0 || run.elapsed>=sweep {
             site+=1
             siteStarts.append(frames.count)
@@ -72,6 +76,7 @@ final class LiveProfile {
     private var imageWidth=0,imageHeight=0
     init(_ hud:HUD) {
         self.hud=hud
+        if controller != nil && !tour {print("Using a writable extended gamepad snapshot for combat")}
         activity=ProcessInfo.processInfo.beginActivity(options:[.userInitiated,.latencyCritical],reason:"Thame frame timing")
         DispatchQueue.main.asyncAfter(deadline:.now()+45) {[weak self] in
             guard let self, !self.finished else {return}
@@ -85,7 +90,7 @@ final class LiveProfile {
         warmup+=1
         return !finished && warmup>35 && now-begin>1.0
     }
-    func record(_ start:Double,_ run:Run,_ buffer:MTLCommandBuffer,_ drawable:CAMetalDrawable) {
+    func record(_ start:Double,_ sampled:Double,_ run:Run,_ buffer:MTLCommandBuffer,_ drawable:CAMetalDrawable) {
         if verifyFrame && warmup==20 {
             let t=drawable.texture
             imageWidth=t.width;imageHeight=t.height
@@ -98,7 +103,7 @@ final class LiveProfile {
             encoder.endEncoding()
         }
         guard !finished,run.elapsed>0 else {return}
-        let item=FrameSample(start,run.elapsed+(tour ? Double(site)*sweep:0))
+        let item=FrameSample(start,sampled,run.elapsed+(tour ? Double(site)*sweep:0))
         item.timing(buffer,drawable)
         frames.append(item)
         resolution=CGSize(width:drawable.texture.width,height:drawable.texture.height)
@@ -119,8 +124,8 @@ final class LiveProfile {
             catch {print(error);exit(3)}
         }
         let start=frames[0].start
-        var output="frame,simulation_s,draw_s,encode_ms,gpu_ms,presented_s,draw_to_present_ms,interval_ms,callback,error,sunlight_updates\n"
-        var delivered=[Double](), gpu=[Double](), latency=[Double](), errors=0, skipped=0, pending=0
+        var output="frame,simulation_s,draw_s,encode_ms,gpu_ms,presented_s,draw_to_present_ms,interval_ms,callback,error,sunlight_updates,acquire_ms,sample_to_present_ms,sample_interval_ms\n"
+        var delivered=[Double](), gpu=[Double](), latency=[Double](), response=[Double](), cadence=[Double](), errors=0, skipped=0, pending=0
         for (i,s) in frames.enumerated() {
             let (time,cost,error,callback)=s.read()
             let interval=time>0 && !delivered.isEmpty ? (time-delivered.last!)*1000:0
@@ -128,7 +133,12 @@ final class LiveProfile {
             if cost>0 {gpu.append(cost*1000)}
             if time>0 {delivered.append(time);latency.append(1000*(time-s.start))}
             else if callback {skipped+=1} else {pending+=1}
-            output+="\(i),\(s.simulation),\(s.start-start),\(s.encoded*1000),\(cost*1000),\(time>0 ? time-start:0),\(time>0 ? (time-s.start)*1000:0),\(interval),\(callback),\(error),\(s.sunlightUpdates)\n"
+            let wait=(s.sampled-s.start)*1000
+            let sampleTime=time>0 ? (time-s.sampled)*1000:0
+            let period=i>0 ? (s.sampled-frames[i-1].sampled)*1000:0
+            if time>0 {response.append(sampleTime)}
+            if i>0 {cadence.append(period)}
+            output+="\(i),\(s.simulation),\(s.start-start),\(s.encoded*1000),\(cost*1000),\(time>0 ? time-start:0),\(time>0 ? (time-s.start)*1000:0),\(interval),\(callback),\(error),\(s.sunlightUpdates),\(wait),\(sampleTime),\(period)\n"
         }
         let path=tour ? "build/tour.csv":"build/live.csv"
         do {try output.write(toFile:path,atomically:true,encoding:.utf8)}
@@ -153,7 +163,10 @@ final class LiveProfile {
             let values=times.sorted(), n=times.count
             print(String(format:"%@ ms: median %.2f, p95 %.2f, p99 %.2f, max %.2f",name,values[n/2],values[n*95/100],values[n*99/100],values.last!))
         }
-        summary("Main thread encoding",frames.map{$0.encoded*1000})
+        summary("Drawable and pass setup",frames.map{($0.sampled-$0.start)*1000})
+        summary("Input sampling interval",cadence)
+        summary("Sample to presentation",response)
+        summary("Simulation and encoding",frames.map{($0.encoded-($0.sampled-$0.start))*1000})
         summary("GPU",gpu)
         summary("Draw to presentation",latency)
         if delivered.count>1 {
@@ -163,7 +176,7 @@ final class LiveProfile {
             print(String(format:"%.2f presented fps, %d intervals over 25 ms.",fps,intervals.filter{$0>25}.count))
         }
         if let activity {ProcessInfo.processInfo.endActivity(activity)}
-        let completed=tour ? (siteStarts.count==sites.count && run.exploring):run.result == .clear
+        let completed=tour ? (siteStarts.count==sites.count && run.exploring):(run.result == .clear && run.index==route.count && run.shots==route.count)
         exit(completed && delivered.count>100 && errors==0 && hud.paints>100 && pending==0 && (!verifyFrame || pixels != nil) ? 0:2)
     }
 }

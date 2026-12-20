@@ -13,7 +13,7 @@ final class Game: MTKView {
     private var keys=Set<UInt16>()
     private var run=Run()
     private var captured=false, firing=false, aiming=false, running=false
-    private var previousA=false, previousY=false, previousMenu=false
+    private var navigation=PadNavigation()
     private var last=CACurrentMediaTime(), streetUpdate=0.0
     private let hud=HUD()
     private let sounds=Soundscape()
@@ -41,7 +41,7 @@ final class Game: MTKView {
             drawableSize=CGSize(width:1920,height:1080)
         }
         let surface=layer as! CAMetalLayer
-        surface.presentsWithTransaction=false
+        surface.presentsWithTransaction=true
         surface.maximumDrawableCount=2
         clock=displayLink(target:self,selector:#selector(drawFrame))
         clock.preferredFrameRateRange=CAFrameRateRange(minimum:30,maximum:60,preferred:60)
@@ -80,23 +80,28 @@ final class Game: MTKView {
     }
     @objc func drawFrame() {
         let now=CACurrentMediaTime()
-        guard let drawable=(layer as? CAMetalLayer)?.nextDrawable(),let buffer=queue.makeCommandBuffer() else {profile?.missingDrawable();return}
+        guard let drawable=(layer as? CAMetalLayer)?.nextDrawable() else {profile?.missingDrawable();return}
+        guard let buffer=queue.makeCommandBuffer() else {profile?.missingDrawable();return}
         let target=drawable.texture
         let pass=renderPass(target)
         let size=CGSize(width:target.width,height:target.height)
+        let sampled=CACurrentMediaTime()
         if let profile {
-            if profile.ready(now) {
-                if !testing {testing=true;running=true;last=now-Run.step}
+            if profile.ready(sampled) {
+                if !testing {testing=true;running=true;last=sampled-Run.step}
                 let input=profile.controls(&run)
-                simulate(now,now-last,input)
-                last=now
+                simulate(sampled,sampled-last,input)
+                last=sampled
             }
-        } else {tick()}
+        } else {tick(sampled)}
         world.sunlight.prepare(camera.position,into:buffer)
         renderer.render(atTime:now,viewport:CGRect(origin:.zero,size:size),commandBuffer:buffer,passDescriptor:pass)
-        profile?.record(now,run,buffer,drawable)
-        buffer.present(drawable)
+        profile?.record(now,sampled,run,buffer,drawable)
+        // Present inside the same Core Animation transaction as the AppKit
+        // overlay. Wait only for scheduling, leaving GPU work asynchronous.
         buffer.commit()
+        buffer.waitUntilScheduled()
+        drawable.present()
     }
     func capture(_ on:Bool){
         guard captured != on else {return}
@@ -104,7 +109,6 @@ final class Game: MTKView {
         CGAssociateMouseAndMouseCursorPosition(on ? 0:1)
         if on {NSCursor.hide()} else {NSCursor.unhide(); keys.removeAll(); firing=false; aiming=false}
     }
-    private var prevUp=false, prevDown=false, prevB=false
     func toggleMap(travel:Bool=false){
         guard running && run.exploring else {return}
         if travel && hud.mapOpen {run.travel(to:hud.selection);streetUpdate=0}
@@ -165,35 +169,28 @@ final class Game: MTKView {
     override func mouseUp(with e:NSEvent){firing=false}
     override func rightMouseDown(with e:NSEvent){aiming = !hud.mapOpen}
     override func rightMouseUp(with e:NSEvent){aiming=false}
-    func tick(){
-        let now=CACurrentMediaTime(), dt=now-last;last=now
+    func tick(_ now:Double){
+        let dt=now-last;last=now
         if window?.isKeyWindow != true {if running {pause()}; return}
-        let pad=GCController.controllers().first?.extendedGamepad
-        let a=pad?.buttonA.isPressed ?? false
-        let y=pad?.buttonY.isPressed ?? false
-        let menu=pad?.buttonMenu.isPressed ?? false
-        if menu && !previousMenu && running {pause()}
-        if a && !previousA && !running {start(explore:run.exploring)}
-        if y && !previousY && !running {start(explore:!run.exploring)}
-        let up=pad?.dpad.up.isPressed ?? false, down=pad?.dpad.down.isPressed ?? false
-        let b=pad?.buttonB.isPressed ?? false
-        if hud.mapOpen {
-            if b && !prevB {toggleMap()}
-            else if a && !previousA {toggleMap(travel:true)}
-            else if up && !prevUp {selectStop(-1)}
-            else if down && !prevDown {selectStop(1)}
-        } else if up && !prevUp {toggleMap()}
-        prevUp=up;prevDown=down;prevB=b
-        previousA=a;previousY=y;previousMenu=menu
+        let pad=GCController.controllers().first(where:{$0.extendedGamepad != nil})?.extendedGamepad
+        switch navigation.poll(pad,running:running,mapOpen:hud.mapOpen) {
+        case .pause:pause()
+        case .start:start(explore:run.exploring)
+        case .switchMode:start(explore:!run.exploring)
+        case .openMap,.cancel:toggleMap()
+        case .travel:toggleMap(travel:true)
+        case .previous:selectStop(-1)
+        case .next:selectStop(1)
+        case nil:break
+        }
         guard running && !hud.mapOpen else {return}
         func key(_ n:UInt16)->Double {keys.contains(n) ? 1:0}
-        let left=Controls.stick(pad?.leftThumbstick.xAxis.value,pad?.leftThumbstick.yAxis.value,curve:1.15)
-        let look=Controls.stick(pad?.rightThumbstick.xAxis.value,pad?.rightThumbstick.yAxis.value,curve:1.65)
-        let input=Controls(move:left+P(key(2)-key(0),key(13)-key(1)),look:look,
-                           sprint:NSEvent.modifierFlags.contains(.shift) || pad?.leftThumbstickButton?.isPressed==true,
-                           aim:aiming || pad?.leftTrigger.isPressed==true,
-                           fire:firing || pad?.rightTrigger.isPressed==true,
-                           reload:keys.contains(15) || pad?.buttonX.isPressed==true)
+        var input=Controls.gamepad(pad)
+        input.move+=P(key(2)-key(0),key(13)-key(1))
+        input.sprint=input.sprint || NSEvent.modifierFlags.contains(.shift)
+        input.aim=input.aim || aiming
+        input.fire=input.fire || firing
+        input.reload=input.reload || keys.contains(15)
         simulate(now,dt,input)
     }
     func simulate(_ now:Double,_ dt:Double,_ input:Controls) {

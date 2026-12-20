@@ -67,6 +67,8 @@ if CommandLine.arguments.contains("--test") {
     checkBank()
     checkBellLane()
     playtest()
+    checkController()
+    checkPadNavigation()
     precondition(heading(0)=="N" && heading(-Double.pi/2)=="E" && heading(0.78)=="NW")
     precondition(streetName(spawn)=="CORNMARKET" && streetName(route.last!)=="HIGH STREET")
     precondition(world.town.bays.count==6 && world.town.lots.count>=1)

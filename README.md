@@ -23,6 +23,8 @@ Click or press Return to start the challenge. Clear six hovering drones in order
 | Pause and release cursor | Escape | Menu |
 | Switch modes while paused | E | Y |
 
+The game uses the first connected controller with an extended gamepad profile. Menu actions respond once per press. Pause takes precedence over a simultaneous resume press. Holding D-pad up while opening the map leaves the selection where it was.
+
 ## First-person animation and cover
 
 The support glove moves from the foregrip to the power cell during a 1.1-second recharge. The cell pulls free and reseats in time with the latch sounds. Sprinting lowers the weapon, and aiming returns the optic to the centre of the view. The camera carries a scaled copy of the equipment to limit clipping against walls. The hands, fingers, cuffs and sleeves are original geometry. The grip shapes are fixed, and the arms follow the wrist poses.
@@ -35,7 +37,7 @@ Blue pulses show your shots. A missed shot scatters particles at the first conta
 
 ## Playtests and performance
 
-The simulation advances in 1/120 s increments. The game and replay share movement, collision, aiming, charge, reload, shield and scoring logic. The build tests recharge hand alignment, sprint recovery, sight centring, muzzle clearance, clear paths and shots, first contacts on terrain, roofs, a car and the telephone box, Town Hall occlusion, missed shots, automatic recharging, defeat, timeout and untimed exploration. The map tests sample both sides of each perimeter segment at three points, check six exterior locations and verify all nine travel destinations and the challenge lock. The 30, 60, 120 and 144 Hz tests feed a scripted player into the simulation. The script tracks the exact target and fires inside 11 m, so these checks cannot establish human difficulty or controller feel.
+The simulation advances in 1/120 s increments. The game and replay share movement, collision, aiming, charge, reload, shield and scoring logic. The build tests recharge hand alignment, sprint recovery, sight centring, muzzle clearance, clear paths and shots, first contacts on terrain, roofs, a car and the telephone box, Town Hall occlusion, missed shots, automatic recharging, defeat, timeout and untimed exploration. The map tests sample both sides of each perimeter segment at three points, check six exterior locations and verify all nine travel destinations and the challenge lock. The 30, 60, 120 and 144 Hz tests feed a scripted player into the simulation. The original script tracks the exact target and fires inside 11 m. The second driver in [Controller.swift](Controller.swift) writes to an Apple extended gamepad snapshot. It starts 0.71 radians off heading and 0.22 radians below level. It steers through the same stick curves, dead zones, sprint button and triggers used during play. It has access to target coordinates and cannot set the camera pose or bypass turn speed. Both drivers cleared all six drones in six shots at all four rates. Separate snapshot tests cover reload, the dead zone, diagonal movement, mode switching, map navigation, pause, resume and held buttons. These checks do not measure human difficulty, hardware connections, controller transport latency or physical feel.
 
 ```sh
 build/Thame.app/Contents/MacOS/Thame --test --render --profile --replay
@@ -55,16 +57,30 @@ Run this from the repository root with a display attached. A temporary window pl
 build/Thame.app/Contents/MacOS/Thame --live-profile --full-hd
 ```
 
-The game uses an AppKit display link to acquire each Metal drawable before polling controls and advancing the simulation. The renderer uses 2× MSAA where supported. The live test uses the same scene, simulation, sound engine and HUD as play. It substitutes scripted controls for human input. The first second and at least 35 frames warm up the renderer.
+The game uses an AppKit display link to acquire each Metal drawable before polling controls and advancing the simulation. The renderer uses two drawables and 2× MSAA where supported. It schedules the Metal buffer, then presents the drawable in the same Core Animation transaction as the HUD. The live test uses the same scene, simulation, sound engine and HUD as play. It substitutes scripted controls for human input. The first second and at least 35 frames warm up the renderer.
 
 - `--full-hd` requests a 1920 × 1080 render target inside the test window. Omit it for the window's native backing dimensions. The recorded dimensions are read from the drawable.
+- Add `--controller-replay` to `--live-profile --full-hd` to run the live challenge with a writable extended gamepad snapshot. The tour option takes precedence if both are set.
 - Add `--tour` to `--live-profile --full-hd` to turn through a full circle over 2.4 simulation seconds at each Explore stop, then inside the play area, along the Elms Park path and inside a court. The test writes `build/tour.csv`. The per-site rates exclude the jump into each location. The aggregate includes jumps, which can redraw both sunlight maps.
 - Add `--verify-frame` to copy one warm-up frame to `build/live-frame.png`. This checks the 3D rendering before AppKit adds the HUD. The test also counts HUD draw calls. Leave this option off for routine profiling because it changes how Metal allocates the drawable.
-- `build/live.csv` records callback start, CPU encoding duration, GPU execution time, presentation timestamp, frame interval and cumulative light-map redraws. A change in the last column identifies a frame that updated one or both sunlight textures. Draw-to-presentation starts at the display callback, before drawable acquisition. It excludes time waiting for the callback, physical input and panel response. AppKit composites the HUD separately. The test reports unavailable drawables or command buffers, skipped frames, pending callbacks and Metal errors.
+- `build/live.csv` records callback start, CPU encoding duration, GPU execution time, presentation timestamp, frame interval and cumulative light-map redraws. A change in `sunlight_updates` identifies a frame that updated one or both sunlight textures. Draw-to-presentation starts at the display callback, before drawable acquisition. It excludes time waiting for the callback, physical input and panel response. The test reports unavailable drawables or command buffers, skipped frames, pending callbacks and Metal errors.
+- `acquire_ms` measures time from callback entry until just before reading controls, including drawable acquisition and render pass setup. `encode_ms` includes that wait. `sample_interval_ms` measures the time between input polls. `sample_to_present_ms` measures time from starting the input poll to the drawable’s reported presentation. Neither measurement includes the delay before the poll, device transport or panel response. A zero interval on the first frame means there is no previous sample.
 
-With the play area additions and static sunlight pass on an Apple M4 and a 53 Hz display, the 1920 × 1080 challenge cleared six drones in six shots with 60 shield remaining. The renderer presented all 870 submitted frames at 52.16 fps with nine intervals over 25 ms. Median draw-to-presentation was 30.72 ms. GPU time was 6.67 ms at the median and 7.54 ms at the 95th percentile. Two of the four frames that refreshed light maps had 37.95 ms presentation intervals. The other two took 18.97 ms. The audio engine was running. No physical controller was connected. This short challenge run cannot establish 60 fps or performance across the whole town.
+Run `python3 check_frames.py` after profiling both combat and the tour. It checks the raw timestamps against the recorded intervals and detects skipped, failed or out-of-order presentations. Pass specific CSV paths to compare saved runs. Both combat drivers write `build/live.csv`, so preserve that file before switching drivers.
 
-The first live Explore sweep exposed a CoreText exception while measuring HUD text. The HUD now measures with font attributes alone and draws a separate offset shadow. Two subsequent 1080p sweeps completed all 11 views at 52.48 and 52.52 fps. They presented all 1,391 and 1,392 submitted frames respectively, with six and five intervals over 25 ms. The expanded 12-view sweep including the play area presented all 1,517 frames at 52.46 fps with seven intervals over 25 ms. All 127 frames within the play area sweep ran at the display cadence. Rotating in place exercises visibility changes and travel between stops. It leaves extended walking routes and physical controller response untested.
+The presentation settings were compared on the same Apple M4 with a roughly 53 Hz display. At 1920 × 1080 the original scripted challenge measured 30.92 ms median from control sampling to presentation with two drawables, 50.16 ms with three, and 56.72 ms using a Metal display link configured for one frame. These short runs include window compositor latency. A separate pair of controller snapshot runs compared two drawables with asynchronous presentation and shared HUD transactions. Median times were 31.42 and 31.38 ms respectively, with nine and four intervals over 25 ms. The latter is the current setting. Single-run differences can vary with display timing and system load.
+
+The final 1080p runs presented every submitted drawable with no Metal errors. Both combat runs finished with six drones, six shots and 60 shield.
+
+| Live test | Frames | FPS | Sample to presentation, median / p95 | Intervals over 25 ms |
+|---|---:|---:|---:|---:|
+| Original combat script | 872 | 52.46 | 31.71 / 36.38 ms | 4 |
+| Controller snapshot combat | 873 | 52.40 | 31.59 / 36.38 ms | 5 |
+| Explore tour | 1,519 | 52.46 | 31.68 / 36.44 ms | 7 |
+
+The longest observed delay from sampling to presentation was 69.64 ms. Input polls were occasionally up to 52.27 ms apart. Both warrant further tuning.
+
+The 12-view tour rotates in place and jumps between stops. It does not cover every walking route. No physical gamepad was connected. These measurements do not establish hardware input latency or sustained 60 fps.
 
 ## Geography and provenance
 
