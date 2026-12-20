@@ -13,3 +13,4 @@ build/geo/bin/python woodland.py
 build/geo/bin/python trail.py
 bash fetch-homes.sh
 build/geo/bin/python roofs.py
+build/geo/bin/python gardens.py

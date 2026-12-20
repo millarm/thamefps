@@ -79,6 +79,19 @@ extension World {
         precondition(survey.trees.count==survey.radii.count)
         return town.trees.map{SIMD4<Double>($0.x,$0.y,9,3.24)} + zip(survey.trees,survey.radii).map{SIMD4<Double>($0.0,$0.1)}
     }
+    private func stem(_ bark:Batch,_ phase:Double,_ sides:Int,_ a:V,_ b:V,_ start:Double,_ end:Double) {
+        let d=normalize(b-a)
+        let x=normalize(cross(d,abs(d.x)>0.88 ? V(0,0,1):V(1,0,0))), z=cross(d,x)
+        func radial(_ i:Int)->V {
+            let angle=phase+Double(i)*2*Double.pi/Double(sides)
+            return x*cos(angle)+z*sin(angle)
+        }
+        for i in 0..<sides {
+            let u=radial(i), w=radial(i+1)
+            bark.quad(a+u*start,a+w*start,b+w*end,b+u*end,0x524638)
+        }
+    }
+
     // Broadleaf clumps occupy lidar gaps between the dominant crowns.
     // A shared stool forks into uneven, outward leaning stems. The sprays
     // wrap the terminal twigs rather than crossing at one flat centre.
@@ -89,16 +102,7 @@ extension World {
         let phase=rng.next()*6.283
         let tint=SIMD3<Float>(0.74,0.87,0.63)*Float(0.8+rng.next()*0.32)
         func wood(_ a:V,_ b:V,_ start:Double,_ end:Double) {
-            let d=normalize(b-a)
-            let x=normalize(cross(d,abs(d.x)>0.88 ? V(0,0,1):V(1,0,0))), z=cross(d,x)
-            func radial(_ i:Int)->V {
-                let angle=phase+Double(i)*Double.pi*0.4
-                return x*cos(angle)+z*sin(angle)
-            }
-            for i in 0..<5 {
-                let u=radial(i), w=radial(i+1)
-                bark.quad(a+u*start,a+w*start,b+w*end,b+u*end,0x524638)
-            }
+            stem(bark,phase,5,a,b,start,end)
         }
         let lean=V(cos(phase),0,sin(phase))*width
         let fork=base+lean*0.89+V(0,min(2.1,h*(0.1+rng.next()*0.16)),0)
@@ -452,6 +456,70 @@ extension World {
                     for axis in [home.u,home.n] {
                         cover[PKey(floor(p/42)),default:Sprays()].add(survey.point(p,h*0.42),v(axis*0.47,0),v(axis*0.09,h*0.66),colour)
                     }
+                }
+            }
+        }
+        // Return clusters occupy the surveyed garden, including the spaces
+        // between the small decorative borders and the pavement. Each site's
+        // radius comes from clearance to paving, tree stems and buildings.
+        var plants=RandomStream(state:48201)
+        var hedged=Set<Int>()
+        for (i,t) in gardenReturns.enumerated() where !t.joins.isEmpty {
+            hedged.insert(i)
+            hedged.formUnion(t.joins)
+        }
+        for (i,t) in gardenReturns.enumerated() {
+            let p=P(t.x,t.z), base=survey.point(p,0)
+            let key=PKey(floor(p/42))
+            let h=t.height, r=t.radius, start=plants.next()*Double.pi
+            // A pulse reaching the ground is consistent with an open
+            // understory. Keep the densest foliage aloft on taller plants.
+            let openness=min(1,t.gap/h)*min(1,max(0,h-1))
+            let depth=min(r*2.08,h*(1.07-0.61*openness))
+            let centre=base+V(0,h-depth*0.54,0)
+            let cool=Float(0.5+0.5*sin(p.x*0.52+p.y*0.27))
+            let autumn=Float(max(0,sin(p.x*0.81-p.y*0.45)-0.73)*2.8)
+            let colour=SIMD3<Float>(0.62-0.31*cool,0.64-0.11*cool,0.62+0.72*cool)
+            let tint=(colour+SIMD3<Float>(0.48,-0.27,-0.28)*autumn)*Float(0.74+0.34*plants.next())
+            let fork=base+V(cos(start)*r*0.13,(h-depth)*0.66,sin(start)*r*0.13)
+            let woody=h-depth>0.08
+            if woody {stem(tile(p),start,4,base-V(0,0.11,0),fork,0.022*h,0.014*h)}
+            for k in 0..<3 {
+                let a=start+Double(k)*Double.pi/3
+                let d=V(cos(a),0,sin(a)), u=V(-d.z,0,d.x)
+                cover[key,default:Sprays()].add(centre,u*(r*0.89),d*(r*0.12)+V(0,depth*0.45,0),tint*0.60)
+            }
+            for k in 0..<6 {
+                let a=start+Double(k)*Double.pi/3
+                let d=V(cos(a),0,sin(a)), u=V(-d.z,0,d.x)
+                let level=k==0 ? 0.70:0.31+0.37*plants.next()
+                let at=base+d*(r*0.40)+V(0,h-depth*(1-level),0)
+                let up=d*(r*0.21)+V(0,depth*0.30,0)
+                let light=Float(0.52+0.82*level-0.13*d.x)
+                cover[key,default:Sprays()].add(at,u*(r*0.68),up,tint*light)
+                if woody && k%2==0 {stem(tile(p),a,3,fork,at,0.012*h,0.004)}
+            }
+            if hedged.contains(i) {
+                for k in 0..<3 {
+                    let a=start+Double(k)*Double.pi/3
+                    let u=V(cos(a),0,sin(a))
+                    let y=h*(0.30+0.046*sin(start+Double(k)*2.1))
+                    cover[key,default:Sprays()].add(base+V(0,y,0),u*min(0.61,0.94*r),V(0,h*0.32,0),tint*0.67)
+                }
+            }
+            // Continue a level clipped hedge across adjacent return cells.
+            for j in t.joins {
+                let other=gardenReturns[j]
+                let end=survey.point(P(other.x,other.z),0)
+                let mid=(base+end)*0.5, axis=(end-base)*0.81
+                let side=normalize(V(axis.z,0,-axis.x))
+                let rise=min(h,other.height)
+                for k in 0..<4 {
+                    let sign=k%2==0 ? 1.0:-1.0
+                    let level=k<2 ? 0.32:0.64
+                    let at=mid+side*(sign*0.23)+V(0,rise*level,0)
+                    let up=side*(sign*0.08)+V(0,rise*0.33,0)
+                    cover[key,default:Sprays()].add(at,axis,up,tint*Float(level+0.28))
                 }
             }
         }

@@ -540,6 +540,11 @@ final class World {
     let turf=Turf()
     let town:Town
     let woodland:[SIMD4<Double>]
+    struct GardenReturn: Decodable {
+        let x,z,height,radius,gap:Double
+        let joins:[Int]
+    }
+    let gardenReturns:[GardenReturn]
     let survey:Survey
     let roofs:[Int:Roof]
     let homes:[Int:Home]
@@ -610,6 +615,7 @@ final class World {
     var cover=[PKey:[Cover]]()
     init(url:URL) throws {
         var mapped=try JSONDecoder().decode(Town.self,from:Data(contentsOf:url))
+        gardenReturns=try JSONDecoder().decode([GardenReturn].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("gardens.json")))
         woodland=try JSONDecoder().decode([SIMD4<Double>].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("woodland.json")))
         survey=try JSONDecoder().decode(Survey.self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("survey.json")))
         homes=try JSONDecoder().decode([Int:Home].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("homes.json")))
