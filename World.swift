@@ -286,10 +286,11 @@ final class World {
     }
     func clear(_ p:P)->Bool {
         if !inside(p,town.boundary) {return false}
+        for (c,r) in churchCover[PKey(floor(p/20))] ?? [] where distance_squared(p,c)<r*r {return false}
         for (c,r) in trunks[PKey(floor(p/20))] ?? [] where distance_squared(p,c)<r*r {return false}
         for (c,r) in obstacles where r>0 && distance(p,c)<r+0.32 {return false}
         for b in grid[SIMD2<Int>(floor(p/20))] ?? [] {
-            let plan=b.id==Bank.id ? bankPlan:b.points
+            let plan=b.id==Bank.id ? bankPlan:(b.id==StMary.id ? churchPlan:b.points)
             if inside(p,plan) {return false}
             for (a,c) in edges(plan){
                 let d=c-a
@@ -299,6 +300,9 @@ final class World {
         }
         return true
     }
+    var churchCover=[PKey:[(P,Double)]]()
+    var churchPlan=[P]()
+    var churchShell=[(V,V,V)]()
     var bankPlan=[P]()
     var petShell=[(V,V,V)]()
     var bankShell=[(V,V,V)]()
@@ -416,7 +420,14 @@ final class World {
         var sides=edges(pts)
         if sides.reduce(0.0,{$0+$1.0.x*$1.1.y-$1.1.x*$1.0.y})>0 {sides=edges(Array(pts.reversed()))}
         if b.id==1355446716 {museum(b,m);return}
-        if b.id==97558663 {church(m);return}
+        if b.id==StMary.id {
+            churchPlan=b.points
+            let c=StMary.porch
+            churchPlan.insert(contentsOf:[StMary.point(c+1.14,14.6),StMary.point(c+1.14,14.1),
+                StMary.point(c+0.73,14.1),StMary.point(c+0.73,10.2),StMary.point(c-1.13,10.2),
+                StMary.point(c-1.13,14.6)],at:7)
+            church(m);return
+        }
         if b.name=="Thame Town Hall" {townHall(m);return}
         let factory=warehouse(b)
         let office=(220455260...220455262).contains(b.id)
