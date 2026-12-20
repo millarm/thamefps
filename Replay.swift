@@ -42,7 +42,7 @@ func benchmark(_ renderer:SCNRenderer) throws {
             camera.eulerAngles=sc(V(run.pitch,run.yaw,0))
             camera.camera!.fieldOfView=67-24*run.zoom
             equipment.apply(run)
-            let image=renderer.snapshot(atTime:2+run.elapsed,with:size,antialiasingMode:.multisampling2X)
+            let image=renderer.daylightShot(atTime:2+run.elapsed,with:size,antialiasingMode:.multisampling2X)
             let rendered=CACurrentMediaTime()
             hud.state=run; hud.running=run.result == .playing
             if frame%20==0 {hud.street=streetName(run.position)}

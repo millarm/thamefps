@@ -8,6 +8,7 @@ private final class FrameSample: @unchecked Sendable {
     let start:Double, simulation:Double
     private let lock=NSLock()
     private var presented=0.0, gpu=0.0, failure=false, delivered=false
+    let sunlightUpdates=world.sunlight.updates
     var encoded=0.0
     init(_ start:Double,_ simulation:Double) {self.start=start;self.simulation=simulation}
     func timing(_ buffer:MTLCommandBuffer,_ drawable:CAMetalDrawable) {
@@ -89,7 +90,7 @@ final class LiveProfile {
             catch {print(error);exit(3)}
         }
         let start=frames[0].start
-        var output="frame,simulation_s,draw_s,encode_ms,gpu_ms,presented_s,draw_to_present_ms,interval_ms,callback,error\n"
+        var output="frame,simulation_s,draw_s,encode_ms,gpu_ms,presented_s,draw_to_present_ms,interval_ms,callback,error,sunlight_updates\n"
         var delivered=[Double](), gpu=[Double](), latency=[Double](), errors=0, skipped=0, pending=0
         for (i,s) in frames.enumerated() {
             let (time,cost,error,callback)=s.read()
@@ -98,7 +99,7 @@ final class LiveProfile {
             if cost>0 {gpu.append(cost*1000)}
             if time>0 {delivered.append(time);latency.append(1000*(time-s.start))}
             else if callback {skipped+=1} else {pending+=1}
-            output+="\(i),\(s.simulation),\(s.start-start),\(s.encoded*1000),\(cost*1000),\(time>0 ? time-start:0),\(time>0 ? (time-s.start)*1000:0),\(interval),\(callback),\(error)\n"
+            output+="\(i),\(s.simulation),\(s.start-start),\(s.encoded*1000),\(cost*1000),\(time>0 ? time-start:0),\(time>0 ? (time-s.start)*1000:0),\(interval),\(callback),\(error),\(s.sunlightUpdates)\n"
         }
         do {try output.write(toFile:"build/live.csv",atomically:true,encoding:.utf8)}
         catch {print(error);exit(3)}

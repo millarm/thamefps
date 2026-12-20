@@ -92,6 +92,7 @@ final class Game: MTKView {
                 last=now
             }
         } else {tick()}
+        world.sunlight.prepare(camera.position,into:buffer)
         renderer.render(atTime:now,viewport:CGRect(origin:.zero,size:size),commandBuffer:buffer,passDescriptor:pass)
         profile?.record(now,run,buffer,drawable)
         buffer.present(drawable)

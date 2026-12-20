@@ -44,6 +44,7 @@ func heading(_ yaw:Double)->String {
 if CommandLine.arguments.contains("--test") {
     Synthesis.validate()
     checkMap()
+    world.sunlight.checkRegistration()
     checkMuseum()
     checkRoofs()
     checkContacts()
@@ -85,7 +86,7 @@ if CommandLine.arguments.contains("--test") {
     if CommandLine.arguments.contains("--render") {
         let renderer=SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil)
         renderer.scene=world.scene; renderer.pointOfView=camera
-        let image=renderer.snapshot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)
+        let image=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)
         let png=NSBitmapImageRep(data:image.tiffRepresentation!)!.representation(using:.png,properties:[:])!
         try png.write(to:URL(fileURLWithPath:"build/street.png"))
         let hud=HUD(frame:NSRect(x:0,y:0,width:1024,height:576))
@@ -101,7 +102,7 @@ if CommandLine.arguments.contains("--test") {
         sight.yaw=atan2(-delta.x,-delta.z); sight.pitch=asin(normalize(delta).y)
         camera.eulerAngles=sc(V(sight.pitch,sight.yaw,0));camera.camera!.fieldOfView=43
         equipment.apply(sight)
-        let view=renderer.snapshot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling4X)
+        let view=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling4X)
         try NSBitmapImageRep(data:view.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/aim.png"))
         hud.state=sight
         try hud.snapshot(view,"sights")
@@ -113,7 +114,7 @@ if CommandLine.arguments.contains("--test") {
             _=pulse.advance(Run.step,Controls(fire:frame==0))
             equipment.apply(pulse)
             if frame==2 || frame==9 {
-                let shot=renderer.snapshot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)
+                let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)
                 hud.state=pulse
                 try hud.snapshot(shot,"pulse-\(frame)")
             }
@@ -127,7 +128,7 @@ if CommandLine.arguments.contains("--test") {
             reloadEvents+=animation.advance(Run.step,Controls(reload:frame==0))
             equipment.apply(animation)
             if [18,34,52,79,103,133].contains(frame) {
-                let shot=renderer.snapshot(atTime:Double(frame)/120,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)
+                let shot=renderer.daylightShot(atTime:Double(frame)/120,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)
                 hud.state=animation
                 try hud.snapshot(shot,"charge-\(frame)")
             }
@@ -137,14 +138,14 @@ if CommandLine.arguments.contains("--test") {
         camera.position=sc(animation.eye)
         equipment.apply(animation)
         hud.state=animation
-        try hud.snapshot(renderer.snapshot(atTime:1.75,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X),"sprint")
+        try hud.snapshot(renderer.daylightShot(atTime:1.75,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X),"sprint")
         equipment.apply(Run())
         gun.isHidden=true; drone.isHidden=true
         for (name,p,look) in [("roofs",P(-107,60),P(-24,-29)),("terraces",P(215,20),P(320,-62)),("estate",P(738,876),P(877,869)),("business-park",P(722,1010),P(674,870))] {
             let dir=normalize(look-p)
             camera.position=sc(world.survey.point(p,75))
             camera.eulerAngles=sc(V(-0.56,atan2(-dir.x,-dir.y),0));camera.camera!.fieldOfView=51
-            let shot=renderer.snapshot(atTime:0,with:CGSize(width:1280,height:800),antialiasingMode:.multisampling4X)
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1280,height:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
         // The fit uses the uncropped design-code page at 1100 × 778.
@@ -153,12 +154,12 @@ if CommandLine.arguments.contains("--test") {
         camera.position=sc(v(Bank.point(7.29999931,17.66188442),world.survey.height(Bank.centre)+1.3))
         camera.eulerAngles=sc(V(11.84910168*Double.pi/180,atan2(-facing.x,-facing.y),0))
         camera.camera!.fieldOfView=41.44308133
-        let bankImage=renderer.snapshot(atTime:0,with:CGSize(width:1100,height:778),antialiasingMode:.multisampling4X)
+        let bankImage=renderer.daylightShot(atTime:0,with:CGSize(width:1100,height:778),antialiasingMode:.multisampling4X)
         try NSBitmapImageRep(data:bankImage.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/bank-photo.png"))
         for (i,stop) in viewpoints.enumerated() {
             camera.position=sc(world.survey.point(stop.p,1.67))
             camera.eulerAngles=sc(V(stop.pitch,stop.yaw,0)); camera.camera!.fieldOfView=67
-            let shot=renderer.snapshot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling4X)
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/stop-\(i+1).png"))
         }
         for (name,p,look,fov) in [("bank",Bank.point(1.3,17.4),Bank.point(0.94,0),41.0),("passage",Bank.point(4.78,-3.3),Bank.point(4.78,0),70.0),("bank-angle",Bank.point(10.3,12.4),Bank.centre,53.0),("buttons",Crossing.point(1.34,1.94),Crossing.point(4.24,1.94),68.0),("crossing",P(25,49),P(14,36),51.0),("supermarket",P(15,18),P(-1,35),46.0),("boots",P(-24,4),P(-29,8),57.0),("display",P(-26,7),P(-29,8),61.0),("terrace",P(-11,20),P(-26,9),55.0),("museum",P(-193.63,-159.41),P(-187.28,-174.32),37.0),("kerb",P(-23,-5),P(-18,-7),64.0),("hall",P(-34,-13),P(-5,-5),49.0),("turret",P(-32,-12),P(-8.86,-8.64),15.0),("market",P(-71.16,-55.52),P(-10,-8),61.0),("parking",P(-69,-61),P(-45,-42),57.0),("cornmarket",P(1,21),P(45,69),57.0)] {
@@ -166,7 +167,7 @@ if CommandLine.arguments.contains("--test") {
             camera.position=sc(world.survey.point(p,1.67))
             camera.eulerAngles=sc(V(name=="bank" ? 0.222:name=="bank-angle" ? 0.24:name=="crossing" ? -0.07:name=="display" ? -0.056:name=="kerb" ? -0.39:name=="turret" ? 0.49:name=="hall" ? 0.235:name=="museum" ? 0.128:0.09,atan2(-dir.x,-dir.y),0))
             camera.camera!.fieldOfView=fov
-            let shot=renderer.snapshot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             let data=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
             try data.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
@@ -181,7 +182,7 @@ if CommandLine.arguments.contains("--test") {
                     camera.position=sc(world.survey.point(p,1.67))
                     camera.eulerAngles.y=0.78
                     let start=CACurrentMediaTime()
-                    _=renderer.snapshot(atTime:Double(i+1)/60,with:CGSize(width:1280,height:720),antialiasingMode:.multisampling2X)
+                    _=renderer.daylightShot(atTime:Double(i+1)/60,with:CGSize(width:1280,height:720),antialiasingMode:.multisampling2X)
                     if i>=12 {times.append((CACurrentMediaTime()-start)*1000)}
                 }
             }

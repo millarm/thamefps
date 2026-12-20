@@ -25,7 +25,7 @@ final class Glazing {
             uv.append(CGPoint(x:Double(index)*64+32+dx,y:pos.y-probe.centre.y))
         }
     }
-    func bake(_ scene:SCNScene) throws {
+    func bake(_ scene:SCNScene,_ sunlight:Sunlight) throws {
         let camera=SCNNode()
         camera.camera=SCNCamera()
         camera.camera!.fieldOfView=90
@@ -40,6 +40,7 @@ final class Glazing {
         for (i,probe) in probes.enumerated() {
             let n=probe.normal, right=P(-n.y,n.x)
             camera.position=sc(probe.centre)
+            sunlight.prepare(camera.position)
             for (face,d) in [-right,n,right].enumerated() {
                 autoreleasepool {
                     camera.eulerAngles=sc(V(0,atan2(-d.x,-d.y),0))

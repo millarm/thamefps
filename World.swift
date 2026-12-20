@@ -46,7 +46,7 @@ final class Batch {
     func wall(_ a:P,_ b:P,_ low:Double,_ high:Double,_ tint:Int){
         quad(v(a,low),v(b,low),v(b,high),v(a,high),tint)
     }
-    func geometry(_ light:CGImage)->SCNGeometry {
+    func geometry(_ light:CGImage,_ sunlight:Sunlight)->SCNGeometry {
         let data=vert.withUnsafeBytes {Data($0)}
         var sources:[SCNGeometrySource]=[SCNGeometrySource.Semantic.vertex,.normal,.color].enumerated().map { index,semantic in
             SCNGeometrySource(data:data, semantic:semantic, vectorCount:vert.count, usesFloatComponents:true, componentsPerVector:3, bytesPerComponent:4, dataOffset:index*16, dataStride:MemoryLayout<Vertex>.stride)
@@ -54,11 +54,39 @@ final class Batch {
         sources.append(SCNGeometrySource(data:data,semantic:.texcoord,vectorCount:vert.count,usesFloatComponents:true,componentsPerVector:2,bytesPerComponent:4,dataOffset:48,dataStride:MemoryLayout<Vertex>.stride))
         let element=SCNGeometryElement(data:nil, primitiveType:.triangles, primitiveCount:vert.count/3, bytesPerIndex:4)
         let g=SCNGeometry(sources:sources,elements:[element])
-        let m=SCNMaterial(); m.isDoubleSided=true; m.lightingModel = .lambert
+        let m=SCNMaterial(); m.isDoubleSided=true; m.lightingModel = .constant
+        sunlight.bind(m)
         m.multiply.contents=light
         m.multiply.wrapS = .clamp; m.multiply.wrapT = .clamp
         m.multiply.mipFilter = .linear
         m.shaderModifiers = [.surface: """
+        #pragma arguments
+        texture2d<float> sunNear;
+        texture2d<float> sunFar;
+        #pragma declaration
+        // Four bilinear depth tests with a small tent filter. Compare depths
+        // before interpolating, so a distant roof cannot bleed over a skylight.
+        float thameShade(texture2d<float> tex,float2 texel,float reference) {
+            constexpr sampler sm(coord::normalized,filter::nearest,address::clamp_to_edge);
+            float2 uv=texel/4096.0;
+            float2 f=fract(texel-0.5);
+            float4 a=tex.gather(sm,uv,int2(-1,-1));
+            float4 b=tex.gather(sm,uv,int2(1,-1));
+            float4 c=tex.gather(sm,uv,int2(-1,1));
+            float4 d=tex.gather(sm,uv,int2(1,1));
+            float4 l=float4(1.0-f.x,2.0-f.x,1.0+f.x,f.x);
+            float4 t=float4(1.0-f.y,2.0-f.y,1.0+f.y,f.y);
+            float4 z=float4(reference);
+            return (dot(step(z,a),l.xyyx*t.yyxx)+dot(step(z,b),l.zwwz*t.yyxx)
+                   +dot(step(z,c),l.xyyx*t.wwzz)+dot(step(z,d),l.zwwz*t.wwzz))*0.0625;
+        }
+        float thameBlock(texture2d<float> tex,float2 uv,float y,float range) {
+            constexpr sampler sm(coord::normalized,filter::nearest,address::clamp_to_edge);
+            float2 dx=float2(range/128.0,0);
+            float4 h=float4(tex.sample(sm,uv+dx).g,tex.sample(sm,uv-dx).g,
+                            tex.sample(sm,uv+dx.yx).g,tex.sample(sm,uv-dx.yx).g);
+            return dot(saturate((h-y-0.075)/range),float4(0.25));
+        }
         #pragma body
         float3 p = (scn_frame.inverseViewTransform * float4(_surface.position, 1.0)).xyz;
         float3 normal = abs((scn_frame.inverseViewTransform * float4(_surface.normal, 0.0)).xyz);
@@ -187,7 +215,50 @@ final class Batch {
             float fleck = sin(uv.x*15.3+sin(uv.y*23.6))*cos(uv.y*13.4-uv.x*3.1);
             _surface.multiply.rgb *= 1.0+fade*0.095*fleck;
         }
-        _surface.diffuse.rgb = col;
+        // Static sunlight and skylight are evaluated separately. For thin,
+        // two-sided geometry use the normal facing the observer.
+        float3 N=dot(viewRay,wNormal)>0.0 ? -wNormal:wNormal;
+        float3 L=normalize(float3(-1.38,1.0,0.77));
+        float cosSun=saturate(dot(N,L));
+        float2 cameraXZ=scn_frame.inverseViewTransform[3].xz;
+        float2 nearOrigin=floor(cameraXZ/32.0+0.5)*32.0;
+        float2 farOrigin=floor(cameraXZ/128.0+0.5)*128.0;
+        float2 sunRay=float2(1.38,-0.77);
+        float2 projected=p.xz+sunRay*p.y;
+        float2 delta=abs(projected-cameraXZ);
+        float dist=max(delta.x,delta.y);
+        float farBlend=smoothstep(36.0,46.0,dist);
+        float occlusion=0.0;
+        if (cosSun>0.0 && dist<190.0) {
+            float3 q=p+N*0.047;
+            float2 coord=q.xz+sunRay*q.y;
+            if (dist<46.0) {
+                occlusion=thameShade(sunNear,(coord-nearOrigin)*32.0+2048.0,q.y+0.021);
+            }
+            if (dist>36.0) {
+                q=p+N*0.185;
+                coord=q.xz+sunRay*q.y;
+                float coarse=thameShade(sunFar,(coord-farOrigin)*8.0+2048.0,q.y+0.083);
+                occlusion=mix(occlusion,coarse,farBlend)*(1.0-smoothstep(165.0,189.0,dist));
+            }
+        }
+        float ambientBlock=0.0;
+        if (length(_surface.position)<44.0 && N.y>0.6) {
+            float2 groundUV=(p.xz-nearOrigin)/128.0+0.5;
+            ambientBlock=(0.52*thameBlock(sunNear,groundUV,p.y,0.28)
+                         +0.31*thameBlock(sunNear,groundUV,p.y,0.94)
+                         +0.17*thameBlock(sunNear,groundUV,p.y,2.84))
+                         *(1.0-smoothstep(28.0,44.0,length(_surface.position)));
+        }
+        if (fade>0.0 && (all(paint==float3(82,70,56)) || all(paint==float3(102,84,64)))) {
+            float t=dot(p.xz,float2(0.81,0.59))*94.0+sin(p.y*4.4+p.x*9.0)+sin(p.z*63.0);
+            float ridges=sin(t)+0.68*sin(2.4*t+p.y*6.7)+0.4*sin(5.3*t+p.y*9.2);
+            col*=1.0+fade*(0.14*ridges-0.31*smoothstep(0.92,1.65,ridges));
+        }
+        float3 skyLight=mix(float3(0.218,0.191,0.173),float3(0.465,0.538,0.657),0.5+0.5*N.y);
+        float3 direct=float3(1.48,1.306,1.073)*cosSun*(1.0-occlusion);
+        float3 daylight=(skyLight+direct)*(1.0-0.66*ambientBlock);
+        _surface.diffuse.rgb = col*daylight;
         """]
          g.materials=[m]
         return g
@@ -196,6 +267,7 @@ final class Batch {
 final class World {
     let scene=SCNScene()
     let glazing=Glazing()
+    let sunlight=Sunlight()
     let town:Town
     let survey:Survey
     let roofs:[Int:Roof]
@@ -240,15 +312,10 @@ final class World {
         scene.background.contents=NSImage(contentsOf:url.deletingLastPathComponent().appendingPathComponent("Daylight.png"))!
         scene.fogColor=color(0xc8d7dc); scene.fogStartDistance=90; scene.fogEndDistance=370
         let sun=SCNNode(); sun.light=SCNLight(); sun.light!.type = .directional
-        sun.eulerAngles=SCNVector3(-0.72,-1.16,0); sun.light!.intensity=1010
-        sun.light!.color=color(0xffebcc); sun.light!.castsShadow=true
-        sun.light!.shadowMode = .forward
-        sun.light!.shadowRadius=3
-        sun.light!.shadowBias=0.018
-        sun.light!.shadowMapSize=CGSize(width:2048,height:2048)
-        sun.light!.automaticallyAdjustsShadowProjection=true
-        sun.light!.maximumShadowDistance=65; sun.light!.shadowCascadeCount=3; sun.light!.sampleDistributedShadowMaps=true
-        sun.light!.shadowColor=NSColor.black.withAlphaComponent(0.55)
+        let ray=Sunlight.ray
+        sun.eulerAngles=sc(V(-atan2(1,length(ray)),atan2(-ray.x,-ray.y),0))
+        sun.light!.intensity=1120
+        sun.light!.color=color(0xffebcc)
         root.addChildNode(sun)
         let sky=SCNNode(); sky.light=SCNLight(); sky.light!.type = .ambient
         sky.light!.color=color(0xdce9ff); sky.light!.intensity=500; root.addChildNode(sky)
@@ -285,12 +352,14 @@ final class World {
         bankIsland()
         let light=contactMap(), shade=woodlandLight()
         for m in tiles.values where !m.vert.isEmpty {
+            sunlight.include(m)
             triangles+=m.vert.count/3
             for label in m.labels {root.addChildNode(label)}
-            root.addChildNode(SCNNode(geometry:m.geometry(m.central ? light:shade)))
+            root.addChildNode(SCNNode(geometry:m.geometry(m.central ? light:shade,sunlight)))
         }
         for (key,batch) in joinery {
-            let g=batch.geometry(light)
+            sunlight.include(batch,offset:v(P(key)*32+16,0))
+            let g=batch.geometry(light,sunlight)
             g.levelsOfDetail=[SCNLevelOfDetail(geometry:nil,worldSpaceDistance:81)]
             let node=SCNNode(geometry:g)
             node.position=sc(v(P(key)*32+16,0))
@@ -299,7 +368,7 @@ final class World {
             triangles+=batch.vert.count/3
         }
         for (key,batch) in merchandise where !batch.vert.isEmpty {
-            let g=batch.geometry(light)
+            let g=batch.geometry(light,sunlight)
             // Small goods sit behind a second layer of glass. Keep their matte
             // shading inexpensive and retain the larger shelves at every range.
             let stock=SCNMaterial()
@@ -318,7 +387,7 @@ final class World {
         joinery.removeAll()
         tiles.removeAll()
         if CommandLine.arguments.contains("--bake-glass") {
-            try glazing.bake(scene)
+            try glazing.bake(scene,sunlight)
         } else {
             try glazing.install(scene,url.deletingLastPathComponent().appendingPathComponent("Reflections.jpg"))
             triangles+=glazing.paneCount*2

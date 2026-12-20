@@ -38,8 +38,7 @@ extension World {
 }
 
 extension World {
-    // Match the directional light, projecting a broken canopy footprint onto
-    // the terrain. Use two texels per metre outside the central paving map.
+    // Soft ambient light loss under crowns. Direct shade uses cutout leaves.
     func woodlandLight()->CGImage {
         let w=6400, h=4608
         let ctx=CGContext(data:nil,width:w,height:h,bitsPerComponent:8,bytesPerRow:w,space:CGColorSpaceCreateDeviceGray(),bitmapInfo:CGImageAlphaInfo.none.rawValue)!
@@ -51,9 +50,8 @@ extension World {
         return ctx.makeImage()!
     }
     func foliageShade(_ ctx:CGContext) {
-        let ray=P(sin(1.16),-cos(1.16))/tan(0.72)
         for t in canopySamples {
-            let p=P(t.x,t.y), h=t.z, r=t.w
+            let p=P(t.x,t.y), r=t.w
             if !ctx.boundingBoxOfClipPath.insetBy(dx:-42,dy:-42).contains(CGPoint(x:p.x,y:p.y)) {continue}
             func patch(_ q:P,_ width:Double,_ gray:Double,_ alpha:Double){
                 ctx.setFillColor(gray:gray,alpha:alpha)
@@ -62,12 +60,7 @@ extension World {
             for j in 0..<5 {
                 patch(p,r*(1.15-Double(j)*0.18),0.38,0.12)
             }
-            for j in 0..<24 {
-                let a=Double(j)*2.399+t.x
-                let z=Double(j)/24
-                let q=p+ray*h*(0.31+z*0.6)+P(cos(a),sin(a))*r*(0.45+0.25*sin(a*7))
-                patch(q,r*(0.42+0.14*cos(3*a)),0.53,0.31)
-            }
+
         }
     }
 }

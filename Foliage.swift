@@ -87,9 +87,35 @@ extension World {
     func vegetation(){
         let leaves=SCNMaterial()
         leaves.lightingModel = .constant;leaves.isDoubleSided=true
-        leaves.diffuse.contents=spray(); leaves.diffuse.mipFilter = .linear
+        let image=spray()
+        sunlight.setSpray(image)
+        leaves.diffuse.contents=image; leaves.diffuse.mipFilter = .linear
         leaves.blendMode = .replace
-        leaves.shaderModifiers=[.fragment:"""
+        sunlight.bind(leaves)
+        leaves.shaderModifiers=[.surface:"""
+        #pragma arguments
+        texture2d<float> sunNear;
+        texture2d<float> sunFar;
+        #pragma body
+        // Translucent foliage retains skylight inside the crown.
+        float3 p=(scn_frame.inverseViewTransform*float4(_surface.position,1.0)).xyz;
+        float2 camera=scn_frame.inverseViewTransform[3].xz;
+        float2 coord=p.xz+float2(1.38,-0.77)*p.y;
+        float2 delta=abs(coord-camera);
+        float dist=max(delta.x,delta.y);
+        constexpr sampler leafSample(coord::normalized,filter::nearest,address::clamp_to_edge);
+        float shade=0.0;
+        if (dist<46.0) {
+            float2 uv=(coord-floor(camera/32.0+0.5)*32.0)/128.0+0.5;
+            shade=smoothstep(0.12,0.65,sunNear.sample(leafSample,uv).r-p.y);
+        }
+        if (dist>36.0 && dist<189.0) {
+            float2 uv=(coord-floor(camera/128.0+0.5)*128.0)/512.0+0.5;
+            float outer=smoothstep(0.36,1.1,sunFar.sample(leafSample,uv).r-p.y);
+            shade=mix(shade,outer,smoothstep(36.0,46.0,dist))*(1.0-smoothstep(165.0,189.0,dist));
+        }
+        _surface.diffuse.rgb*=mix(float3(1.28,1.21,1.05),float3(0.52,0.64,0.76),shade);
+        """,.fragment:"""
         #pragma opaque
         #pragma body
         if (_output.color.a < 0.43) { discard_fragment(); }
@@ -115,7 +141,10 @@ extension World {
                     let a=angle+Double(j)*2*Double.pi/5
                     let b=a+2*Double.pi/5
                     let q=V(cos(a),0,sin(a))*trunkWidth, r=V(cos(b),0,sin(b))*trunkWidth
-                    m.quad(base+q-V(0,0.2,0),head+q*0.44,head+r*0.44,base+r-V(0,0.2,0),j%2==0 ? 0x524638:0x665440)
+                    let bark=j%2==0 ? 0x524638:0x665440
+                    let collar=base+V(0,trunkWidth*2.7,0)
+                    m.quad(base+q*1.52-V(0,0.16,0),collar+q,collar+r,base+r*1.52-V(0,0.16,0),bark)
+                    m.quad(collar+q,head+q*0.44,head+r*0.44,collar+r,bark)
                 }
                 let half=h*(h<7 ? 0.56:0.43)
                 let centre=base+V(0,h-half*0.91,0)
@@ -142,6 +171,7 @@ extension World {
             }
             if near.vertices.isEmpty {continue}
             let origin=v(P(key)*54+27,0)
+            sunlight.includeLeaves(near.vertices)
             let g=near.mesh(leaves,at:origin)
             g.levelsOfDetail=[SCNLevelOfDetail(geometry:far.mesh(leaves,at:origin),worldSpaceDistance:97)]
             let node=SCNNode(geometry:g)
@@ -214,6 +244,7 @@ extension World {
         for path in town.roads where path.name=="Phoenix Trail" {strip(path.points,false)}
         for (key,var patch) in cover {
             let origin=v(P(key)*42+21,0)
+            sunlight.includeLeaves(patch.vertices)
             let g=patch.mesh(material,at:origin)
             g.levelsOfDetail=[SCNLevelOfDetail(geometry:nil,worldSpaceDistance:116)]
             let node=SCNNode(geometry:g)
