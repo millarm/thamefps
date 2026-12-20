@@ -46,6 +46,7 @@ extension World {
             let key=PKey(floor(p/20))
             if key != last {
                 last=key
+                for (a,b,c) in parkShell[key] ?? [] {cast(a,b,c)}
                 for item in cover[key] ?? [] {
                     let rel=origin-item.centre
                     let a=dot(ray,ray), b=dot(ray,rel)

@@ -17,6 +17,7 @@ extension World {
             func side(_ q:P,_ r:P)->Double {(r.x-q.x)*(p.y-q.y)-(r.y-q.y)*(p.x-q.x)}
             if side(a,b) >= -1e-8 && side(b,c) >= -1e-8 && side(c,a) >= -1e-8 {return h==Streets.raised ? footwayRise(p,h):marketRise(p,h)}
         }
+        if distance_squared(p,Elms.centre)<75,let h=Elms.apron(p) {return h}
         return 0.05
     }
     func marketSurfaces(_ paving:Paving) {

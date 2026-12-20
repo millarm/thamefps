@@ -140,7 +140,7 @@ mask=sh.union_all(gaps)
 sh.prepare(mask)
 paint=[]
 for line,w,t in motor:
-    if w<6 or t.get('junction')=='roundabout' or t.get('oneway')=='yes':continue
+    if w<6 or t.get('lane_markings')=='no' or t.get('junction')=='roundabout' or t.get('oneway')=='yes':continue
     for start in np.arange(.55,line.length-1.6,6):
         part=substring(line,start,min(start+2,line.length))
         if not mask.intersects(part) and domain.contains(part):paint.append(list(part.coords))

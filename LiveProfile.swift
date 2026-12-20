@@ -32,6 +32,34 @@ private final class FrameSample: @unchecked Sendable {
 
 final class LiveProfile {
     private var frames=[FrameSample]()
+    // Exercise the same travel, simulation, sunlight and presentation paths as
+    // normal play. Include the first frame after each long-distance jump.
+    private let tour=CommandLine.arguments.contains("--tour")
+    private let sites=viewpoints+[
+        Viewpoint("Park footway",P(406.31,419.24),P(367.75,488.5)),
+        Viewpoint("Games area",Elms.pitch(9.2,4.4),Elms.pitch(1,6.94),0.086)
+    ]
+    private var site = -1
+    private var siteStarts=[Int]()
+    private let sweep=2.4
+    func controls(_ run:inout Run)->Controls {
+        guard tour else {return replayInput(&run)}
+        if site<0 || run.elapsed>=sweep {
+            site+=1
+            siteStarts.append(frames.count)
+            let stop=sites[site]
+            run=Run(exploring:true)
+            if site<viewpoints.count {run.travel(to:site)}
+            else {
+                run.position=stop.p
+                run.floorOffset=world.streetRise(stop.p)-0.05
+                run.yaw=stop.yaw
+                run.pitch=stop.pitch
+            }
+            precondition(run.position==stop.p && world.clear(run.position))
+        }
+        return Controls(look:P(2*Double.pi/(sweep*2.9),0))
+    }
     private var warmup=0, finished=false
     private var begin=0.0
     private var resolution=CGSize.zero
@@ -69,11 +97,11 @@ final class LiveProfile {
             encoder.endEncoding()
         }
         guard !finished,run.elapsed>0 else {return}
-        let item=FrameSample(start,run.elapsed)
+        let item=FrameSample(start,run.elapsed+(tour ? Double(site)*sweep:0))
         item.timing(buffer,drawable)
         frames.append(item)
         resolution=CGSize(width:drawable.texture.width,height:drawable.texture.height)
-        if run.result != .playing {
+        if tour ? (site==sites.count-1 && run.elapsed>=sweep) : run.result != .playing {
             finished=true
             DispatchQueue.main.asyncAfter(deadline:.now()+0.55) {self.report(run)}
         }
@@ -101,9 +129,23 @@ final class LiveProfile {
             else if callback {skipped+=1} else {pending+=1}
             output+="\(i),\(s.simulation),\(s.start-start),\(s.encoded*1000),\(cost*1000),\(time>0 ? time-start:0),\(time>0 ? (time-s.start)*1000:0),\(interval),\(callback),\(error),\(s.sunlightUpdates)\n"
         }
-        do {try output.write(toFile:"build/live.csv",atomically:true,encoding:.utf8)}
+        let path=tour ? "build/tour.csv":"build/live.csv"
+        do {try output.write(toFile:path,atomically:true,encoding:.utf8)}
         catch {print(error);exit(3)}
-        print("Live Metal run: \(Int(resolution.width)) × \(Int(resolution.height)), \(run.index) drones, \(run.shots) shots, \(run.shield) shield.")
+        if tour {
+            print("Live Explore sweep at \(Int(resolution.width)) × \(Int(resolution.height))")
+            for i in sites.indices {
+                let start=siteStarts[i], end=i+1<sites.count ? siteStarts[i+1]:frames.count
+                let samples=frames[start..<end].map{$0.read().0}.filter{$0>0}
+                let intervals=zip(samples,samples.dropFirst()).map{($1-$0)*1000}.sorted()
+                guard intervals.count>1 else {print("No measurements at \(sites[i].name)");exit(2)}
+                let fps=Double(intervals.count)/(samples.last!-samples.first!)
+                let transition=i==0 ? 0:(samples[0]-frames[start-1].read().0)*1000
+                print(String(format:"%@, frames %d, %.2f fps, interval p95 %.2f ms, worst %.2f ms, entry %.2f ms",sites[i].name,samples.count,fps,intervals[intervals.count*95/100],intervals.last!,transition))
+            }
+        } else {
+            print("Live Metal run: \(Int(resolution.width)) × \(Int(resolution.height)), \(run.index) drones, \(run.shots) shots, \(run.shield) shield.")
+        }
         print("Submitted \(frames.count), presented \(delivered.count), skipped \(skipped), missing callbacks \(pending), unavailable drawables \(failures), Metal errors \(errors).")
         func summary(_ name:String,_ times:[Double]) {
             guard !times.isEmpty else {return}
@@ -120,6 +162,7 @@ final class LiveProfile {
             print(String(format:"%.2f presented fps, %d intervals over 25 ms.",fps,intervals.filter{$0>25}.count))
         }
         if let activity {ProcessInfo.processInfo.endActivity(activity)}
-        exit(run.result == .clear && delivered.count>100 && errors==0 && hud.paints>100 && pending==0 && (!verifyFrame || pixels != nil) ? 0:2)
+        let completed=tour ? (siteStarts.count==sites.count && run.exploring):run.result == .clear
+        exit(completed && delivered.count>100 && errors==0 && hud.paints>100 && pending==0 && (!verifyFrame || pixels != nil) ? 0:2)
     }
 }

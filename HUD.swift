@@ -36,11 +36,13 @@ final class HUD:NSView {
         }
         func label(_ value:String,_ x:Double,_ y:Double,_ size:Double,_ tint:NSColor,_ bold:Bool=false,_ align:Double=0){
             let font=bold ? NSFont.systemFont(ofSize:size,weight:.bold):NSFont.monospacedSystemFont(ofSize:size,weight:.medium)
-            let shadow=NSShadow();shadow.shadowColor=NSColor.black.withAlphaComponent(0.7)
-            shadow.shadowOffset=NSSize(width:0,height:-1);shadow.shadowBlurRadius=3
-            let attr:[NSAttributedString.Key:Any]=[.font:font,.foregroundColor:tint,.shadow:shadow]
+            // Keep measurement independent of drawing effects. CoreText
+            // can fail copying shadow attributes during fallback font runs.
             let text=value as NSString
-            text.draw(at:NSPoint(x:x-text.size(withAttributes:attr).width*align,y:y),withAttributes:attr)
+            let width=align==0 ? 0:text.size(withAttributes:[.font:font]).width
+            let point=NSPoint(x:x-width*align,y:y)
+            text.draw(at:NSPoint(x:point.x,y:y-1),withAttributes:[.font:font,.foregroundColor:NSColor.black.withAlphaComponent(0.63)])
+            text.draw(at:point,withAttributes:[.font:font,.foregroundColor:tint])
         }
         let dark=color(0x101b23)
         if !running {
@@ -84,7 +86,7 @@ final class HUD:NSView {
             if r.exploring {
                 let edge=world.edgeDistance(r.position)
                 fill(w-232,h-73,207,48,dark,0.76)
-                label(edge<25 ? "Town edge  \(Int(edge)) m":"M / D-pad ↑  Town map",w-128,h-57,14,edge<25 ? orange:white,true,0.5)
+                label(edge<25 ? "Town edge  \(Int(edge)) m":"M / D-pad up  Town map",w-128,h-57,14,edge<25 ? orange:white,true,0.5)
             } else {
                 fill(w-235,h-73,210,48,dark,0.76)
                 label("\(r.index) / \(route.count)  DRONES",w-218,h-57,14,white)

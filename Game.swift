@@ -87,7 +87,7 @@ final class Game: MTKView {
         if let profile {
             if profile.ready(now) {
                 if !testing {testing=true;running=true;last=now-Run.step}
-                let input=replayInput(&run)
+                let input=profile.controls(&run)
                 simulate(now,now-last,input)
                 last=now
             }

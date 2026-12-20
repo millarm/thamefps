@@ -288,6 +288,8 @@ final class World {
     var grid=[SIMD2<Int>:[Building]]()
     var triangles=0
     var trunks=[PKey:[(P,Double)]]()
+    var parkEdges=[PKey:[ParkBarrier]]()
+    var parkShell=[PKey:[(V,V,V)]]()
     var obstacles=[(P,Double)]()
     func tile(_ p:P)->Batch {
         let k=SIMD2<Int>(floor(p/90))
@@ -296,6 +298,7 @@ final class World {
     }
     func clear(_ p:P)->Bool {
         if !inside(p,town.boundary) {return false}
+        for edge in parkEdges[PKey(floor(p/20))] ?? [] where edge.blocks(p) {return false}
         for (c,r) in churchCover[PKey(floor(p/20))] ?? [] where distance_squared(p,c)<r*r {return false}
         for (c,r) in trunks[PKey(floor(p/20))] ?? [] where distance_squared(p,c)<r*r {return false}
         for (c,r) in obstacles where r>0 && distance(p,c)<r+0.32 {return false}
@@ -372,6 +375,7 @@ final class World {
         marketSurfaces(try JSONDecoder().decode(Paving.self,from:Data(contentsOf:pavingURL)))
         streets(network)
         for b in town.buildings+survey.buildings+highStreetInfill() {build(b)}
+        elmsPark()
         vegetation()
         parking()
         businessPark()
@@ -470,6 +474,10 @@ final class World {
             let u=(c-a)/len, n=P(-u.y,u.x)
             if b.id==Bank.id && a==Bank.left && c==Bank.right {
                 bankFront(m,b)
+                continue
+            }
+            if b.id==9000000824 {
+                m.wall(a,c,-0.62,h,0xe6dcc6)
                 continue
             }
             if bellFront(b,m,a,c,h) {continue}

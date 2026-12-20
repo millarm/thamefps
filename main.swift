@@ -44,6 +44,7 @@ func heading(_ yaw:Double)->String {
 if CommandLine.arguments.contains("--test") {
     Synthesis.validate()
     checkMap()
+    checkElms()
     world.sunlight.checkRegistration()
     checkMuseum()
     checkChurch()
@@ -154,6 +155,10 @@ if CommandLine.arguments.contains("--test") {
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
         for (name,p,look,rise,pitch) in [
+            ("elms-gate",Elms.gate(0.22,8.35),Elms.centre,1.72,-0.004),
+            ("elms-path",P(406.31,419.24),P(367.75,488.5),1.68,-0.09),
+            ("elms-courts",Elms.pitch(14.9,39),Elms.pitch(14.9,13.9),32.0,-0.903),
+            ("elms-hoop",Elms.pitch(9.2,4.4),Elms.pitch(1,6.94),1.68,0.086),
             ("north-circle",P(22,-238),P(5,-252),34.0,-0.97),
             ("double-mini",P(-143,-156),P(-159,-143),31.0,-0.94),
             ("cornmarket-mini",P(103,117),P(89,105),23.0,-0.87),

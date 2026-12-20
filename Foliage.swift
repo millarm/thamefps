@@ -244,6 +244,20 @@ extension World {
                 }
             }
         }
+        var hedge=RandomStream(state:4197)
+        // Dense planting along the Park Street entrance in the council's
+        // site appraisal. Keep the path and the iron gates clear.
+        for side in [-1.0,1.0] {
+            for j in 0..<46 {
+                let d=0.68+Double(j)*0.39
+                let p=Elms.gate(side*(4.1+hedge.next()*0.16),-d)
+                let h=0.85+0.35*hedge.next()+0.41*sin(d*0.68)+min(0.85,d*0.06)
+                let key=PKey(floor(p/42))
+                for u in [Elms.u,Elms.n] {
+                    cover[key,default:Sprays()].add(survey.point(p,h*0.37),v(u*0.78,0),v(u*0.12,h*0.73),SIMD3<Float>(0.53,0.68,0.56))
+                }
+            }
+        }
         for stream in town.streams {strip(stream,true)}
         for path in town.roads where path.name=="Phoenix Trail" {strip(path.points,false)}
         for (key,var patch) in cover {
