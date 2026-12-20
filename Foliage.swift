@@ -212,7 +212,9 @@ extension World {
                     m.quad(base+q*1.52-V(0,0.16,0),collar+q,collar+r,base+r*1.52-V(0,0.16,0),bark)
                     m.quad(collar+q,head+q*0.44,head+r*0.44,collar+r,bark)
                 }
-                let half=h*(pollard ? 0.22:(h<7 ? 0.56:0.43))
+                // Keep the measured tree and its crown above the shopping walk.
+                let walk=distance_squared(p,P(12.44,-48.89))<0.01
+                let half=h*(pollard ? 0.22:(walk ? 0.32:(h<7 ? 0.56:0.43)))
                 let centre=base+lean+V(0,h-half*0.91,0)
                 for j in 0..<3 {
                     let a=angle+Double(j)*Double.pi/3

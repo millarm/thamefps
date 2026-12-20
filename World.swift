@@ -519,21 +519,28 @@ final class World {
         for (c,r) in churchCover[PKey(floor(p/20))] ?? [] where distance_squared(p,c)<r*r {return false}
         for (c,r) in trunks[PKey(floor(p/20))] ?? [] where distance_squared(p,c)<r*r {return false}
         for (c,r) in obstacles where r>0 && distance(p,c)<r+0.32 {return false}
+        func blocked(_ plan:[P])->Bool {
+            if inside(p,plan) {return true}
+            for (a,c) in edges(plan){
+                let d=c-a
+                let t=max(0,min(1,dot(p-a,d)/max(0.0001,dot(d,d))))
+                if distance_squared(p,a+t*d)<0.12 {return true}
+            }
+            return false
+        }
         for b in grid[SIMD2<Int>(floor(p/20))] ?? [] {
             let plan:[P]
             switch b.id {
+            case Greyhound.id:
+                if greyhoundPlans.contains(where:blocked) {return false}
+                continue
             case Bank.id:plan=bankPlan
             case StMary.id:plan=churchPlan
             case BellLane.jetty:plan=jettyPlan
             case BellLane.bay:plan=bayPlan
             default:plan=b.points
             }
-            if inside(p,plan) {return false}
-            for (a,c) in edges(plan){
-                let d=c-a
-                let t=max(0,min(1,dot(p-a,d)/max(0.0001,dot(d,d))))
-                if distance_squared(p,a+t*d)<0.12 {return false}
-            }
+            if blocked(plan) {return false}
         }
         return true
     }
@@ -542,6 +549,8 @@ final class World {
     var churchShell=[(V,V,V)]()
     var hallShell=[(V,V,V)]()
     var jettyPlan=[P](), bayPlan=[P]()
+    var greyhoundShell=[(V,V,V)]()
+    var greyhoundPlans=[[P]]()
     var bellShell=[Int:[(V,V,V)]]()
     var bankPlan=[P]()
     var petShell=[(V,V,V)]()
@@ -723,6 +732,7 @@ final class World {
         defer {m.offset=0}
         var sides=edges(pts)
         if sides.reduce(0.0,{$0+$1.0.x*$1.1.y-$1.1.x*$1.0.y})>0 {sides=edges(Array(pts.reversed()))}
+        if b.id==Greyhound.id {greyhound(b,m,h);return}
         if b.id==1355446716 {museum(b,m);return}
         if b.id==StMary.id {
             churchPlan=b.points

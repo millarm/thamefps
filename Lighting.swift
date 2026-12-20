@@ -15,9 +15,12 @@ extension World {
         ctx.setFillColor(gray:0.42,alpha:1)
         for b in town.buildings+survey.buildings+highStreetInfill() {
             if !b.points.contains(where:{abs($0.x)<132 && abs($0.y)<132}) {continue}
-            ctx.beginPath()
-            ctx.addLines(between:b.points.map{CGPoint(x:$0.x,y:$0.y)})
-            ctx.closePath();ctx.fillPath()
+            let plans=b.id==Greyhound.id ? greyhoundPlans:[b.points]
+            for plan in plans {
+                ctx.beginPath()
+                ctx.addLines(between:plan.map{CGPoint(x:$0.x,y:$0.y)})
+                ctx.closePath();ctx.fillPath()
+            }
         }
         for (p,r) in obstacles where r>0 {
             ctx.fillEllipse(in:CGRect(x:p.x-r,y:p.y-r,width:2*r,height:2*r))

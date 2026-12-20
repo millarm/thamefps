@@ -91,6 +91,7 @@ if CommandLine.arguments.contains("--test") {
     checkStreets()
     checkRetail()
     Cooperative.check(world)
+    Greyhound.check(world)
     checkBank()
     checkBellLane()
     playtest()
@@ -364,6 +365,11 @@ if CommandLine.arguments.contains("--test") {
         func beside(_ x:Double,_ z:Double)->P {hatch.p+hatch.u*x+hatch.n*z}
         for (name,p,look,rise,pitch) in [
             ("high-stop",Cooperative.point(3.13,6.12),Cooperative.point(8.64,2.88),1.69,0.028),
+            ("greyhound",Greyhound.entry-Greyhound.u*4.76+Greyhound.n*11.52,Greyhound.entry-Greyhound.u*4.76,1.67,0.248),
+            ("greyhound-court",P(11.13,-40.64),P(4.32,-42.57),1.67,0.171),
+            ("walk-in",Greyhound.at(-4.3),Greyhound.at(4),1.67,0.125),
+            ("walk-out",Greyhound.at(9.8),Greyhound.at(0),1.67,0.018),
+            ("walk-north",Greyhound.at(3.2),Greyhound.at(14),1.67,0.018),
             ("parade",Cooperative.point(15.91,23.5),Cooperative.point(15.91,0),1.67,0.158),
             ("dormers",Cooperative.point(5.23,12.41),Cooperative.point(5.23,0),1.67,0.302),
             ("alley",Cooperative.point(32.914,9.3),Cooperative.point(32.914,-1),1.67,0.197),
