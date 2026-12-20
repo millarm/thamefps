@@ -7,21 +7,30 @@ struct Survey: Decodable {
         Double(elevation[j*311+i]-elevation[110*311+155])/100
     }
     // Same diagonal as the rendered ground triangles.
-    private static let fine:[Int] = {
+    var datum:Double {Double(elevation[110*311+155])/100}
+    private static let trail:[Int] = {
         let url=Bundle.main.url(forResource:"trail",withExtension:"json")!
         let samples=try! JSONDecoder().decode([Int].self,from:Data(contentsOf:url))
         precondition(samples.count==101*121)
         return samples
     }()
-    var datum:Double {Double(elevation[110*311+155])/100}
+    static let patches=[(P(-680,470),P(-630,530)),(P(-510,340),P(-450,420))]
+    static func patch(_ p:P)->Int? {
+        for (i,pair) in patches.enumerated() {
+            let (lo,hi)=pair
+            if p.x>=lo.x && p.x<hi.x && p.y>=lo.y && p.y<hi.y {return i}
+        }
+        return nil
+    }
     func height(_ p:P)->Double {
-        if p.x >= -680 && p.x < -630 && p.y>=470 && p.y<530 {
-            let q=(p-P(-680,470))*2
-            let i=Int(q.x), j=Int(q.y), k=j*101+i
+        if let id=Self.patch(p) {
+            let (lo,hi)=Self.patches[id], width=Int((hi.x-lo.x)*2)+1
+            let q=(p-lo)*2
+            let i=Int(q.x), j=Int(q.y), k=j*width+i
             let x=q.x-Double(i), y=q.y-Double(j)
-            let h=Self.fine
-            if x+y<=1 {return ((1-x-y)*Double(h[k])+x*Double(h[k+1])+y*Double(h[k+101]))/2000-datum}
-            return ((x+y-1)*Double(h[k+102])+(1-x)*Double(h[k+101])+(1-y)*Double(h[k+1]))/2000-datum
+            let h=id==0 ? Self.trail:Banks.local.elevation
+            if x+y<=1 {return ((1-x-y)*Double(h[k])+x*Double(h[k+1])+y*Double(h[k+width]))/2000-datum}
+            return ((x+y-1)*Double(h[k+width+1])+(1-x)*Double(h[k+width])+(1-y)*Double(h[k+1]))/2000-datum
         }
         return coarseHeight(p)
     }
@@ -41,7 +50,7 @@ extension World {
             for i in 0..<310 {
                 let p=P(Double(i-155)*10,Double(j-110)*10)
                 let m=tile(p)
-                if p.x >= -680 && p.x < -630 && p.y>=470 && p.y<530 {
+                if Survey.patch(p) != nil {
                     m.pavement=true
                     for k in 0..<20 {for l in 0..<20 {
                         let q=p+P(Double(k),Double(l))*0.5
@@ -76,10 +85,10 @@ extension World {
             for cut in stride(from:floor(proj.min()!/10)*10+10,to:proj.max()!,by:10) {planes.append((axis,cut))}
         }
         let lower=polygon.reduce(polygon[0],simd_min), upper=polygon.reduce(polygon[0],simd_max)
-        if upper.x > -680 && lower.x < -630 && upper.y>470 && lower.y<530 {
+        for (start,end) in Survey.patches where upper.x>start.x && lower.x<end.x && upper.y>start.y && lower.y<end.y {
             for axis in [P(1,0),P(0,1),P(1,1)] {
-                let lo=max(dot(lower,axis),dot(P(-680,470),axis))
-                let hi=min(dot(upper,axis),dot(P(-630,530),axis))
+                let lo=max(dot(lower,axis),dot(start,axis))
+                let hi=min(dot(upper,axis),dot(end,axis))
                 for k in stride(from:floor(lo*2)+1,to:hi*2,by:1) where Int(k)%20 != 0 {planes.append((axis,k/2))}
             }
         }
@@ -127,6 +136,10 @@ extension World {
                 guard abs(a.x)<1550 && a.y > -1100 && a.y<1140 else {continue}
                 let u=normalize(b-a)
                 if a==P(-660.65,510.08) {continue}
+                if let run=Banks.local.run(a,b) {
+                    channel(run)
+                    continue
+                }
                 ribbon(a-u*0.74,b+u*0.74,5.6,0.006,0x475f36)
                 let spacing=distance(a,P(-483,380))<75 || Rail.near(a) ? 3.2:18.0
                 let face=water.reach(survey.point(a,0.011),survey.point(b,0.011),spacing:spacing)
@@ -135,5 +148,103 @@ extension World {
             }
         }
         watkinsBridge()
+    }
+}
+
+struct Banks:Decodable {
+    struct Section:Decodable {
+        let centre:P, normal:P, radius:Double, level:Double, blend:Double
+        init(from decoder:Decoder) throws {
+            let v=try [Double](from:decoder)
+            precondition(v.count==7)
+            centre=P(v[0],v[1]); normal=P(v[2],v[3])
+            radius=v[4];level=v[5];blend=v[6]
+        }
+    }
+    struct Reach:Decodable {let a:P,b:P,rows:[Section]}
+    let elevation:[Int], runs:[Reach]
+    static let local:Banks = {
+        let data=try! Data(contentsOf:Bundle.main.url(forResource:"banks",withExtension:"json")!)
+        let result=try! JSONDecoder().decode(Banks.self,from:data)
+        precondition(result.elevation.count==121*161 && result.runs.count==4)
+        return result
+    }()
+    // A lidar peak identifies a crown, which can overhang the channel.
+    // Root the stem just above the nearer lip while retaining the peak.
+    func root(_ crown:P)->P {
+        guard Survey.patch(crown)==1 else {return crown}
+        var nearest:Section?, best=Double.infinity
+        for reach in runs {
+            for row in reach.rows {
+                let d=distance_squared(crown,row.centre)
+                if d<best {nearest=row;best=d}
+            }
+        }
+        guard let row=nearest, sqrt(best)<row.radius+0.6 else {return crown}
+        let sign=dot(crown-row.centre,row.normal)<0 ? -1.0:1.0
+        return row.centre+row.normal*(sign*(row.radius+0.84))
+    }
+    func run(_ a:P,_ b:P)->Reach? {runs.first{$0.a==a && $0.b==b}}
+}
+
+extension World {
+    func channel(_ run:Banks.Reach) {
+        let rows=run.rows
+        func surfacePoint(_ row:Banks.Section,_ shift:Double)->V {
+            let p=row.centre+row.normal*shift
+            let ground=survey.height(p)+0.011
+            return v(p,ground+(row.level-survey.datum-ground)*row.blend)
+        }
+        // Follow the measured depression with the reflection cameras.
+        let centres=rows.map{surfacePoint($0,0)}
+        let face=water.reach(centres.first!,centres.last!,spacing:2.6) { t in
+            let i=t*Double(centres.count-1), j=min(Int(i),centres.count-2)
+            return centres[j]+(centres[j+1]-centres[j])*(i-Double(j))
+        }
+        var rng=RandomStream(state:UInt64(-run.a.x*1000))
+        for (a,b) in zip(rows,rows.dropFirst()) {
+            let m=tile(a.centre)
+            // Carry the sheet under the bank so the terrain cuts the shoreline.
+            let r=a.radius+a.blend*0.68, s=b.radius+b.blend*0.68
+            turf.exclude([a.centre-a.normal*a.radius,a.centre+a.normal*a.radius,
+                          b.centre+b.normal*b.radius,b.centre-b.normal*b.radius])
+            for i in -10..<10 {
+                let t=Double(i)*0.1
+                let l=surfacePoint(a,t*r), h=surfacePoint(a,(t+0.1)*r)
+                let j=surfacePoint(b,(t+0.1)*s), k=surfacePoint(b,t*s)
+                face(l,h,j);face(j,k,l)
+                m.quad(l,h,j,k,0x416872)
+            }
+            // Clumps of sedge vary with distance along each bank. Leaf tips
+            // turn out over the water. Keep the deck and approaches clear.
+            for side in [-1.0,1.0] {
+                let n=a.normal*side, along=P(-n.y,n.x)
+                let phase=sin(a.centre.y*0.83+side*2)+cos(a.centre.x*2.7+side)
+                let density=0.56+0.22*phase
+                for _ in 0..<4 where rng.next()<density {
+                    let p=a.centre+n*(a.radius-0.18+rng.next()*0.79)+along*(rng.next()-0.5)*0.28
+                    if abs(dot(p-Watkins.a,Watkins.n))<1.28 {continue}
+                    let root=survey.point(p,-0.05)
+                    let height=(0.24+0.78*rng.next())*density+0.16
+                    let palette=[0x556731,0x7d803b,0x586730,0x768637,0x47582a,0x88784c]
+                    for _ in 0..<16 {
+                        let angle=rng.next()*6.283185
+                        let u=P(cos(angle),sin(angle))
+                        let w=v(P(-u.y,u.x),0)*(0.007+rng.next()*0.012)
+                        let base=root+v(u,0)*rng.next()*0.083
+                        let h=height*(0.51+0.58*rng.next())
+                        let lean=v(u-n*0.37,0)*(h*(0.16+0.53*rng.next()))
+                        let mid=base+lean*0.16+V(0,h*0.51,0)
+                        let crest=base+lean*0.55+V(0,h*0.84-length(lean)*0.17,0)
+                        let tip=base+lean+V(0,h-length(lean)*0.48,0)
+                        let tint=palette[Int(rng.next()*6)]
+                        m.quad(base-w,base+w,mid+w,mid-w,tint)
+                        let narrow=w*0.62
+                        m.quad(mid-w,mid+w,crest+narrow,crest-narrow,tint)
+                        m.tri(crest-narrow,crest+narrow,tip,tint)
+                    }
+                }
+            }
+        }
     }
 }

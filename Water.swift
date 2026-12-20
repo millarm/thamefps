@@ -12,7 +12,7 @@ final class Water {
     private(set) var triangles=0
     private(set) var nodes=[SCNNode]()
 
-    func reach(_ a:V,_ b:V,spacing:Double)->(V,V,V)->Void {
+    func reach(_ a:V,_ b:V,spacing:Double,guide:((Double)->V)?=nil)->(V,V,V)->Void {
         let start=P(a.x,a.z), delta=P(b.x-a.x,b.z-a.z)
         let count=max(1,Int(ceil(length(delta)/spacing)))
         let shared=stations.last==a+V(0,0.19,0)
@@ -20,7 +20,8 @@ final class Water {
         precondition(count<256)
         for i in (shared ? 1:0)...count {
             let t=Double(i)/Double(count)
-            stations.append(a+(b-a)*t+V(0,0.19,0))
+            let p=guide?(t) ?? (a+(b-a)*t)
+            stations.append(p+V(0,0.19,0))
         }
         let axis=delta/dot(delta,delta)
         let key=PKey(floor((start+delta*0.5)/64))

@@ -18,8 +18,26 @@ def read(name):
 def check_atlas():
     positions = np.array(json.loads(Path('Water.json').read_text()))
     assert positions.ndim == 2 and positions.shape[1] == 3 and np.isfinite(positions).all()
-    # Check that every in-bounds mapped reach still has both of its
-    # endpoints represented. The railway cutting has its own surveyed span.
+    # Four Watkins reaches use surveyed cross-sections. Validate every
+    # mapped start and end against its fitted section and camera position.
+    banks = json.loads(Path('banks.json').read_text())
+    fitted = {}
+    for run in banks['runs']:
+        a,b = np.array(run['a']),np.array(run['b'])
+        rows = np.array(run['rows'])
+        centres = rows[:,:2]
+        reference = np.linspace(a,b,len(rows))
+        normal = rows[:,2:4]
+        assert np.allclose(np.linalg.norm(normal,axis=1),1)
+        assert np.max(np.linalg.norm(centres-reference,axis=1)) < 3.5
+        assert np.all((np.abs(np.diff(centres,axis=0)) < .5))
+        assert np.all(np.diff(rows[:,5])<0)
+        assert rows[:,4].min() >= 1.34 and rows[:,4].max() <= 2.52
+        for sign in (-1,1):
+            bank = centres + sign*normal*(rows[:,4]+rows[:,6]*.68)[:,None]
+            assert np.all(np.diff(bank,axis=0)@(b-a)>0)
+        fitted[tuple(a),tuple(b)] = (centres[0],centres[-1])
+    assert len(fitted)==4
     town = json.loads(Path('town.json').read_text())
     planar = positions[:,[0,2]]
     reaches = 0
@@ -27,9 +45,10 @@ def check_atlas():
         for a,b in zip(stream,stream[1:]):
             if abs(a[0]) >= 1550 or not -1100 < a[1] < 1140 or a == [-660.65,510.08]:
                 continue
-            for point in (a,b):
+            for point in fitted.pop((tuple(a),tuple(b)),(a,b)):
                 assert np.linalg.norm(planar-point,axis=1).min() < .001, point
             reaches += 1
+    assert not fitted and reaches==255
     print(reaches, 'mapped reaches outside the separate railway channel')
     # Find the camera nearest the mapped deck centre at each bridge.
     ids = []

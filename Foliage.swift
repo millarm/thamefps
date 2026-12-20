@@ -1,7 +1,7 @@
 import SceneKit
 import simd
 
-private struct RandomStream {
+struct RandomStream {
     var state:UInt64
     mutating func next()->Double {
         state = state &* 6364136223846793005 &+ 1442695040888963407
@@ -178,7 +178,9 @@ extension World {
         for (key,trees) in patches {
             var near=Sprays(), far=Sprays()
             for t in trees {
-                let p=P(t.x,t.y), h=t.z, ground=survey.height(p)
+                let crown=P(t.x,t.y), h=t.z
+                let p=Banks.local.root(crown), ground=survey.height(p)
+                let lean=v(crown-p,0)
                 if Rail.near(p) {
                     let q=Rail.local(p)
                     if Rail.keepOpen(p) || (q.y < 0 && q.y > -21 && abs(q.x-Rail.stair(q.y))<1.18+1.5*t.w) {continue}
@@ -200,7 +202,7 @@ extension World {
                 var rng=RandomStream(state:UInt64(abs(Int(t.x*12345+t.y*117))))
                 let tint=SIMD3<Float>(Float(0.61+rng.next()*0.38),Float(0.67+0.29*rng.next()),Float(0.65+0.4*rng.next()))
                 let angle=rng.next()*6.283
-                let base=v(p,ground), head=base+V(0,h*0.64,0)
+                let base=v(p,ground), head=base+lean+V(0,h*0.64,0)
                 for j in 0..<5 {
                     let a=angle+Double(j)*2*Double.pi/5
                     let b=a+2*Double.pi/5
@@ -211,7 +213,7 @@ extension World {
                     m.quad(collar+q,head+q*0.44,head+r*0.44,collar+r,bark)
                 }
                 let half=h*(pollard ? 0.22:(h<7 ? 0.56:0.43))
-                let centre=base+V(0,h-half*0.91,0)
+                let centre=base+lean+V(0,h-half*0.91,0)
                 for j in 0..<3 {
                     let a=angle+Double(j)*Double.pi/3
                     let axis=V(cos(a),0,sin(a))*radius*1.17
@@ -226,7 +228,8 @@ extension World {
                     let level=Double(j)*0.128-0.58
                     let reach=radius*(0.53+0.21*rng.next())*sqrt(1-level*level)
                     let tip=centre+dir*reach+V(0,level*half,0)
-                    let start=base+V(0,max(h*0.15,tip.y-ground-h*0.23),0)
+                    let rise=max(h*0.15,tip.y-ground-h*0.23)
+                    let start=base+lean*min(1,rise/(h*0.64))+V(0,rise,0)
                     let w=side*trunkWidth*0.52
                     m.tri(start-w,start+w,tip,0x4d402c)
                     let light=Float(0.76+0.51*level-0.28*dir.x+0.1*dir.z)
@@ -270,6 +273,7 @@ extension World {
         }
         func strip(_ line:[P],_ bank:Bool) {
             for (a,b) in zip(line,line.dropFirst()) where distance(a,b)>0.1 {
+                if bank && Banks.local.run(a,b) != nil {continue}
                 let u=normalize(b-a), n=P(-u.y,u.x)
                 for d in stride(from:0.0,to:distance(a,b),by:0.49) {
                     let p=a+u*d

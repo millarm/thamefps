@@ -583,6 +583,7 @@ final class World {
         ribbon(P(-146,-132),P(85,99),53,0.012,0xb7afa4)
         for road in town.roads where road.width<3.5 {
             for (a,b) in zip(road.points,road.points.dropFirst()) where distance(a,b)>0.05 {
+                if a==Watkins.a && b==Watkins.b {continue}
                 if a==Rail.west && (b==Rail.east || b==Rail.foot) {continue}
                 if road.width<2 && length(a)<110 && abs(a.x-a.y)<46 {continue}
                 let u=normalize(b-a)
