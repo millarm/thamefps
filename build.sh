@@ -1,0 +1,19 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+app=build/Thame.app/Contents
+mkdir -p "$app/MacOS" "$app/Resources"
+cp town.json "$app/Resources/"
+swiftc -O World.swift TownHall.swift main.swift -o "$app/MacOS/Thame"
+cat > "$app/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>Thame</string>
+<key>CFBundleIdentifier</key><string>uk.thame.game</string>
+<key>CFBundleName</key><string>Thame</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>NSHighResolutionCapable</key><true/>
+</dict></plist>
+PLIST
+codesign --force --sign - build/Thame.app
+"$app/MacOS/Thame" --test
