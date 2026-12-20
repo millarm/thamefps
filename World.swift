@@ -26,6 +26,7 @@ final class Batch {
     var vert=[Vertex]()
     var labels=[SCNNode]()
     var offset=0.0
+    var timber:(origin:V,axis:V)?
     var pavement=false, central=false
     // Wall finishes share the spare clamped corner of the ground light UVs.
     // Assign once, before the bank vault applies its vertex colour gradient.
@@ -54,8 +55,18 @@ final class Batch {
         let span=central ? P(256,256):P(3200,2304)
         let finish=abs(normal.y)<0.05 && !pavement ? wallFinish(tint):0
         for pt in [a,b,c] {
-            let uv=pavement ? SIMD2<Float>(Float(pt.x/span.x+0.5),Float(pt.z/span.y+0.5)):
+            var uv=pavement ? SIMD2<Float>(Float(pt.x/span.x+0.5),Float(pt.z/span.y+0.5)):
                 SIMD2<Float>(-finish,finish==0 ? 0:-Float(pt.y))
+            if let timber {
+                let d=pt-timber.origin
+                let crosswise=cross(normalize(n),timber.axis)
+                // Orient the scan down the board. On end grain use the
+                // two remaining axes so there is no collapsed texture row.
+                let cap=length_squared(crosswise)<0.001
+                let axis=cap ? (abs(normal.y)>0.9 ? V(1,0,0):V(0,1,0)):timber.axis
+                let across=normalize(cross(normalize(n),axis))
+                uv=SIMD2<Float>(Float(dot(d,across)-32),Float(dot(d,axis)))
+            }
             vert.append(Vertex(pos:SIMD3<Float>(pt+V(0,offset,0)),normal:normal,rgb:linear,uv:uv))
         }
     }
@@ -87,6 +98,7 @@ final class Batch {
         texture2d<float> lawnRelief;
         texture2d<float> leafColor;
         texture2d<float> leafRelief;
+        texture2d<float> woodGrain;
         texture2d<float> barkColor;
         texture2d<float> barkRelief;
         texture2d<float> oldColor;
@@ -137,9 +149,8 @@ final class Batch {
         float3 viewRay = normalize(p - scn_frame.inverseViewTransform[3].xyz);
         bool turf=all(paint==float3(137,147,90));
         if (abs(paint.r-65.0)<0.5 && abs(paint.b-114.0)<0.5) {
-            float wave = sin(uv.x*9.0+uv.y*15.0+sin(uv.y*17.0))*cos(uv.y*21.0-uv.x*3.0);
-            float fresnel=pow(1.0-abs(viewRay.y),3.0);
-            col=mix(float3(0.035,0.093,0.092),float3(0.33,0.49,0.62),clamp(fresnel+wave*0.13,0.0,1.0));
+            // Non-reflecting bed visible during waterline capture.
+            col=float3(0.027,0.042,0.031);
         }
         if (paint.g>paint.r+11.0 && paint.g>paint.b+24.0 && paint.g<140.0) {
             float dapple = sin(uv.x*8.6+sin(uv.y*13.0))*cos(uv.y*11.8+uv.x*7.0);
@@ -170,7 +181,16 @@ final class Batch {
         float3 masonryBump=0.0;
         float3 dpdx=dfdx(p), dpdy=dfdy(p);
         float finish=round(-_surface.multiplyTexcoord.x);
-        if (finish>0.0 && normal.y<0.05) {
+        if (finish>10.0) {
+            _surface.multiply.rgb=float3(1);
+            constexpr sampler timber(coord::normalized,filter::linear,mip_filter::linear,
+                                      address::repeat,max_anisotropy(4));
+            float2 grainUV=_surface.multiplyTexcoord*float2(2.0,1.42);
+            float3 wood=woodGrain.sample(timber,grainUV).rgb;
+            float3 fibre=wood/float3(0.1537,0.1295,0.1015);
+            col=_surface.diffuse.rgb*clamp(0.1+0.9*fibre,0.12,2.4);
+            col*=mix(float3(0.60,0.68,0.57),float3(1.0),smoothstep(-8.57,-8.12,p.y));
+        } else if (finish>0.0 && normal.y<0.05) {
             _surface.multiply.rgb=float3(1);
             if (length(_surface.position)<72.0) {
                 constexpr sampler face(coord::normalized,filter::linear,mip_filter::linear,
@@ -448,6 +468,7 @@ final class World {
     let glazing=Glazing()
     let residential=Glazing()
     let windows=HouseWindows()
+    let water=Water()
     // Sample road centrelines once. A perpendicular ray to a street is too
     // restrictive at bends and on ranges angled across a market place.
     lazy var centreRoads:[P] = town.roads.filter{!$0.name.isEmpty}.flatMap { road in
@@ -630,6 +651,13 @@ final class World {
         merchandise.removeAll()
         joinery.removeAll()
         tiles.removeAll()
+        let waterURL=url.deletingLastPathComponent().appendingPathComponent("Water.jpg")
+        if CommandLine.arguments.contains("--bake-water") {
+            try water.bake(scene,sunlight)
+            return
+        }
+        try water.install(scene,waterURL,sunlight)
+        triangles+=water.triangles
         if CommandLine.arguments.contains("--bake-homes") {
             try residential.bake(scene,sunlight,columns:24,size:96,file:"Streetscape.jpg")
             try JSONEncoder().encode(residential.probes.map(\.name)).write(to:URL(fileURLWithPath:"Streetscape.json"),options:.atomic)

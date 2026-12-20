@@ -4,7 +4,7 @@ import GameController
 import simd
 
 let world=try autoreleasepool {try World(url:Bundle.main.url(forResource:"town",withExtension:"json")!)}
-if CommandLine.arguments.contains("--bake-glass") || CommandLine.arguments.contains("--bake-homes") {exit(0)}
+if CommandLine.arguments.contains("--bake-water") || CommandLine.arguments.contains("--bake-glass") || CommandLine.arguments.contains("--bake-homes") {exit(0)}
 let spawn=Crossing.centre
 let route=[P(0.76,22.21),P(-9.07,11.59),P(-20.27,-0.52),P(-29.56,-10.56),P(-45.68,-27.99),P(-71.16,-55.52)]
 let camera=SCNNode()
@@ -41,6 +41,14 @@ func heading(_ yaw:Double)->String {
     return ["N","NE","E","SE","S","SW","W","NW"][(sector+8)%8]
 }
 
+if let i=CommandLine.arguments.firstIndex(of:"--brook-film") {
+    guard i+1<CommandLine.arguments.count,
+          let pipe=FileHandle(forWritingAtPath:CommandLine.arguments[i+1]) else {throw CocoaError(.fileWriteUnknown)}
+    try brookFilm(pipe)
+    try pipe.close()
+    exit(0)
+}
+
 if let i=CommandLine.arguments.firstIndex(of:"--compare-motion") {
     guard i+1<CommandLine.arguments.count,
           let pipe=FileHandle(forWritingAtPath:CommandLine.arguments[i+1]) else {throw CocoaError(.fileWriteUnknown)}
@@ -55,6 +63,7 @@ if CommandLine.arguments.contains("--test") {
     checkElms()
     checkPlayground()
     checkRail()
+    checkWatkins()
     checkHall()
     checkHallStop()
     world.sunlight.checkRegistration()
@@ -308,6 +317,8 @@ if CommandLine.arguments.contains("--test") {
             ("hall-bay",HallStop.bay(-8.2,3.2),HallStop.bay(0,2.15),1.67,-0.162),
             ("hall-stop",HallStop.point(3.2,6.4),HallStop.point(0,0),1.67,-0.065),
             ("hall-annex",Hall.point(-1,23),Hall.point(0,9),1.63,0.271),
+            ("watkins",Watkins.point(-2.2,3.8),Watkins.point(4.4,0),1.53,-0.112),
+            ("watkins-deck",Watkins.point(0.28,0),Watkins.point(9.4,0),1.67,-0.23),
             ("rail-arch",Rail.point(6.6,-19.8),Rail.point(6.73,-5),1.53,0.012),
             ("rail-steps",Rail.point(4.78,-14.5),Rail.point(1.0,-2.5),1.65,0.114),
             ("rail-deck",Rail.point(13.71,-0.83),Rail.point(0,-0.61),1.67,-0.095),
@@ -407,6 +418,19 @@ if CommandLine.arguments.contains("--test") {
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1100,height:name=="church-photo" ? 1072:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
+        let clock=SceneClock(origin:8_315_985)
+        let next=clock.origin+1.0/60
+        precondition(Float(clock.origin)==Float(next) && abs(clock.elapsed(next)-1.0/60)<1e-8)
+        for (label,time,off) in [("brook",0.0,false),("brook-frame",clock.elapsed(next),false),
+                                 ("brook-motion",0.45,false),("brook-bed",0.0,true)] {
+            let stop=viewpoints[3]
+            for node in world.water.nodes {node.isHidden=off}
+            camera.position=sc(v(stop.p,world.walkingHeight(stop.p)+1.67))
+            camera.eulerAngles=sc(V(-0.174,stop.yaw,0)); camera.camera!.fieldOfView=43
+            let shot=renderer.daylightShot(atTime:time,with:CGSize(width:1280,height:800),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+label+".png"))
+        }
+        for node in world.water.nodes {node.isHidden=false}
         for (i,stop) in viewpoints.enumerated() {
             camera.position=sc(v(stop.p,world.walkingHeight(stop.p)+1.67))
             camera.eulerAngles=sc(V(stop.pitch,stop.yaw,0)); camera.camera!.fieldOfView=67

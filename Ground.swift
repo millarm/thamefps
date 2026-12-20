@@ -32,6 +32,10 @@ final class Ground {
             }
         }
         print("Surface normals: \(original) to \(compact) bytes including mipmaps")
+        let timber=Bundle.main.url(forResource:"rough_wood_diff_2k",withExtension:"jpg")!
+        let wood=try! loader.newTexture(URL:timber,options:[.SRGB:true,.generateMipmaps:true])
+        textures["woodGrain"]=wood
+        StaticMesh.register(wood)
         maps=textures
     }
     // Every material uses only the red and green slopes. Copy the loader's

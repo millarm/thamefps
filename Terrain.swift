@@ -67,7 +67,7 @@ extension World {
         let u=normalize(b-a), side=P(-u.y,u.x)*width*0.5
         surface([a-side,a+side,b+side,b-side],h,tint)
     }
-    func surface(_ polygon:[P],_ h:Double,_ tint:Int,market:Bool=false,footway:Bool=false) {
+    func surface(_ polygon:[P],_ h:Double,_ tint:Int,market:Bool=false,footway:Bool=false,waterFace:((V,V,V)->Void)?=nil) {
         turf.exclude(polygon)
         var pieces=[polygon]
         var planes=[(P,Double)]()
@@ -114,7 +114,10 @@ extension World {
         for poly in pieces where abs(poly[0].x)<1550 && poly[0].y > -1100 && poly[0].y<1140 {
             let m=tile(poly[0]), p=poly.map{survey.point($0,market ? marketRise($0,h):(footway ? footwayRise($0,h):h))}
             m.pavement=true
-            for j in 2..<p.count {m.tri(p[0],p[j-1],p[j],tint)}
+            for j in 2..<p.count {
+                m.tri(p[0],p[j-1],p[j],tint)
+                waterFace?(p[0],p[j-1],p[j])
+            }
             m.pavement=false
         }
     }
@@ -125,23 +128,12 @@ extension World {
                 let u=normalize(b-a)
                 if a==P(-660.65,510.08) {continue}
                 ribbon(a-u*0.74,b+u*0.74,5.6,0.006,0x475f36)
-                ribbon(a-u*0.48,b+u*0.48,3.8,0.011,0x416872)
+                let spacing=distance(a,P(-483,380))<75 || Rail.near(a) ? 3.2:18.0
+                let face=water.reach(survey.point(a,0.011),survey.point(b,0.011),spacing:spacing)
+                let l=a-u*0.48,r=b+u*0.48,side=P(-u.y,u.x)*1.9
+                surface([l-side,l+side,r+side,r-side],0.011,0x416872,waterFace:face)
             }
         }
-        let a=P(-488.35,377.83), b=P(-479.12,382.29), u=normalize(b-a)
-        let f=Front(tile(a),a,u)
-        for s in [-1.0,1.0] {
-            for j in 0...6 {
-                let x=distance(a,b)*Double(j)/6
-                let y=survey.height(f.point(x,s))
-                f.box(x,s,0.12,0.12,y-0.13,y+1.14,0x655441)
-                if j==6 {continue}
-                let x2=distance(a,b)*Double(j+1)/6
-                for z in [0.48,1.03] {
-                    let p=f.point(x,s), q=f.point(x2,s)
-                    f.box((x+x2)/2,s,x2-x+0.04,0.11,survey.height(p)+z,survey.height(q)+z+0.09,0x897456)
-                }
-            }
-        }
+        watkinsBridge()
     }
 }

@@ -3,7 +3,15 @@ import SceneKit
 import GameController
 import MetalKit
 
+// SceneKit exposes time as a float in its shaders. Keep the high-precision
+// host timestamps for input and presentation, and subtract before narrowing.
+struct SceneClock {
+    let origin:Double
+    func elapsed(_ host:Double)->Double {host-origin}
+}
+
 final class Game: MTKView {
+    private let sceneClock=SceneClock(origin:CACurrentMediaTime())
     private var clock:CADisplayLink!
     private var depth:MTLTexture?, multisample:MTLTexture?
     private var renderer:SCNRenderer!
@@ -104,7 +112,7 @@ final class Game: MTKView {
             }
         } else {tick(sampled)}
         world.sunlight.prepare(camera.position,into:buffer)
-        renderer.render(atTime:sampled,viewport:CGRect(origin:.zero,size:size),commandBuffer:buffer,passDescriptor:pass)
+        renderer.render(atTime:sceneClock.elapsed(sampled),viewport:CGRect(origin:.zero,size:size),commandBuffer:buffer,passDescriptor:pass)
         profile?.record(now,sampled,run,buffer,drawable)
         // Present inside the same Core Animation transaction as the AppKit
         // overlay. Wait only for scheduling, leaving GPU work asynchronous.

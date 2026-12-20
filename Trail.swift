@@ -33,6 +33,7 @@ extension World {
     /// The deck must not fill the space below the arch in a shot query.
     /// Use a continuous incline over the step nosings for the camera.
     func walkingHeight(_ p:P)->Double {
+        if let y=Watkins.deck(p) {return y-survey.datum-0.05}
         let ground=survey.height(p)
         guard Rail.near(p) else {return ground}
         let q=Rail.local(p), z=q.y
@@ -138,10 +139,15 @@ extension World {
             barrier(face.point(0,0.94),face.point(length-0.1,0.94),0.046)
             // Water lies below the deck, and light passing through the
             // opening reaches a single continuous plane beneath the vault.
+            func channel(_ z:Double)->V {pt(Rail.centre(z),z,Rail.water+0.009*z-survey.datum)}
+            let faceWater=self.water.reach(channel(-10),channel(8),spacing:1.55)
             for j in -20..<16 {
                 let z=Double(j)*0.5
                 func edge(_ k:Double,_ side:Double)->V {pt(Rail.centre(k)+side*2.76,k,Rail.water+0.009*k)}
                 let water=[edge(z,-1),edge(z,1),edge(z+0.5,1),edge(z+0.5,-1)]
+                let plane=water.map{$0-V(0,survey.datum,0)}
+                faceWater(plane[0],plane[1],plane[2])
+                faceWater(plane[2],plane[3],plane[0])
                 turf.exclude(water.map{P($0.x,$0.z)})
                 m.quad(water[0],water[1],water[2],water[3],abs(z)<4.25 ? 0x20363b:0x345258)
             }

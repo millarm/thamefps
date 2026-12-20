@@ -106,7 +106,7 @@ A High Street trial with direct Metal presentation and display sync disabled red
 
 The build test reads back every packed level and checks both channels against the corresponding source bytes. To compare captures after a renderer change, save the old PNGs before running the new build with `--test --render`. Run `build/geo/bin/python check_mesh_views.py --surfaces path/to/old/captures`. Against commit `4649049`, two pixels changed by one level across 21,233,862 pixels in 27 views. Both were in the bank view.
 
-On supported Macs, the queue's Metal residency set now includes 16 surface textures, both sunlight projections and the residential reflection atlas alongside the static geometry. The M4 reported 12,350 allocations totalling 1,122,140,160 bytes in this set. This figure covers the registered resources only. Peak process footprint on two fresh launches including startup was 2.37 and 2.35 GB.
+On supported Macs, the queue's Metal residency set in that build included 16 surface textures, both sunlight projections and the residential reflection atlas alongside the static geometry. The M4 reported 12,350 allocations totalling 1,122,140,160 bytes in this set. This figure covers the registered resources only. Peak process footprint on two fresh launches including startup was 2.37 and 2.35 GB.
 
 Three 16-stop, 1080p M4 tours per build gave the following results. Each trip includes a 360° turn. The Cuttle Brook column includes both arrival and the turn. All submitted frames reached the display on these six tours.
 
@@ -286,6 +286,20 @@ Before adding these clusters, the M4 1080p tour presented all 1,761 frames at 52
 
 With the new woodland geometry, the 16-stop M4 tour at 1080p presented all 2,032 frames at 52.70 fps. Old Union Way, the brook woodland and Phoenix Trail each presented 127 frames. Across the tour, no interval exceeded 25 ms. Peak footprint was 2.22 GB and median GPU time was 4.15 ms. The tour used the previous reflection atlases. After rebuilding the atlases, the Chinnor Road controller simulation cleared eight drones in 12 shots with 100 shield. All 1,439 frames presented at 52.63 fps with two intervals over 25 ms, both 37.95 ms. Median sampling to presentation was 55.65 ms on the tour and 55.62 ms in combat. These are single runs on a roughly 53 Hz display.
 
+### Watkins Bridge and moving water
+
+With the app built, run `bash brook.sh` to make `build/Thame-Brook.mp4`. This silent 12-second preview crosses Watkins Bridge, looks down the brook and visits the Phoenix Trail arch and steps. It renders 720 frames offline at 1920 × 1080. The script uses FFmpeg on the shell path or the imageio-ffmpeg installation in the replay environment.
+
+The inner two points of [Watkins Bridge](https://www.openstreetmap.org/way/40467392) set the 10.25 m span. The reserve volunteers’ [view towards Cox’s Wood](https://cuttlebrook.org.uk/wp-content/uploads/photo-gallery/DSC_0006.JPG) and [winter view](https://cuttlebrook.org.uk/wp-content/uploads/photo-gallery/cuttlebrook_0022_comp.JPG) informed the raised timber deck, diagonal bracing, central cross and sign. Compare `build/watkins.png` and `build/watkins-deck.png`. The game uses summer foliage. The photos are reference only. The wood grain follows each member using Rob Tuytel’s [Rough Wood](https://polyhaven.com/a/rough_wood) 2K diffuse scan from Poly Haven, [CC0](https://polyhaven.com/license).
+
+Ground returns near the banks informed the modelled deck ends at 62.90 and 63.06 m above Ordnance Datum. Trees obscure the deck in the surface model. The 19 cm rise above the straight grade, 1.87 m width, nine bays, 76 boards and roughly 1.09 m rail height are estimates. The walking surface follows the camber. Tests cross in both directions and check shots against the rails, braces and gaps.
+
+[Water.swift](Water.swift) blends two nearby views along each section of [Cuttle Brook](https://www.openstreetmap.org/way/143917471) and the other mapped streams. The atlas holds five 96 × 96 views at each of 528 positions above the water. Moving ripples change the reflection angle and the amount of reflected light. The renderer measures time from launch so long Mac uptimes retain sub-frame precision. Only static scenery appears in reflections. Estimated reflection distances can make objects slide. The usual 3.8 m strip width, bank edges, water levels and current are approximate. The railway channel has a separate grade and width. Seams can appear at bends and channel joins.
+
+After changing scenery or light, run `bash build.sh --bake-water` before rebuilding the two window atlases. Run `build/Thame.app/Contents/MacOS/Thame --test --render` followed by `build/geo/bin/python check_water.py` to check 255 stream segments outside the railway channel, sample both crossings and measure ripple motion against stationary rails and trees. See `build/brook.png` and `build/rail-brook.png`.
+
+One 1080p M4 tour presented all 2,017 frames at 52.24 fps with 14 intervals over 25 ms. Peak process footprint was 2.21 GB. A simulated controller run through Museum Run cleared eight drones in 15 shots, retaining 80 shield. It presented all 1,511 frames at 52.57 fps with four intervals over 25 ms. Both runs used the roughly 53 Hz display.
+
 ### Cuttle Brook railway bridge
 
 Select **05 Phoenix Trail** in Explore to approach the brick arch from the reserve. Climb the stairs to join the trail. The playable boundary still runs down the trail centreline, so only the town-facing side of the deck is accessible. The stream under the bridge is out of bounds for walking.
@@ -333,6 +347,7 @@ The Cornmarket bus stop point lies at the edge of the road. The shelter sits bac
 ```sh
 build/geo/bin/python roads.py
 build/geo/bin/python check_roads.py
+bash build.sh --bake-water
 bash build.sh --bake-glass
 bash build.sh --bake-homes
 ```
