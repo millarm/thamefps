@@ -62,28 +62,6 @@ struct Front {
             box(x+s,z-0.28,0.06,0.05,0,0.94,0x242828)
         }
     }
-    func shelter() {
-        let metal=0x343936
-        for x in [-2.0,-1,0,1,2] {
-            box(x,-0.65,0.07,0.07,0,2.38,metal)
-            if abs(x)==2 {box(x,0.55,0.07,0.07,0,2.36,metal)}
-        }
-        for h in [0.19,1.05,2.22] {
-            box(0,-0.65,4.12,0.06,h,h+0.06,metal)
-            for x in [-2.0,2.0] {box(x,-0.05,0.06,1.26,h,h+0.06,metal)}
-        }
-        box(0,0,4.5,1.74,2.31,2.43,metal)
-        box(0,0,4.26,1.5,2.43,2.52,0x505751)
-        box(0,0,3.98,1.2,2.52,2.59,0x5b625b)
-        box(0,0.82,1.76,0.12,2.12,2.41,metal)
-        sign("TOWN HALL",1.48,0.155,0.89,2.26,0xfff8df)
-        box(-1.5,-0.61,0.82,0.08,0.82,2.12,0xebe8dc)
-        for i in 0..<12 {panel(-1.5,-0.55,0.7,1+Double(i)*0.08,1.018+Double(i)*0.08,0x696d66)}
-        bench(0.35,-0.33)
-        box(2.23,0.5,0.07,0.07,0,3.2,metal)
-        box(2.23,0.5,0.49,0.08,2.68,3.19,0xf8cf4b)
-        sign("BUS",0.37,0.16,0.55,2.95,metal,2.23)
-    }
     func telephone(){
         let red=0xb22021
         box(0,0,0.92,0.92,0,2.38,red)
@@ -112,12 +90,9 @@ extension World {
             obstacles.append((p,radius))
         }
         townHallStop()
-        hallBay()
-        place(P(-34.34,-6.79),-axis,0.0){f in
-            f.shelter()
-            for x in [-2.0,-1,0,1,2] {obstacles.append((f.point(x,-0.65),0.23))}
-            for x in [-2.0,2.0] {obstacles.append((f.point(x,0.55),0.08))}
-        }
+        busBay(HallStop.bay)
+        busBay(Cooperative.bay)
+        paradeStop()
         let sign=HallStop.point(4.46,-0.41)
         place(sign,Hall.across,0.064) { f in
             f.box(0,0,0.074,0.075,-0.05,2.88,0x93918a)
@@ -272,6 +247,71 @@ extension World {
             f.sign("Town Hall",0.381,0.085,0.53,2.72,ink,3.24)
             barrier(p(3.24,0.46),p(3.24,0.46),0.045)
         }
+        shelterGlass(c,base,HallStop.u,1.12,0.68,0.62,"Town Hall shelter")
+    }
+    func paradeStop() {
+        let c=Cooperative.point(8.64,2.88), u=Cooperative.u, n=Cooperative.n
+        func p(_ x:Double,_ z:Double)->P {c+u*x+n*z}
+        let base=survey.height(c)+streetRise(c), ink=0x29272b, trim=0x42454b
+        parkMesh(c,u){f in
+            f.m.offset=base
+            for i in -2...2 {f.box(Double(i)*1.406,-0.647,0.073,0.09,-0.12,2.344,ink)}
+            for s in [-1.0,1.0] {
+                let x=s*2.812
+                f.box(x,0.627,0.083,0.084,-0.13,2.342,ink)
+                f.box(x,0,0.067,1.342,0.146,0.249,ink)
+                f.box(x,0,0.067,1.342,0.978,1.039,ink)
+                f.box(x,0,0.108,1.507,2.161,2.307,ink)
+                barrier(p(x,-0.647),p(x,0.627),0.041)
+            }
+            for y in [0.151,1.003,2.132] {f.box(0,-0.647,5.675,0.081,y,y+0.091,ink)}
+            f.box(0,0,5.86,1.566,2.245,2.361,ink)
+            for i in -4...4 {
+                let z=Double(i)*0.162
+                f.box(0,z,5.814,0.163,2.353,2.458-0.18*z*z,trim)
+            }
+            for s in [-1.0,1.0] {f.box(0,s*0.761,5.888,0.114,2.124,2.372,ink)}
+            f.box(0,0.805,1.715,0.047,2.131,2.367,trim)
+            f.sign("TOWN HALL",1.358,0.124,0.832,2.249,0xe8e3d6)
+            f.box(-0.67,-0.572,0.985,0.075,0.927,2.073,ink)
+            f.panel(-0.67,-0.53,0.923,0.954,2.033,0xeee9dd)
+            for i in 0..<18 {
+                let y=1.018+Double(i)*0.054
+                f.panel(-0.67,-0.524,0.788,y,y+0.018,i%6==5 ? 0x234f65:0x9b9792)
+            }
+            for x in [-2.008,-0.183,1.989] {f.box(x,-0.399,0.081,0.327,-0.062,0.482,ink)}
+            for i in 0..<4 {f.box(0,-0.534+Double(i)*0.089,4.783,0.075,0.441,0.496,trim)}
+            barrier(p(-2.812,-0.647),p(2.812,-0.647),0.04)
+            barrier(p(-2.392,-0.391),p(2.392,-0.391),0.165)
+        }
+        shelterGlass(c,base,u,1.406,0.647,0.627,"High Street shelter")
+        // The litter bin at the end of the shelter and utility cabinet in
+        // front of No. 8 are distinct objects on the letting photograph.
+        for (x,z,width,height) in [(12.62,3.051,0.917,1.079),(26.461,3.662,0.964,1.317)] {
+            let at=Cooperative.point(x,z)
+            parkMesh(at,u){f in
+                f.m.offset=survey.height(at)+streetRise(at)
+                let paint=x<20 ? 0x393e3d:0x3c483a
+                f.box(0,0,width,0.573,-0.117,height,paint)
+                f.box(0,0,width+0.069,0.621,height-0.098,height,0x303432)
+                for s in [-1.0,1.0] {
+                    let side=Front(f.m,at,u*s)
+                    if x<20 {
+                        side.panel(0,0.298,0.693,0.693,0.889,0x12161a)
+                        side.panel(0,0.303,width,0.581,0.61,0xaf9757)
+                        side.sign("LITTER",0.344,0.068,0.305,0.447,0xc3ac78)
+                    } else {
+                        for i in 0..<7 {side.panel(0,0.292,0.71,0.901+Double(i)*0.039,0.92+Double(i)*0.039,0x253325)}
+                        side.box(0.367,0.303,0.027,0.04,0.464,0.596,ink)
+                    }
+                }
+            }
+            barrier(at-u*0.264,at+u*0.264,0.301)
+        }
+    }
+    private func shelterGlass(_ c:P,_ base:Double,_ u:P,_ pitch:Double,_ back:Double,_ front:Double,_ name:String) {
+        let n=P(-u.y,u.x)
+        func p(_ x:Double,_ z:Double)->P {c+u*x+n*z}
         // Opposite faces of the same single sheet reflect different streets.
         // Add one impact surface, keeping clear glazing out of the sun map.
         func sheet(_ mid:P,_ axis:P,_ width:Double,_ count:Int) {
@@ -280,7 +320,7 @@ extension World {
                 let batch=tile(c)
                 batch.offset=base
                 let face=Front(batch,mid-normal*0.174,dir)
-                let probe=glazing.register(face,1.39,"Town Hall shelter")
+                let probe=glazing.register(face,1.39,name)
                 for i in 0..<count {
                     let x=(Double(i)-Double(count-1)/2)*width
                     glazing.pane(probe,face,x,width-0.034,0.29,2.18)
@@ -294,8 +334,8 @@ extension World {
                 parkShell[key,default:[]].append(contentsOf:[one,two])
             }
         }
-        sheet(p(0,-0.68),HallStop.u,1.12,4)
-        for x in [-2.24,2.24] {sheet(p(x,-0.03),HallStop.n,1.30,1)}
+        sheet(p(0,-back),u,pitch,4)
+        for x in [-2*pitch,2*pitch] {sheet(p(x,(front-back)/2),n,front+back,1)}
     }
 }
 
@@ -327,10 +367,10 @@ func checkHallStop() {
 }
 
 extension World {
-    /// Longitudinal lettering on the Cornmarket bus bay. Local x follows
-    /// the bus direction, positive z points to the driver's right.
-    func hallBay() {
-        let p=HallStop.bay, yellow=0xdec575
+    /// Longitudinal lettering on both stops. Local x follows the bus
+    /// direction and positive z points to the driver's right.
+    func busBay(_ p:(Double,Double)->P) {
+        let yellow=0xdec575
         let paths:[Character:[[P]]]=[
             "B":[[P(0,0),P(0,1),P(0.78,1),P(1,0.88),P(1,0.61),P(0.8,0.5),P(0,0.5)],
                  [P(0.8,0.5),P(1,0.4),P(1,0.1),P(0.79,0),P(0,0)]],

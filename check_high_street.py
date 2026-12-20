@@ -1,4 +1,4 @@
-"""Compare the five front roof ranges hit in --test --render with the 2022 survey."""
+"""Compare the nine front roof ranges hit in --test --render with the 2022 survey."""
 import json
 from pathlib import Path
 
@@ -21,24 +21,38 @@ with rasterio.open('build/ground.tif') as dtm, rasterio.open('build/surface.tif'
     along = (19.9-u-v)/np.sqrt(2)
     depth = (v-u)/np.sqrt(2)-27
 
-profiles = np.loadtxt('build/shop-roofs.csv', delimiter=',', skiprows=1)
-assert set(profiles[:, 0]) == set(range(5))
-total = []
-for k, name in enumerate(['supermarket left', 'supermarket right', 'oriels', 'grocer', 'chemist']):
-    _, start, width, offset, d, z = profiles[profiles[:, 0] == k].T
-    # Stay away from mixed pavement and party-wall pixels. Retain dormers
-    # and chimney stacks in the sample and report the uncapped errors too.
-    within = (along > start[0]+0.65) & (along < start[0]+width[0]-0.65)
-    t = depth-offset[0]
-    cells = within & (t > 0.7) & (t < d[-1]-0.25)
-    assert np.all(np.diff(d) > 0) and np.all((z > 4) & (z < 13))
-    diff = np.abs(h[cells]-np.interp(t[cells], d, z))
-    strips = [np.median(h[within & (np.abs(t-i) < 0.5)]) for i in range(1, int(d[-1])+1)]
-    peak = np.max(strips)
-    print(f'{name:18s} {len(diff):3d} cells, peak {peak:.3f} m vs {z.max():.3f} m, '
-          f'median error {np.median(diff):.3f} m, mean {diff.mean():.3f} m')
-    assert len(diff) > 30 and abs(peak-z.max()) < 0.18
-    assert np.median(diff) < 0.55 and np.minimum(1, diff).mean() < 0.55
-    total.extend(diff)
-print(f'{len(total)} cells, median absolute error {np.median(total):.3f} m, '
-      f'90th percentile {np.percentile(total, 90):.3f} m')
+def check(file, names, along, depth, peak_tolerance):
+    profiles = np.loadtxt(file, delimiter=',', skiprows=1)
+    assert set(profiles[:, 0]) == set(range(len(names)))
+    total = []
+    for k, name in enumerate(names):
+        _, start, width, offset, d, z = profiles[profiles[:, 0] == k].T
+        # Stay away from mixed pavement and party-wall pixels. Retain dormers
+        # and chimney stacks in the sample and report the uncapped errors too.
+        within = (along > start[0]+0.65) & (along < start[0]+width[0]-0.65)
+        t = depth-offset[0]
+        cells = within & (t > 0.7) & (t < d[-1]-0.25)
+        assert np.all(np.diff(d) > 0) and np.all((z > 4) & (z < 13))
+        diff = np.abs(h[cells]-np.interp(t[cells], d, z))
+        strips = [np.median(h[within & (np.abs(t-i) < 0.5)]) for i in range(1, int(d[-1])+1)]
+        peak = np.max(strips)
+        print(f'{name:18s} {len(diff):3d} cells, peak {peak:.3f} m vs {z.max():.3f} m, '
+              f'median error {np.median(diff):.3f} m, mean {diff.mean():.3f} m')
+        assert len(diff) > 30 and abs(peak-z.max()) < peak_tolerance[k]
+        assert np.median(diff) < 0.55 and np.minimum(1, diff).mean() < 0.55
+        total.extend(diff)
+    print(f'{len(total)} cells, median absolute error {np.median(total):.3f} m, '
+          f'90th percentile {np.percentile(total, 90):.3f} m')
+
+check('build/shop-roofs.csv', ['supermarket left', 'supermarket right', 'oriels', 'grocer', 'chemist'],
+      along, depth, [0.18]*5)
+
+# The plot line at Boots turns about three degrees. These four roof spans
+# use positive depth into the plot and positive frontage offsets towards
+# the road. Compare peaks with the median over whole-metre strips. Steep
+# pitches at Nos. 7 and 9 lose up to half a metre in the crest strip.
+along -= (5.55+7.8+9.5)*np.sqrt(2)
+depth += 1.74
+s = (along-depth*0.055)/np.hypot(1, 0.055)
+d = (depth+along*0.055)/np.hypot(1, 0.055)
+check('build/parade-roofs.csv', ['No. 6', 'No. 7', 'No. 8', 'No. 9'], s, d, [0.22, 0.50, 0.18, 0.45])

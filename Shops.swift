@@ -8,16 +8,14 @@ extension World {
         let spans:[(Double,Double,Double,Double,Double,String)] = [
             (-66,-61,22,30.9,5.5,""),(-61,-55,22,38,5.8,""),
             (-55,-49,23,36,5.45,""),(-49,-43,24,37,5.3,""),
-            (-43,-37.4,24,36,5.1,"Majestic"),(-36.6,-32.2,24,37,7.7,"Costa"),
-            (-32.2,-28.4,24,39,7.6,"Your Co-op Travel"),
             (-12.9,-3.4,26.4,40,9.53,"Boots"),
             (-3.4,4.4,27,42,6.52,"Morrisons Daily"),(4.4,9.95,27,41,9.03,"Lightfoots")
         ]
         return spans.enumerated().map { i,s in
             let (a,b,d,e,h,name)=s
             func pt(_ t:Double,_ depth:Double)->P {P(t-depth*0.707107,t+depth*0.707107)}
-            return Building(id:9100000000+i+(i>=8 ? 1:0),name:name,points:[pt(a,d),pt(a,e),pt(b,e),pt(b,d)],height:h)
-        }
+            return Building(id:9100000000+[0,1,2,3,7,9,10][i],name:name,points:[pt(a,d),pt(a,e),pt(b,e),pt(b,d)],height:h)
+        } + [Cooperative.ranges[3].infill,Cooperative.ranges[2].infill]
     }
 
     func shopName(_ b:Building,_ p:P)->String {
@@ -32,7 +30,6 @@ extension World {
         case 1038773730:return "Connells"
         case 1038773729:return "Candelo Lounge"
         case 1038773717:return "Nationwide"
-        case 158796972:return p.x < -37 ? "Your Co-op Travel":""
         case 158796971:return "Sainsbury's"
         default:return b.name
         }
@@ -164,6 +161,9 @@ extension World {
                 let stockBatch=merchandise[key]!
                 stockBatch.offset=f.m.offset
                 let display=Front(stockBatch,f.origin-(P(key)*20+10),f.u)
+                if shelfFronts[key]==nil {shelfFronts[key]=Batch()}
+                let flat=Front(shelfFronts[key]!,display.origin,f.u)
+                flat.m.offset=f.m.offset
                 let rows=pharmacy ? 4:3
                 let cols=max(4,Int(w/0.165))
                 let pitch=w*0.92/Double(cols)
@@ -179,8 +179,12 @@ extension World {
                         let high=y+(stationery ? 0.27:0.17)+Double(seed%5)*0.029
                         let tint=stock[seed%stock.count]
                         let width=pitch*(pharmacy ? 0.68:0.84)
-                        display.box(pos,z,width,0.093,y+0.037,high,pharmacy && seed%2==0 ? cream:tint)
-                        display.panel(pos,z+0.048,width*0.97,y+0.086,y+0.121,pharmacy ? paint:0xd9c8ac)
+                        let body=pharmacy && seed%2==0 ? cream:tint
+                        display.box(pos,z,width,0.093,y+0.037,high,body)
+                        flat.panel(pos,z+0.0465,width,y+0.037,high,body)
+                        for face in [display,flat] {
+                            face.panel(pos,z+0.048,width*0.97,y+0.086,y+0.121,pharmacy ? paint:0xd9c8ac)
+                        }
                         if !stationery && seed%3==0 {display.box(pos,z,width*0.66,0.065,high,high+0.035,0xc6b89b)}
                     }
                 }

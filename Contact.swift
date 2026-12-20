@@ -109,6 +109,15 @@ extension World {
                     if max(from.y,to.y)>=base && b.id != HighStreet.grocer && HighStreet.shop(b.id) {
                         streetRoof(b,base){a,c,d,_ in cast(a,c,d)}
                     }
+                    if Cooperative.contains(b.id) {
+                        if max(from.y,to.y)>=base {cooperativeRoof(b,base){a,c,d,_ in cast(a,c,d)}}
+                        for r in Cooperative.ranges where r.id==b.id {
+                            let a=r.p(-r.width/2,0), c=r.p(r.width/2,0)
+                            let top=survey.height(r.p(0,0))+r.eave
+                            cast(v(a,base),v(c,base),v(a,top))
+                            cast(v(a,top),v(c,base),v(c,top))
+                        }
+                    }
                     guard max(from.y,to.y)>=base,let roof=roofs[b.id] else {continue}
                     if b.id==158796971 {marketRoof(b,base){a,c,d,_ in cast(a,c,d)}}
                     let pts=roof.positions(eave,base)

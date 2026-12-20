@@ -32,14 +32,53 @@ def height(p, elevation):
     return (x+y-1)*d + (1-x)*c + (1-y)*b
 
 
+def check_displays():
+    # Compare both meshes with the same empty shelving behind the glass.
+    full, flat, empty = [read(f'build/stock-{name}.png') for name in ('full', 'flat', 'empty')]
+    assert full.shape == flat.shape == empty.shape == (3, 512, 1024)
+    changed = (abs(full-empty).max(0) > 5) | (abs(flat-empty).max(0) > 5)
+    assert changed.sum() > 40000
+    error = abs(full-flat).sum()/abs(full-empty).sum()
+    correlation = np.corrcoef((full-empty)[:, changed].ravel(), (flat-empty)[:, changed].ravel())[0, 1]
+    print(f'Shelf LOD, {changed.sum()} pixels, relative error {error:.3f}, correlation {correlation:.3f}')
+    assert error < 0.30 and correlation > 0.72
+
+    # Hand-read centres in the Fields Commercial marketing photograph,
+    # scaled to 840 px wide. Locate openings by colour against the brick
+    # piers. Each strip spans a whole frontage, not individual search boxes.
+    im = read('build/parade-photo.png')
+    assert im.shape == (3, 528, 840)
+    for a, b, left, right, expected in [(182, 239, 90, 296, [135, 195, 255]),
+                                       (235, 266, 326, 551, [340, 397, 456, 514])]:
+        red = (im[0]-im[2])[a:b, left:right].mean(axis=0)
+        edges = np.flatnonzero(np.diff(np.r_[False, red < 25, False]))
+        spans = edges.reshape(-1, 2)
+        centres = left + spans[np.diff(spans, axis=1).ravel() > 12].mean(axis=1)
+        assert len(centres) == len(expected)
+        delta = centres-expected
+        print(f'Front window offsets in pixels {delta}')
+        assert max(abs(delta)) < 16 and max(abs(np.diff(delta))) < 6
+
+    # Dark end posts against the pavement, below the posters. The bench,
+    # bin and utility cabinet are separate from the two outer posts.
+    shade = im[:, 370:378].mean(axis=(0, 1))
+    columns = np.flatnonzero(shade[125:338] < 60)+125
+    print('Shelter outer posts', columns.min(), columns.max())
+    assert abs(columns.min()-169) < 10 and abs(columns.max()-319) < 10
+
+
 def check():
+    check_displays()
     # A probe between two walls previously returned a near-uniform grey
     # square (4.5 levels RMS contrast). Read one row of frontages at a time.
     contrast = []
-    for row in range(16):
+    for row in range(18):
         strip = rasterio.windows.Window(0, row*256, 3072, 256)
         grey = read('Reflections.jpg', strip).mean(axis=0)
         contrast.extend(grey.reshape(256, 12, 256).std(axis=(0, 2)))
+    # Four probes per row, two unused cells at the end of the last row.
+    assert max(contrast[210:]) < 1
+    contrast = contrast[:210]
     assert min(contrast) > 15, f'Check enclosed shop capture {np.argmin(contrast)}'
     print(f'{len(contrast)} shop and shelter views, minimum contrast {min(contrast):.1f}')
 
@@ -51,8 +90,8 @@ def check():
     assert [key for key in atlas if key.isdigit()] == names and len(names) == len(homes)
     assert len(set(atlas)) == len(atlas)
     assert sum(key.startswith('bell/') for key in atlas) == 9
-    assert sum(key.startswith('street/') for key in atlas) == 744
-    assert sum(key.startswith('high/') for key in atlas) == 7
+    assert sum(key.startswith('street/') for key in atlas) == 743
+    assert sum(key.startswith('high/') for key in atlas) == 8
     assert sum(key.startswith('office/') for key in atlas) == 24
     assert len(atlas) == len(names)+760+24
     # Look for cameras buried in walls. Some narrow courts face a wall,

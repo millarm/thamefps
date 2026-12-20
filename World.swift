@@ -499,7 +499,7 @@ final class World {
     var tiles=[SIMD2<Int>:Batch]()
     var refuges=[Refuge]()
     var streetGrid=[PKey:[([P],Double)]]()
-    var merchandise=[PKey:Batch]()
+    var merchandise=[PKey:Batch](), shelfFronts=[PKey:Batch]()
     var joinery=[PKey:Batch]()
     var grid=[SIMD2<Int>:[Building]]()
     var triangles=0
@@ -555,6 +555,7 @@ final class World {
         var fitted=try JSONDecoder().decode([Int:Roof].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("roofs.json")))
         for office in Office.blocks {office.fit(&mapped,&fitted,survey)}
         HighStreet.fit(&mapped,&fitted)
+        Cooperative.fit(&mapped,&fitted)
         town=mapped
         // The survey resolves the rear ranges. Replace the first few metres
         // with the photographed cross-gables and use the same roof for impacts.
@@ -638,23 +639,32 @@ final class World {
             triangles+=batch.vert.count/3
             batch.vert.removeAll()
         }
+        let fullStock=merchandise.values.reduce(0){$0+$1.vert.count}/3
         for (key,batch) in merchandise where !batch.vert.isEmpty {
             let g=StaticMesh.geometry(batch.vert)
-            // Small goods sit behind a second layer of glass. Keep their matte
-            // shading inexpensive and retain the larger shelves at every range.
+            // At distance only the coloured front faces of the stock remain.
+            // Keep the label colours and the depth of each row behind glass.
             let stock=SCNMaterial()
             stock.lightingModel = .lambert
             stock.isDoubleSided=true
             stock.emission.contents=color(0x17130f)
             g.materials=[stock]
-            g.levelsOfDetail=[SCNLevelOfDetail(geometry:nil,worldSpaceDistance:48)]
+            let fronts=shelfFronts[key]!.vert
+            precondition(!fronts.isEmpty && fronts.count*3<batch.vert.count)
+            let distant=StaticMesh.geometry(fronts)
+            distant.materials=[stock]
+            g.levelsOfDetail=[SCNLevelOfDetail(geometry:distant,worldSpaceDistance:48),
+                              SCNLevelOfDetail(geometry:nil,worldSpaceDistance:155)]
             let node=SCNNode(geometry:g)
+            node.name="shelf stock"
             node.position=sc(v(P(key)*20+10,0))
             node.castsShadow=false
             root.addChildNode(node)
             triangles+=batch.vert.count/3
             batch.vert.removeAll()
         }
+        print("Shop goods: \(fullStock) full triangles, \(shelfFronts.values.reduce(0){$0+$1.vert.count}/3) at distance")
+        shelfFronts.removeAll()
         merchandise.removeAll()
         joinery.removeAll()
         tiles.removeAll()
@@ -685,6 +695,7 @@ final class World {
         }
     }
     func wallHeight(_ b:Building)->Double {
+        if Cooperative.contains(b.id) {return b.id==Cooperative.store ? 5.85:b.height}
         if b.id==BellLane.croft {return 4.38}
         if b.id==BellLane.jetty {return 5.21}
         if b.id==BellLane.bay {return 5.64}
@@ -731,9 +742,18 @@ final class World {
         let roof=home?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? 0xb7bdbe:[0x554847,0x494850,0x854d3d][b.id%3]
         if let model=roofs[b.id] {model.draw(m,h,roof,brick,concealedFront:b.id==Bank.id)}
         else if HighStreet.shop(b.id) {streetRoof(b,h){a,c,d,t in m.tri(a,c,d,t)}}
-        else {infillRoof(pts,m,h,roof,brick)}
+        else if !Cooperative.contains(b.id) {infillRoof(pts,m,h,roof,brick)}
         if b.id==158796971 {marketRoof(b,h){a,c,d,t in m.tri(a,c,d,t)}}
+        if Cooperative.contains(b.id) {cooperative(b,m,ground,h)}
         for (a,c) in sides {
+            if Cooperative.contains(b.id) {
+                let store=b.id==Cooperative.store
+                if a==pts[store ? 6:3] {continue}
+                if !store || a==pts[5] || a==pts[7] {
+                    m.wall(a,c,-0.6,h,0xa45a3d)
+                    continue
+                }
+            }
             let len=distance(a,c)
             if len<0.1 {continue}
             let u=(c-a)/len, n=P(-u.y,u.x)

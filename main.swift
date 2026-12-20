@@ -89,6 +89,7 @@ if CommandLine.arguments.contains("--test") {
     checkMarket()
     checkStreets()
     checkRetail()
+    Cooperative.check(world)
     checkBank()
     checkBellLane()
     playtest()
@@ -328,9 +329,44 @@ if CommandLine.arguments.contains("--test") {
             try NSBitmapImageRep(data:image.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+label+".png"))
         }
         blades.isHidden=false
+        do {
+            // Centre the frame on the same row as the Fields letting photo.
+            let p=Cooperative.point(15.27,23.5)
+            camera.position=sc(v(p,world.survey.height(Cooperative.point(15.27,0))+4.67))
+            camera.eulerAngles=sc(V(0,atan2(Cooperative.n.x,Cooperative.n.y),0))
+            camera.camera!.fieldOfView=53.64
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:840,height:528),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/parade-photo.png"))
+        }
+        do {
+            // Compare the two real merchandise meshes from the same angle.
+            let nodes=world.scene.rootNode.childNodes.filter{$0.name=="shelf stock"}
+            let full=nodes.map{$0.geometry!}
+            let flat=full.map{$0.levelsOfDetail!.first!.geometry!}
+            precondition(!nodes.isEmpty)
+            let target=P(7.5,-18.53), eye=target+normalize(P(-6,7.59))*6.2
+            let dir=normalize(target-eye)
+            camera.position=sc(world.survey.point(eye,1.58))
+            camera.eulerAngles=sc(V(-0.027,atan2(-dir.x,-dir.y),0))
+            camera.camera!.fieldOfView=31
+            for name in ["full","flat","empty"] {
+                for (i,node) in nodes.enumerated() {
+                    node.geometry=name=="flat" ? flat[i]:full[i]
+                    node.isHidden=name=="empty"
+                }
+                let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:512),antialiasingMode:.multisampling4X)
+                try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/stock-"+name+".png"))
+            }
+            for node in nodes {node.isHidden=false}
+        }
         let hatch=world.vehicles.cars[0]
         func beside(_ x:Double,_ z:Double)->P {hatch.p+hatch.u*x+hatch.n*z}
         for (name,p,look,rise,pitch) in [
+            ("high-stop",Cooperative.point(3.13,6.12),Cooperative.point(8.64,2.88),1.69,0.028),
+            ("parade",Cooperative.point(15.91,23.5),Cooperative.point(15.91,0),1.67,0.158),
+            ("dormers",Cooperative.point(5.23,12.41),Cooperative.point(5.23,0),1.67,0.302),
+            ("alley",Cooperative.point(32.914,9.3),Cooperative.point(32.914,-1),1.67,0.197),
+            ("co-op",Cooperative.point(-0.74,4.76),Cooperative.point(11.2,0),1.67,0.241),
             ("oriels",HighStreet.point(3.9,12.4),HighStreet.point(3.9,0),1.67,0.218),
             ("chemist",HighStreet.point(25.57,15.1),HighStreet.point(25.57,0),1.67,0.244),
             ("daily",HighStreet.point(13.45,11.6),HighStreet.point(13.45,0),1.67,0.161),
