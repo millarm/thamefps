@@ -46,7 +46,31 @@ func confirmedHit(_ eye:V,_ aim:V,_ target:V)->Bool {
     return world.unobstructed(eye,target)
 }
 
+func streetName(_ p:P)->String {
+    var nearest=45.0, name="THAME"
+    for r in world.town.roads where !r.name.isEmpty && r.width>=3.5 {
+        for (a,b) in zip(r.points,r.points.dropFirst()) {
+            let d=b-a
+            let t=min(1,max(0,dot(p-a,d)/max(0.001,dot(d,d))))
+            let dist=distance(p,a+d*t)
+            if dist<nearest {nearest=dist; name=r.name.uppercased()}
+        }
+    }
+    return name
+}
+func heading(_ yaw:Double)->String {
+    let sector=Int((-yaw.truncatingRemainder(dividingBy:2*Double.pi)*4/Double.pi).rounded())
+    return ["N","NE","E","SE","S","SW","W","NW"][(sector+8)%8]
+}
+
 if CommandLine.arguments.contains("--test") {
+    precondition(heading(0)=="N" && heading(-Double.pi/2)=="E" && heading(0.78)=="NW")
+    precondition(streetName(spawn)=="CORNMARKET" && streetName(route.last!)=="HIGH STREET")
+    precondition(world.town.bays.count==6 && world.town.lots.count>=1)
+    precondition(!world.clear(P(-8.76,-13.57)) && !world.clear(P(-12.63,-17.63)))
+    precondition(!world.clear(world.town.bays[0].reduce(P.zero,+)/4))
+    for b in world.highStreetInfill() {precondition(!world.clear(b.points.reduce(P.zero,+)/4))}
+
     precondition(world.clear(spawn))
     precondition(!world.clear(.zero) && !world.clear(P(0,-1200)))
     for p in route {precondition(world.clear(p),"Blocked target \(p)")}
@@ -68,6 +92,18 @@ if CommandLine.arguments.contains("--test") {
         let image=renderer.snapshot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)
         let png=NSBitmapImageRep(data:image.tiffRepresentation!)!.representation(using:.png,properties:[:])!
         try png.write(to:URL(fileURLWithPath:"build/street.png"))
+        gun.isHidden=true; drone.isHidden=true
+        for (name,p,look,fov) in [("hall",P(-34,-13),P(-5,-5),57.0),("market",P(-71.16,-55.52),P(-10,-8),61.0),("parking",P(-69,-61),P(-45,-42),57.0),("cornmarket",P(1,21),P(45,69),57.0)] {
+            let dir=normalize(look-p)
+            camera.position=sc(world.survey.point(p,1.67))
+            camera.eulerAngles=sc(V(name=="hall" ? 0.235:0.09,atan2(-dir.x,-dir.y),0))
+            camera.camera!.fieldOfView=fov
+            let shot=renderer.snapshot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+            let data=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+            try data.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
+        camera.camera!.fieldOfView=67; camera.eulerAngles.x=0
+        gun.isHidden=false; drone.isHidden=false
         if CommandLine.arguments.contains("--profile") {
             var times=[Double]()
             for i in 0..<72 {
@@ -89,6 +125,8 @@ if CommandLine.arguments.contains("--test") {
 
 final class Game: SCNView {
     var keys=Set<UInt16>()
+    var exploring=false, previousY=false, previousMenu=false
+    var street="CORNMARKET", streetUpdate=0.0
     var player=spawn, yaw=0.53, pitch=0.0, time=0.0, cooldown=0.0, reload=0.0
     var index=0, ammo=12, captured=false, firing=false, aiming=false, running=false
     var last=CACurrentMediaTime(), bob=0.0, previousA=false
@@ -119,15 +157,19 @@ final class Game: SCNView {
         CGAssociateMouseAndMouseCursorPosition(on ? 0:1)
         if on {NSCursor.hide()} else {NSCursor.unhide(); keys.removeAll(); firing=false; aiming=false}
     }
-    func start(){
-        if index==route.count || time>=90 {
+    func start(explore:Bool=false){
+        if explore != exploring || index==route.count || time>=90 {
+            exploring=explore
+            gun.isHidden=explore; drone.isHidden=explore; reticle.isHidden=explore
+            cooldown=0; bob=0; streetUpdate=0; firing=false; aiming=false
             player=spawn; yaw=0.53; pitch=0; index=0; time=0; ammo=12; reload=0
         }
         running=true; capture(true)
     }
     override func keyDown(with e:NSEvent){
         if e.keyCode==53 {running=false; capture(false); return}
-        if e.keyCode==36 {start();return}
+        if e.keyCode==36 && !running {start(explore:exploring);return}
+        if e.keyCode==14 && !running && !e.isARepeat {start(explore:!exploring);return}
         keys.insert(e.keyCode)
     }
     override func keyUp(with e:NSEvent){keys.remove(e.keyCode)}
@@ -138,7 +180,7 @@ final class Game: SCNView {
     }
     override func mouseDragged(with e:NSEvent){mouseMoved(with:e)}
     override func rightMouseDragged(with e:NSEvent){mouseMoved(with:e)}
-    override func mouseDown(with e:NSEvent){if !captured {start()} else {firing=true}}
+    override func mouseDown(with e:NSEvent){if !captured {start(explore:exploring)} else {firing=true}}
     override func mouseUp(with e:NSEvent){firing=false}
     override func rightMouseDown(with e:NSEvent){aiming=true}
     override func rightMouseUp(with e:NSEvent){aiming=false}
@@ -147,15 +189,20 @@ final class Game: SCNView {
         if window?.isKeyWindow != true {running=false; capture(false);return}
         let pad=GCController.controllers().first?.extendedGamepad
         let a=pad?.buttonA.isPressed ?? false
-        if a && !previousA && !running {start()}
+        let yButton=pad?.buttonY.isPressed ?? false
+        let menu=pad?.buttonMenu.isPressed ?? false
+        if menu && !previousMenu && running {running=false;capture(false)}
+        if a && !previousA && !running {start(explore:exploring)}
+        if yButton && !previousY && !running {start(explore:!exploring)}
+        previousY=yButton; previousMenu=menu
         previousA=a
         if !running {
             let message=index==route.count ? "CLEAR  /  \(Int(time))s" : time>=90 ? "TIME UP":"THAME    /    HIGH STREET"
-            hud.stringValue=message+"     •     CLICK OR PRESS A TO PLAY"
+            hud.stringValue=exploring ? "EXPLORE    •    CLICK / A   RESUME      E / Y   START CHALLENGE" : message+"    •    CLICK / A   PLAY      E / Y   EXPLORE"
             info.stringValue="WASD move   ⇧ sprint   RMB aim   LMB fire   R reload   Esc pause     |     © OpenStreetMap contributors"
             return
         }
-        time+=dt; cooldown-=dt
+        if !exploring {time+=dt; cooldown-=dt}
         if reload>0 {reload-=dt; if reload<=0 {ammo=12}}
         if (keys.contains(15) || pad?.buttonX.isPressed==true || ammo==0) && ammo<12 && reload<=0 {reload=1.1}
         func stick(_ x:Float?)->Double {let f=Double(x ?? 0);return abs(f)<0.13 ? 0:f}
@@ -177,6 +224,13 @@ final class Game: SCNView {
         camera.position=sc(eye); camera.eulerAngles=sc(V(pitch,yaw,0))
         camera.camera!.fieldOfView=zoom ? 43:67
         gun.position=sc(V(zoom ? 0:0.17,(zoom ? -0.084:-0.16)-max(0,sin(reload*2.85))*0.24,-0.36+max(0,cooldown)*0.34))
+        if exploring {
+            if now>=streetUpdate {street=streetName(player);streetUpdate=now+0.35}
+            let elevation=world.survey.height(player)+Double(world.survey.elevation[110*311+155])/100
+            hud.stringValue="\(street)     •     \(heading(yaw))     •     \(Int(elevation.rounded())) m ODN"
+            info.stringValue="Explore     •     Right click to zoom     •     Esc to pause     |     © OpenStreetMap contributors"
+            return
+        }
         let target=world.survey.point(route[index],2.25+0.38*sin(time*2.1))
         drone.position=sc(target); drone.eulerAngles.y = -atan2(target.x-eye.x,eye.z-target.z)
         let aim=v(forward*cos(pitch),sin(pitch))

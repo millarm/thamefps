@@ -34,7 +34,10 @@ extension World {
     // Vertices on opposite sides of a seam use identical interpolation.
     func ribbon(_ a:P,_ b:P,_ width:Double,_ h:Double,_ tint:Int) {
         let u=normalize(b-a), side=P(-u.y,u.x)*width*0.5
-        var pieces=[[a-side,a+side,b+side,b-side]]
+        surface([a-side,a+side,b+side,b-side],h,tint)
+    }
+    func surface(_ polygon:[P],_ h:Double,_ tint:Int) {
+        var pieces=[polygon]
         for axis in [P(1,0),P(0,1),P(1,1)] {
             var next=[[P]]()
             for var poly in pieces {
@@ -62,7 +65,9 @@ extension World {
         }
         for poly in pieces where abs(poly[0].x)<1550 && abs(poly[0].y)<1100 {
             let m=tile(poly[0]), p=poly.map{survey.point($0,h)}
+            m.pavement=true
             for j in 2..<p.count {m.tri(p[0],p[j-1],p[j],tint)}
+            m.pavement=false
         }
     }
     func tree(_ p:P,_ h:Double,_ seed:Int) {

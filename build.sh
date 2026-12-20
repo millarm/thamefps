@@ -3,8 +3,8 @@ set -eu
 cd "$(dirname "$0")"
 app=build/Thame.app/Contents
 mkdir -p "$app/MacOS" "$app/Resources"
-cp survey.json town.json "$app/Resources/"
-swiftc -O World.swift Terrain.swift TownHall.swift main.swift -o "$app/MacOS/Thame"
+cp Daylight.png survey.json town.json "$app/Resources/"
+swiftc -O World.swift Lighting.swift Terrain.swift Street.swift Parking.swift Shops.swift TownHall.swift main.swift -o "$app/MacOS/Thame"
 cat > "$app/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>

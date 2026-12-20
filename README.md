@@ -7,7 +7,9 @@ bash build.sh
 open build/Thame.app
 ```
 
-Click or press Return to start. Clear six hovering drones in order along Cornmarket and High Street within 90 seconds. Click again after a result to restart.
+Press **E** or controller **Y** at the start screen to explore without a weapon, targets or time limit. The display shows the nearest named road within 45 m, compass heading and ground elevation in metres above Ordnance Datum. Pause before switching modes. Switching resets your location to Cornmarket.
+
+Click or press Return to start the challenge. Clear six hovering drones in order along Cornmarket and High Street within 90 seconds. Click again after a result to restart.
 
 | Action | Keyboard and mouse | Extended gamepad |
 |---|---|---|
@@ -16,9 +18,10 @@ Click or press Return to start. Clear six hovering drones in order along Cornmar
 | Aim and fire | Right and left mouse buttons | Left and right triggers |
 | Reload | R | X |
 | Start or resume | Click or Return | A |
-| Pause and release cursor | Escape | Use keyboard |
+| Pause and release cursor | Escape | Menu |
+| Switch modes while paused | E | Y |
 
-The build runs collision checks at spawn, inside the Town Hall, outside the northern boundary and along every challenge segment. To generate an offscreen Metal view of the opening scene, run `build/Thame.app/Contents/MacOS/Thame --test --render` and inspect `build/street.png`. This omits the AppKit HUD. The same checks exercise aimed shots and misses along the route, sightlines through the Town Hall from both directions and a shot into the terrain. Add `--profile` to the render command to time 60 synchronous 1280 × 720 snapshots after 12 warm-up frames. This includes readback and excludes the HUD and interactive event loop. Physical controller behavior and live frame pacing still need playtesting.
+The build runs collision checks at spawn, inside the Town Hall, outside the northern boundary and along every challenge segment. To generate an offscreen Metal view of the opening scene, run `build/Thame.app/Contents/MacOS/Thame --test --render` and inspect `build/street.png`. This omits the AppKit HUD. The same command produces four additional camera views in build/ named hall.png, market.png, parking.png and cornmarket.png. The same checks exercise aimed shots and misses along the route, sightlines through the Town Hall from both directions and a shot into the terrain. Add `--profile` to the render command to time 60 synchronous 1280 × 720 snapshots after 12 warm-up frames. This includes readback and excludes the HUD and interactive event loop. Physical controller behavior and live frame pacing still need playtesting.
 
 ## Geography and provenance
 
@@ -38,7 +41,15 @@ The [Historic England listing](https://historicengland.org.uk/listing/the-list/l
 
 The processor transforms the game grid to British National Grid, smooths ground samples with a 4 m Gaussian filter and stores centimetres above Ordnance Datum on a 10 m grid. Terrain, streets, player and drones share triangle interpolation. The grid spans 60.72–80.26 m, with an origin at 71.45 m. Projection, filtering and differing survey dates introduce error.
 
-1,378 supplemental footprints passed overlap and roof checks, bringing the scene to 2,594 footprints. OS outlines can represent groups of buildings. The roof estimates use the 20th and 93rd percentiles of interior surface height above ground with limits to reject outliers. 1,013 original footprints have estimates, including the Town Hall which retains custom vertical geometry. The turret was moved to the northwestern end based on the observed high point. The 869 additional tree locations are inferred canopy peaks. Roof clutter and unmapped structures may produce false positives. Only 12 trees are explicitly mapped. Collision covers building footprints and the ground. Tree crowns, trunks and roof details are visual only.
+1,378 supplemental footprints passed overlap and roof checks, bringing the source data to 2,594 footprints. OS outlines can represent groups of buildings. The roof estimates use the 20th and 93rd percentiles of interior surface height above ground with limits to reject outliers. 1,013 original footprints have estimates, including the Town Hall which retains custom vertical geometry. The turret was moved to the northwestern end based on the observed high point. The 869 additional tree locations are inferred canopy peaks. Roof clutter and unmapped structures may produce false positives. Only 12 trees are explicitly mapped. Collision covers building footprints and the ground. Tree crowns, trunks and roof details are visual only.
+
+## Street comparison and reconstruction
+
+The northwest Town Hall view in `build/hall.png` was compared with [Spud’s Daily Photo, April 2015](https://spudsdailyphoto.blogspot.com/2015/04/t-is-for-thame.html) and pages 2, 16 and 18 of the [2024 council condition survey](https://www.thametowncouncil.gov.uk/wp-content/uploads/2024/06/9b.-Town-Hall-Building-Condition-Survey.pdf). The arched stone surrounds, dormers, central entrance, telephone box, clock faces, spire and chimney silhouettes are modelled from those views. The building is simplified, especially the rear, and the camera placement is approximate. No reference photograph is distributed.
+
+The large OS terrace polygon overlaps existing footprints. Eleven additional blocks fill gaps on the southwest side of High Street using the roof survey cross sections. Their divisions, heights and depths are estimates. Shop names use mapped points and way names with approximate assignments. Shop colours, display windows and awnings are illustrative and occupancy may have changed. The bus stop, bench and bin positions use mapped points. Road signs, vehicles and shelter dimensions are illustrative. The data extract includes 19 parking areas near the centre and six mapped bays, four with parked cars. Selected props block movement. Shots still test the terrain and walls only.
+
+The daylight sky is generated by `build/geo/bin/python sky.py` after installing the survey environment. The checked-in panorama is ready to use. The renderer shades central pavements using a blurred footprint mask. Reflections in glass are approximated from the viewing direction.
 
 ## Work ahead
 

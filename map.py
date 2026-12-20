@@ -21,6 +21,8 @@ def inside(point):
 buildings=[]
 roads=[]
 trees=[]
+lots=[]
+bays=[]
 for key,t,raw in ways:
     pts=lines[int(key)]
     if not any(map(inside,pts)):continue
@@ -30,6 +32,10 @@ for key,t,raw in ways:
             try: h=3.1*float(t['building:levels'])
             except (KeyError,ValueError): h={'industrial':8,'garage':2.6,'garages':2.6,'shed':2.4,'church':11,'civic':9}.get(t['building'],6.1)
         buildings.append(dict(id=int(key),name=t.get('name',''),points=pts[:-1],height=h))
+    if t.get('amenity')=='parking' and pts[0]==pts[-1] and len(pts)>3 and max(math.hypot(*p) for p in pts)<300:
+        lots.append(pts[:-1])
+    if t.get('amenity')=='parking_space' and len(pts)==5 and math.hypot(*pts[0])<80:
+        bays.append(pts[:-1])
     kind=t.get('highway')
     if kind and kind not in ['construction','proposed','platform']:
         width={'primary':8,'secondary':7,'tertiary':6.8,'residential':5.4,'unclassified':5.4,'service':3.5,'living_street':4}.get(kind,1.8)
@@ -41,4 +47,4 @@ for n in r.findall('node'):
 assert inside((0,0)) and not inside((0,-1000)) and len(buildings)>1000
 print(len(buildings),'footprints',len(roads),'ways',len(trees),'trees')
 with open('town.json','w') as f:
-    json.dump(dict(origin=[lon,lat],boundary=boundary,buildings=buildings,roads=roads,trees=trees,attribution='© OpenStreetMap contributors, ODbL 1.0 https://www.openstreetmap.org/copyright'),f,separators=(',',':'))
+    json.dump(dict(origin=[lon,lat],boundary=boundary,buildings=buildings,roads=roads,trees=trees,lots=lots,bays=bays,attribution='© OpenStreetMap contributors, ODbL 1.0 https://www.openstreetmap.org/copyright'),f,separators=(',',':'))

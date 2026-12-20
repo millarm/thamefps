@@ -6,7 +6,7 @@ typealias P = SIMD2<Double>
 typealias V = SIMD3<Double>
 struct Building: Decodable { let id: Int, name: String, points: [P], height: Double }
 struct Road: Decodable { let name: String, points: [P], width: Double }
-struct Town: Decodable { let boundary: [P], buildings: [Building], roads: [Road], trees: [P] }
+struct Town: Decodable { let boundary: [P], buildings: [Building], roads: [Road], trees: [P], lots:[[P]], bays:[[P]] }
 func v(_ p:P,_ h:Double)->V { V(p.x,h,p.y) }
 func sc(_ p:V)->SCNVector3 { SCNVector3(p.x,p.y,p.z) }
 func color(_ n:Int)->NSColor {
@@ -24,17 +24,20 @@ func inside(_ p:P,_ poly:[P])->Bool {
 }
 struct Vertex {
     let pos, normal, rgb: SIMD3<Float>
+    let uv: SIMD2<Float>
 }
 final class Batch {
     var vert=[Vertex]()
+    var labels=[SCNNode]()
     var offset=0.0
+    var pavement=false
     func tri(_ a:V,_ b:V,_ c:V,_ tint:Int) {
         let n=cross(b-a,c-a)
         if length_squared(n)<1e-10 {return}
         let rgb=SIMD3<Float>(Float(tint>>16),Float((tint>>8)&255),Float(tint&255))/255
         let linear=rgb*rgb
         let normal=SIMD3<Float>(normalize(n))
-        for pt in [a,b,c] {vert.append(Vertex(pos:SIMD3<Float>(pt+V(0,offset,0)),normal:normal,rgb:linear))}
+        for pt in [a,b,c] {vert.append(Vertex(pos:SIMD3<Float>(pt+V(0,offset,0)),normal:normal,rgb:linear,uv:pavement ? SIMD2<Float>(Float(pt.x/256+0.5),Float(pt.z/256+0.5)):SIMD2<Float>(0.0,0.0)))}
     }
     func quad(_ a:V,_ b:V,_ c:V,_ d:V,_ tint:Int){
         tri(a,b,c,tint); tri(c,d,a,tint)
@@ -42,32 +45,60 @@ final class Batch {
     func wall(_ a:P,_ b:P,_ low:Double,_ high:Double,_ tint:Int){
         quad(v(a,low),v(b,low),v(b,high),v(a,high),tint)
     }
-    func geometry()->SCNGeometry {
+    func geometry(_ light:CGImage)->SCNGeometry {
         let data=vert.withUnsafeBytes {Data($0)}
-        let sources:[SCNGeometrySource]=[SCNGeometrySource.Semantic.vertex,.normal,.color].enumerated().map { index,semantic in
+        var sources:[SCNGeometrySource]=[SCNGeometrySource.Semantic.vertex,.normal,.color].enumerated().map { index,semantic in
             SCNGeometrySource(data:data, semantic:semantic, vectorCount:vert.count, usesFloatComponents:true, componentsPerVector:3, bytesPerComponent:4, dataOffset:index*16, dataStride:MemoryLayout<Vertex>.stride)
         }
+        sources.append(SCNGeometrySource(data:data,semantic:.texcoord,vectorCount:vert.count,usesFloatComponents:true,componentsPerVector:2,bytesPerComponent:4,dataOffset:48,dataStride:MemoryLayout<Vertex>.stride))
         let element=SCNGeometryElement(data:nil, primitiveType:.triangles, primitiveCount:vert.count/3, bytesPerIndex:4)
         let g=SCNGeometry(sources:sources,elements:[element])
         let m=SCNMaterial(); m.isDoubleSided=true; m.lightingModel = .lambert
+        m.multiply.contents=light
+        m.multiply.wrapS = .clamp; m.multiply.wrapT = .clamp
+        m.multiply.mipFilter = .linear
         m.shaderModifiers = [.surface: """
         #pragma body
         float3 p = (scn_frame.inverseViewTransform * float4(_surface.position, 1.0)).xyz;
         float3 normal = abs((scn_frame.inverseViewTransform * float4(_surface.normal, 0.0)).xyz);
         float3 col = _surface.diffuse.rgb;
+        float3 paint = round(sqrt(max(col,float3(0.0)))*255.0);
+        bool windowPane = (abs(paint.r-52.0)<1 && abs(paint.b-81.0)<8) ||
+            (abs(paint.r-67.0)<1 && abs(paint.b-97.0)<1) ||
+            (abs(paint.r-70.0)<1 && abs(paint.b-101.0)<1);
         float fade = 1.0 - smoothstep(9.0, 40.0, length(_surface.position));
         float2 uv = normal.y > 0.8 ? p.xz : float2(normal.x > normal.z ? p.z : p.x,p.y);
-        float2 cell = uv * 16.0;
+        float2 cell = uv * 48.0;
         float grit = fract(sin(dot(floor(cell),float2(12.9898,78.233)))*4375.5453);
-        col *= 1.0 + fade * (grit - 0.5) * 0.09;
-        if (normal.y < 0.05 && col.r > col.g * 1.45) {
+        col *= 1.0 + fade * (grit - 0.5) * 0.24;
+        float3 wNormal = normalize((scn_frame.inverseViewTransform * float4(_surface.normal, 0.0)).xyz);
+        float3 viewRay = normalize(p - scn_frame.inverseViewTransform[3].xyz);
+        if (normal.y < 0.15 && windowPane) {
+            float3 ray = reflect(viewRay,wNormal);
+            float horizon = smoothstep(0.06,0.31,ray.y);
+            float grazing = pow(1.0-abs(dot(viewRay,wNormal)),3.0);
+            float stripe = fract(atan2(ray.z,ray.x)*11.0);
+            float3 opposite = mix(float3(0.065,0.075,0.082),float3(0.185,0.14,0.10),smoothstep(0.47,0.54,stripe));
+            float3 env = mix(opposite,float3(0.37,0.53,0.67),horizon);
+            col = mix(col*0.57,env,0.24+grazing*0.52);
+        }
+        if (normal.y > 0.96 && col.r<0.24 && abs(col.r-col.g)<0.035) {
+            float patch = sin(uv.x*2.7+sin(uv.y*4.3))*sin(uv.y*1.7+uv.x);
+            col *= 0.89 + 0.038*patch + 0.11*(grit-0.5)*fade;
+        }
+        if (normal.y < 0.05 && paint.r >= 150 && paint.r < 200 && paint.g >= 68 && paint.g <= 128 && col.r > col.g * 1.45) {
             float row = uv.y / 0.078;
             float brick = uv.x / 0.23 + 0.5 * fmod(floor(row),2.0);
             float joint = min(fract(row),fract(brick)*2.8);
-            col = mix(col, float3(0.52,0.42,0.34),fade*0.52*(1.0-smoothstep(0.025,0.11,joint)));
+            float patina=fract(sin(dot(floor(float2(brick,row)),float2(28.7,99.1)))*4731.4);
+            col *= 1.0 + (patina-0.5)*0.27*fade;
+            col = mix(col, float3(0.52,0.42,0.34),fade*0.33*(1.0-smoothstep(0.025,0.11,joint)));
         }
         if (normal.y > 0.95 && col.r > 0.4 && col.g > 0.32) {
-            float2 paving = fract(uv / float2(0.75,0.48));
+            float2 pavingUV = float2(uv.x+uv.y,uv.x-uv.y)*0.707107 / float2(0.75,0.48);
+            pavingUV.x+=0.5*fmod(floor(pavingUV.y),2.0);
+            float2 paving = fract(pavingUV);
+            col *= 0.90+0.105*fract(sin(dot(floor(pavingUV),float2(69.23,7.36)))*36129.5);
             col *= 1.0 - fade * 0.28 * (1.0-smoothstep(0.0,0.035,min(paving.x,paving.y)));
         }
         _surface.diffuse.rgb = col;
@@ -83,6 +114,7 @@ final class World {
     var tiles=[SIMD2<Int>:Batch]()
     var grid=[SIMD2<Int>:[Building]]()
     var triangles=0
+    var obstacles=[(P,Double)]()
     func tile(_ p:P)->Batch {
         let k=SIMD2<Int>(floor(p/90))
         if let m=tiles[k] {return m}
@@ -90,6 +122,7 @@ final class World {
     }
     func clear(_ p:P)->Bool {
         if !inside(p,town.boundary) {return false}
+        for (c,r) in obstacles where r>0 && distance(p,c)<r+0.32 {return false}
         for b in grid[SIMD2<Int>(floor(p/20))] ?? [] {
             if inside(p,b.points) {return false}
             for (a,c) in edges(b.points){
@@ -112,7 +145,7 @@ final class World {
             if from.y+(to.y-from.y)*t<=survey.height(p)+0.05 {return false}
             for b in grid[PKey(floor(p/20))] ?? [] where seen.insert(b.id).inserted {
                 let centre=b.points.reduce(P.zero,+)/Double(b.points.count)
-                let top=survey.height(centre)+(survey.roofs[b.id]?.x ?? b.height)
+                let top=survey.height(centre)+wallHeight(b)
                 for (a,c) in edges(b.points) {
                     let edge=c-a, divisor=det(ray,edge)
                     if abs(divisor)<1e-9 {continue}
@@ -130,26 +163,30 @@ final class World {
         survey=try JSONDecoder().decode(Survey.self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("survey.json")))
         precondition(survey.elevation.count==311*221)
         let root=scene.rootNode
-        scene.background.contents=color(0xbad5e3)
+        scene.background.contents=NSImage(contentsOf:url.deletingLastPathComponent().appendingPathComponent("Daylight.png"))!
         scene.fogColor=color(0xc8d7dc); scene.fogStartDistance=90; scene.fogEndDistance=370
         let sun=SCNNode(); sun.light=SCNLight(); sun.light!.type = .directional
-        sun.eulerAngles=SCNVector3(-0.88,0.64,0); sun.light!.intensity=1050
+        sun.eulerAngles=SCNVector3(-0.72,-1.16,0); sun.light!.intensity=1010
         sun.light!.color=color(0xffebcc); sun.light!.castsShadow=true
+        sun.light!.shadowMode = .forward
+        sun.light!.shadowRadius=3
+        sun.light!.shadowBias=0.018
         sun.light!.shadowMapSize=CGSize(width:2048,height:2048)
         sun.light!.automaticallyAdjustsShadowProjection=true
-        sun.light!.maximumShadowDistance=65; sun.light!.shadowCascadeCount=3
+        sun.light!.maximumShadowDistance=65; sun.light!.shadowCascadeCount=3; sun.light!.sampleDistributedShadowMaps=true
         sun.light!.shadowColor=NSColor.black.withAlphaComponent(0.55)
         root.addChildNode(sun)
         let sky=SCNNode(); sky.light=SCNLight(); sky.light!.type = .ambient
-        sky.light!.color=color(0xdce9ff); sky.light!.intensity=560; root.addChildNode(sky)
+        sky.light!.color=color(0xdce9ff); sky.light!.intensity=500; root.addChildNode(sky)
         terrain()
         // Approximate central paved envelope pending measured kerb lines.
-        ribbon(P(-146,-132),P(85,99),45,0.012,0xb7afa4)
+        ribbon(P(-146,-132),P(85,99),53,0.012,0xb7afa4)
         for road in town.roads {
             for (a,b) in zip(road.points,road.points.dropFirst()){
                 let w=road.width
                 if distance(a,b)<0.05 {continue}
                 let u=normalize(b-a)
+                if w<2 && length(a)<110 && abs(a.x-a.y)<46 {continue}
                 if w>4 {
                     ribbon(a-u,b+u,w+3,0.018,0xb5aea0)
                     ribbon(a-u*0.6,b+u*0.6,w+0.32,0.03,0xd4cdbc)
@@ -162,18 +199,31 @@ final class World {
                 }
             }
         }
-        for b in town.buildings+survey.buildings {build(b)}
+        for b in town.buildings+survey.buildings+highStreetInfill() {build(b)}
         for p in town.trees {tree(p,9,0)}
-        for (i,t) in survey.trees.enumerated() {tree(P(t.x,t.y),t.z,i)}
+        for (i,t) in survey.trees.enumerated() {
+            let p=P(t.x,t.y)
+            if clear(p) {tree(p,t.z,i)}
+        }
+        parking()
+        furniture()
+        let light=contactMap()
         for m in tiles.values where !m.vert.isEmpty {
             triangles+=m.vert.count/3
-            root.addChildNode(SCNNode(geometry:m.geometry()))
+            for label in m.labels {root.addChildNode(label)}
+            root.addChildNode(SCNNode(geometry:m.geometry(light)))
         }
         tiles.removeAll()
     }
+    func wallHeight(_ b:Building)->Double {
+        if b.name=="Thame Town Hall" {return 8.4}
+        let height=survey.roofs[b.id]?.x ?? b.height
+        return edges(b.points).contains{retailEdge($0.0,$0.1)} ? max(5.85,height):height
+    }
     func build(_ b:Building){
         let pts=b.points, heights=survey.roofs[b.id]
-        let h=heights?.x ?? b.height
+        let retail=edges(pts).contains{ retailEdge($0.0,$0.1) }
+        let h=wallHeight(b)
         let lo=SIMD2<Int>(floor((pts.reduce(pts[0],simd_min)-1)/20))
         let hi=SIMD2<Int>(floor((pts.reduce(pts[0],simd_max)+1)/20))
         for x in lo.x...hi.x {for y in lo.y...hi.y {grid[PKey(x,y),default:[]].append(b)}}
@@ -185,14 +235,17 @@ final class World {
         var sides=edges(pts)
         if sides.reduce(0.0,{$0+$1.0.x*$1.1.y-$1.1.x*$1.0.y})>0 {sides=edges(Array(pts.reversed()))}
         if b.name=="Thame Town Hall" {townHall(m);return}
-        let brick=[0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6]
+        let brick=retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][b.id%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6]
         let roof=[0x554847,0x494850,0x854d3d][b.id%3]
         for (a,c) in sides {
             let len=distance(a,c)
             if len<0.1 {continue}
             let u=(c-a)/len, n=P(-u.y,u.x)
             m.wall(a,c,min(-0.2,min(survey.height(a),survey.height(c))-ground-0.15),h,brick)
-            m.tri(v(a,h),v(c,h),v(center,heights?.y ?? (h+min(2.5,h*0.32))),roof)
+            let ridge=max(h+0.36,heights?.y ?? (h+min(2.5,h*0.32)))
+            m.tri(v(a,h),v(c,h),v(center,ridge),roof)
+            let storefront=retailEdge(a,c)
+            if storefront {shop(b,Front(m,(a+c)/2,u),len,h,ground)}
             m.wall(a+n*0.09,c+n*0.09,h-0.19,h+0.05,0x423833)
             if len<2.1 || h<3 {continue}
             let count=max(1,Int(len/3.2))
@@ -200,6 +253,7 @@ final class World {
             for j in 0..<count {
                 let mid=a+u*(len*(Double(j)+0.5)/Double(count))
                 for f in 0..<floors {
+                    if storefront && f==0 {continue}
                     let door=f==0 && j==count/2, bottom=door ? 0.06:Double(f)*3+0.84
                     let top=Double(f)*3+2.42
                     let w=door ? 0.52:0.61
