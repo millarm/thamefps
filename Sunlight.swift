@@ -37,6 +37,15 @@ final class Sunlight {
         let minPt,maxPt:P
     }
     private var cells=[Casters]()
+    // Index projected bounds once. Keep references into the existing
+    // geometry arrays so a large mesh spanning many squares is shared.
+    private struct DrawList {
+        var opaque=[Int]()
+        var leaves=[Int]()
+    }
+    private var drawLists=[Key:DrawList]()
+    private let baseline=CommandLine.arguments.contains("--reference-sunlight")
+    private var comparing=false
     private(set) var updates=0, slides=0
     init() {
         let gpu=MTLCreateSystemDefaultDevice()!
@@ -154,7 +163,20 @@ final class Sunlight {
         for (start,count,lo,hi) in ranges {
             let cell=Casters(vertices:buffer,indices:list,start:start,count:count,
                              type:width==2 ? .uint16:.uint32,origin:local,minPt:lo,maxPt:hi)
+            let index=leaves ? foliage.count:cells.count
             if leaves {foliage.append(cell)} else {cells.append(cell)}
+            if baseline {continue}
+            // Bounds are inclusive in the reference intersection test.
+            for scale in 0...1 {
+                let step=scale==0 ? 32.0:128.0
+                let low=SIMD2<Int>(ceil(lo/step)) &- SIMD2<Int>(repeating:1)
+                let high=SIMD2<Int>(floor(hi/step))
+                for z in low.y...high.y {for x in low.x...high.x {
+                    let key=Key(scale:scale,x:x,z:z)
+                    if leaves {drawLists[key,default:DrawList()].leaves.append(index)}
+                    else {drawLists[key,default:DrawList()].opaque.append(index)}
+                }}
+            }
         }
     }
     func setSpray(_ image:CGImage) {
@@ -164,35 +186,43 @@ final class Sunlight {
         m.setValue(SCNMaterialProperty(contents:fine),forKey:"sunNear")
         m.setValue(SCNMaterialProperty(contents:wide),forKey:"sunFar")
     }
-    // Fixed world squares always rasterise at the same local origin.
-    // Reuse a single 4 MiB target, copying each finished square into the
-    // wrapped map. This avoids loading both channels of a 64 MiB map.
-    private func render(_ work:MTLCommandBuffer,_ target:MTLTexture,_ x:Int,_ z:Int,_ cell:Double) {
-        let lo=P(Double(x),Double(z))*cell, hi=lo+cell
+    // Retain a common local raster origin for all tile positions.
+    private func render(_ work:MTLCommandBuffer,_ target:MTLTexture,_ key:Key) {
         let pass=MTLRenderPassDescriptor()
         let color=pass.colorAttachments[0]!
         color.texture=target
         color.loadAction = .clear; color.storeAction = .store
         color.clearColor=MTLClearColorMake(-100,-100,0,1)
         let encoder=work.makeRenderCommandEncoder(descriptor:pass)!
-        encoder.label=cell==32 ? "Street sunlight":"Distant sunlight"
+        encoder.label=key.scale==0 ? "Street sunlight":"Distant sunlight"
+        let cell=key.scale==0 ? 32.0:128.0
+        let lo=P(Double(key.x),Double(key.z))*cell, hi=lo+cell
         var grid=SIMD4<Float>(Float(lo.x+cell/2),Float(lo.y+cell/2),Float(2/cell),0)
         encoder.setVertexBytes(&grid,length:16,index:1)
-        func draw(_ group:[Casters],instances:Int) {
-            for tile in group {
-                if tile.minPt.x>hi.x || tile.minPt.y>hi.y || tile.maxPt.x<lo.x || tile.maxPt.y<lo.y {continue}
-                encoder.setVertexBuffer(tile.vertices,offset:0,index:0)
-                var origin=tile.origin
-                encoder.setVertexBytes(&origin,length:16,index:2)
-                encoder.drawIndexedPrimitives(type:.triangle,indexCount:tile.count,indexType:tile.type,
-                                              indexBuffer:tile.indices,indexBufferOffset:tile.start,instanceCount:instances)
-            }
+        func draw(_ tile:Casters,_ instances:Int) {
+            encoder.setVertexBuffer(tile.vertices,offset:0,index:0)
+            var origin=tile.origin
+            encoder.setVertexBytes(&origin,length:16,index:2)
+            encoder.drawIndexedPrimitives(type:.triangle,indexCount:tile.count,indexType:tile.type,
+                                          indexBuffer:tile.indices,indexBufferOffset:tile.start,instanceCount:instances)
+        }
+        let list=drawLists[key]
+        func intersects(_ c:Casters)->Bool {
+            c.minPt.x<=hi.x && c.minPt.y<=hi.y && c.maxPt.x>=lo.x && c.maxPt.y>=lo.y
         }
         encoder.setRenderPipelineState(pipeline)
-        draw(cells,instances:2)
+        if baseline || comparing {
+            for tile in cells where intersects(tile) {draw(tile,2)}
+        } else if let list {
+            for index in list.opaque {draw(cells[index],2)}
+        }
         encoder.setRenderPipelineState(leafPipeline)
         encoder.setFragmentTexture(leafTexture,index:0)
-        draw(foliage,instances:1)
+        if baseline || comparing {
+            for tile in foliage where intersects(tile) {draw(tile,1)}
+        } else if let list {
+            for index in list.leaves {draw(foliage[index],1)}
+        }
         encoder.endEncoding()
     }
     private func install(_ work:MTLCommandBuffer,_ source:MTLTexture,_ map:MTLTexture,_ x:Int,_ z:Int) {
@@ -259,7 +289,7 @@ final class Sunlight {
         guard writing==nil,let work=queue.makeCommandBuffer() else {return nil}
         work.label="Upcoming sunlight tile"
         let slot=nextSlot
-        render(work,staging[slot],next.x,next.z,next.scale==0 ? 32:128)
+        render(work,staging[slot],next)
         work.commit()
         if let victim=staged.first(where:{$0.value==slot}) {staged.removeValue(forKey:victim.key)}
         writing=work
@@ -293,7 +323,7 @@ final class Sunlight {
                         lastRead[slot]=work!
                         hits+=1
                     } else {
-                        render(work!,patch,x,z,cell)
+                        render(work!,patch,Key(scale:i,x:x,z:z))
                         install(work!,patch,map,x,z)
                         immediate+=1
                     }
@@ -379,6 +409,26 @@ extension Sunlight {
             work.waitUntilCompleted()
             precondition(work.status == .completed)
         }
+        if !baseline {
+            let entries=drawLists.values.reduce(0){$0+$1.opaque.count+$1.leaves.count}
+            print("Sunlight index: \(drawLists.count) squares, \(entries) group references for \(cells.count+foliage.count) geometry groups")
+        }
+        for stop in viewpoints where !baseline {
+            let eye=sc(v(stop.p,2))
+            centres=[nil,nil]
+            prepare(eye)
+            for (i,map) in [fine,wide].enumerated() {
+                capture(map,actual)
+                centres[i]=nil
+                comparing=true
+                prepare(eye)
+                comparing=false
+                capture(map,reference)
+                precondition(memcmp(actual.contents(),reference.contents(),bytes)==0,
+                             "Travel sunlight differs at \(stop.name) scale \(i)")
+            }
+        }
+        if !baseline {print("Verified both sunlight maps against the full caster scan at \(viewpoints.count) Explore stops")}
         if staging.count==9 {
             for (i,map) in [fine,wide].enumerated() {
                 let half=i==0 ? 16.0:64.0

@@ -16,6 +16,15 @@ def travel_timing(path, rows):
     jumps = [intervals[i] for i in arrivals[1:]]
     print(f"  {len(jumps)} arrivals, {sum(x>25 for x in jumps)} over 25 ms,"
           f" maximum {max(jumps):.2f} ms")
+    # The first stop also includes initial setup. For actual transitions
+    # separate drawable acquisition from the CPU work after input sampling.
+    if 'encode_ms' in rows[0]:
+        cpu = [float(rows[i]['encode_ms'])-float(rows[i]['acquire_ms']) for i in arrivals[1:]]
+        gpu = [float(rows[i]['gpu_ms']) for i in arrivals[1:]]
+        if not all(math.isfinite(x) and x >= 0 for x in cpu+gpu):
+            raise ValueError(f"{path}: invalid arrival timing")
+        print(f"  arrival frames (ms), simulation and encoding median {statistics.median(cpu):.2f},"
+              f" max {max(cpu):.2f}, GPU median {statistics.median(gpu):.2f}, max {max(gpu):.2f}")
     for start, end in zip(arrivals, arrivals[1:]+[len(rows)]):
         if end-start < 2:
             raise ValueError(f"{path}: no turn at stop {sites[start]+1}")
