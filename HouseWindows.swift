@@ -8,8 +8,9 @@ final class HouseWindows {
     private var cells=[PKey:[Vertex]]()
     private(set) var count=0
     private(set) var historicCount=0
+    private(set) var officeCount=0
     func add(_ probe:Glazing.Probe,_ index:Int,_ f:Front,_ x:Double,_ w:Double,
-             _ low:Double,_ high:Double,_ seed:Int, inset:Double?=nil) {
+             _ low:Double,_ high:Double,_ seed:Int, inset:Double?=nil, office:Bool=false) {
         let centre=f.point(x,inset ?? 0.058)
         let key=PKey(floor(centre/48))
         let origin=v(P(key)*48+24,0)
@@ -18,7 +19,7 @@ final class HouseWindows {
         // Leave the original housing atlas variants and projection intact.
         var variant=Double(seed%113)
         if inset != nil {
-            historicCount+=1
+            if office {officeCount+=1; variant+=113*128} else {historicCount+=1}
             variant+=113*((high-low)*20).rounded()
         }
         precondition(w>0 && w<3 && high>low)
@@ -96,6 +97,8 @@ final class HouseWindows {
     float2 aperture=_surface.diffuse.rg;
     float heightSlot=floor(variant/113.0);
     variant-=heightSlot*113.0;
+    bool office=heightSlot>=128.0;
+    if (office) heightSlot-=128.0;
     float2 dimensions=float2(width,heightSlot>0.0 ? heightSlot*0.05:1.22);
     float2 point=(aperture-0.5)*dimensions;
     float facing=saturate(-dot(V,N));
@@ -140,7 +143,15 @@ final class HouseWindows {
     float detail=1.0-smoothstep(13.0,39.0,dist);
     float wave=0.72+detail*(0.19*sin(fold)+0.07*cos(2.0*fold));
     float3 fabric=mix(float3(0.076,0.094,0.101),float3(0.355,0.31,0.235),warm);
-    if (seed<0.18) {
+    if (office) {
+        float2 ceiling=abs(fract(hit/float2(1.2,0.6))-0.5);
+        room=float3(0.026,0.036,0.048);
+        if (t==wallDist.y && hit.y>0.0 && ceiling.x<0.37 && ceiling.y<0.14)
+            room=float3(0.38,0.41,0.40);
+        float slat=fract(beyond.x*11.0+warm);
+        if (seed>0.72 || beyond.x< -width*0.41)
+            room=float3(0.215,0.234,0.23)*(0.75+detail*(0.2-0.46*slat));
+    } else if (seed<0.18) {
         float slat=fract((point.y+slope.y*0.085)*18.0);
         float closing=0.64-1.09*warm;
         if (beyond.y>closing) room=float3(0.24,0.225,0.19)*(0.72+detail*(0.21-0.46*slat));

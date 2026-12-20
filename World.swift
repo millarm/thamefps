@@ -6,7 +6,7 @@ typealias P = SIMD2<Double>
 typealias V = SIMD3<Double>
 struct Building: Decodable { let id: Int, name: String, points: [P], height: Double }
 struct Road: Decodable { let name: String, points: [P], width: Double }
-struct Town: Decodable { let boundary: [P], rough:[Int], industrial:[Int], closure:[Int], greens:[[P]], churchyard:[P], streams:[[P]], buildings: [Building], roads: [Road], trees: [P], lots:[[P]], bays:[[P]] }
+struct Town: Decodable { let boundary: [P], rough:[Int], industrial:[Int], closure:[Int], greens:[[P]], churchyard:[P], streams:[[P]]; var buildings: [Building]; let roads: [Road], trees: [P], lots:[[P]], bays:[[P]] }
 func v(_ p:P,_ h:Double)->V { V(p.x,h,p.y) }
 func sc(_ p:V)->SCNVector3 { SCNVector3(p.x,p.y,p.z) }
 func color(_ n:Int)->NSColor {
@@ -39,7 +39,7 @@ final class Batch {
         case 0x9f4f37,0xa05039,0xad5941,0x964632,0xb57453,0xa45a3d,0xb06548,
              0xb47054,0xab7456,0xb17151,0xc18961,0x98533d,0xa65a3f,0x9f5340,
              0xb97450,0x99553c,0xbd8561,0xa9624b,0xc18765,0x9d5740,
-             0xb97861,0x985a43: return 2
+             0xb97861,0x985a43,0xe1c296: return 2
         // Painted render, including the jettied frontage at No. 24.
         case 0xe9e5d9,0xe6dac4,0xd6b777,0xe6d9c0,0xe3dac4,0xe8e5da,0xc9c4b4,
              0xeedbc0,0xe0d5bc,0xc0ad90,0xeae3d5,0xeddcc0,0xe1c4a4,0xd4b68b: return 3
@@ -268,14 +268,16 @@ final class Batch {
             float detail=1.0-smoothstep(25.0,68.0,length(_surface.position));
             col *= 1.0+detail*((tone-0.5)*0.44-0.42*overlap-0.26*split);
         }
-        if (normal.y>0.95 && all(paint==float3(171,161,142))) {
+        bool blocks=all(paint==float3(152,103,90));
+        if (normal.y>0.95 && (blocks || all(paint==float3(171,161,142)))) {
             // Flags laid along the market axis with staggered joints and worn edges.
             float2 local=float2(dot(p.xz,float2(0.681,0.732)),dot(p.xz,float2(-0.732,0.681)));
-            float2 module=local/float2(0.762,0.508);
+            if (blocks) local=float2(dot(p.xz,float2(0.9733,0.2295)),dot(p.xz,float2(-0.2295,0.9733)));
+            float2 module=local/(blocks ? float2(0.205,0.104):float2(0.762,0.508));
             module.x+=0.5*floor(module.y);
             float2 id=floor(module);
             float stone=fract(sin(dot(id,float2(68.3,17.1)))*2357.2);
-            float2 distToEdge=min(fract(module),1.0-fract(module))*float2(0.762,0.508);
+            float2 distToEdge=min(fract(module),1.0-fract(module))*(blocks ? float2(0.205,0.104):float2(0.762,0.508));
             float joint=min(distToEdge.x,distToEdge.y)+0.003*(grit-0.5);
             float fine=1.0-smoothstep(5.0,22.0,length(_surface.position));
             float variation=sin(local.x*3.1+sin(local.y*9.1))*cos(local.y*5.7+sin(local.x*4.8));
@@ -546,11 +548,13 @@ final class World {
     var bankShell=[(V,V,V)]()
     var cover=[PKey:[Cover]]()
     init(url:URL) throws {
-        town=try JSONDecoder().decode(Town.self,from:Data(contentsOf:url))
+        var mapped=try JSONDecoder().decode(Town.self,from:Data(contentsOf:url))
         woodland=try JSONDecoder().decode([SIMD4<Double>].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("woodland.json")))
         survey=try JSONDecoder().decode(Survey.self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("survey.json")))
         homes=try JSONDecoder().decode([Int:Home].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("homes.json")))
         var fitted=try JSONDecoder().decode([Int:Roof].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("roofs.json")))
+        for office in Office.blocks {office.fit(&mapped,&fitted,survey)}
+        town=mapped
         // The survey resolves the rear ranges. Replace the first few metres
         // with the photographed cross-gables and use the same roof for impacts.
         for b in town.buildings where b.id==BellLane.jetty || b.id==BellLane.bay {
@@ -718,10 +722,11 @@ final class World {
         }
         if b.name=="Thame Town Hall" {townHall(m);return}
         let factory=warehouse(b)
-        let office=(220455260...220455262).contains(b.id)
+        let block=Office.blocks.first{$0.id==b.id}
+        let office=block != nil
         let flats=[220455263,729714144,729714172].contains(b.id)
         let home=homes[b.id]
-        let brick=home?.brick(b.id) ?? ((office || flats) ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][b.id%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6])
+        let brick=home?.brick(b.id) ?? (office ? 0xe1c296:flats ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][b.id%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6])
         let roof=home?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? 0xb7bdbe:[0x554847,0x494850,0x854d3d][b.id%3]
         if let model=roofs[b.id] {model.draw(m,h,roof,brick,concealedFront:b.id==Bank.id)}
         else {infillRoof(pts,m,h,roof,brick)}
@@ -749,6 +754,7 @@ final class World {
             let storefront = !factory && retailEdge(a,c) && shopApproach((a+c)/2,n)
             let bottom=min(-0.2,min(survey.height(a),survey.height(c))-ground-0.15)
             m.wall(a,c,storefront ? survey.height((a+c)/2)-ground+2.6:bottom,h,brick)
+            if let block {officeWall(block,Front(m,(a+c)/2,u),len,h); continue}
             if let home, home.a==a && home.b==c {
                 residentialFront(home,b.id,m,h,ground)
                 builtHomes+=home.runs.count

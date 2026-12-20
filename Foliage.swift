@@ -453,6 +453,23 @@ extension World {
                 }
             }
         }
+        // The bank below the warehouse and the low hedge between Units 6 and 7.
+        var shrubs=RandomStream(state:22174)
+        for b in Office.blocks {
+            for j in -52...20 {
+                let bank=b.front(15.7+shrubs.next()*1.14,Double(j)*0.3)
+                var plants=[(bank,0.62+shrubs.next()*1.13)]
+                if b.unit==5 && abs(j)<15 {
+                    plants.append((b.front(Double(j)*0.293,0.75),0.65+shrubs.next()*0.32))
+                }
+                for (p,h) in plants {
+                    let tint=SIMD3<Float>(0.62,0.72,0.43)*Float(0.62+shrubs.next()*0.58)
+                    for axis in [b.u,b.n] {
+                        cover[PKey(floor(p/42)),default:Sprays()].add(survey.point(p,h*0.43),v(axis*0.66,0),v(axis*0.09,h*0.62),tint)
+                    }
+                }
+            }
+        }
         for (key,var patch) in cover {
             let origin=v(P(key)*42+21,0)
             let g=patch.mesh(material,at:origin,sunlight:sunlight)

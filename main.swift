@@ -99,6 +99,7 @@ if CommandLine.arguments.contains("--test") {
     precondition(heading(0)=="N" && heading(-Double.pi/2)=="E" && heading(0.78)=="NW")
     precondition(streetName(spawn)=="CORNMARKET" && streetName(route.last!)=="HIGH STREET")
     checkCars()
+    checkOffices()
     precondition(world.town.bays.count==6 && world.town.lots.count>=1)
     precondition(!world.clear(P(-8.76,-13.57)) && !world.clear(P(-12.63,-17.63)))
     precondition(!world.clear(world.town.bays[0].reduce(P.zero,+)/4))
@@ -330,6 +331,10 @@ if CommandLine.arguments.contains("--test") {
         let hatch=world.vehicles.cars[0]
         func beside(_ x:Double,_ z:Double)->P {hatch.p+hatch.u*x+hatch.n*z}
         for (name,p,look,rise,pitch) in [
+            ("unit-4",Office.blocks[1].front(7.1,12.6),Office.blocks[1].front(7.1,0),1.66,0.161),
+            ("unit-3",Office.blocks[1].front(-21,9.2),Office.blocks[1].front(-5.3,0),1.66,0.104),
+            ("unit-6",Office.blocks[0].front(-4.3,8.6),Office.blocks[0].front(-2.2,0),1.66,0.164),
+            ("unit-1",Office.blocks[2].front(-17,11),Office.blocks[2].front(-5,0),1.66,0.127),
             ("hatch-front",beside(4.5,-3.15),beside(0.35,0),1.22,-0.10),
             ("hatch-tail",beside(-4.4,-3.22),beside(-0.2,0),1.32,-0.11),
             ("hatch-side",beside(0,-4.25),beside(0,0),1.22,-0.11),
@@ -388,6 +393,15 @@ if CommandLine.arguments.contains("--test") {
             camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0));camera.camera!.fieldOfView=fov
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
+        do {
+            let b=Office.blocks[1], eye=b.front(6.79,12.25)
+            precondition(world.clear(eye))
+            camera.position=sc(v(eye,world.survey.height(b.front(0,0.6))+2.37))
+            camera.eulerAngles=sc(V(0.006,atan2(b.n.x,b.n.y),0))
+            camera.camera!.fieldOfView=51.81
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1224,height:716),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/unit-4-photo.png"))
         }
         do {
             // Fixed pixel comparison with the southeast view in hall_camera.py.

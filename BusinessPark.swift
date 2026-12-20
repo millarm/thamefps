@@ -103,5 +103,6 @@ extension World {
         row(114.9,114.6,10,6)
         row(114.9,139.5,10,7)
         row(35.9,115.9,17,4)
+        for block in Office.blocks {officeCourt(block)}
     }
 }
