@@ -74,6 +74,11 @@ outer=outer.union(rim)
 # and 86 of the design code. Close the verge between the two mini-roundabouts.
 frontage=sh.LineString([(-176.89,-153.31),(-166.96,-147.25),(-157.18,-143.38),(-150.74,-139.11),(-139.99,-128.24)])
 outer=outer.union(frontage.buffer(8.7,quad_segs=5))
+# Span the remaining gaps from the road buffer to both mapped building lines.
+bell=sh.Polygon([(-166.16,-157.75),(-145.15,-149.8),(-136.15,-147.4),
+                 (-139.89,-119.2),(-149.89,-126.5),(-155.82,-129.82),
+                 (-160.36,-132.51),(-169.62,-138.69)])
+outer=outer.union(bell.buffer(.16,quad_segs=2))
 walk=outer.difference(road).difference(central)
 # Keep service entrances, parking and hand-built market paving open.
 parking=sh.union_all([sh.Polygon(p).buffer(0) for p in town['lots']+town['bays']])

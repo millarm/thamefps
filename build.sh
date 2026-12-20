@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 app=build/Thame.app/Contents
 mkdir -p "$app/MacOS" "$app/Resources"
 cp streets.json paving.json Daylight.png survey.json roofs.json town.json "$app/Resources/"
-swiftc -O World.swift Contact.swift Clearance.swift Roof.swift Atlas.swift Lighting.swift Sunlight.swift Glazing.swift Paving.swift Roads.swift Terrain.swift Foliage.swift Street.swift Parking.swift BusinessPark.swift Shops.swift Museum.swift Bank.swift Church.swift TownHall.swift Simulation.swift Hands.swift Equipment.swift Sound.swift HUD.swift LiveProfile.swift Game.swift Replay.swift main.swift -o "$app/MacOS/Thame"
+swiftc -O World.swift Contact.swift Clearance.swift Roof.swift Atlas.swift Lighting.swift Sunlight.swift Glazing.swift Paving.swift Roads.swift Terrain.swift Foliage.swift Street.swift Parking.swift BusinessPark.swift Shops.swift Museum.swift Bank.swift BellLane.swift Church.swift TownHall.swift Simulation.swift Hands.swift Equipment.swift Sound.swift HUD.swift LiveProfile.swift Game.swift Replay.swift main.swift -o "$app/MacOS/Thame"
 cat > "$app/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>

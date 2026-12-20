@@ -63,6 +63,7 @@ if CommandLine.arguments.contains("--test") {
     checkStreets()
     checkRetail()
     checkBank()
+    checkBellLane()
     playtest()
     precondition(heading(0)=="N" && heading(-Double.pi/2)=="E" && heading(0.78)=="NW")
     precondition(streetName(spawn)=="CORNMARKET" && streetName(route.last!)=="HIGH STREET")
@@ -166,6 +167,33 @@ if CommandLine.arguments.contains("--test") {
             camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0));camera.camera!.fieldOfView=rise>5 ? 54:57
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
+        for (name,anchor,axis,x,z,aim,pitch,fov) in [
+            ("croft",P(-145.15,-149.8),P(9,2.4),5.9,11.8,4.42,0.158,42.0),
+            ("croft-detail",P(-145.15,-149.8),P(9,2.4),4.4,5.75,4.5,0.14,49.0),
+            ("bell-row",P(-149.89,-126.5),P(-5.93,-3.32),5.8,14.2,2.7,0.157,62.0),
+            ("bell-passage",BellLane.origin,BellLane.axis,0.93,1.22,1.29,0.015,73.0),
+            ("bell-jetty",P(-149.89,-126.5),P(-5.93,-3.32),2.6,7.8,3.55,0.214,56.0)] {
+            let u=normalize(axis), n=P(-u.y,u.x), p=anchor+u*x+n*z
+            let dir=normalize(anchor+u*aim-p)
+            camera.position=sc(world.survey.point(p,1.67))
+            camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0));camera.camera!.fieldOfView=fov
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
+        do {
+            // Figure 33, cropped as in bell_camera.py.
+            let cottage=world.survey.buildings.first{$0.id==BellLane.croft}!
+            let u=normalize(cottage.points[4]-cottage.points[3]), n=P(-u.y,u.x)
+            let ground=world.survey.height(cottage.points.reduce(P.zero,+)/Double(cottage.points.count))
+            let pos=cottage.points[3]+u*11.63783464+n*22.03477049
+            let yaw = -17.12560241*Double.pi/180
+            let dir=u*sin(yaw)-n*cos(yaw)
+            camera.position=sc(v(pos,ground+2.1))
+            camera.eulerAngles=sc(V(4.29730999*Double.pi/180,atan2(-dir.x,-dir.y),0))
+            camera.camera!.fieldOfView=20.74735932
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:760,height:697),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/croft-photo.png"))
         }
         // The fit uses the uncropped design-code page at 1100 × 778.
         let angle = -13.55993616*Double.pi/180

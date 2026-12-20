@@ -16,7 +16,8 @@ let viewpoints=[
     Viewpoint("Phoenix Trail",P(-648.98,503.91),P(-609.08,507.67),-0.06),
     Viewpoint("Elms Park",P(316,459),P(330,350)),
     Viewpoint("Business Park",P(709.97,826.46),P(673.2,797.1),0.04),
-    Viewpoint("Cornmarket",Bank.point(1.3,17.4),Bank.centre,0.213)
+    Viewpoint("Cornmarket",Bank.point(1.3,17.4),Bank.centre,0.213),
+    Viewpoint("Bell Lane",BellLane.point(5.8,14.2),BellLane.point(2.7,0),0.157)
 ]
 
 extension Run {
@@ -122,7 +123,21 @@ extension HUD {
         text("EXPLORE",x,h-103,13,accent)
         let gap=min(49,(h-280)/Double(viewpoints.count))
         for (i,stop) in viewpoints.enumerated() {
-            let p=point(stop.p), selected=i==selection, y=h-139-Double(i)*gap
+            let anchor=point(stop.p), selected=i==selection, y=h-139-Double(i)*gap
+            // Keep the closely spaced High Street stops legible at window scale.
+            var p=anchor
+            switch i {
+            case 2:p.x-=16;p.y+=5
+            case 8:p.x+=8;p.y+=13
+            case 7:p.x+=15;p.y-=7
+            default:break
+            }
+            if p != anchor {
+                let leader=NSBezierPath()
+                leader.move(to:anchor);leader.line(to:p)
+                stroke(leader,0x10232f,3)
+                stroke(leader,selected ? 0x80cec7:0xffffff,1.3)
+            }
             let ink=selected ? accent:white
             if selected {
                 color(0x223843).setFill()

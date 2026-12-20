@@ -10,6 +10,7 @@ extension World {
         h<0.145 ? h:footwayRise(p,Crossing.rise(p,h))
     }
     func streetRise(_ p:P)->Double {
+        if distance_squared(p,BellLane.origin)<28 && BellLane.passage(p) {return 0.148}
         if distance_squared(p,Bank.centre)<72 && Bank.passage(p) {return 0.163}
         for (tri,h) in streetGrid[PKey(floor(p/8))] ?? [] {
             let a=tri[0], b=tri[1], c=tri[2]

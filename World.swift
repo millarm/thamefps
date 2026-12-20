@@ -300,7 +300,14 @@ final class World {
         for (c,r) in trunks[PKey(floor(p/20))] ?? [] where distance_squared(p,c)<r*r {return false}
         for (c,r) in obstacles where r>0 && distance(p,c)<r+0.32 {return false}
         for b in grid[SIMD2<Int>(floor(p/20))] ?? [] {
-            let plan=b.id==Bank.id ? bankPlan:(b.id==StMary.id ? churchPlan:b.points)
+            let plan:[P]
+            switch b.id {
+            case Bank.id:plan=bankPlan
+            case StMary.id:plan=churchPlan
+            case BellLane.jetty:plan=jettyPlan
+            case BellLane.bay:plan=bayPlan
+            default:plan=b.points
+            }
             if inside(p,plan) {return false}
             for (a,c) in edges(plan){
                 let d=c-a
@@ -313,6 +320,8 @@ final class World {
     var churchCover=[PKey:[(P,Double)]]()
     var churchPlan=[P]()
     var churchShell=[(V,V,V)]()
+    var jettyPlan=[P](), bayPlan=[P]()
+    var bellShell=[Int:[(V,V,V)]]()
     var bankPlan=[P]()
     var petShell=[(V,V,V)]()
     var bankShell=[(V,V,V)]()
@@ -320,7 +329,19 @@ final class World {
     init(url:URL) throws {
         town=try JSONDecoder().decode(Town.self,from:Data(contentsOf:url))
         survey=try JSONDecoder().decode(Survey.self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("survey.json")))
-        roofs=try JSONDecoder().decode([Int:Roof].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("roofs.json")))
+        var fitted=try JSONDecoder().decode([Int:Roof].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("roofs.json")))
+        // The survey resolves the rear ranges. Replace the first few metres
+        // with the photographed cross-gables and use the same roof for impacts.
+        for b in town.buildings where b.id==BellLane.jetty || b.id==BellLane.bay {
+            let (i,j)=BellLane.faces[b.id]!, roof=fitted[b.id]!
+            let u=normalize(b.points[j]-b.points[i]), n=P(-u.y,u.x)
+            let vertices=roof.vertices.map { v -> V in
+                let setback=dot(b.points[i]-P(v.x,v.y),n)
+                return V(v.x,v.y,v.z*min(1,max(0,(setback-3.5)/2.5)))
+            }
+            fitted[b.id]=Roof(kind:roof.kind,base:roof.base,vertices:vertices,faces:roof.faces,edges:roof.edges)
+        }
+        roofs=fitted
         precondition(survey.elevation.count==311*225)
         let root=scene.rootNode
         scene.background.contents=NSImage(contentsOf:url.deletingLastPathComponent().appendingPathComponent("Daylight.png"))!
@@ -401,6 +422,9 @@ final class World {
         }
     }
     func wallHeight(_ b:Building)->Double {
+        if b.id==BellLane.croft {return 4.38}
+        if b.id==BellLane.jetty {return 5.21}
+        if b.id==BellLane.bay {return 5.64}
         if b.id==1355446716 {return 5.32}
         if b.id==97558663 {return 8}
         if b.name=="Thame Town Hall" {return 8.4}
@@ -446,6 +470,14 @@ final class World {
             let u=(c-a)/len, n=P(-u.y,u.x)
             if b.id==Bank.id && a==Bank.left && c==Bank.right {
                 bankFront(m,b)
+                continue
+            }
+            if bellFront(b,m,a,c,h) {continue}
+            // No. 23 and the passage share this party wall. A generated
+            // projecting window here would cut through the passage lining.
+            if b.id==BellLane.house && [b.points[3],b.points[4],b.points[5]].contains(a)
+                && [b.points[3],b.points[4],b.points[5]].contains(c) {
+                m.wall(a,c,-0.5,h,brick)
                 continue
             }
             let storefront = !factory && retailEdge(a,c)

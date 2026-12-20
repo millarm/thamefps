@@ -67,12 +67,14 @@ extension World {
                         for (a,c,d) in churchShell {cast(a,c,d)}
                         continue
                     }
+                    if let shell=bellShell[b.id] {for (a,c,d) in shell {cast(a,c,d)}}
                     if b.id==950078059 {for (a,c,d) in petShell {cast(a,c,d)}}
                     if b.id==Bank.id {
                         for (a,c,d) in bankShell {cast(a,c,d)}
                     }
                     for (a,c) in edges(b.points) {
                         if b.id==Bank.id && a==Bank.left {continue}
+                        if b.id==BellLane.jetty && a==BellLane.origin {continue}
                         let edge=c-a, divisor=det(ray,edge)
                         if abs(divisor)<1e-9 {continue}
                         let along=det(a-origin,edge)/divisor
