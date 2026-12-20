@@ -314,9 +314,8 @@ final class Vehicles {
         let data=try Data(contentsOf:url.deletingPathExtension().appendingPathExtension("json"))
         precondition((try? JSONDecoder().decode([V].self,from:data))==probes,"Rebuild vehicle reflections with bash build.sh --bake-cars")
         let gpu=MTLCreateSystemDefaultDevice()!
-        let atlas=try MTKTextureLoader(device:gpu).newTexture(URL:url,options:[.SRGB:true,.generateMipmaps:true])
+        let atlas=try ReflectionAtlas.load(url,levels:4)
         precondition(atlas.width==columns*6*size && atlas.height==rows*size)
-        StaticMesh.register(atlas)
         let d=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.rgba32Float,width:probes.count,height:1,mipmapped:false)
         d.usage = .shaderRead
         let origins=gpu.makeTexture(descriptor:d)!

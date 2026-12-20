@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 app=build/Thame.app/Contents
 mkdir -p "$app/MacOS" "$app/Resources"
 cp Materials/*.jpg homes.json banks.json yard.json trail.json streets.json paving.json Daylight.png survey.json woodland.json roofs.json town.json "$app/Resources/"
-swiftc -j 6 -O World.swift StaticMesh.swift Ground.swift Turf.swift Homes.swift HouseWindows.swift Contact.swift Clearance.swift Roof.swift Atlas.swift Lighting.swift Sunlight.swift DroneShadow.swift Glazing.swift Paving.swift Roads.swift Terrain.swift Water.swift Trail.swift Foliage.swift Elms.swift Playground.swift Street.swift MarketSeats.swift Parking.swift Vehicles.swift Offices.swift BusinessPark.swift Shops.swift HighStreet.swift HighStreetEast.swift Bazaar.swift Cooperative.swift Greyhound.swift Museum.swift Bank.swift BellLane.swift Church.swift TownHall.swift Simulation.swift Surfaces.swift Courses.swift Controller.swift Hands.swift Equipment.swift Sound.swift HUD.swift LiveProfile.swift Game.swift Replay.swift main.swift -o "$app/MacOS/Thame"
+swiftc -j 6 -O World.swift StaticMesh.swift Ground.swift Turf.swift Homes.swift HouseWindows.swift Contact.swift Clearance.swift Roof.swift Atlas.swift Lighting.swift Sunlight.swift DroneShadow.swift Glazing.swift ReflectionAtlas.swift Paving.swift Roads.swift Terrain.swift Water.swift Trail.swift Foliage.swift Elms.swift Playground.swift Street.swift MarketSeats.swift Parking.swift Vehicles.swift Offices.swift BusinessPark.swift Shops.swift HighStreet.swift HighStreetEast.swift Bazaar.swift Cooperative.swift Greyhound.swift Museum.swift Bank.swift BellLane.swift Church.swift TownHall.swift Simulation.swift Surfaces.swift Courses.swift Controller.swift Hands.swift Equipment.swift Sound.swift HUD.swift LiveProfile.swift Game.swift Replay.swift main.swift -o "$app/MacOS/Thame"
 cat > "$app/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
@@ -15,14 +15,30 @@ cat > "$app/Info.plist" <<'PLIST'
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
+# Stage each atlas after baking, before any subsequent bake can read it.
+pack_atlas() {
+    local name="$1" levels="$2" dest="$app/Resources/$1.ktx"
+    if ! xcrun -f textureconverter >/dev/null 2>&1; then
+        if [ -f "$dest" ]; then unlink "$dest"; fi
+        return 0
+    fi
+    if [ ! -f "$dest" ] || [ "$name.jpg" -nt "$dest" ] || [ build.sh -nt "$dest" ]; then
+        xcrun textureconverter --compression_format=ASTC4x4 --channel_weighting=Linear \
+            --gamma_in=sRGB --gamma_out=sRGB --srgb_format --mipmap_filter=Box \
+            --max_mipmaps="$levels" --output="build/$name.ktx" "$name.jpg"
+        mv "build/$name.ktx" "$dest"
+    fi
+}
 if [ "${1:-}" = "--bake-cars" ]; then
     "$app/MacOS/Thame" --bake-cars
 fi
 cp Vehicles.json Vehicles.jpg "$app/Resources/"
+pack_atlas Vehicles 4
 if [ "${1:-}" = "--bake-water" ]; then
     "$app/MacOS/Thame" --bake-water
 fi
 cp Water.json Water.jpg "$app/Resources/"
+pack_atlas Water 3
 if [ "${1:-}" = "--bake-glass" ]; then
     "$app/MacOS/Thame" --bake-glass
 fi
@@ -30,5 +46,7 @@ if [ "${1:-}" = "--bake-homes" ]; then
     "$app/MacOS/Thame" --bake-homes
 fi
 cp Streetscape.json Streetscape.jpg Reflections.jpg "$app/Resources/"
+pack_atlas Reflections 3
+pack_atlas Streetscape 3
 codesign --force --sign - build/Thame.app
 "$app/MacOS/Thame" --test

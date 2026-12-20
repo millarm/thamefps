@@ -63,8 +63,8 @@ final class Glazing {
         print("Baked \(probes.count*3) street views in \(file)")
     }
     func install(_ scene:SCNScene,_ url:URL) throws {
-        let img=try NSBitmapImageRep(data:Data(contentsOf:url))!
-        precondition(img.pixelsWide==3072 && img.pixelsHigh==((probes.count+3)/4)*256)
+        let img=try ReflectionAtlas.load(url)
+        precondition(img.width==3072 && img.height==((probes.count+3)/4)*256)
         let g=SCNGeometry(sources:[SCNGeometrySource(vertices:points),SCNGeometrySource(normals:normals),SCNGeometrySource(textureCoordinates:uv)],
                           elements:[SCNGeometryElement(data:nil,primitiveType:.triangles,primitiveCount:points.count/3,bytesPerIndex:4)])
         let material=SCNMaterial()
@@ -72,7 +72,7 @@ final class Glazing {
         material.blendMode = .alpha
         material.writesToDepthBuffer=false
         material.transparencyMode = .aOne
-        let atlas=SCNMaterialProperty(contents:img.cgImage!)
+        let atlas=SCNMaterialProperty(contents:img)
         atlas.mipFilter = .linear
         material.setValue(atlas,forKey:"streetMap")
         material.shaderModifiers=[.fragment:"""

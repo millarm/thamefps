@@ -37,15 +37,10 @@ final class HouseWindows {
         count+=1
     }
     func install(_ scene:SCNScene,_ url:URL,_ probes:Int) throws {
-        let image=try NSBitmapImageRep(data:Data(contentsOf:url))!
-        precondition(image.pixelsWide==72*96 && image.pixelsHigh==((probes+23)/24)*96)
+        let texture=try ReflectionAtlas.load(url)
+        precondition(texture.width==72*96 && texture.height==((probes+23)/24)*96)
         let material=SCNMaterial()
         material.lightingModel = .constant
-        // Upload and generate the mip chain during level loading. Deferring
-        // the street atlas to the first visible pane can stall a frame.
-        let loader=MTKTextureLoader(device:MTLCreateSystemDefaultDevice()!)
-        let texture=try loader.newTexture(cgImage:image.cgImage!,options:[.generateMipmaps:true,.SRGB:true])
-        StaticMesh.register(texture)
         let atlas=SCNMaterialProperty(contents:texture)
         atlas.mipFilter = .linear
         material.setValue(atlas,forKey:"neighbourhood")

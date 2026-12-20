@@ -77,14 +77,13 @@ final class Water {
         precondition(points.count==stations.count && zip(points,stations).allSatisfy{distance($0,$1)<0.00001},
                      "Rebuild water reflections with bash build.sh --bake-water")
         let gpu=MTLCreateSystemDefaultDevice()!
-        let atlas=try MTKTextureLoader(device:gpu).newTexture(URL:url,options:[.SRGB:true,.generateMipmaps:true])
+        let atlas=try ReflectionAtlas.load(url)
         precondition(atlas.width==columns*5*size && atlas.height==rows*size)
         let d=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.rgba32Float,width:points.count,height:1,mipmapped:false)
         d.usage = .shaderRead
         let locations=gpu.makeTexture(descriptor:d)!
         let data=points.map{SIMD4<Float>(SIMD3<Float>($0),1)}
         locations.replace(region:MTLRegionMake2D(0,0,points.count,1),mipmapLevel:0,withBytes:data,bytesPerRow:points.count*16)
-        StaticMesh.register(atlas)
         let material=SCNMaterial()
         material.isDoubleSided=true
         material.lightingModel = .constant

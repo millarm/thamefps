@@ -227,6 +227,37 @@ In a later 1080p comparison with `--verify-frame`, three launches of `d05ac50` h
 
 The second repeat launch **failed** the strict presentation audit. Frame 348 selected Cornmarket and updated both sunlight maps. Its GPU time was 215 ms. Frames 348–350 were never displayed and the next presentation came 284.61 ms after frame 347. The worst gaps in the baseline and initial comparison were 37.95 and 56.92 ms. Opening the map was smoother in these samples, but a destination change can still interrupt play. The profiler now labels undisplayed actions and measures the next interval from the preceding displayed frame, matching the CSV.
 
+### Reflection textures on Apple silicon
+
+When Xcode provides `textureconverter`, [build.sh](build.sh) also packages the four reflection atlases as sRGB ASTC 4 × 4 textures in KTX files. The first conversion takes extra time and adds about 130 MiB to the app. Later builds reuse those files until the corresponding JPEG or build script changes. The original JPEGs remain in the bundle for Macs without ASTC support and as a fallback if a compressed texture fails to load. Rebuilding with no converter removes stale KTX files from the app. The JPEG sources and the bake commands are unchanged.
+
+[ReflectionAtlas.swift](ReflectionAtlas.swift) loads the same number of texels across each image at full resolution. The shaders explicitly clamp the mip level to 2 for windows, shopfronts and water and 3 for cars, so the compressed files store three or four levels respectively. The 96 × 96 and 256 × 256 source tiles are multiples of a 4 × 4 block even at level 2, as are 128 × 128 vehicle faces at level 3. This keeps block boundaries aligned with the individual camera views.
+
+To compare both encodings after a build on Apple silicon, run the following from the repository root.
+
+```sh
+swiftc -O check_atlases.swift -o build/check-atlases
+build/check-atlases
+build/Thame.app/Contents/MacOS/Thame --test --render
+for name in windows water cars; do build/geo/bin/python -B "check_$name.py"; done
+```
+
+On the M4, [check_atlases.swift](check_atlases.swift) read every texel at all 13 sampled levels across the four pairs. It decoded sRGB to linear RGB with Metal and compared against the JPEGs with Metal-generated mipmaps. The largest per-level channel mean absolute error was 0.00990 on a 0–1 scale. The largest per-level RGB root mean square error was 0.01536. The Metal allocations fell from 561,872,896 to 140,099,584 bytes. This figure covers the four textures only.
+
+The render checks passed for the shopfronts, window parallax, car glass and moving water. Across 34 fixed views compared with `3f7f4d5`, the largest whole-image mean absolute difference was 0.261 on a 0–255 scale for the empty shop. Individual channels changed by up to 26 levels on the rear hatchback view. The window’s reflected blue minus red correlation against the source captures measured 0.948, 0.816 and 0.886 at the three camera positions. Compression is lossy.
+
+For a matched live test, two signed bundles used the same executable. One omitted all four KTX files. Six launches used `/usr/bin/time -l` with `--live-profile --full-hd --map-tour --verify-frame` in JPEG, ASTC, ASTC, JPEG, JPEG, ASTC order. All six passed `check_map.py`.
+
+| M4, three tours per encoding | JPEG fallback | ASTC |
+|---|---:|---:|
+| Peak process footprint, decimal GB | 2.625, 2.795, 2.801 | 2.378, 2.377, 2.401 |
+| Displayed frames | 1,728 / 1,728 | 1,728 / 1,728 |
+| Gaps above 25 ms | 13 / 1,725 | 8 / 1,725 |
+| Selection gaps above 25 ms | 8 / 39 | 3 / 39 |
+| Longest gap | 56.92 ms | 56.92 ms |
+
+All six Cornmarket selections took one 18.97 ms display interval. Three earlier ASTC trials saw ten gaps over 25 ms and a maximum of 75.89 ms. The reduced memory requirement is repeatable here. Neither encoding reproduced the 285 ms gap, so its cause remains uncertain.
+
 ### Texture memory and fast travel after the town-centre window update
 
 [Ground.swift](Ground.swift) keeps only the two slope channels that the surface shaders sample. On unified-memory devices the loader requests shared storage for normal maps. When the source is shared RGBA8 or BGRA8, each of the 12 mip levels is copied to RG8. Other formats and devices keep the source texture. On the M4, Metal reported 180,486,144 bytes for the eight original textures and 90,963,968 bytes for their replacements. Each input is released after conversion. The source JPEGs, resolution and colour maps are unchanged.
