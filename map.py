@@ -86,6 +86,7 @@ for key,t,raw in ways:
         width={'trunk':8,'primary':8,'secondary':7,'tertiary':6.8,'residential':5.4,'unclassified':5.4,'service':3.5,'living_street':4}.get(kind,1.8)
         trail=kind=='cycleway' and t.get('surface')=='asphalt' and (t.get('name')=='Phoenix Trail' or key=='40467391')
         roads.append(dict(name='Phoenix Trail' if trail else t.get('name',''),points=pts,width=2.8 if trail else width))
+        if t.get('surface')=='grass': roads[-1]['grass']=True
 for n in r.findall('node'):
     if n.find("tag[@v='tree']") is not None:
         p=xy(nodes[n.get('id')])

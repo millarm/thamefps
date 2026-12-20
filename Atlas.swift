@@ -27,7 +27,8 @@ let viewpoints=[
     Viewpoint("Pearce Gardens",Pearce.at(-6.01,5.83),Pearce.centre,0.212),
     Viewpoint("The Thatch",pubPoint(10.9,13.4),pubPoint(14.24,0),0.154),
     Viewpoint("Greyhound Walk",Greyhound.at(-4.3),Greyhound.at(4),0.125),
-    Viewpoint("Ireton Court",P(261.45,-460.67),P(278.2,-448.1),-0.058)
+    Viewpoint("Ireton Court",P(261.45,-460.67),P(278.2,-448.1),-0.058),
+    Viewpoint("Southern Road Rec",P(-171.75,235),P(-176,230),-0.155)
 ]
 
 extension Run {
@@ -246,7 +247,7 @@ extension HUD {
             color(0x617078).setFill()
             for b in town.buildings+world.survey.buildings+world.highStreetInfill() {path(b.points,true).fill()}
             for road in town.roads {
-                stroke(path(road.points),road.width>=6 ? 0xede2c9:road.width>=3 ? 0xa2b4b8:0x5d7979,max(0.45,road.width*scale))
+                stroke(path(road.points),road.grass==true ? 0x54735c:road.width>=6 ? 0xede2c9:road.width>=3 ? 0xa2b4b8:0x5d7979,max(0.45,road.width*scale))
             }
             NSGraphicsContext.restoreGraphicsState()
             stroke(border,0x80cec7,2)

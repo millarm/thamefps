@@ -12,7 +12,7 @@ from rasterio.windows import Window
 
 from check_frames import audit
 
-STOPS=15
+STOPS=16
 
 
 def timing(path):

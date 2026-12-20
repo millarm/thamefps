@@ -5,7 +5,7 @@ import simd
 typealias P = SIMD2<Double>
 typealias V = SIMD3<Double>
 struct Building: Decodable { let id: Int, name: String, points: [P], height: Double }
-struct Road: Decodable { let name: String, points: [P], width: Double }
+struct Road: Decodable { let name: String, points: [P], width: Double, grass: Bool? }
 struct Town: Decodable { let boundary: [P], rough:[Int], industrial:[Int], closure:[Int], greens:[[P]], churchyard:[P], streams:[[P]]; var buildings: [Building]; let roads: [Road], trees: [P], lots:[[P]], bays:[[P]]; let bayIDs,charging:[Int] }
 func v(_ p:P,_ h:Double)->V { V(p.x,h,p.y) }
 func sc(_ p:V)->SCNVector3 { SCNVector3(p.x,p.y,p.z) }
@@ -706,7 +706,7 @@ final class World {
         phoenixBridge()
         // Approximate central paved envelope pending measured kerb lines.
         ribbon(P(-146,-132),P(85,99),53,0.012,0xb7afa4)
-        for road in town.roads where road.width<3.5 {
+        for road in town.roads where road.width<3.5 && road.grass != true {
             for (a,b) in zip(road.points,road.points.dropFirst()) where distance(a,b)>0.05 {
                 if a==Watkins.a && b==Watkins.b {continue}
                 if a==Rail.west && (b==Rail.east || b==Rail.foot) {continue}
@@ -726,6 +726,7 @@ final class World {
         for b in buildings {indexFootprint(b)}
         for b in buildings {build(b)}
         elmsPark()
+        recreationGround()
         pearceGarden()
         vegetation()
         parking()

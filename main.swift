@@ -62,6 +62,7 @@ if CommandLine.arguments.contains("--test") {
     checkMap()
     DrawableCadence.check()
     checkElms()
+    checkRecreation()
     checkPearce()
     checkPlayground()
     checkRail()
@@ -608,6 +609,10 @@ if CommandLine.arguments.contains("--test") {
         let bankImage=renderer.daylightShot(atTime:0,with:CGSize(width:1100,height:778),antialiasingMode:.multisampling4X)
         try NSBitmapImageRep(data:bankImage.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/bank-photo.png"))
         for (name,eye,aim,pitch,fov) in [
+            ("rec-rail",P(-163.3,201.5),P(-207,192),-0.125,50.0),
+            ("rec-north",P(-171.75,235),P(-176,230),-0.155,65.0),
+            ("rec-south",P(-185,312),P(-188.3,314.5),-0.21,66.0),
+            ("rec-field",P(-252,271),P(-194,191),-0.036,50.0),
             ("ireton",P(261.45,-460.67),P(278.2,-448.1),-0.058,63.0),
             ("ireton-back",P(281.16,-446.82),P(262.85,-459.15),-0.048,60.0),
             ("ireton-door",P(271.58,-453.21),P(275.41,-455.39),-0.094,48.0),

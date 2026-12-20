@@ -109,6 +109,9 @@ private extension Front {
         rod(pos(0,0,2.975),pos(0,0,3.027),0.062,edge)
     }
 
+}
+
+extension Front {
     func castSeat() {
         let black=MarketSeats.iron
         let wood=[0x978275,0x948378,0xa59384,0x89796d,0x99877b]
@@ -161,6 +164,9 @@ private extension Front {
         box(0,0,0.505,0.51,0.985,1.007,paint)
     }
 
+}
+
+private extension Front {
     func flowerStand() {
         let ink=0x1d1c26
         for (r,lo,hi) in [(0.092,-0.036,0.154),(0.077,0.154,0.41),(0.042,0.4,3.32),
