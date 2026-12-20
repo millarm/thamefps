@@ -55,7 +55,8 @@ for key,p in zip(mapped,np.vstack((centres[:4],centres[78:]))):
     def footprint(a,b):
         return Polygon([p+i*a*axis+j*b*normal for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]])
     assert Polygon(bay).covers(footprint(1.31,.768)),key
-    bodies.append(footprint(2.09,.88))
+    # Conservatively include the plate faces and full mirror span.
+    bodies.append(footprint(2.144,1.101))
 gap=min(a.distance(b) for a,b in combinations(bodies,2))
 print('Minimum separation of mapped vehicle envelopes (m)',round(gap,3))
 assert gap>.15
@@ -93,7 +94,7 @@ sky,ground=faces[:,4].mean(axis=(1,2,3)),faces[:,5].mean(axis=(1,2,3))
 assert (sky-ground).min()>25
 assert faces[:,:4].std(axis=(2,3,4)).min()>18
 print('Vehicle views',len(faces)*6,'minimum sky to ground contrast',round((sky-ground).min(),2))
-for label in ['hatch-front','hatch-tail','hatch-side','alloy','parking','bays-west','bays-east','bays-post','bays-charge','bays-plan','start-5','stop-7','business-park']:
+for label in ['hatch-front','projector','hatch-nose','hatch-tail','hatch-side','alloy','parking','bays-west','bays-east','bays-post','bays-charge','bays-plan','start-5','stop-7','business-park']:
     r,g,b=image('build/'+label+'.png')
     assert not np.any((r>248)&(g<5)&(b>248)),label
     if label=='hatch-tail':
@@ -141,3 +142,23 @@ for key in sorted(set(town['charging'])-set(mapped)):
         coverage.append(((r>100)&(g>100)&(r-plan[0,iy,ix]>28)).mean())
 print('Visible fraction of empty charging bay lines, median and minimum',np.median(coverage),min(coverage))
 assert np.median(coverage)>.85 and min(coverage)>.35
+
+# Compare the four blue projector centres with their dark cups and bevels.
+nose=image('build/hatch-nose.png').astype(float)
+for x in [371,410,789,827]:
+    crop=nose[:,364:394,x-15:x+15]
+    light=crop.mean(axis=0)
+    red,green,blue=crop[:,13:18,13:18].mean(axis=(1,2))
+    assert light.min()<45 and light.max()>140 and blue-red>24 and green>90
+# Exclude the bright surround when counting the four horizontal slats.
+grille=nose[:,380:443,564:636].mean(axis=(0,2))
+assert np.count_nonzero(np.diff((grille>75).astype(int))==1)==4
+assert (grille<18).sum()>34
+wheel=image('build/alloy.png').astype(float)
+y,x=np.indices(wheel.shape[1:])
+radius=np.hypot((x-607)/.974,y-382)
+annulus=(radius>63)&(radius<119)
+rotor=(wheel[0]-wheel[2]>4)&annulus
+spokes=(wheel.mean(axis=0)>135)&annulus
+print('Exposed brake disc and bright spoke pixels',rotor.sum(),spokes.sum())
+assert rotor.sum()>8000 and spokes.sum()>6000

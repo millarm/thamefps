@@ -440,6 +440,8 @@ if CommandLine.arguments.contains("--test") {
             ("hatch-front",beside(4.5,-3.15),beside(0.35,0),1.22,-0.10),
             ("hatch-tail",beside(-4.4,-3.22),beside(-0.2,0),1.32,-0.11),
             ("hatch-side",beside(0,-4.25),beside(0,0),1.22,-0.11),
+            ("projector",beside(3.21,-0.85),beside(2.09,-0.37),0.836,-0.157),
+            ("hatch-nose",beside(4.1,0),beside(2.09,0),0.838,-0.077),
             ("alloy",beside(1.59,-1.89),beside(1.31,-0.85),0.49,-0.14),
             ("old-union",P(-489.19,-358.89),P(-482.5,-362.5),1.67,0.27),
             ("wood-path",P(-394.75,363.39),P(-395.5,368.5),1.67,0.19),

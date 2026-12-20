@@ -34,6 +34,10 @@ final class MotorCar {
                     out=v(u*(s.x-grade.x*s.y)+n*(s.z-grade.y*s.y),s.y)
                 }
                 var uv=SIMD2<Float>(-Float(finish+1),Float(id))
+                if finish==6 || finish==7 {
+                    let local=[a,b,c,d][h]
+                    uv+=SIMD2<Float>(Float(local.x-(local.x>0 ? 1.31:-1.31)),Float(local.y-0.326))
+                }
                 if finish==5 {
                     let local=[a,b,c,d][h]
                     // Preserve the probe and material in the integer part.
@@ -101,7 +105,30 @@ final class MotorCar {
                 }
                 quad(a[0],b[0],V(y,b[0].y,s*0.638),V(x,a[0].y,s*0.638),trim)
             }
-            quad(ring(x,-1)[5],ring(x,1)[5],ring(y,1)[5],ring(y,-1)[5],paint,1)
+            // Pressed bonnet. End the shoulder creases at
+            // the windscreen seals, with a reveal above each light unit.
+            let zs=[-1.0,-0.965,-0.82,-0.755,-0.704,0,0.704,0.755,0.82,0.965,1.0]
+            func lid(_ t:Double,_ z:Double)->V {
+                let v=ring(t,1)[5]
+                let crown=sin(Double.pi*max(0,min(1,(t-1.17)/0.92)))
+                let fold=exp(-pow((abs(z)-0.755)/0.052,2))
+                return V(t,v.y+crown*(0.048*(1-z*z)+0.012*fold),v.z*z)
+            }
+            func normal(_ t:Double,_ z:Double)->V {
+                let along=lid(t+0.006,z)-lid(t-0.006,z)
+                let across=lid(t,z+0.032)-lid(t,z-0.032)
+                return normalize(cross(across,along))
+            }
+            if y>1.17 {
+                for k in 0..<zs.count-1 {
+                    let a=zs[k],b=zs[k+1]
+                    let tint=(k==0 || k==zs.count-2) && x>1.88 ? trim:paint
+                    quad(lid(x,a),lid(x,b),lid(y,b),lid(y,a),tint,1,
+                         [normal(x,a),normal(x,b),normal(y,b),normal(y,a)])
+                }
+            } else {
+                quad(ring(x,-1)[5],ring(x,1)[5],ring(y,1)[5],ring(y,-1)[5],paint,1)
+            }
         }
         box(V(0,0.46,0),V(3.96,0.55,1.29),trim)
         // The greenhouse narrows towards a crowned roof. Use the same
@@ -148,6 +175,29 @@ final class MotorCar {
             func normal(_ t:Double,_ z:Double)->V {
                 normalize(cross(pane(t+0.001,z)-pane(t-0.001,z),pane(t,z+0.001)-pane(t,z-0.001)))
             }
+            if end != 1 {
+                solid=false
+                func blade(_ start:P,_ finish:P,_ width:Double,_ lift:Double) {
+                    func edge(_ i:Int,_ s:Double)->V {
+                        let q=start+(finish-start)*Double(i)/10
+                        let t=q.y+width*s
+                        return pane(t,q.x)+V(end==0 ? -lift:lift,lift,0)
+                    }
+                    for i in 0..<10 {
+                        quad(edge(i,-1),edge(i,1),edge(i+1,1),edge(i+1,-1),0x11151a)
+                    }
+                }
+                if end==0 {
+                    blade(P(0,0.059),P(0.473,0.151),0.021,0.022)
+                    blade(P(0.175,0.155),P(0.778,0.159),0.014,0.014)
+                } else {
+                    for z in [-0.77,-0.045] {
+                        blade(P(z,0.034),P(z+0.37,0.107),0.013,0.023)
+                        blade(P(z+0.014,0.089),P(z+0.694,0.122),0.009,0.014)
+                    }
+                }
+                solid=true
+            }
             for i in 0..<xs.count-1 {for j in 0..<ts.count-1 {
                 let a=xs[i],b=xs[i+1],t=ts[j],h=ts[j+1]
                 let edge=end==1 || i==0 || i==9
@@ -160,8 +210,20 @@ final class MotorCar {
             let a=ring(s*2.09,-1), b=ring(s*2.09,1)
             for i in 0..<5 {quad(a[i],a[i+1],b[i+1],b[i],i==0 ? trim:paint,i==0 ? 0:1)}
             box(V(0.82,0.967,s*0.872),V(0.113,0.055,0.20),trim)
-            box(V(0.8,1.023,s*0.993),V(0.135,0.108,0.183),paint,1)
-            box(V(0.728,1.02,s*0.993),V(0.012,0.084,0.154),alloy,3)
+            // Elliptical mirror shell with a black gasket and inset glass.
+            func mirror(_ j:Int,_ x:Double,_ r:Double)->V {
+                let a=Double(j)*Double.pi/8
+                return V(x-0.022*r*cos(a),1.023+0.065*r*sin(a),s*(0.993+0.108*r*cos(a)))
+            }
+            let arcs=[(0.884,0.001),(0.864,0.61),(0.824,0.91),(0.768,1.0),(0.732,0.97),(0.73,0.843),(0.739,0.794),(0.735,0.0)]
+            for j in 0..<16 {
+                for k in 0..<arcs.count-1 {
+                    let (x,r)=arcs[k],(y,t)=arcs[k+1]
+                    let casing=k<3 && j<8
+                    quad(mirror(j,x,r),mirror(j+1,x,r),mirror(j+1,y,t),mirror(j,y,t),
+                         k==6 ? alloy:(casing ? paint:trim),k==6 ? 3:(casing ? 1:0))
+                }
+            }
             for x in [-1.31,1.31] {wheel(x,s)}
         }
         solid=false
@@ -179,19 +241,42 @@ final class MotorCar {
             for k in 0..<profile.count-1 {
                 let (r,z)=profile[k], (h,w)=profile[k+1]
                 let metal=k>=6 && k<9
-                quad(rim(a,r,z),rim(a,h,w),rim(b,h,w),rim(b,r,z),metal ? alloy:(k==9 ? 0x383a3f:0x1c1d20),metal ? 3:0)
+                quad(rim(a,r,z),rim(a,h,w),rim(b,h,w),rim(b,r,z),metal ? alloy:(k==9 ? 0x383a3f:0x1c1d20),metal ? 3:(k==9 ? 0:6))
             }
         }
         solid=false
+        // A turned rotor sits behind the rim, with a fixed caliper at
+        // the trailing edge. Only the continuous wheel shell stops shots.
+        for j in 0..<slices {
+            let a=Double(j)*2*Double.pi/Double(slices), b=Double(j+1)*2*Double.pi/Double(slices)
+            quad(rim(a,0.174,0.851),rim(b,0.174,0.851),rim(b,0.079,0.851),rim(a,0.079,0.851),0x6a6865,7)
+            quad(rim(a,0.179,0.852),rim(b,0.179,0.852),rim(b,0.174,0.852),rim(a,0.174,0.852),0x44403d)
+        }
+        for j in -3..<3 {
+            let a=Double.pi+Double(j)*0.154,b=a+0.154
+            let r=abs(j)==3 || j==2 ? 0.145:0.115
+            quad(rim(a,0.191,0.863),rim(b,0.191,0.863),rim(b,r,0.863),rim(a,r,0.863),
+                 id%3==2 ? 0xa1271c:0x45484b)
+        }
         let count=id%2==0 ? 10:7
         for j in 0..<count {
             let a=Double(j)*2*Double.pi/Double(count)
-            let width=count==7 ? 0.19:0.105
-            quad(rim(a-0.21,0.047,0.889),rim(a+0.21,0.047,0.889),rim(a+width+0.09,0.208,0.881),
-                 rim(a-width+0.09,0.208,0.881),alloy,3)
+            let width=count==7 ? 0.185:0.109
+            let bevel=[(-1.0,0.867),(-0.88,0.884),(-0.61,0.891),(0.52,0.891),(0.84,0.885),(1.0,0.867)]
+            func spoke(_ i:Int,_ outer:Bool)->V {
+                let (t,d)=bevel[i]
+                let angle=a+(outer ? width*t+0.115:0.247*t)
+                return rim(angle,outer ? 0.208:0.047,d+(outer ? -0.005:0.004))
+            }
+            for k in 0..<5 {
+                let tone=[0x44474c,0x93989d,0xc0c4c6,0x848991,0x40444b][k]
+                quad(spoke(k,false),spoke(k+1,false),spoke(k+1,true),spoke(k,true),tone,k==2 ? 3:0)
+            }
             let b=a+2*Double.pi/Double(count)
-            quad(rim(a,0.061,0.895),rim(b,0.061,0.895),rim(b,0.036,0.9),rim(a,0.036,0.9),alloy,3)
-            quad(rim(a,0.036,0.9),rim(b,0.036,0.9),rim(b,0,0.9),rim(a,0,0.9),trim)
+            quad(rim(a,0.063,0.889),rim(b,0.063,0.889),rim(b,0.055,0.897),rim(a,0.055,0.897),0x696b6c)
+            quad(rim(a,0.055,0.897),rim(b,0.055,0.897),rim(b,0.036,0.9),rim(a,0.036,0.9),alloy,3)
+            quad(rim(a,0.036,0.9),rim(b,0.036,0.9),rim(b,0.03,0.901),rim(a,0.03,0.901),0x777a7e,3)
+            quad(rim(a,0.03,0.901),rim(b,0.03,0.901),rim(b,0,0.901),rim(a,0,0.901),trim)
         }
         for j in 0..<5 {
             let t=Double(j)*2*Double.pi/5
@@ -218,43 +303,128 @@ final class MotorCar {
                 box(V(x,(top+0.265)/2,z),V(0.006,top-0.265,0.004),0x212228)
             }
             box(V(0,0.222,s*0.866),V(1.86,0.061,0.055),trim)
-            // Lamps wrap the corners. Light guides sit in recessed dark bezels.
-            let tint=s>0 ? 0xd2dce0:0xba1016
-            box(V(s*2.096,0.43,0),V(0.021,0.148,0.56),trim)
-            box(V(s*2.11,0.43,0),V(0.01,0.111,0.52),s>0 ? 0xefeee6:0xf9bd29,5)
-            for z in [-1.0,1.0] {
-                let y=s>0 ? 0.69:0.814
-                box(V(2.101*s,y,0.536*z),V(0.034,0.143,0.362),trim)
-                box(V(2.121*s,y,0.536*z),V(0.018,0.108,0.339),tint,4)
-                box(V(2.133*s,y+0.027,0.536*z),V(0.012,0.024,0.311),s>0 ? 0xffffff:0xff3122,4)
-                box(V(2.133*s,y-0.023,0.635*z),V(0.012,0.032,0.11),s>0 ? 0xe7a421:0xf3dbba,4)
-                box(V(2.095*s,0.389,z*0.563),V(0.023,0.082,0.21),s>0 ? trim:0xb62421)
-                func corner(_ t:Double,_ h:Double)->V {
-                    let r=2.09-0.245*t
-                    return V(s*(r+0.007),y+h+t*0.033,z*(0.891-0.169*pow((r-1.65)/0.46,2)))
-                }
-                for k in 0..<4 {
-                    let a=Double(k)/4,b=a+0.25
-                    quad(corner(a,-0.057+a*0.068),corner(b,-0.057+b*0.068),corner(b,0.052),corner(a,0.052),tint,4)
-                }
-            }
+            fascia(s)
         }
-        for y in [0.289,0.323,0.553,0.589,0.625,0.661,0.697] {
-            box(V(2.102,y,0),V(0.022,0.032,y<0.4 ? 1.05:0.69),0x11151a)
-        }
-        for y in [0.554,0.59,0.659,0.695] {
-            box(V(2.116,y,0),V(0.007,0.006,0.68),0x4e5154,3)
-        }
-        for s in [-1.0,1.0] {
-            box(V(s*2.098,0.28,0),V(0.023,0.036,1.36),trim)
-            box(V(s*2.105,0.299,0),V(0.02,0.008,1.33),0x85888c,3)
-        }
-        box(V(2.118,0.619,0),V(0.018,0.017,0.7),alloy,3)
-        box(V(-2.103,0.618,0),V(0.03,0.109,0.525),trim)
-        box(V(-2.12,0.628,0),V(0.012,0.042,0.17),alloy,3)
         box(V(rear-0.066,roof-0.067,0),V(0.195,0.043,1.275),paint,1)
         box(V(rear-0.166,roof-0.075,0),V(0.012,0.025,0.385),0xae1322,4)
     }
+
+    // Parameterise the face and the outer wing together. The strip curves
+    // around the corner so light guides remain continuous in profile.
+    private func fascia(_ s:Double) {
+        let front=s>0, sport=id%3==2, estate=id%3==1
+        let dark=0x101419, chrome=0x8e979e
+        func point(_ z:Double,_ h:Double,_ lift:Double)->V {
+            let u=abs(z)
+            if u<=0.71 {
+                return V(s*(2.09+0.026*(1-pow(u/0.71,2))+lift),h,z)
+            }
+            let t=(u-0.71)/0.31
+            let x=2.09-0.28*t
+            let w=0.878-0.169*pow((x-1.65)/0.46,2)
+            let sign=z<0 ? -1.0:1.0
+            return V(s*(x+lift*(1-t)),h,sign*(w+0.012+lift*t))
+        }
+        // Subdivide horizontal bands to follow the convex front and tail.
+        func band(_ lo:Double,_ hi:Double,_ bottom:Double,_ top:Double,
+                  _ inset:Double,_ offset:Double,_ color:Int,_ finish:Int=0,_ side:Double=1) {
+            let count=max(1,Int(ceil((hi-lo)/0.105)))
+            func edge(_ i:Int,_ upper:Bool)->V {
+                let t=Double(i)/Double(count)
+                var z=lo+(hi-lo)*t
+                if upper {z+=inset*(1-2*t)}
+                return point(z*side,upper ? top:bottom,offset)
+            }
+            for i in 0..<count {
+                quad(edge(i,false),edge(i+1,false),edge(i+1,true),edge(i,true),color,finish)
+            }
+        }
+        // Rolled lower lip and pronounced bumper shoulder.
+        solid=true
+        let profile=[(0.263,0.001),(0.286,0.012),(0.31,0.014),(0.338,0.002),
+                     (0.454,0.009),(0.491,0.013),(0.522,0.004),(0.537,0.001)]
+        for j in 0..<profile.count-1 {
+            let (y,d)=profile[j],(h,e)=profile[j+1]
+            for i in -7..<7 {
+                let l=Double(i)*0.1,r=l+0.1
+                quad(point(l,y,d),point(r,y,d),point(r,h,e),point(l,h,e),
+                     j<2 ? trim:paint,j<2 ? 0:1)
+            }
+        }
+        solid=false
+        band(-0.664,0.664,0.286,0.295,0.012,0.016,chrome,3)
+        if front {
+            let span=estate ? 0.398:(sport ? 0.306:0.35)
+            let taper=sport ? -0.084:(estate ? -0.016:-0.052)
+            let high=estate ? 0.74:(sport ? 0.664:0.709)
+            band(-span,span,0.502,high,taper,0.009,sport ? trim:chrome,3)
+            band(-span+0.013,span-0.013,0.519,high-0.011,taper,0.014,dark)
+            let count=estate ? 5:(sport ? 3:4)
+            for k in 0..<count {
+                let t=(Double(k)+0.5)/Double(count)
+                let w=span-0.022-t*taper,y=0.523+t*(high-0.539)
+                band(-w,w,y,y+0.009,0,0.018,sport ? 0x46494f:chrome,3)
+            }
+            band(-0.501,0.501,0.306,0.398,0.086,0.018,dark)
+            for k in 0..<3 {
+                let h=0.317+Double(k)*0.024,w=0.475-Double(k)*0.023
+                band(-w,w,h,h+0.006,0,0.021,0x41444a)
+            }
+        } else {
+            band(-0.315,0.315,0.55,0.63,-0.047,0.01,trim)
+            band(-0.347,0.347,0.62,0.636,-0.009,0.014,chrome,3)
+            band(-0.662,0.662,0.744,0.757,0,0.008,estate ? chrome:trim,estate ? 3:0)
+            band(-0.586,0.586,0.965,0.974,0.017,0.006,trim)
+        }
+        box(V(s*2.132,0.43,0),V(0.011,0.136,0.543),trim)
+        box(V(s*2.14,0.43,0),V(0.006,0.111,0.52),front ? 0xefeee6:0xf9bd29,5)
+        for side in [-1.0,1.0] {
+            let y=front ? 0.683:0.822
+            let inner=front ? (estate ? 0.422:(sport ? 0.361:0.39)):0.342
+            let height=front ? (sport ? 0.05:0.069):0.075
+            let stations=[inner,inner+0.042,0.505,0.581,0.65,0.69,0.71,0.72,0.746,0.8,0.862,0.924,1.0]
+            func lens(_ i:Int,_ t:Double,_ d:Double)->V {
+                let z=stations[i], k=(z-inner)/(1-inner)
+                let rise=k*(front ? 0.06:0.084)
+                let radius=height*(1-0.86*pow(k,3))*(i==0 ? 0.66:1)
+                return point(z*side,y+rise+radius*t,d)
+            }
+            func strip(_ a:Double,_ b:Double,_ depth:Double,_ tint:Int,_ finish:Int) {
+                for i in 0..<stations.count-1 {
+                    quad(lens(i,a,depth),lens(i+1,a,depth),lens(i+1,b,depth),lens(i,b,depth),tint,finish)
+                }
+            }
+            strip(-1.09,1.09,0.013,trim,0)
+            strip(-0.9,0.89,0.016,front ? 0x526576:0x9a0713,4)
+            strip(0.49,0.81,0.02,front ? 0xeffbff:0xff3024,4)
+            strip(-0.79,-0.62,0.02,front ? chrome:0xde131c,4)
+            if front {
+                // Bevelled projector cups and glass centres.
+                for z in [0.512,0.615] {
+                    let cy=y-0.008+0.06*(z-inner)/(1-inner)
+                    func circle(_ i:Int,_ r:Double,_ d:Double)->V {
+                        let a=Double(i)*Double.pi/6
+                        return point((z+r*cos(a))*side,cy+r*sin(a),d)
+                    }
+                    let rings=[(0.04,0.018),(0.034,0.026),(0.022,0.024),(0.0,0.028)]
+                    for j in 0..<3 {
+                        let (r,d)=rings[j],(q,e)=rings[j+1]
+                        for i in 0..<12 {
+                            quad(circle(i,r,d),circle(i+1,r,d),circle(i+1,q,e),circle(i,q,e),
+                                 [alloy,0x222a34,0x93afc6][j],j==0 ? 3:4)
+                        }
+                    }
+                }
+                band(0.667,0.704,y-0.016,y+0.043,0.003,0.026,0xf6a72b,4,side)
+                band(0.483,0.68,0.334,0.456,0.032,0.018,trim,0,side)
+                band(0.524,0.658,0.365,0.385,0.008,0.022,0xbac7cd,4,side)
+            } else {
+                band(0.39,0.489,0.782,0.806,0.002,0.023,0xffdbac,4,side)
+                band(0.503,0.676,0.341,0.382,0.009,0.017,0xb51b18,4,side)
+            }
+        }
+    }
+
 }
 
 final class Vehicles {
@@ -369,7 +539,20 @@ final class Vehicles {
     float light=saturate(dot(L,N))*visibility;
     float3 rgb=_surface.diffuse.rgb;
     float3 col=rgb*(float3(0.32,0.35,0.41)+N.y*0.17+light*float3(1.25,1.14,0.99));
-    if(kind==5.0) {
+    if(kind==6.0 || kind==7.0) {
+        float2 delta=_surface.diffuseTexcoord-station;
+        float radius=length(delta);
+        float pitch=max(fwidth(radius),0.0001);
+        if(kind==6.0) {
+            float tread=smoothstep(0.304,0.32,radius);
+            float rib=cos(radius*754.0)*saturate(1.0-pitch*110.0);
+            float bead=2.0-smoothstep(0.0,0.003,abs(radius-0.245))-smoothstep(0.0,0.003,abs(radius-0.293));
+            col*=1.34+0.17*rib+0.69*bead-0.36*tread;
+        } else {
+            float machining=sin(radius*1350.0)*saturate(1.0-pitch*220.0);
+            col*=0.89+0.16*machining+0.37*abs(delta.x)/max(radius,0.001);
+        }
+    } else if(kind==5.0) {
         float2 pos=(_surface.diffuseTexcoord-station)/float2(0.019,0.015)+float2(9.5,2.5);
         int i=int(floor(pos.x/4.0));
         int code=int(station.y)+101;
@@ -417,15 +600,21 @@ func checkCars() {
         func point(_ x:Double,_ y:Double,_ z:Double)->V {car.world(V(x,y,z))}
         precondition(length(car.grade)<0.06)
         precondition(!world.clear(car.p))
+        let bonnet=world.contact(point(1.63,1.08,0),point(1.63,0.71,0))!
+        precondition(distance(bonnet.point,point(1.63,0.883,0))<0.004)
         let top=world.contact(point(0,2.1,0),point(0,0.4,0))!
         precondition(abs(top.point.y-car.base-1.48)<0.14)
         precondition(world.unobstructed(point(0,0.113,-1.02),point(0,0.113,1.02)))
         for s in [-1.0,1.0] {
+            let mirror=world.contact(point(0.65,1.023,s*0.993),point(0.91,1.023,s*0.993))!
+            precondition(distance(mirror.point,point(0.735,1.023,s*0.993))<0.003)
+            let lip=world.contact(point(2.26*s,0.31,0),point(2.04*s,0.31,0))!
+            precondition(distance(lip.point,point(2.13*s,0.31,0))<0.001)
             let tyre=world.contact(point(1.31,0.325,s*1.12),point(1.31,0.325,0))!
             precondition(distance(tyre.point,point(1.31,0.325,s*0.845))<0.001)
             let door=world.contact(point(0,0.685,s*1.12),point(0,0.685,0))!
             precondition(distance(door.point,point(0,0.685,s*0.88))<0.012)
         }
     }
-    print("Validated car roofs, doors, wheels and underbody openings for \(cars.count) parked vehicles")
+    print("Validated car roofs, doors, bonnets, mirrors, bumpers, wheels and underbody openings for \(cars.count) parked vehicles")
 }
