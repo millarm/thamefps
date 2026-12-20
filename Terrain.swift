@@ -68,6 +68,7 @@ extension World {
         surface([a-side,a+side,b+side,b-side],h,tint)
     }
     func surface(_ polygon:[P],_ h:Double,_ tint:Int,market:Bool=false,footway:Bool=false) {
+        turf.exclude(polygon)
         var pieces=[polygon]
         var planes=[(P,Double)]()
         for axis in [P(1,0),P(0,1),P(1,1)] {

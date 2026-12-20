@@ -6,7 +6,7 @@ typealias P = SIMD2<Double>
 typealias V = SIMD3<Double>
 struct Building: Decodable { let id: Int, name: String, points: [P], height: Double }
 struct Road: Decodable { let name: String, points: [P], width: Double }
-struct Town: Decodable { let boundary: [P], industrial:[Int], closure:[Int], greens:[[P]], churchyard:[P], streams:[[P]], buildings: [Building], roads: [Road], trees: [P], lots:[[P]], bays:[[P]] }
+struct Town: Decodable { let boundary: [P], rough:[Int], industrial:[Int], closure:[Int], greens:[[P]], churchyard:[P], streams:[[P]], buildings: [Building], roads: [Road], trees: [P], lots:[[P]], bays:[[P]] }
 func v(_ p:P,_ h:Double)->V { V(p.x,h,p.y) }
 func sc(_ p:V)->SCNVector3 { SCNVector3(p.x,p.y,p.z) }
 func color(_ n:Int)->NSColor {
@@ -59,6 +59,11 @@ final class Batch {
         texture2d<float> roadRelief;
         texture2d<float> pathColor;
         texture2d<float> pathRelief;
+        texture2d<float> turfMap;
+        texture2d<float> lawnColor;
+        texture2d<float> lawnRelief;
+        texture2d<float> leafColor;
+        texture2d<float> leafRelief;
         #pragma declaration
         \(Ground.declarations)
         // Four bilinear depth tests with a small tent filter. Compare depths
@@ -99,11 +104,7 @@ final class Batch {
         col *= 1.0 + fade * (grit - 0.5) * 0.24;
         float3 wNormal = normalize((scn_frame.inverseViewTransform * float4(_surface.normal, 0.0)).xyz);
         float3 viewRay = normalize(p - scn_frame.inverseViewTransform[3].xyz);
-        if (abs(paint.r-137.0)<0.5 && abs(paint.g-147.0)<0.5) {
-            float broad = sin(p.x*0.46+sin(p.z*0.74))*cos(p.z*0.28+p.x*0.34);
-            float blades = sin(p.x*36.0+p.z*19.0)*cos(p.z*43.0-p.x*11.0);
-            col = mix(float3(0.096,0.17,0.044),float3(0.27,0.32,0.096),0.49+broad*0.26+fade*(grit*0.34-0.17+blades*0.12));
-        }
+        bool turf=all(paint==float3(137,147,90));
         if (abs(paint.r-65.0)<0.5 && abs(paint.b-114.0)<0.5) {
             float wave = sin(uv.x*9.0+uv.y*15.0+sin(uv.y*17.0))*cos(uv.y*21.0-uv.x*3.0);
             float fresnel=pow(1.0-abs(viewRay.y),3.0);
@@ -202,6 +203,33 @@ final class Batch {
         bool stripe=all(paint==float3(236,231,215)) || all(paint==float3(225,223,211)) || all(paint==float3(222,197,117));
         float2 slope=0;
         float2 dx=dfdx(p.xz),dy=dfdy(p.xz);
+        if (turf) {
+            float2 q=(p.xz+float2(1550,1100))*2.0;
+            constexpr sampler field(coord::pixel,filter::linear,address::clamp_to_edge);
+            float zone=turfMap.sample(field,q).r;
+            // Soften the edges of leaf litter beyond the trunk and
+            // disturb the outline with metre-scale changes in coverage.
+            float2 drift=float2(sin(p.x*3.1+p.z),cos(p.z*2.7-p.x*1.8))*0.61;
+            float2 a=float2(0.45,1.42), b=float2(-1.42,0.45);
+            float4 edges=float4(turfMap.sample(field,q+drift+a).r,turfMap.sample(field,q+drift-a).r,
+                               turfMap.sample(field,q+drift+b).r,turfMap.sample(field,q+drift-b).r);
+            float leaf=0.32*smoothstep(0.68,0.96,zone)+dot(smoothstep(0.66,0.99,edges),float4(0.17));
+            float wild=smoothstep(0.31,0.55,zone)*(1.0-leaf);
+            float variation=sin(p.x*0.42+sin(p.z*0.57))*cos(p.z*0.27+p.x*0.31);
+            col=mix(float3(0.123,0.194,0.047),float3(0.184,0.211,0.064),wild);
+            col=mix(col,float3(0.122,0.127,0.045),leaf);
+            col*=1.0+variation*0.18;
+            float strength=1.0-smoothstep(22.0,60.0,length(_surface.position));
+            if (strength>0.0) {
+                float3 scan=scanGround(lawnColor,lawnRelief,p.xz/2.51,dx/2.51,dy/2.51,0.123);
+                if (leaf>0.0) {
+                    float3 detritus=scanGround(leafColor,leafRelief,p.xz*0.5,dx*0.5,dy*0.5,0.247);
+                    scan=mix(scan,detritus,leaf);
+                }
+                col*=1.0+strength*clamp((scan.x-1.0)*1.32,-0.85,1.55);
+                slope=scan.yz*strength*0.84;
+            }
+        }
         if (normal.y>0.95 && (road || bitumen || flags || kerb || channel || stripe)) {
             float distM=length(_surface.position);
             float strength=1.0-smoothstep(18.0,56.0,distM);
@@ -234,7 +262,7 @@ final class Batch {
                 col*=1.0+(channel ? 0.87:0.53)*grain;
             }
         }
-        if (normal.y > 0.95 && !stripe && !bitumen && !road && !kerb && !flags && col.r > 0.4 && col.g > 0.32) {
+        if (normal.y > 0.95 && !turf && !stripe && !bitumen && !road && !kerb && !flags && col.r > 0.4 && col.g > 0.32) {
             float2 pavingUV = float2(uv.x+uv.y,uv.x-uv.y)*0.707107 / float2(0.75,0.48);
             pavingUV.x+=0.5*fmod(floor(pavingUV.y),2.0);
             float2 paving = fract(pavingUV);
@@ -334,6 +362,7 @@ final class World {
     let residential=Glazing()
     let windows=HouseWindows()
     let sunlight=Sunlight()
+    let turf=Turf()
     let town:Town
     let survey:Survey
     let roofs:[Int:Roof]
@@ -419,6 +448,8 @@ final class World {
         root.addChildNode(sun)
         let sky=SCNNode(); sky.light=SCNLight(); sky.light!.type = .ambient
         sky.light!.color=color(0xdce9ff); sky.light!.intensity=500; root.addChildNode(sky)
+        let buildings=town.buildings+survey.buildings+highStreetInfill()
+        turf.begin(town,canopySamples,buildings)
         terrain()
         watercourses()
         phoenixBridge()
@@ -438,7 +469,6 @@ final class World {
         refuges=network.refuges
         marketSurfaces(try JSONDecoder().decode(Paving.self,from:Data(contentsOf:pavingURL)))
         streets(network)
-        let buildings=town.buildings+survey.buildings+highStreetInfill()
         // The entire street must be indexed before choosing shop windows.
         // Inferred gap buildings appear after the surveyed walls in the list.
         for b in buildings {indexFootprint(b)}
@@ -450,7 +480,12 @@ final class World {
         furniture()
         cornmarketCrossing()
         for r in refuges {crossingIsland(r)}
+        turf.finish()
         let light=Batch.material(contactMap(),sunlight), shade=Batch.material(woodlandLight(),sunlight)
+        turf.bind(light);turf.bind(shade)
+        if !CommandLine.arguments.contains("--bake-glass") && !CommandLine.arguments.contains("--bake-homes") {
+            triangles+=turf.install(scene,survey,sunlight)
+        }
         for m in tiles.values where !m.vert.isEmpty {
             let g=StaticMesh.geometry(m.vert,sunlight:sunlight)
             g.materials=[m.central ? light:shade]

@@ -55,6 +55,7 @@ trees=[]
 lots=[]
 bays=[]
 greens=[]
+rough=[]
 streams=[]
 for key,t,raw in ways:
     pts=lines[int(key)]
@@ -70,6 +71,9 @@ for key,t,raw in ways:
     if t.get('amenity')=='parking_space' and len(pts)==5 and math.hypot(*pts[0])<80:
         bays.append(pts[:-1])
     if (t.get('leisure') in ('park','pitch','nature_reserve','playground') or t.get('landuse') in ('grass','cemetery','recreation_ground','meadow')) and len(pts)>3 and pts[0]==pts[-1]:
+        if t.get('leisure')=='nature_reserve' or t.get('landuse')=='meadow':
+            rough.append(len(greens))
+            print('Meadow or reserve',key,t.get('name',''),len(greens))
         greens.append(pts[:-1])
     if t.get('waterway') in ('stream','river'):
         streams.append(pts)
@@ -85,4 +89,4 @@ for n in r.findall('node'):
 assert inside((0,0)) and not inside((0,-1000)) and len(buildings)>1000
 print(len(buildings),'footprints',len(roads),'ways',len(trees),'trees')
 with open('town.json','w') as f:
-    json.dump(dict(origin=[lon,lat],boundary=boundary,industrial=[int(i) for i,t,_ in ways if t.get("building")=="industrial" and any(map(inside,lines[int(i)]))],greens=greens,churchyard=lines[40521399][:-1],streams=streams,closure=[closureStart,closureEnd],buildings=buildings,roads=roads,trees=trees,lots=lots,bays=bays,attribution='© OpenStreetMap contributors, ODbL 1.0 https://www.openstreetmap.org/copyright'),f,separators=(',',':'))
+    json.dump(dict(origin=[lon,lat],boundary=boundary,industrial=[int(i) for i,t,_ in ways if t.get("building")=="industrial" and any(map(inside,lines[int(i)]))],greens=greens,rough=rough,churchyard=lines[40521399][:-1],streams=streams,closure=[closureStart,closureEnd],buildings=buildings,roads=roads,trees=trees,lots=lots,bays=bays,attribution='© OpenStreetMap contributors, ODbL 1.0 https://www.openstreetmap.org/copyright'),f,separators=(',',':'))

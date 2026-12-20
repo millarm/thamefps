@@ -62,7 +62,9 @@ extension World {
                 let p=gate(right ? 4.32+t*0.51 : -2.35-t*0.32,t)
                 return survey.point(p,0.04+0.105*min(1,(t+6)/5.5))
             }
-            tile(Elms.centre).quad(corner(z,false),corner(z,true),corner(z2,true),corner(z2,false),0x8e887e)
+            let apron=[corner(z,false),corner(z,true),corner(z2,true),corner(z2,false)]
+            turf.exclude(apron.map{P($0.x,$0.z)})
+            tile(Elms.centre).quad(apron[0],apron[1],apron[2],apron[3],0x8e887e)
         }
         parkMesh(Elms.centre,Elms.u) { f in
             func masonry(_ x:Double,_ w:Double,_ d:Double,_ count:Int) {

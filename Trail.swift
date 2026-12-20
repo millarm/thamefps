@@ -114,6 +114,7 @@ extension World {
             let face=Front(m,point(Rail.stair(Rail.bottom),Rail.bottom),axis)
             let tread=Rail.run*sqrt(1+0.33*0.33)
             let length=Double(Rail.steps)*tread
+            turf.exclude([face.point(0,-0.96),face.point(length+1.12,-0.96),face.point(length+1.12,0.96),face.point(0,0.96)])
             for j in 0..<Rail.steps {
                 let x=Double(j)*tread, h=63.96+Double(j+1)*Rail.rise
                 face.box(x+tread/2,0,tread+0.003,1.79,h-0.46,h-0.014,j%2==0 ? 0x786759:0x746659)
@@ -140,7 +141,9 @@ extension World {
             for j in -20..<16 {
                 let z=Double(j)*0.5
                 func edge(_ k:Double,_ side:Double)->V {pt(Rail.centre(k)+side*2.76,k,Rail.water+0.009*k)}
-                m.quad(edge(z,-1),edge(z,1),edge(z+0.5,1),edge(z+0.5,-1),abs(z)<4.25 ? 0x20363b:0x345258)
+                let water=[edge(z,-1),edge(z,1),edge(z+0.5,1),edge(z+0.5,-1)]
+                turf.exclude(water.map{P($0.x,$0.z)})
+                m.quad(water[0],water[1],water[2],water[3],abs(z)<4.25 ? 0x20363b:0x345258)
             }
         }
         ribbon(Rail.foot,point(Rail.stair(Rail.bottom),Rail.bottom+0.06),1.81,0.045,0x908476)

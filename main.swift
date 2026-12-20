@@ -54,6 +54,7 @@ if CommandLine.arguments.contains("--test") {
     checkChurch()
     checkRoofs()
     checkHomes()
+    world.turf.check(world)
     checkContacts()
     checkEquipment()
     world.sunlight.moving.checkMotion()
@@ -246,10 +247,30 @@ if CommandLine.arguments.contains("--test") {
                 try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/registration-\(label)-\(i).png"))
             }
         }
+        let blades=world.scene.rootNode.childNode(withName:"Ground blades",recursively:false)!
+        let lea=world.homes[9000000464]!
+        let seam=P(178,378.041)
+        for (label,p,time,off) in [
+            ("meadow",seam-P(0.00005,0),0.0,false),
+            ("meadow-bare",seam-P(0.00005,0),0.0,true),
+            ("meadow-wind",seam-P(0.00005,0),1.25,false),
+            ("meadow-step",seam+P(0.00005,0),0.0,false),
+            ("verge",P(401,430),0.0,false),("verge-bare",P(401,430),0.0,true),
+            ("street-blades",spawn,0.0,false),("street-bare",spawn,0.0,true)] {
+            blades.isHidden=off
+            camera.position=sc(world.survey.point(p,1.67))
+            let meadow=label.hasPrefix("meadow"), street=label.hasPrefix("street")
+            camera.eulerAngles=sc(V(street ? -1.32:(meadow ? -0.42:-0.61),meadow ? -2.263:(street ? 0.53:-0.7854),0))
+            camera.camera!.fieldOfView=57
+            let image=renderer.daylightShot(atTime:time,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:image.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+label+".png"))
+        }
+        blades.isHidden=false
         for (name,p,look,rise,pitch) in [
             ("hall-rear",Hall.point(-15.7,16.9),Hall.point(0,3.54),1.65,0.196),
             ("aggregate",HallStop.bay(-3.1,2.4),HallStop.bay(0,2.15),1.67,-0.83),
             ("flags",P(-18,-5),P(-21,-6),1.67,-0.94),
+            ("lawn",lea.point(10.2,6.65),lea.point(13,1.4),1.67,-0.58),
             ("hall-bay",HallStop.bay(-8.2,3.2),HallStop.bay(0,2.15),1.67,-0.162),
             ("hall-stop",HallStop.point(3.2,6.4),HallStop.point(0,0),1.67,-0.065),
             ("hall-annex",Hall.point(-1,23),Hall.point(0,9),1.63,0.271),
