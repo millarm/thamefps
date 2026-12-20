@@ -58,6 +58,7 @@ if CommandLine.arguments.contains("--test") {
     print("Validated tree collisions and canopy coverage at the brook, trail and churchyard")
     checkMarket()
     checkRetail()
+    checkBank()
     playtest()
     precondition(heading(0)=="N" && heading(-Double.pi/2)=="E" && heading(0.78)=="NW")
     precondition(streetName(spawn)=="CORNMARKET" && streetName(route.last!)=="HIGH STREET")
@@ -146,16 +147,24 @@ if CommandLine.arguments.contains("--test") {
             let shot=renderer.snapshot(atTime:0,with:CGSize(width:1280,height:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
+        // The fit uses the uncropped design-code page at 1100 × 778.
+        let angle = -13.55993616*Double.pi/180
+        let facing=Bank.u*sin(angle)-Bank.n*cos(angle)
+        camera.position=sc(v(Bank.point(7.29999931,17.66188442),world.survey.height(Bank.centre)+1.3))
+        camera.eulerAngles=sc(V(11.84910168*Double.pi/180,atan2(-facing.x,-facing.y),0))
+        camera.camera!.fieldOfView=41.44308133
+        let bankImage=renderer.snapshot(atTime:0,with:CGSize(width:1100,height:778),antialiasingMode:.multisampling4X)
+        try NSBitmapImageRep(data:bankImage.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/bank-photo.png"))
         for (i,stop) in viewpoints.enumerated() {
             camera.position=sc(world.survey.point(stop.p,1.67))
             camera.eulerAngles=sc(V(stop.pitch,stop.yaw,0)); camera.camera!.fieldOfView=67
             let shot=renderer.snapshot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/stop-\(i+1).png"))
         }
-        for (name,p,look,fov) in [("buttons",Crossing.point(1.34,1.94),Crossing.point(4.24,1.94),68.0),("crossing",P(25,49),P(14,36),51.0),("supermarket",P(15,18),P(-1,35),46.0),("boots",P(-24,4),P(-29,8),57.0),("display",P(-26,7),P(-29,8),61.0),("terrace",P(-11,20),P(-26,9),55.0),("museum",P(-193.63,-159.41),P(-187.28,-174.32),37.0),("kerb",P(-23,-5),P(-18,-7),64.0),("hall",P(-34,-13),P(-5,-5),49.0),("turret",P(-32,-12),P(-8.86,-8.64),15.0),("market",P(-71.16,-55.52),P(-10,-8),61.0),("parking",P(-69,-61),P(-45,-42),57.0),("cornmarket",P(1,21),P(45,69),57.0)] {
+        for (name,p,look,fov) in [("bank",Bank.point(1.3,17.4),Bank.point(0.94,0),41.0),("passage",Bank.point(4.78,-3.3),Bank.point(4.78,0),70.0),("bank-angle",Bank.point(10.3,12.4),Bank.centre,53.0),("buttons",Crossing.point(1.34,1.94),Crossing.point(4.24,1.94),68.0),("crossing",P(25,49),P(14,36),51.0),("supermarket",P(15,18),P(-1,35),46.0),("boots",P(-24,4),P(-29,8),57.0),("display",P(-26,7),P(-29,8),61.0),("terrace",P(-11,20),P(-26,9),55.0),("museum",P(-193.63,-159.41),P(-187.28,-174.32),37.0),("kerb",P(-23,-5),P(-18,-7),64.0),("hall",P(-34,-13),P(-5,-5),49.0),("turret",P(-32,-12),P(-8.86,-8.64),15.0),("market",P(-71.16,-55.52),P(-10,-8),61.0),("parking",P(-69,-61),P(-45,-42),57.0),("cornmarket",P(1,21),P(45,69),57.0)] {
             let dir=normalize(look-p)
             camera.position=sc(world.survey.point(p,1.67))
-            camera.eulerAngles=sc(V(name=="crossing" ? -0.07:name=="display" ? -0.056:name=="kerb" ? -0.39:name=="turret" ? 0.49:name=="hall" ? 0.235:name=="museum" ? 0.128:0.09,atan2(-dir.x,-dir.y),0))
+            camera.eulerAngles=sc(V(name=="bank" ? 0.222:name=="bank-angle" ? 0.24:name=="crossing" ? -0.07:name=="display" ? -0.056:name=="kerb" ? -0.39:name=="turret" ? 0.49:name=="hall" ? 0.235:name=="museum" ? 0.128:0.09,atan2(-dir.x,-dir.y),0))
             camera.camera!.fieldOfView=fov
             let shot=renderer.snapshot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             let data=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!

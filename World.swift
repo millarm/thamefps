@@ -217,8 +217,9 @@ final class World {
         for (c,r) in trunks[PKey(floor(p/20))] ?? [] where distance_squared(p,c)<r*r {return false}
         for (c,r) in obstacles where r>0 && distance(p,c)<r+0.32 {return false}
         for b in grid[SIMD2<Int>(floor(p/20))] ?? [] {
-            if inside(p,b.points) {return false}
-            for (a,c) in edges(b.points){
+            let plan=b.id==Bank.id ? bankPlan:b.points
+            if inside(p,plan) {return false}
+            for (a,c) in edges(plan){
                 let d=c-a
                 let t=max(0,min(1,dot(p-a,d)/max(0.0001,dot(d,d))))
                 if distance_squared(p,a+t*d)<0.12 {return false}
@@ -226,6 +227,9 @@ final class World {
         }
         return true
     }
+    var bankPlan=[P]()
+    var petShell=[(V,V,V)]()
+    var bankShell=[(V,V,V)]()
     var cover=[PKey:[Cover]]()
     init(url:URL) throws {
         town=try JSONDecoder().decode(Town.self,from:Data(contentsOf:url))
@@ -278,6 +282,7 @@ final class World {
         businessPark()
         furniture()
         cornmarketCrossing()
+        bankIsland()
         let light=contactMap(), shade=woodlandLight()
         for m in tiles.values where !m.vert.isEmpty {
             triangles+=m.vert.count/3
@@ -349,13 +354,17 @@ final class World {
         let flats=[220455263,729714144,729714172].contains(b.id)
         let brick=(office || flats) ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][b.id%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6]
         let roof=office ? 0x494850:flats ? 0x494b51:factory ? 0xb7bdbe:[0x554847,0x494850,0x854d3d][b.id%3]
-        if let model=roofs[b.id] {model.draw(m,h,roof,brick)}
+        if let model=roofs[b.id] {model.draw(m,h,roof,brick,concealedFront:b.id==Bank.id)}
         else {infillRoof(pts,m,h,roof,brick)}
         if b.id==158796971 {marketRoof(b,h){a,c,d,t in m.tri(a,c,d,t)}}
         for (a,c) in sides {
             let len=distance(a,c)
             if len<0.1 {continue}
             let u=(c-a)/len, n=P(-u.y,u.x)
+            if b.id==Bank.id && a==Bank.left && c==Bank.right {
+                bankFront(m,b)
+                continue
+            }
             let storefront = !factory && retailEdge(a,c)
             let bottom=min(-0.2,min(survey.height(a),survey.height(c))-ground-0.15)
             m.wall(a,c,storefront ? survey.height((a+c)/2)-ground+2.6:bottom,h,brick)
@@ -365,6 +374,7 @@ final class World {
             }
             if storefront {
                 let front=Front(m,(a+c)/2,u)
+                if b.id==950078059 {petFront(front,len,h,ground);continue}
                 shop(b,front,len,h,ground)
                 if b.id==158796971 {supermarketFront(front,len,h);continue}
             }
