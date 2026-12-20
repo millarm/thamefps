@@ -120,7 +120,7 @@ extension World {
             let back=Front(f.m,sign,-Hall.across)
             back.circle(0,0.047,2.56,0.362,0x797875)
         }
-        addCover(P(-8.76,-13.57),0.50,2.44+streetRise(P(-8.76,-13.57)))
+        addCover(P(-8.76,-13.57),0.50,2.44+streetRise(P(-8.76,-13.57)),material:.metal)
         place(P(-8.76,-13.57),P(-0.7,0.71),0.61){$0.telephone()}
         place(P(-14.29,-16.38),P(-0.7,0.71),0.45){$0.bench(0,0)}
         marketSeats()
@@ -215,7 +215,7 @@ extension World {
         let c=HallStop.centre, p=HallStop.point
         let base=survey.height(c)+streetRise(c)
         let ink=0x202734, trim=0x424a53
-        parkMesh(c,HallStop.u) { f in
+        parkMesh(c,HallStop.u,material:.metal) { f in
             let m=f.m
             m.offset=base
             for i in -2...2 {
@@ -270,7 +270,7 @@ extension World {
         let c=Cooperative.point(8.64,2.88), u=Cooperative.u, n=Cooperative.n
         func p(_ x:Double,_ z:Double)->P {c+u*x+n*z}
         let base=survey.height(c)+streetRise(c), ink=0x29272b, trim=0x42454b
-        parkMesh(c,u){f in
+        parkMesh(c,u,material:.metal){f in
             f.m.offset=base
             for i in -2...2 {f.box(Double(i)*1.406,-0.647,0.073,0.09,-0.12,2.344,ink)}
             for s in [-1.0,1.0] {
@@ -346,7 +346,7 @@ extension World {
             }
             let a=mid-axis*(width*Double(count)/2), b=mid+(mid-a)
             let lo=v(a,base+0.29), hi=v(b,base+2.18)
-            let one=(lo,v(b,base+0.29),hi), two=(lo,hi,v(a,base+2.18))
+            let one=(lo,v(b,base+0.29),hi,SurfaceKind.glass), two=(lo,hi,v(a,base+2.18),SurfaceKind.glass)
             for key in Set([PKey(floor(a/20)),PKey(floor(b/20))]) {
                 parkShell[key,default:[]].append(contentsOf:[one,two])
             }
@@ -369,7 +369,7 @@ func checkHallStop() {
     let base=world.survey.height(HallStop.centre)+world.streetRise(HallStop.centre)
     func at(_ x:Double,_ z:Double,_ y:Double)->V {v(p(x,z),y+base)}
     let pane=world.contact(at(1.6,1,1.48),at(1.6,-1,1.48))!
-    precondition(distance(pane.point,at(1.6,-0.68,1.48))<0.01)
+    precondition(pane.material == .glass && distance(pane.point,at(1.6,-0.68,1.48))<0.01)
     precondition(world.unobstructed(at(1.6,1,1.48),at(1.6,-0.35,1.48)))
     precondition(!world.unobstructed(at(1.6,0,1.48),at(2.6,0,1.48)))
     let canopy=world.contact(at(0,0,4),at(0,0,1))!

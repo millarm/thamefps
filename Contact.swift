@@ -3,16 +3,18 @@ import simd
 
 struct Contact {
     let point:V, normal:V
+    let material:SurfaceKind
 }
 
 struct Cover {
     let centre:P, radius:Double, bottom:Double, top:Double
+    let material:SurfaceKind
 }
 
 extension World {
-    func addCover(_ p:P,_ radius:Double,_ h:Double,_ low:Double=0) {
+    func addCover(_ p:P,_ radius:Double,_ h:Double,_ low:Double=0,material:SurfaceKind = .stone) {
         let y=survey.height(p)
-        let item=Cover(centre:p,radius:radius,bottom:y+low,top:y+h)
+        let item=Cover(centre:p,radius:radius,bottom:y+low,top:y+h,material:material)
         let a=PKey(floor((p-radius-0.5)/20)), b=PKey(floor((p+radius+0.5)/20))
         for x in a.x...b.x {for y in a.y...b.y {cover[PKey(x,y),default:[]].append(item)}}
     }
@@ -27,13 +29,15 @@ extension World {
         var checkedCars=Set<Int>()
         var seen=Set<Int>(), last=PKey(Int.max,Int.max)
         var closest=1.0000001, normal=V.zero
-        func accept(_ t:Double,_ n:V) {
+        var finish=SurfaceKind.stone
+        func accept(_ t:Double,_ n:V,_ material:SurfaceKind = .stone) {
             guard t>=0 && t<=1 && t<closest && length_squared(n)>1e-14 else {return}
+            finish=material
             closest=t
             normal=normalize(dot(n,delta)>0 ? -n:n)
         }
         func det(_ a:P,_ b:P)->Double {a.x*b.y-a.y*b.x}
-        func cast(_ a:V,_ b:V,_ c:V) {
+        func cast(_ a:V,_ b:V,_ c:V,_ material:SurfaceKind = .stone) {
             let u=b-a, w=c-a, p=cross(delta,w), divisor=dot(u,p)
             if abs(divisor)<1e-10 {return}
             let d=from-a, s=dot(d,p)/divisor
@@ -43,18 +47,18 @@ extension World {
             if s < -tolerance || s>1+tolerance {return}
             let q=cross(d,u), r=dot(delta,q)/divisor
             if r < -tolerance || r+s>1+tolerance {return}
-            accept(dot(w,q)/divisor,cross(u,w))
+            accept(dot(w,q)/divisor,cross(u,w),material)
         }
         for j in 0...steps {
             let t=Double(j)/Double(steps), p=origin+t*ray
             let key=PKey(floor(p/20))
             if key != last {
                 last=key
-                for (a,b,c) in parkShell[key] ?? [] {cast(a,b,c)}
+                for (a,b,c,kind) in parkShell[key] ?? [] {cast(a,b,c,kind)}
                 for car in vehicles.index[key] ?? [] where checkedCars.insert(car.id).inserted {
                     let u=dot(car.p-origin,ray)/max(1e-10,dot(ray,ray))
                     guard distance_squared(origin+ray*min(1,max(0,u)),car.p)<5.76 else {continue}
-                    for (a,b,c) in car.hull {cast(a,b,c)}
+                    for (a,b,c) in car.hull {cast(a,b,c,.metal)}
                 }
                 for item in cover[key] ?? [] {
                     let rel=origin-item.centre
@@ -63,18 +67,18 @@ extension World {
                     if d>=0 && a>1e-9 {
                         let hit=(-b-sqrt(d))/a
                         let y=from.y+delta.y*hit
-                        if y>=item.bottom && y<=item.top {accept(hit,v(rel+ray*hit,0))}
+                        if y>=item.bottom && y<=item.top {accept(hit,v(rel+ray*hit,0),item.material)}
                     }
                     if abs(delta.y)>1e-9 {
                         let hit=((delta.y<0 ? item.top:item.bottom)-from.y)/delta.y
-                        if length_squared(rel+ray*hit)<=item.radius*item.radius {accept(hit,V(0,1,0))}
+                        if length_squared(rel+ray*hit)<=item.radius*item.radius {accept(hit,V(0,1,0),item.material)}
                     }
                 }
                 for b in grid[key] ?? [] where seen.insert(b.id).inserted {
                     let centre=b.points.reduce(P.zero,+)/Double(b.points.count)
                     let eave=wallHeight(b), base=survey.height(centre)+eave
                     if let shell=bazaarShell[b.id] {
-                        for (a,c,d) in shell {cast(a,c,d)}
+                        for (a,c,d,kind) in shell {cast(a,c,d,kind)}
                     }
                     if b.id==EastRow.hardware && max(from.y,to.y)>base {
                         for (a,c,d) in eastStacks {cast(a,c,d)}
@@ -154,12 +158,14 @@ extension World {
                     else {low=mid}
                 }
                 let q=origin+ray*high, h=survey.height(q)
-                accept(high,V(h-survey.height(q+P(0.1,0)),0.1,h-survey.height(q+P(0,0.1))))
+                if high<closest {
+                    accept(high,V(h-survey.height(q+P(0.1,0)),0.1,h-survey.height(q+P(0,0.1))),groundKind(q))
+                }
                 break
             }
             if t>=closest {break}
         }
-        return closest<=1 ? Contact(point:from+delta*closest,normal:normal):nil
+        return closest<=1 ? Contact(point:from+delta*closest,normal:normal,material:finish):nil
     }
 }
 
@@ -177,13 +183,13 @@ func checkContacts() {
     let p=P(-8.76,-13.57)
     let west=world.survey.point(p-P(1,0),1.2), east=west+V(2,0,0)
     let booth=world.contact(west,east)!
-    precondition(abs(distance(west,booth.point)-0.5)<0.005 && booth.normal.x < -0.99)
+    precondition(booth.material == .metal && abs(distance(west,booth.point)-0.5)<0.005 && booth.normal.x < -0.99)
     let bay=world.town.bays[0].reduce(P.zero,+)/4
     precondition(!world.unobstructed(world.survey.point(bay,2.1),world.survey.point(bay,0.6)))
     var run=Run()
     run.pitch = -0.65
     let events=run.advance(Run.step,Controls(fire:true))
-    precondition(events.contains(.scatter) && !events.contains(.hit) && run.scatter>0)
+    precondition(events.contains{$0.strike == .asphalt} && !events.contains(.hit) && run.scatter>0)
     let mark=run.surfaceHit!
     precondition(mark.normal.y>0.9 && distance(run.eye,mark.point)<4)
     for _ in 0..<24 {_=run.advance(Run.step,Controls())}

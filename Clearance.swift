@@ -57,7 +57,7 @@ func checkClearance() {
     for _ in 0..<62 {_=corner.advance(Run.step,Controls(move:P(-1,0),aim:true))}
     precondition(!corner.barrelBlocked && corner.shots==0 && corner.zoom>0.98 && corner.obstruction<0.001)
     let allowed=corner.advance(Run.step,Controls(aim:true,fire:true))
-    precondition(allowed.contains(.pulse) && allowed.contains(.scatter) && corner.ammo==11)
+    precondition(allowed.contains(.pulse) && allowed.contains{$0.strike != nil} && corner.ammo==11)
     precondition(abs(dot(P(corner.beamEnd.x,corner.beamEnd.z)-Bank.centre,Bank.n)+Bank.depth)<0.002)
     // Remain locked while pushing into a wall, then recover after turning away.
     for hz in [30,60,120,144] {

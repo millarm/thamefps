@@ -11,8 +11,43 @@ struct Controls {
     }
 }
 
-enum Cue: String, CaseIterable {
-    case pulse, hit, reload, ready, left, right, warning, damage, success, failure, scatter, armour
+enum Cue: Hashable {
+    case pulse, hit, reload, ready, warning, damage, success, failure, armour
+    case step(SurfaceKind,Int,Float), scatter(SurfaceKind,Float)
+
+    var sample:Cue {
+        switch self {
+        case let .step(kind,take,_):return .step(kind,take,1)
+        case let .scatter(kind,_):return .scatter(kind,1)
+        default:return self
+        }
+    }
+    var gain:Float {
+        switch self {
+        case let .step(_,_,gain),let .scatter(_,gain):return gain
+        default:return 1
+        }
+    }
+    var left:Bool? {
+        if case let .step(_,take,_) = self {return take%2==0}
+        return nil
+    }
+    var strike:SurfaceKind? {
+        if case let .scatter(kind,_) = self {return kind}
+        return nil
+    }
+    // Preserve the original seeds of the weapon, UI and drone voices.
+    static let samples:[Cue] = {
+        var list:[Cue]=[.pulse,.hit,.reload,.ready,.step(.asphalt,0,1),.step(.asphalt,1,1),
+                         .warning,.damage,.success,.failure,.scatter(.stone,1),.armour]
+        for kind in SurfaceKind.allCases {
+            if kind != .stone {list.append(.scatter(kind,1))}
+            if kind.walkable {
+                for i in 0..<6 where kind != .asphalt || i>=2 {list.append(.step(kind,i,1))}
+            }
+        }
+        return list
+    }()
 }
 enum ResultState { case playing, clear, timeout, depleted }
 
@@ -32,7 +67,7 @@ struct Run {
     var hitPoint=V.zero, beamEnd=V.zero, incomingOrigin=V.zero
     var surfaceHit:Contact?
     var scatter=0.0
-    var leftFoot=false, pendingFire=false, pendingReload=false
+    var footIndex=0, pendingFire=false, pendingReload=false
     var remainder=0.0
     var forward:P {P(-sin(yaw),-cos(yaw))}
     var right:P {P(cos(yaw),-sin(yaw))}
@@ -113,8 +148,13 @@ struct Run {
         let metres=move(input)
         strideDistance+=metres
         if strideDistance>=1.58 {
-            strideDistance-=1.58; leftFoot.toggle()
-            cues.append(leftFoot ? .left:.right)
+            strideDistance-=1.58
+            // Alternate around the body centre, at the exact simulation
+            // tick that crosses the stride threshold, including in Explore.
+            let foot=position+right*(footIndex%2==0 ? -0.105:0.105)
+            let gain=Float(min(1,0.31+metres/dt*0.095))
+            cues.append(.step(world.footing(foot),footIndex,gain))
+            footIndex=(footIndex+1)%6
         }
         if exploring {return}
         updateClearance()
@@ -154,7 +194,8 @@ struct Run {
             if let strike=surfaceHit {
                 beamEnd=strike.point
                 scatter=0.145
-                if distance(eye,beamEnd)<45 {cues.append(.scatter)}
+                let range=distance(eye,beamEnd)
+                if range<45 {cues.append(.scatter(strike.material,Float(1/(1+0.062*range))))}
             }
         }
         if grace>0 {return}
@@ -216,7 +257,7 @@ func playtest(){
             }
         }
         print("Replay \(rate) Hz: \(run.index) drones, \(run.shots) shots, \(run.shield) shield, \(String(format:"%.2f",run.time)) s")
-        precondition(run.result == .clear && run.shots==6 && history.contains(.success) && history.contains(.left) && history.contains(.right))
+        precondition(run.result == .clear && run.shots==6 && history.contains(.success) && history.contains{$0.left==true} && history.contains{$0.left==false})
     }
 }
 

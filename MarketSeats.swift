@@ -24,10 +24,10 @@ enum MarketSeats {
                 let p=c+u*(0.78*s)
                 precondition(!world.clear(p))
                 let hit=world.contact(v(p,base+0.78),v(p,base+0.2))!
-                precondition(abs(hit.point.y-base-0.479)<0.002)
+                precondition(hit.material == .wood && abs(hit.point.y-base-0.479)<0.002)
                 // Shoot through each open loop along the length of the seat.
                 precondition(world.unobstructed(v(p-u*0.085,base+0.326),v(p+u*0.085,base+0.326)))
-                precondition(!world.unobstructed(v(p-n*0.23,base+0.16),v(p+n*0.23,base+0.16)))
+                precondition(world.contact(v(p-n*0.23,base+0.16),v(p+n*0.23,base+0.16))?.material == .metal)
             }
             for h in [0.255,0.74] {
                 let q=c+u*0.31
@@ -57,25 +57,25 @@ extension World {
         let u=Bazaar.u
         for (p,dir) in MarketSeats.seats {
             barrier(p-dir*0.81,p+dir*0.81,0.217)
-            parkMesh(p,dir) { f in
+            parkMesh(p,dir,material:.metal) { f in
                 f.m.offset+=streetRise(p)
                 f.castSeat()
             }
         }
         let sign=MarketSeats.sign
         barrier(sign,sign,0.093)
-        parkMesh(sign,MarketSeats.tangent) { f in
+        parkMesh(sign,MarketSeats.tangent,material:.metal) { f in
             f.m.offset+=streetRise(sign)
             f.noEntry()
         }
         let bin=MarketSeats.bin, stand=MarketSeats.stand
         barrier(bin-u*0.105,bin+u*0.105,0.275)
-        parkMesh(bin,u) { f in
+        parkMesh(bin,u,material:.metal) { f in
             f.m.offset+=streetRise(bin)
             f.litterBin()
         }
         barrier(stand,stand,0.092)
-        parkMesh(stand,u) { f in
+        parkMesh(stand,u,material:.metal) { f in
             f.m.offset+=streetRise(stand)
             f.flowerStand()
         }

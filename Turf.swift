@@ -41,7 +41,23 @@ final class Turf {
         for p in polygon.dropFirst() {c.addLine(to:CGPoint(x:p.x,y:p.y))}
         c.closePath();c.drawPath(using:.fillStroke)
     }
+    // One bit per 50 cm cell. Avoid synchronising with a GPU texture
+    // during the simulation or retaining the whole eight-bit mask.
+    private var grass=[UInt8]()
+    func vegetated(_ p:P)->Bool {
+        let q=(p+P(1550,1100))*2
+        guard q.x>=0,q.y>=0,q.x<Double(width),q.y<Double(height) else {return false}
+        let i=Int(q.y)*width+Int(q.x)
+        return grass[i>>3] & (1 << (i&7)) != 0
+    }
     func finish(){
+        let bytes=mask!.data!.assumingMemoryBound(to:UInt8.self)
+        grass=[UInt8](repeating:0,count:width*height/8)
+        for i in grass.indices {
+            var bits:UInt8=0
+            for j in 0..<8 where bytes[i*8+j] != 0 {bits |= 1 << j}
+            grass[i]=bits
+        }
         let d=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.r8Unorm,width:width,height:height,mipmapped:false)
         d.usage = .shaderRead
         cover=gpu.makeTexture(descriptor:d)!

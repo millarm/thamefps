@@ -95,12 +95,15 @@ extension World {
             f.box(9.12,north,12.76,0.32,deck-0.22,deck+0.035,rim)
             f.box(span/2,2.84,span+0.88,1.3,deck-0.36,deck-0.045,0x5b6738)
             f.box(span/2,south,span+0.96,0.36,deck-0.22,deck+0.035,rim)
+            m.contactFinish(.asphalt)
             f.box(span/2,0,span+0.92,2.8,deck-0.097,deck,0x515459)
             for s in [-1.0,1.0] {
                 let start=s<0 ? 2.41:-0.25, end=span+0.28
                 let z=s*2.11
+                m.contactFinish(.stone)
                 f.box((start+end)/2,z,end-start,0.39,deck-0.22,deck+0.55,red)
                 f.box((start+end)/2,z,end-start+0.06,0.453,deck+0.55,deck+0.636,0x948476)
+                m.contactFinish(.metal)
                 for j in 0...8 {
                     let x=start+(end-start)*Double(j)/8
                     f.box(x,z,0.069,0.067,deck+0.61,deck+1.23,0x3e4646)
@@ -116,6 +119,7 @@ extension World {
             let tread=Rail.run*sqrt(1+0.33*0.33)
             let length=Double(Rail.steps)*tread
             turf.exclude([face.point(0,-0.96),face.point(length+1.12,-0.96),face.point(length+1.12,0.96),face.point(0,0.96)])
+            m.contactFinish(.wood)
             for j in 0..<Rail.steps {
                 let x=Double(j)*tread, h=63.96+Double(j+1)*Rail.rise
                 face.box(x+tread/2,0,tread+0.003,1.79,h-0.46,h-0.014,j%2==0 ? 0x786759:0x746659)
@@ -123,7 +127,9 @@ extension World {
                 face.box(x+0.073,0,0.155,1.82,h-0.026,h+0.004,0xa18f78)
                 for s in [-1.0,1.0] {face.box(x+tread/2,s*0.906,tread,0.087,h-0.38,h+0.051,0x645345)}
             }
+            m.contactFinish(.asphalt)
             face.box(length+0.56,0,1.12,1.86,deck-0.36,deck,0x928979)
+            m.contactFinish(.metal)
             let steel=0xa9afb6
             for j in 0...6 {
                 let x=Double(j)*length/6, y=63.96+Double(j)*3.18/6
@@ -137,6 +143,7 @@ extension World {
             for s in [-1.0,1.0] {m.quad(p+s*offset,q+s*offset,q+s*offset+dy,p+s*offset+dy,steel)}
             barrier(rail,end,0.034)
             barrier(face.point(0,0.94),face.point(length-0.1,0.94),0.046)
+            m.contactFinish(.stone)
             // Water lies below the deck, and light passing through the
             // opening reaches a single continuous plane beneath the vault.
             func channel(_ z:Double)->V {pt(Rail.centre(z),z,Rail.water+0.009*z-survey.datum)}

@@ -36,6 +36,10 @@ final class Equipment {
     let shields=[SCNNode(),SCNNode()]
     let rotors=[SCNNode(),SCNNode()]
     var cells=[SCNNode]()
+    private var fragments=[[SCNMaterial]]()
+    private var lastFinish:SurfaceKind?
+    private let contactGlow=SCNNode()
+    private var glows=[SCNMaterial]()
     let ink=0x141b24, steel=0x485763, ivory=0xd4cbb5, amber=0xe47c2b, cyan=0x45ddff
     init(_ camera:SCNNode,_ scene:SCNScene) {
         hands=Hands(weapon)
@@ -52,6 +56,39 @@ final class Equipment {
             halo.geometry!.firstMaterial!.transparency=0.19
             halo.geometry!.firstMaterial!.blendMode = .add
             halo.geometry!.firstMaterial!.writesToDepthBuffer=false
+        }
+        // The soft centre of a pulse billboards independently from the
+        // physical fragments. Bake one alpha falloff at startup.
+        let space=CGColorSpaceCreateDeviceRGB()
+        let ctx=CGContext(data:nil,width:128,height:128,bitsPerComponent:8,bytesPerRow:512,
+                          space:space,bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)!
+        let ramp=CGGradient(colorsSpace:space,colors:[1.0,0.72,0.28,0.08,0.0].map {
+            NSColor(srgbRed:1,green:1,blue:1,alpha:$0).cgColor
+        } as CFArray,locations:[0,0.16,0.41,0.7,1])!
+        let centre=CGPoint(x:64,y:64)
+        ctx.drawRadialGradient(ramp,startCenter:centre,startRadius:0,endCenter:centre,endRadius:64,options:[])
+        let falloff=ctx.makeImage()!
+        contactGlow.geometry=SCNPlane(width:1,height:1)
+        contactGlow.constraints=[SCNBillboardConstraint()]
+        contactGlow.castsShadow=false
+        contactGlow.renderingOrder=5
+        scene.rootNode.addChildNode(contactGlow)
+        for kind in SurfaceKind.allCases {
+            let glow=SCNMaterial()
+            glow.lightingModel = .constant
+            glow.diffuse.contents=falloff
+            glow.multiply.contents=color(kind == .metal ? 0xffaa44:kind.debris.1)
+            glow.blendMode = kind == .metal || kind == .glass ? .add:.alpha
+            glow.writesToDepthBuffer=false
+            glows.append(glow)
+            let (a,b,_,_)=kind.debris
+            fragments.append([a,b].map { tint in
+                let m=SCNMaterial()
+                m.diffuse.contents=color(tint)
+                m.lightingModel = .blinn
+                if kind == .metal || kind == .glass {m.emission.contents=color(tint)}
+                return m
+            })
         }
         scene.rootNode.addChildNode(dust)
         for i in 0..<18 {
@@ -187,17 +224,36 @@ final class Equipment {
         let shield=run.eye+run.direction*0.55+v(run.right*0.17,-0.16)
         ray(incoming,run.incomingOrigin,shield,run.exploring ? 0:max(0,run.hurt-0.34)*0.065)
         dust.isHidden=run.exploring || run.scatter<=0
+        contactGlow.isHidden=dust.isHidden
         guard !dust.isHidden, let strike=run.surfaceHit else {return}
+        if lastFinish != strike.material {
+            for (i,spark) in dust.childNodes.enumerated() {
+                spark.geometry?.firstMaterial=fragments[strike.material.rawValue][i%2]
+            }
+            contactGlow.geometry?.firstMaterial=glows[strike.material.rawValue]
+            lastFinish=strike.material
+        }
+        let (_,_,shape,launch)=strike.material.debris
+        let size=min(2.6,max(1,distance(run.eye,strike.point)*0.245))
         dust.position=sc(strike.point)
         let n=strike.normal, age=0.145-run.scatter
+        let hot=strike.material == .metal || strike.material == .glass
+        let life=run.scatter/0.145
+        let diameter=(hot ? 0.39:0.21)+age*(hot ? 0.34:2.48)
+        contactGlow.position=sc(strike.point+n*(0.039+age*0.49)+V(0,age*0.32,0))
+        contactGlow.scale=sc(V(repeating:diameter*size))
+        contactGlow.opacity=hot ? life*life:0.79*life
         let u=normalize(cross(n,abs(n.y)>0.88 ? V(1,0,0):V(0,1,0))),w=cross(n,u)
         for (i,spark) in dust.childNodes.enumerated() {
             let a=Double(i)*2.39996
-            let speed=2.2+Double((i*7)%11)*0.47
+            let speed=launch*(2.2+Double((i*7)%11)*0.47)
             let dir=normalize(n*(0.39+0.12*Double(i%5))+u*cos(a)+w*sin(a))
             spark.position=sc(dir*((age+0.007)*speed)-V(0,4.9*age*age,0))
-            spark.simdOrientation=simd_quatf(from:SIMD3<Float>(0,1,0),to:SIMD3<Float>(dir))
-            spark.scale=sc(V(repeating:run.scatter/0.145))
+            let velocity=dir*speed-V(0,9.8*age,0)
+            spark.simdOrientation=simd_quatf(from:SIMD3<Float>(0,1,0),to:SIMD3<Float>(normalize(velocity)))
+            let tail=hot ? min(2.35,0.54+length(velocity)*0.27):1.0
+            let scale=shape*(size*sqrt(life)*(1.36+Double(i%3)*0.19))
+            spark.scale=sc(V(scale.x,scale.y*tail,scale.z))
         }
     }
     func apply(_ run:Run) {
@@ -303,4 +359,39 @@ func checkEquipment() {
     precondition(equipment.weapon.isHidden && equipment.incoming.isHidden && equipment.outgoing.isHidden && equipment.dust.isHidden)
     equipment.apply(Run())
     print("Validated recharge alignment, sprint recovery, sight centre, muzzle clearance and exploration visibility")
+}
+
+/// Fire from reachable positions and capture the same tick of each burst.
+func renderSurfaces(_ renderer:SCNRenderer,_ hud:HUD) throws {
+    let seat=MarketSeats.first, sign=MarketSeats.sign, pane=Bazaar.at(8.05,0.362)
+    let stone=Bazaar.at(9.4,6.7)
+    let benchY=world.survey.height(seat)+world.streetRise(seat)
+    let postY=world.survey.height(sign)+world.streetRise(sign)
+    let tests:[(SurfaceKind,P,V)]=[
+        (.wood,seat+Bazaar.n*2.35,v(seat,benchY+0.479)),
+        (.metal,sign+MarketSeats.face*2.95+Bazaar.n*1.68,v(sign,postY+2.49)),
+        (.glass,Bazaar.at(8.05,3.8),world.survey.point(pane,1.58)),
+        (.setts,Bazaar.at(9.4,9.05),world.survey.point(stone,SettLane.bed))]
+    for (kind,position,point) in tests {
+        precondition(world.clear(position))
+        var run=Run()
+        run.position=position
+        run.floorOffset=world.streetRise(position)-0.05
+        let delta=point-run.eye
+        run.yaw=atan2(-delta.x,-delta.z)
+        run.pitch=asin(normalize(delta).y)
+        let events=run.advance(Run.step,Controls(fire:true))
+        let hit=run.surfaceHit
+        precondition(hit?.material==kind && events.contains{$0.strike==kind})
+        precondition(events.first{$0.strike==kind}!.gain<1)
+        for _ in 0..<7 {_=run.advance(Run.step,Controls())}
+        camera.position=sc(run.eye)
+        camera.eulerAngles=sc(V(run.pitch,run.yaw,0))
+        camera.camera!.fieldOfView=67
+        equipment.apply(run)
+        precondition(!equipment.dust.isHidden && equipment.outgoing.isHidden)
+        hud.state=run;hud.street=streetName(position)
+        let image=renderer.daylightShot(atTime:run.elapsed,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling4X)
+        try hud.snapshot(image,"strike-\(kind)")
+    }
 }

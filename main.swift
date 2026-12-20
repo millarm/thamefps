@@ -74,6 +74,7 @@ if CommandLine.arguments.contains("--test") {
     checkHomes()
     world.turf.check(world)
     checkContacts()
+    try checkSurfaces()
     checkEquipment()
     world.sunlight.moving.checkMotion()
     checkClearance()
@@ -208,6 +209,7 @@ if CommandLine.arguments.contains("--test") {
         camera.eulerAngles=SCNVector3(0,0.53,0)
         equipment.apply(Run())
         hud.mapOpen=false
+        try renderSurfaces(renderer,hud)
         try renderClearance(renderer,hud)
         try renderMovingLight(renderer)
         var sight=Run()

@@ -40,25 +40,27 @@ extension World {
         if h==SettLane.bed || h==SettLane.paint {return h+SettLane.lift(p)}
         return h<0.145 ? h:footwayRise(p,Crossing.rise(p,h))
     }
-    func streetRise(_ p:P)->Double {
+    func streetRise(_ p:P)->Double {streetLayer(p).0}
+    func streetLayer(_ p:P)->(Double,SurfaceKind?) {
         if distance_squared(p,Greyhound.entry)<2450 && (inside(p,Greyhound.floorPlan) ||
-            Greyhound.courts.contains(where:{inside(p,$0)})) {return Greyhound.rise}
-        if distance_squared(p,BellLane.origin)<28 && BellLane.passage(p) {return 0.148}
-        if distance_squared(p,Bank.centre)<72 && Bank.passage(p) {return 0.163}
-        for (tri,h) in streetGrid[PKey(floor(p/8))] ?? [] {
+            Greyhound.courts.contains(where:{inside(p,$0)})) {return (Greyhound.rise,.stone)}
+        if distance_squared(p,BellLane.origin)<28 && BellLane.passage(p) {return (0.148,.stone)}
+        if distance_squared(p,Bank.centre)<72 && Bank.passage(p) {return (0.163,.stone)}
+        for (tri,h,material) in streetGrid[PKey(floor(p/8))] ?? [] {
             let a=tri[0], b=tri[1], c=tri[2]
             func side(_ q:P,_ r:P)->Double {(r.x-q.x)*(p.y-q.y)-(r.y-q.y)*(p.x-q.x)}
-            if side(a,b) >= -1e-8 && side(b,c) >= -1e-8 && side(c,a) >= -1e-8 {return h==Streets.raised ? footwayRise(p,h):marketRise(p,h)}
+            if side(a,b) >= -1e-8 && side(b,c) >= -1e-8 && side(c,a) >= -1e-8 {return (h==Streets.raised ? footwayRise(p,h):marketRise(p,h),material)}
         }
-        if distance_squared(p,Elms.centre)<75,let h=Elms.apron(p) {return h}
-        return 0.05
+        if distance_squared(p,Elms.centre)<75,let h=Elms.apron(p) {return (h,.asphalt)}
+        return (0.05,nil)
     }
     func marketSurfaces(_ paving:Paving) {
         for (triangles,rise,tint) in [(paving.setts,SettLane.bed,0x827d77),(paving.stone,0.161,0xaba18e),(paving.bitumen,0.161,0x797977),(paving.road,0.066,0x505054)] {
+            let material:SurfaceKind=tint==0x827d77 ? .setts:(tint==0xaba18e ? .stone:.asphalt)
             for tri in triangles {
                 let lo=PKey(floor(tri.reduce(tri[0],simd_min)/8))
                 let hi=PKey(floor(tri.reduce(tri[0],simd_max)/8))
-                for i in lo.x...hi.x {for j in lo.y...hi.y {streetGrid[PKey(i,j),default:[]].append((tri,rise))}}
+                for i in lo.x...hi.x {for j in lo.y...hi.y {streetGrid[PKey(i,j),default:[]].append((tri,rise,material))}}
                 surface([tri[0],tri[2],tri[1]],rise,tint,market:true)
             }
         }

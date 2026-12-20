@@ -36,17 +36,26 @@ extension World {
     }
     // Index the actual open ironwork, including spaces between bars, for
     // impact and visibility tests. The movement hull spans a whole panel.
-    func parkMesh(_ p:P,_ direction:P,_ draw:(Front)->Void) {
+    func parkMesh(_ p:P,_ direction:P,material:SurfaceKind = .stone,_ draw:(Front)->Void) {
         let m=tile(p), first=m.vert.count
         m.offset=survey.height(p)
+        precondition(m.contactRanges.isEmpty)
         draw(Front(m,p,direction))
+        defer {m.contactRanges.removeAll(keepingCapacity:true)}
+        var next=0, current=material
         m.offset=0
         for i in stride(from:first,to:m.vert.count,by:3) {
             let a=V(m.vert[i].pos), b=V(m.vert[i+1].pos), c=V(m.vert[i+2].pos)
+            // The timber UV range is assigned when emitting the triangle.
+            while next<m.contactRanges.count && i>=m.contactRanges[next].0 {
+                current=m.contactRanges[next].1
+                next+=1
+            }
+            let finish:SurfaceKind=m.vert[i].uv.x < -10 ? .wood:current
             let low=simd_min(a,simd_min(b,c)),high=simd_max(a,simd_max(b,c))
             let lo=PKey(floor((P(low.x,low.z)-0.51)/20)),hi=PKey(floor((P(high.x,high.z)+0.51)/20))
             for x in lo.x...hi.x {for y in lo.y...hi.y {
-                parkShell[PKey(x,y),default:[]].append((a,b,c))
+                parkShell[PKey(x,y),default:[]].append((a,b,c,finish))
             }}
         }
     }

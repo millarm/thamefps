@@ -26,6 +26,9 @@ final class Batch {
     var vert=[Vertex]()
     var labels=[SCNNode]()
     var offset=0.0
+    // Only used while emitting a mixed-material collision mesh.
+    var contactRanges=[(Int,SurfaceKind)]()
+    func contactFinish(_ kind:SurfaceKind) {contactRanges.append((vert.count,kind))}
     var timber:(origin:V,axis:V)?
     var pavement=false, central=false
     // Wall finishes share the spare clamped corner of the ground light UVs.
@@ -535,14 +538,14 @@ final class World {
     var builtHomes=0
     var tiles=[SIMD2<Int>:Batch]()
     var refuges=[Refuge]()
-    var streetGrid=[PKey:[([P],Double)]]()
+    var streetGrid=[PKey:[([P],Double,SurfaceKind)]]()
     var merchandise=[PKey:Batch](), shelfFronts=[PKey:Batch]()
     var joinery=[PKey:Batch]()
     var grid=[SIMD2<Int>:[Building]]()
     var triangles=0
     var trunks=[PKey:[(P,Double)]]()
     var parkEdges=[PKey:[ParkBarrier]]()
-    var parkShell=[PKey:[(V,V,V)]]()
+    var parkShell=[PKey:[(V,V,V,SurfaceKind)]]()
     var obstacles=[(P,Double)]()
     func tile(_ p:P)->Batch {
         let k=SIMD2<Int>(floor(p/90))
@@ -588,7 +591,7 @@ final class World {
     var hallShell=[(V,V,V)]()
     var jettyPlan=[P](), bayPlan=[P]()
     var bazaarPlans=[Int:[P]]()
-    var bazaarShell=[Int:[(V,V,V)]]()
+    var bazaarShell=[Int:[(V,V,V,SurfaceKind)]]()
     var eastStacks=[(V,V,V)]()
     var greyhoundShell=[(V,V,V)]()
     var greyhoundPlans=[[P]]()

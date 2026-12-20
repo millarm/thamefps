@@ -71,7 +71,7 @@ enum Bazaar {
             precondition(!world.clear(at(x,0.49)))
             let p=at(x,1.86),y=world.walkingHeight(p)+1.55
             let hit=world.contact(v(p,y),v(at(x,-0.15),y))!
-            precondition(abs(dot(P(hit.point.x,hit.point.z)-left,n)-0.362)<0.012)
+            precondition(hit.material == .glass && abs(dot(P(hit.point.x,hit.point.z)-left,n)-0.362)<0.012)
         }
         for x in [1.73,6.41] {
             let p=at(x,1.02)
@@ -119,13 +119,13 @@ extension World {
         var plan=b.points
         for i in plan.indices where abs(dot(plan[i]-a,f.n))<0.015 {plan[i]+=f.n*0.362}
         bazaarPlans[b.id]=plan
-        var structure=[(V,V,V)]()
+        var structure=[(V,V,V,SurfaceKind)]()
         let start=m.vert.count
         f.panel(w/2,0,w,3.02,h+ground-m.offset,shop ? 0xe9e5d9:0x928678)
         if shop {facade.tiledRoof()} else {facade.gable()}
         facade.cases(shop,&structure)
         for i in stride(from:start,to:m.vert.count,by:3) {
-            structure.append((V(m.vert[i].pos),V(m.vert[i+1].pos),V(m.vert[i+2].pos)))
+            structure.append((V(m.vert[i].pos),V(m.vert[i+1].pos),V(m.vert[i+2].pos),.stone))
         }
         bazaarShell[b.id]=structure
         if shop {facade.jewellery()} else {facade.listings()}
@@ -244,7 +244,7 @@ private struct BazaarFacade {
         id==Bazaar.jewels ? [(1.116,2.614),(2.62,4.114),(4.36,5.377),(6.65,7.99),(8.0,9.337)]:
                             [(0.113,1.474),(2.575,width-0.108)]
     }
-    func cases(_ shop:Bool,_ shell:inout [(V,V,V)]) {
+    func cases(_ shop:Bool,_ shell:inout [(V,V,V,SurfaceKind)]) {
         let low=shop ? 0.621:0.596
         let high=shop ? 2.67:2.581
         f.box(width/2,0.123,width,0.287,high,3.205,white)
@@ -263,7 +263,7 @@ private struct BazaarFacade {
             e.world.glazing.pane(glass,pane,0,w-0.057,low+0.031,high-0.024)
             let p=e.pt(a,0.362,low),q=e.pt(b,0.362,low)
             let r=e.pt(b,0.362,high),s=e.pt(a,0.362,high)
-            shell += [(p,q,r),(r,s,p)]
+            shell += [(p,q,r,.glass),(r,s,p,.glass)]
         }
         if shop {
             e.door(0.539,0.095,0.842,2.49,dark)
@@ -285,7 +285,7 @@ private struct BazaarFacade {
         e.world.glazing.pane(glass,door,0,0.83,0.56,2.29)
         let a=e.pt(x-0.415,0.142,0.56),b=e.pt(x+0.415,0.142,0.56)
         let c=e.pt(x+0.415,0.142,2.29),d=e.pt(x-0.415,0.142,2.29)
-        shell += [(a,b,c),(c,d,a)]
+        shell += [(a,b,c,.glass),(c,d,a,.glass)]
         f.panel(x,0.141,0.371,0.387,0.471,0x503b28)
         f.box(x+0.373,0.198,0.042,0.084,0.943,1.417,0xc0ad8e)
         f.box(x,0.283,1.179,0.444,-0.112,0.217,0x9c8b7b)
