@@ -40,7 +40,8 @@ extension World {
         gable(Front(m,f.point(0,-0.33),f.u),4,21.85,4.24,8.47,9.52)
         gable(Front(m,f.point(0.885,0),f.n),0,12.33,4.885,10.06,11.89)
         gable(Front(m,f.point(-0.615,0),f.n),-12.77,0,4.735,10.06,11.89)
-        f.box(0,0,9.1,9.1,7,25.9,stone)
+        f.box(0,0,9.1,9.1,7,19.03,stone)
+        f.box(0,0,9.1,9.1,24.98,25.9,stone)
 
         let c=StMary.porch
         for side in [-1.0,1.0] {
@@ -70,6 +71,71 @@ extension World {
             }
             m.quad(curve(f,c,10.08,2.1,1.23,1.52,i),curve(f,c,10.08,2.1,1.23,1.52,i+1),
                    curve(f,c,14.6,2.1,1.23,1.52,i+1),curve(f,c,14.6,2.1,1.23,1.52,i),0x98907e)
+        }
+        // Pierced bell stage. The inner screen, sloping sill, jambs and
+        // stepped archivolts occupy different depths in the wall.
+        func bells(_ face:Front) {
+            let outer=4.55, back=3.96, bottom=19.03, spring=22.93
+            let radius=0.98, rise=1.19, offset=1.39
+            face.panel(0,outer,2*(offset-radius),bottom,24.98,stone)
+            for s in [-1.0,1.0] {
+                let x=s*offset, side=offset+radius
+                face.panel(s*(side+outer)/2,outer,outer-side,bottom,24.98,stone)
+                face.panel(x,back,2*radius,bottom,spring,0x211e1a)
+                func pt(_ dx:Double,_ z:Double,_ y:Double)->V {v(face.point(x+dx,z),y)}
+                m.quad(pt(-radius,outer,bottom),pt(-radius,back,bottom+0.12),
+                       pt(radius,back,bottom+0.12),pt(radius,outer,bottom),0x978770)
+                for edge in [-radius,radius] {
+                    m.quad(pt(edge,back,bottom),pt(edge,outer,bottom),
+                           pt(edge,outer,spring),pt(edge,back,spring),0x91836f)
+                    face.box(x+edge*0.91,4.29,0.12,0.24,bottom,spring,0xc0ad8e)
+                    face.box(x+edge*1.10,4.59,0.19,0.18,spring-0.09,spring+0.05,0xa09279)
+                }
+                for k in 0..<24 {
+                    func arch(_ j:Int,_ z:Double)->V {curve(face,x,z,spring,radius,rise,j)}
+                    let p=arch(k,outer),q=arch(k+1,outer)
+                    m.quad(p,q,V(q.x,24.98,q.z),V(p.x,24.98,p.z),stone)
+                    m.quad(p,arch(k,back),arch(k+1,back),q,0x8e816e)
+                    m.tri(pt(0,back,spring),arch(k,back),arch(k+1,back),0x201e1c)
+                }
+                mould(face,x,4.57,spring,radius,rise,0.112,0xc9bb9f)
+                mould(face,x,4.63,spring,radius+0.112,rise+0.112,0.05,0x978977)
+                mould(face,x,4.67,spring,radius+0.162,rise+0.162,0.063,trim)
+                mould(face,x,4.40,spring,radius-0.146,rise-0.14,0.138,0xbcaa8e)
+                for h in stride(from:bottom+0.15,to:spring,by:0.14) {
+                    m.quad(pt(-radius,4.06,h),pt(radius,4.06,h),pt(radius,3.98,h+0.079),pt(-radius,3.98,h+0.079),0x534b40)
+                }
+                // Two tiers of paired openings with a narrow stone transom.
+                face.box(x,4.29,0.155,0.29,bottom,23.41,0xb7a890)
+                face.box(x,4.455,0.073,0.049,bottom,23.43,trim)
+                face.box(x,4.285,1.82,0.29,21.03,21.17,0xc4b598)
+                for level in [20.51,22.69] {
+                    for j in [-1.0,1.0] {
+                        let cx=x+j*0.455
+                        mould(face,cx,4.425,level,0.38,0.44,0.093,trim)
+                        for edge in [-1.0,1.0] {
+                            face.box(cx+edge*0.38,4.39,0.09,0.145,level-0.12,level+0.045,0xcabda7)
+                        }
+                    }
+                }
+                for j in [-1.0,1.0] {
+                    mould(face,x+j*0.225,4.43,23.13,0.18,0.40,0.064,0xc8b89e)
+                }
+            }
+            if dot(face.u,f.u)>0.99 {
+                face.panel(3.35,4.56,0.26,22.41,23.11,0x50493d)
+                face.box(3.35,4.58,0.34,0.12,23.1,23.19,0xc6b89d)
+            }
+        }
+        for dir in [f.u,-f.u,f.n,-f.n] {
+            let face=Front(m,centre,dir)
+            bells(face)
+            if abs(dir.x)>0.9 {face.circle(0,4.729,17.24,1.655,0x222431)}
+            for i in -2...2 {
+                let x=Double(i)*2.02
+                face.box(x,4.43,1.05,0.42,25.9,26.8,stone)
+                face.box(x,4.43,1.15,0.51,26.8,26.92,trim)
+            }
         }
         // Keep the structural triangles for sightlines and impacts. Fine tracery is cosmetic.
         for i in stride(from:first,to:m.vert.count,by:3) {
@@ -129,25 +195,67 @@ extension World {
         mould(f,c,14.75,2.1,1.23,1.52,0.21,trim)
         mould(f,c,14.78,2.1,1.49,1.78,0.07,0x988a73)
         f.box(c,14.61,4.5,0.24,3.97,4.09,trim)
-        f.panel(c,14.63,0.76,4.2,5.32,0x716757)
-        mould(f,c,14.71,5.32,0.38,0.53,0.1,trim)
-        f.box(c,14.75,0.94,0.4,4.16,4.29,trim)
+        f.panel(c,14.63,0.76,4.2,5.32,0x645b4c)
+        for k in 0..<24 {
+            let a=curve(f,c,14.63,5.32,0.38,0.53,k), b=curve(f,c,14.63,5.32,0.38,0.53,k+1)
+            m.tri(v(f.point(c,14.63),5.32),a,b,0x645b4c)
+            m.quad(a,b,curve(f,c,14.84,5.32,0.38,0.53,k+1),curve(f,c,14.84,5.32,0.38,0.53,k),0x928369)
+        }
+        // Paired shafts and finials frame the shadowed carved niche.
+        for s in [-1.0,1.0] {
+            f.box(c+s*0.43,14.72,0.1,0.24,4.26,5.32,0xb4a282)
+            f.box(c+s*0.52,14.70,0.11,0.23,4.17,5.68,0xbcae94)
+            f.box(c+s*0.51,14.82,0.051,0.068,4.31,5.68,trim)
+            for h in [4.23,5.29,5.64] {
+                f.box(c+s*0.51,14.74,0.175,0.31,h,h+0.06,trim)
+            }
+            for k in 0..<4 {
+                func point(_ i:Int)->V {
+                    v(f.point(c+s*0.51+(i<2 ? -0.07:0.07),14.74+(i==0 || i==3 ? -0.09:0.09)),5.70)
+                }
+                m.tri(point(k),point((k+1)%4),v(f.point(c+s*0.51,14.74),6.02),trim)
+            }
+            mould(f,c+s*0.222,14.855,5.31,0.136,0.164,0.05,trim)
+            f.box(c+s*2.08,14.62,0.26,0.27,4.09,6.17,stone)
+            f.box(c+s*2.08,14.64,0.33,0.33,5.97,6.10,trim)
+            f.box(c+s*1.41,14.67,0.44,0.29,2.035,2.134,0xa69883)
+        }
+        mould(f,c,14.85,5.32,0.38,0.53,0.084,trim)
+        mould(f,c,14.87,5.32,0.464,0.614,0.045,0x988875)
+        mould(f,c,14.87,5.47,0.17,0.24,0.051,trim)
+        f.box(c,14.77,0.09,0.14,5.94,6.21,0xc0ad8e)
+        f.circle(c,14.86,6.12,0.10,trim)
+        f.box(c,14.71,0.76,0.33,4.07,4.19,0xa69a81)
+        f.box(c,14.75,0.94,0.4,4.19,4.29,trim)
+        // Coped porch parapet, with the small cross above the niche.
+        for i in -2...2 {
+            let x=c+Double(i)*0.98
+            f.box(x,14.43,0.57,0.33,6.27,6.56,stone)
+            f.box(x,14.43,0.63,0.39,6.56,6.64,trim)
+        }
+        f.box(c,14.43,0.12,0.14,6.64,7.15,0x948977)
+        f.box(c,14.43,0.48,0.14,6.92,7.04,0x948977)
+        for dx in [-0.20,0,0.20] {
+            f.circle(c+dx,14.51,dx==0 ? 7.14:6.98,0.092,0xb8ab94)
+        }
         // Tapered carved figure in the upper niche.
         let profile=[(4.29,0.255),(4.38,0.22),(4.82,0.135),(4.97,0.19),(5.05,0.077),
                      (5.12,0.115),(5.22,0.103),(5.29,0.04),(5.30,0.0)]
         func carving(_ i:Int,_ j:Int)->V {
-            let a=Double(i)*Double.pi/6, (y,r)=profile[j]
+            let a=Double(i)*Double.pi/12, (y,base)=profile[j]
+            let r=base*(j<3 ? 1+0.094*cos(9*a):1)
             return v(f.point(c+r*cos(a),14.79+r*sin(a)),y)
         }
-        for i in 0..<12 {for j in 0..<profile.count-1 {
+        for i in 0..<24 {for j in 0..<profile.count-1 {
             m.quad(carving(i,j),carving(i+1,j),carving(i+1,j+1),carving(i,j+1),trim)
         }}
         for s in [-1.0,1.0] {
+            f.circle(c+s*0.046,14.99,4.91,0.052,trim)
             m.tri(v(f.point(c+s*0.16,14.91),4.97),v(f.point(c+s*0.15,14.93),4.75),v(f.point(c,15),4.91),0xb8ac95)
         }
-        func window(_ face:Front,_ x:Double,_ z:Double,_ bottom:Double,_ spring:Double,_ r:Double,_ lights:Int,_ bell:Bool=false) {
+        func window(_ face:Front,_ x:Double,_ z:Double,_ bottom:Double,_ spring:Double,_ r:Double,_ lights:Int) {
             let rise=r*(lights==5 ? 0.94:1.26)
-            let shade=bell ? 0x242323:glass
+            let shade=glass
             let border=min(0.135,r*0.23)
             face.panel(x,z+0.035,2*r,bottom,spring,shade)
             let mid=v(face.point(x,z+0.035),spring)
@@ -180,45 +288,75 @@ extension World {
                     face.circle(x+t,z+0.15,y,w*0.147,glass)
                 }
             }
-            if bell {
-                for h in stride(from:bottom+0.1,to:spring,by:0.145) {face.panel(x,z+0.055,2*r,h,h+0.036,0x756e61)}
-                face.box(x,z+0.11,2*r,0.11,bottom+1.35,bottom+1.49,trim)
-            } else if lights>=3 {
+            if lights>=3 {
                 for h in stride(from:bottom+0.46,to:spring-0.1,by:0.46) {face.panel(x,z+0.047,2*r,h,h+0.019,0x948875)}
             }
         }
         for s in [-1.0,1.0] {window(f,c+s*1.14,14.6,4.36,5.25,0.21,1)}
-        f.box(2.2,0,0.076,0.076,25,31.25,0xc0c1bb)
+        // Draw the dial in its own radial coordinates. Stroke widths stay
+        // constant as the letters rotate around the dial.
+        func dial(_ face:Front) {
+            let y=17.24, gold=0xf5d481
+            func point(_ angle:Double,_ t:Double,_ r:Double,_ depth:Double)->V {
+                v(face.point(r*sin(angle)+t*cos(angle),depth),y+r*cos(angle)-t*sin(angle))
+            }
+            for i in 0..<96 {
+                let a=Double(i)*Double.pi/48,b=Double(i+1)*Double.pi/48
+                m.quad(point(a,0,1.66,4.54),point(b,0,1.66,4.54),
+                       point(b,0,1.66,4.715),point(a,0,1.66,4.715),0x252326)
+                m.quad(point(a,0,1.66,4.715),point(b,0,1.66,4.715),
+                       point(b,0,1.62,4.73),point(a,0,1.62,4.73),0x94816a)
+            }
+            func line(_ a:Double,_ x:Double,_ h:Double,_ u:Double,_ k:Double,_ width:Double,_ depth:Double=4.747) {
+                let n=normalize(P(h-k,u-x))*width/2
+                m.quad(point(a,x+n.x,h+n.y,depth),point(a,x-n.x,h-n.y,depth),
+                       point(a,u-n.x,k-n.y,depth),point(a,u+n.x,k+n.y,depth),gold)
+            }
+            for i in 0..<60 {
+                let angle=Double(i)*Double.pi/30
+                let size=i%5==0 ? 0.035:0.022
+                let t=point(angle,0,1.548,4.75)
+                func stud(_ k:Int)->V {
+                    let a=Double(k)*Double.pi/4
+                    return t+v(face.u*(cos(a)*size),sin(a)*size)
+                }
+                for k in 0..<8 {m.tri(t,stud(k+1),stud(k),gold)}
+            }
+            for (i,label) in ["XII","I","II","III","IIII","V","VI","VII","VIII","IX","X","XI"].enumerated() {
+                let a=Double(i)*Double.pi/6
+                let advances=label.map{$0=="I" ? 0.122:0.218}
+                var pen = -advances.reduce(0,+)/2
+                for (j,letter) in label.enumerated() {
+                    let x=pen+advances[j]/2, w=letter=="I" ? 0.0:0.084
+                    pen+=advances[j]
+                    line(a,x-w,1.435,letter=="V" ? x:x+w,1.012,0.049)
+                    if letter != "I" {line(a,x+w,1.435,letter=="V" ? x:x-w,1.012,0.028)}
+                    for k in w==0 ? [0.0]:[-w,w] {
+                        line(a,x+k-0.049,1.435,x+k+0.049,1.435,0.029)
+                        if letter != "V" {line(a,x+k-0.049,1.012,x+k+0.049,1.012,0.029)}
+                    }
+                }
+            }
+            // Fixed hands, matching the time shown in Geograph 3990900.
+            for (a,r,d) in [(-Double.pi/6,1.43,4.78),(Double.pi*23/72,0.94,4.81)] {
+                line(a,0,-0.15,0,r*0.70,0.075,d)
+                m.quad(point(a,0,r*0.54,d),point(a,-0.106,r*0.71,d),
+                       point(a,0,r,d),point(a,0.106,r*0.71,d),gold)
+            }
+            face.circle(0,4.83,y,0.132,gold)
+            face.circle(0,4.84,y,0.056,0x73593b)
+        }
+        f.box(2.2,0,0.092,0.092,25,31.8,0xe8e5de)
         for dir in [f.u,-f.u,f.n,-f.n] {
             let face=Front(m,centre,dir)
-            for h in [12.4,18.97,24.94,25.72] {face.box(0,4.56,9.5,0.28,h-0.19,h,trim)}
-            for i in -2...2 {
-                let x=Double(i)*2.02
-                face.box(x,4.43,1.05,0.42,25.9,26.8,stone)
-                face.box(x,4.43,1.15,0.51,26.8,26.92,trim)
+            for h in [12.4,19.03,25.31] {
+                face.box(0,4.56,9.36,0.22,h-0.16,h,0xc3b69e)
+                face.box(0,4.555,9.28,0.15,h-0.23,h-0.16,0x857a69)
             }
-            for j in [-1.0,1.0] {
-                face.box(4.29*j,4.56,0.55,0.5,9,25.55,0xc3b69e)
-                window(face,j*1.42,4.56,19.48,22.68,0.97,2,true)
-            }
-            window(face,0,4.56,12.76,14.63,1.15,3)
+            face.box(0,4.46,9.22,0.27,25.87,25.98,trim)
+            window(face,0,4.56,12.76,13.97,1.09,3)
             if abs(dir.x)>0.9 {
-                let clock=17.33
-                face.circle(0,4.75,clock,1.61,0xb19c65)
-                face.circle(0,4.78,clock,1.53,0x1d2634)
-                func radial(_ a:Double,_ length:Double,_ offset:Double,_ depth:Double)->V {
-                    v(face.point(length*sin(a)+offset*cos(a),depth),clock+length*cos(a)-offset*sin(a))
-                }
-                func stroke(_ a:Double,_ start:Double,_ end:Double,_ w:Double,_ depth:Double) {
-                    m.quad(radial(a,start,-w,depth),radial(a,end,-w,depth),radial(a,end,w,depth),radial(a,start,w,depth),0xe4c57c)
-                }
-                for i in 0..<60 {
-                    let t=Double(i)*Double.pi/30
-                    stroke(t,i%5==0 ? 1.06:1.36,1.46,i%5==0 ? 0.045:0.012,4.81)
-                }
-                stroke(0,-0.23,1.22,0.036,4.84)
-                stroke(-Double.pi/2,-0.19,0.91,0.057,4.85)
-                face.circle(0,4.87,clock,0.103,0xffdb8b)
+                dial(face)
                 let s=dir.x>0 ? 1.0 : -1.0
                 let end=s>0 ? 12.33:12.77, dx=s>0 ? 0.885:0.615
                 window(face,dx,end,2.18,6.83,2.13,5)
@@ -326,6 +464,25 @@ func checkChurch() {
     precondition(abs(ceiling.point.y-door.point.y-1.95)<0.5)
     let tower=world.contact(world.survey.point(StMary.centre,34),world.survey.point(StMary.centre,19))!
     precondition(abs(tower.point.y-world.survey.height(StMary.centre)-25.9)<0.5)
+    let church=world.town.buildings.first{$0.id==StMary.id}!
+    let datum=world.survey.height(church.points.reduce(P.zero,+)/Double(church.points.count))
+    func depthAt(_ x:Double,_ h:Double)->Double {
+        let start=v(StMary.point(x,7),datum+h)
+        let hit=world.contact(start,v(StMary.point(x,3.5),datum+h))!
+        return dot(P(hit.point.x,hit.point.z)-StMary.centre,StMary.south)
+    }
+    precondition(abs(depthAt(0,17.24)-4.729)<0.002)
+    precondition(abs(depthAt(0,21.6)-4.55)<0.002)
+    for x in [-1.39,1.39] {
+        precondition(abs(depthAt(x,21.6)-4.4795)<0.002)
+        for edge in [-0.45,0.45] {
+            precondition((3.95...4.07).contains(depthAt(x+edge,21.6)))
+            precondition(abs(depthAt(x+edge,21.1)-4.43)<0.002)
+        }
+    }
+    precondition(abs(depthAt(0,26.51)-4.64)<0.002)
+    precondition(world.unobstructed(v(StMary.point(1,7),datum+26.51),v(StMary.point(1,3.5),datum+26.51)))
+    print("Validated south dial, recessed belfry, mullions, transoms and battlements")
     let wall=(world.town.churchyard.last!+world.town.churchyard[0])/2
     precondition(!world.clear(wall) && world.clear(StMary.point(-18.9,47.5)))
     let hit=world.contact(world.survey.point(wall,2),world.survey.point(wall,0.2))!

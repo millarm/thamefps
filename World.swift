@@ -43,6 +43,7 @@ final class Batch {
              0xb47054,0xab7456,0xb17151,0xc18961,0x98533d,0xa65a3f,0x9f5340,
              0xb97450,0x99553c,0xbd8561,0xa9624b,0xc18765,0x9d5740,
              0x928678,0x947968,0xb97861,0x985a43,0xe1c296: return 2
+        case 0xb6a993: return 4 // St Mary’s stonework
         // Painted render, including the jettied frontage at No. 24.
         case 0xf2e9d7,0xbe9f76,0xe9e5d9,0xe6dac4,0xd6b777,0xe6d9c0,0xe3dac4,0xe8e5da,0xc9c4b4,
              0xeedbc0,0xe0d5bc,0xc0ad90,0xeae3d5,0xeddcc0,0xe1c4a4,0xd4b68b: return 3
@@ -110,6 +111,8 @@ final class Batch {
         texture2d<float> houseRelief;
         texture2d<float> renderColor;
         texture2d<float> renderRelief;
+        texture2d<float> ashlarColor;
+        texture2d<float> ashlarRelief;
         #pragma declaration
         \(Ground.declarations)
         // Four bilinear depth tests with a small tent filter. Compare depths
@@ -160,12 +163,6 @@ final class Batch {
             float leaves = fract(sin(dot(floor(uv*13.0),float2(23.79,37.22)))*3547.1);
             col *= 0.84+0.23*dapple+(leaves-0.5)*0.68;
         }
-        if (normal.y < 0.15 && abs(paint.r-182.0)<0.5 && abs(paint.b-147.0)<0.5) {
-            float2 block=uv/float2(0.47,0.22);
-            block.x+=0.5*floor(block.y);
-            float patina=fract(sin(dot(floor(block),float2(73.3,39.7)))*1437.8);
-            col*=0.91+0.19*patina-0.15*(1.0-smoothstep(0.0,0.055,min(fract(block.x),fract(block.y))));
-        }
         if (normal.y < 0.15 && windowPane) {
             float3 ray = reflect(viewRay,wNormal);
             float horizon = smoothstep(0.06,0.31,ray.y);
@@ -195,7 +192,8 @@ final class Batch {
             col*=mix(float3(0.60,0.68,0.57),float3(1.0),smoothstep(-8.57,-8.12,p.y));
         } else if (finish>0.0 && normal.y<0.05) {
             _surface.multiply.rgb=float3(1);
-            if (length(_surface.position)<72.0) {
+            float reach=finish==4 ? 115.0:72.0;
+            if (length(_surface.position)<reach) {
                 constexpr sampler face(coord::normalized,filter::linear,mip_filter::linear,
                                        address::repeat,max_anisotropy(4));
                 float2 tangent=normalize(float2(wNormal.z,-wNormal.x));
@@ -203,6 +201,7 @@ final class Batch {
                 float along=dot(p.xz,tangent);
                 // Adjust the scan repeats to the model's brick courses.
                 float2 span=finish==1 ? float2(2.645,3.276):(finish==2 ? float2(2.30,2.34):float2(2.0));
+                if (finish==4) span=float2(2.41,1.76);
                 float2 uvWall=float2(along,-p.y)/span;
                 float2 wx=float2(dot(dpdx.xz,tangent),-dpdx.y)/span;
                 float2 wy=float2(dot(dpdy.xz,tangent),-dpdy.y)/span;
@@ -214,18 +213,29 @@ final class Batch {
                 } else if (finish==2) {
                     tex=houseColor.sample(face,uvWall,gradient2d(wx,wy)).rgb/float3(0.3587,0.2354,0.1676);
                     relief=houseRelief.sample(face,uvWall,gradient2d(wx,wy)).rg;
+                } else if (finish==4) {
+                    // Neutralise the scan's brown cast before applying the
+                    // local limestone colour and broader weathering.
+                    tex=ashlarColor.sample(face,uvWall,gradient2d(wx,wy)).rgb/float3(0.11253,0.08119,0.06128);
+                    relief=ashlarRelief.sample(face,uvWall,gradient2d(wx,wy)).rg;
                 } else {
                     tex=renderColor.sample(face,uvWall,gradient2d(wx,wy)).rgb/float3(0.6806,0.6518,0.6291);
                     relief=renderRelief.sample(face,uvWall,gradient2d(wx,wy)).rg;
                 }
-                float detail=1.0-smoothstep(29.0,72.0,length(_surface.position));
+                float detail=1.0-smoothstep(finish==4 ? 55.0:29.0,reach,length(_surface.position));
                 float stains=sin(along*1.73+sin(p.y*1.59))*cos(p.y*0.98+sin(along*0.51));
                 float grain=dot(tex,float3(0.57,0.32,0.11));
                 float3 pigment=mix(float3(grain),tex,finish==1 ? 0.56:0.79);
                 float strength=finish==1 ? 0.78:(finish==2 ? 0.84:1.27);
                 float3 base=_surface.diffuse.rgb;
                 col=base*max(float3(0.15),1.0+detail*((min(pigment,3.3)-1.0)*strength+0.093*stains));
-                if (finish!=3) {
+                if (finish==4) {
+                    float2 id=floor(float2(along/0.55+0.5*floor(p.y/0.22),p.y/0.22));
+                    float weather=fract(sin(dot(id,float2(73.3,39.7)))*1437.8)-0.5;
+                    float3 pale=mix(base,float3(dot(base,float3(0.3,0.6,0.1))),0.40);
+                    col=mix(base,pale,detail)*clamp(1.0+detail*(0.95*(grain-1.0)+0.044*stains+0.11*weather-0.09),0.29,1.56);
+                    col+=detail*float3(0.022,0.008,-0.010)*weather;
+                } else if (finish!=3) {
                     // In shade the mortar reads much cooler than the clay.
                     // Preserve pigment variation without tinting every joint red.
                     float lime=finish==1 ? smoothstep(0.35,1.8,tex.b-tex.r):0.0;
