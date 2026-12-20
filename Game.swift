@@ -44,6 +44,8 @@ final class Game: MTKView {
     // thread. Never queue another wait behind a stalled frame.
     private let acquisition=DispatchQueue(label:"uk.thame.drawable",qos:.userInteractive)
     private var pending=false, closed=false
+    private var outstanding=0, poolGeneration=0
+    private var resizeSince:Double?
     private var inlineWait=false, keepTransaction=false
     private var cadence=DrawableCadence()
     private var clock:CADisplayLink!
@@ -132,6 +134,10 @@ final class Game: MTKView {
     }
     @objc func drawFrame() {
         guard !closed else {return}
+        profile?.displayTick()
+        beginFrame()
+    }
+    private func beginFrame() {
         guard !pending else {cadence.busy();profile?.busyTick();return}
         let now=CACurrentMediaTime()
         guard let surface=layer as? CAMetalLayer else {profile?.missingDrawable();return}
@@ -144,6 +150,20 @@ final class Game: MTKView {
             surface.presentsWithTransaction=false
             if profile != nil {print("Switched to direct Metal presentation after eight consecutive busy refreshes")}
         }
+        // Changing the texture pool invalidates already submitted images.
+        // Leave the previous size in place until the compositor retires it.
+        // Keep processing AppKit events and coalesce changes to the latest
+        // backing size. A hidden or disconnected display may stop callbacks.
+        if (drawableSize != size || surface.drawableSize != size) && outstanding>0 {
+            let since=resizeSince ?? now
+            resizeSince=since
+            if now-since<0.125 {return}
+            // Late callbacks from an abandoned pool must not affect
+            // retirement of textures at the new size.
+            poolGeneration+=1
+            outstanding=0
+        }
+        resizeSince=nil
         if drawableSize != size {drawableSize=size}
         if surface.drawableSize != size {surface.drawableSize=size}
         if inlineWait {renderFrame(surface.nextDrawable(),now);return}
@@ -185,6 +205,19 @@ final class Game: MTKView {
         world.sunlight.prepare(camera.position,into:buffer)
         let viewport=hud.mapOpen ? hud.previewViewport(size):CGRect(origin:.zero,size:size)
         renderer.render(atTime:sceneClock.elapsed(sampled),viewport:viewport,commandBuffer:buffer,passDescriptor:pass)
+        let generation=poolGeneration
+        outstanding+=1
+        drawable.addPresentedHandler { [weak self] _ in
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.poolGeneration==generation else {return}
+                self.outstanding-=1
+                // Reuse the deferred tick immediately, without a second
+                // display-link wait after the last old-size presentation.
+                if self.outstanding==0 && self.resizeSince != nil && !self.closed {
+                    self.beginFrame()
+                }
+            }
+        }
         profile?.record(now,sampled,run,buffer,drawable)
         if cadence.direct {
             buffer.present(drawable)

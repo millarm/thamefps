@@ -140,13 +140,33 @@ In the packaged build all three fixed-size tests triggered direct presentation. 
 
 ### Native rendering during a resize
 
-The game uses a custom render loop. With automatic sizing the 3D image stayed at 1200 × 720 through 18 changes of the window dimensions on this Mac. The view now converts its bounds to backing pixels before acquiring a texture and checks them again when it returns. This also accounts for the display scale factor. The fixed 1080p profiling option still takes precedence.
+The custom render loop converts the view bounds to backing pixels before acquiring a texture and checks them again when it returns. Automatic sizing previously left the 3D image at 1200 × 720 through 18 changes of the window dimensions on this Mac. The fixed 1080p profiling option still takes precedence.
 
-Run `build/Thame.app/Contents/MacOS/Thame --live-profile --controller-replay --resize-test` to change the test window every 28 measured frames through four sizes. This test checks the actual Metal texture against the view backing on every measured frame and requires 18 changes. Use it separately from the fixed-size profiles. The 1× display test matched all 18 changes and cleared High Street in six shots. Of 859 submitted frames, 25 were skipped during these resizes, all within the last two submissions at the old size. The longest display interval was 113.84 ms. The test verifies resolution and completion. It does not guarantee smooth resizing or verify moving between physical monitors.
+Changing the Metal layer’s texture dimensions while old frames were waiting for display discarded both pending images at each step. An earlier run presented 831 of 867 submitted frames. The 36 missing images had already finished on the GPU. [Game.swift](Game.swift) now lets the compositor finish presenting those images before requesting the latest backing size. AppKit continues to process events during the wait. The last callback can start the deferred frame immediately. If a display stops returning callbacks, the next display tick after 125 ms can retire the old pool and ignore its late callbacks.
 
-The rebuilt app repeated the 1080p map tour and Business Park replay. All eleven travel confirmations took one display interval. Business Park presented all 1,472 frames at 52.35 fps, with eight intervals over 25 ms and a 75.89 ms maximum. Of 7,030 probe messages, 17 missed the next poll and median sampling to display was 36.72 ms.
+Run each checker before starting another profile, which overwrites the trace. Use the default window size on a display large enough for 1200 × 720 points. The profiles compare every submitted texture with the actual view backing. [check_resize.py](check_resize.py) independently verifies the size schedule and presentation times.
 
-The direct fallback repeated the resize test. All 18 new dimensions matched the backing and all callbacks arrived. The frame audit failed at zero-based frame 26. The final two old-size drawables before each of the 18 changes had zero presentation times, giving 831 presented out of 867 submitted. The failures were confined to those 36 frames. Smooth presentation during live resizing remains unresolved.
+```sh
+app=build/Thame.app/Contents/MacOS/Thame
+"$app" --live-profile --controller-replay --resize-test --event-probe
+python3 -B check_resize.py build/live.csv
+python3 -B check_events.py build/live.csv build/events.csv
+"$app" --live-profile --controller-replay --resize-sweep --event-probe
+python3 -B check_resize.py --sweep build/live.csv
+python3 -B check_events.py build/live.csv build/events.csv
+```
+
+The stepped test changes size every 28 submitted frames through four sizes. The sweep changes the requested dimensions on 120 successive display callbacks, twice shrinking to 900 × 570 points and returning to the starting size. Rendering can combine several requests into one update. The checker requires multiple intermediate frames on each of the four legs.
+
+| High Street on M4, 1× display | Presented / submitted | Whole run fps | Texture size changes | Median / longest interval at a change |
+|---|---:|---:|---:|---:|
+| Stepped | 704 / 704 | 41.87 | 18 | 56.92 / 75.89 ms |
+| Continuous | 768 / 768 | 45.88 | 37 | 56.92 / 75.89 ms |
+| Fixed 1920 × 1080 | 871 / 871 | 52.22 | 0 | — |
+
+The sweep itself took 2.28 seconds at 16.25 fps. The scene still judders during resizing. The stepped run included intermittent waits for a texture before switching to direct presentation. The fixed-size control stayed in the shared transaction, with a median 36.74 ms from sampling to presentation. These tests use programmatic window changes and a simulated gamepad. They do not measure physical dragging or a move between different display scales.
+
+The same build presented all 2,014 frames in the 16-stop tour at 52.24 fps. Eight arrivals took longer than 25 ms, with a maximum of 94.87 ms. The map test presented all 576 frames at 50.59 fps and passed the preview image check. Each of the eleven confirmations took one 18.97 ms display interval.
 
 ### Camera motion between simulation ticks
 

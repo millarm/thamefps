@@ -9,7 +9,7 @@ private final class FrameSample: @unchecked Sendable {
     private let lock=NSLock()
     private var presented=0.0, gpu=0.0, failure=false, delivered=false
     let sunlightUpdates=world.sunlight.updates
-    var encoded=0.0
+    var encoded=0.0, pixels=CGSize.zero, resizeTick=0
     let yaw=Double(camera.eulerAngles.y)
     let site:Int, fixedYaw:Double
     private var end=0.0, notified=0.0
@@ -101,6 +101,16 @@ final class LiveProfile {
     static let fullHD=CGSize(width:1920,height:1080)
     let targetSize:CGSize?=CommandLine.arguments.contains("--full-hd") ? LiveProfile.fullHD:nil
     private let resizeTest=CommandLine.arguments.contains("--resize-test")
+    private let resizeSweep=CommandLine.arguments.contains("--resize-sweep")
+    private var sweepTick=0
+    // Drive the window from the display clock, independently of submissions.
+    // Two return trips from the original size, changing it on every tick.
+    func displayTick() {
+        guard resizeSweep, frames.count>=28, !finished, sweepTick<120 else {return}
+        sweepTick+=1
+        let k=CGFloat(30-abs(30-sweepTick%60))
+        hud.window!.setContentSize(CGSize(width:1200-10*k,height:720-5*k))
+    }
     private var resizeCount=0
     private var resolution=CGSize.zero
     private var failures=0, busy=0
@@ -114,8 +124,8 @@ final class LiveProfile {
         self.hud=hud
         if CommandLine.arguments.contains("--event-probe") {startProbe()}
         precondition(!mapTour || !tour)
-        precondition(!resizeTest || (targetSize==nil && !tour && !mapTour),
-                     "Use --resize-test with a native-resolution course")
+        precondition(!(resizeTest && resizeSweep) && (!(resizeTest || resizeSweep) || (targetSize==nil && !tour && !mapTour)),
+                     "Choose one resize test with a native-resolution course")
         if controller != nil && !tour {print("Using a writable extended gamepad snapshot for combat")}
         activity=ProcessInfo.processInfo.beginActivity(options:[.userInitiated,.latencyCritical],reason:"Thame frame timing")
         DispatchQueue.main.asyncAfter(deadline:.now()+45) {[weak self] in
@@ -147,11 +157,13 @@ final class LiveProfile {
         item.timing(buffer,drawable)
         frames.append(item)
         let actual=CGSize(width:drawable.texture.width,height:drawable.texture.height)
+        item.pixels=actual
+        item.resizeTick=sweepTick
         if let requested=targetSize, actual != requested {
             print("Wrong Metal drawable size, expected \(requested), received \(actual) at frame \(frames.count)")
             exit(4)
         }
-        if resizeTest {
+        if resizeTest || resizeSweep {
             let view=hud.window!.contentView!
             let pixels=view.convertToBacking(view.bounds).size
             precondition(actual==CGSize(width:pixels.width.rounded(),height:pixels.height.rounded()),
@@ -162,7 +174,7 @@ final class LiveProfile {
             }
             // Change the test window only after the current presentation is
             // scheduled. Check every later frame against the new backing.
-            if frames.count%28==0 && frames.count<=18*28 {
+            if resizeTest && frames.count%28==0 && frames.count<=18*28 {
                 let k=CGFloat((frames.count/28-1)%4)
                 DispatchQueue.main.async {
                     view.window?.setContentSize(CGSize(width:854+80*k,height:560+44*k))
@@ -176,6 +188,10 @@ final class LiveProfile {
         }
     }
     private func report(_ run:Run) {
+        if resizeSweep {
+            precondition(sweepTick==120 && resizeCount>0 && resolution==frames[0].pixels)
+            print("Verified \(resizeCount) drawable changes across \(sweepTick) resize ticks")
+        }
         if resizeTest {precondition(resizeCount==18,"Incomplete drawable resize test")}
         print("HUD paint calls including warm-up: \(hud.paints)")
         if let pixels {
@@ -188,7 +204,7 @@ final class LiveProfile {
             catch {print(error);exit(3)}
         }
         let start=frames[0].start
-        var output="frame,simulation_s,draw_s,encode_ms,gpu_ms,presented_s,draw_to_present_ms,interval_ms,callback,error,sunlight_updates,acquire_ms,sample_to_present_ms,sample_interval_ms,gpu_end_s,notified_s,site,fixed_yaw_rad,camera_yaw_rad\n"
+        var output="frame,simulation_s,draw_s,encode_ms,gpu_ms,presented_s,draw_to_present_ms,interval_ms,callback,error,sunlight_updates,acquire_ms,sample_to_present_ms,sample_interval_ms,gpu_end_s,notified_s,site,fixed_yaw_rad,camera_yaw_rad,width_px,height_px,resize_tick\n"
         var delivered=[Double](), gpu=[Double](), latency=[Double](), response=[Double](), cadence=[Double](), errors=0, skipped=0, pending=0
         for (i,s) in frames.enumerated() {
             let (time,cost,error,callback,end,notified)=s.read()
@@ -202,7 +218,7 @@ final class LiveProfile {
             let period=i>0 ? (s.sampled-frames[i-1].sampled)*1000:0
             if time>0 {response.append(sampleTime)}
             if i>0 {cadence.append(period)}
-            output+="\(i),\(s.simulation),\(s.start-start),\(s.encoded*1000),\(cost*1000),\(time>0 ? time-start:0),\(time>0 ? (time-s.start)*1000:0),\(interval),\(callback),\(error),\(s.sunlightUpdates),\(wait),\(sampleTime),\(period),\(end-start),\(notified-start),\(s.site),\(s.fixedYaw),\(s.yaw)\n"
+            output+="\(i),\(s.simulation),\(s.start-start),\(s.encoded*1000),\(cost*1000),\(time>0 ? time-start:0),\(time>0 ? (time-s.start)*1000:0),\(interval),\(callback),\(error),\(s.sunlightUpdates),\(wait),\(sampleTime),\(period),\(end-start),\(notified-start),\(s.site),\(s.fixedYaw),\(s.yaw),\(Int(s.pixels.width)),\(Int(s.pixels.height)),\(s.resizeTick)\n"
         }
         let path=mapTour ? "build/map-tour.csv":(tour ? "build/tour.csv":"build/live.csv")
         do {try output.write(toFile:path,atomically:true,encoding:.utf8)}
