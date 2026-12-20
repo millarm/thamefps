@@ -7,13 +7,20 @@ import simd
 final class HouseWindows {
     private var cells=[PKey:[Vertex]]()
     private(set) var count=0
+    private(set) var historicCount=0
     func add(_ probe:Glazing.Probe,_ index:Int,_ f:Front,_ x:Double,_ w:Double,
-             _ low:Double,_ high:Double,_ seed:Int) {
-        let centre=f.point(x,0.058)
+             _ low:Double,_ high:Double,_ seed:Int, inset:Double?=nil) {
+        let centre=f.point(x,inset ?? 0.058)
         let key=PKey(floor(centre/48))
         let origin=v(P(key)*48+24,0)
         let u=v(f.u,0), n=SIMD3<Float>(v(f.n,0))
-        let variant=Double(seed%113)
+        // Extended slots carry the actual opening height in 5 cm increments.
+        // Leave the original housing atlas variants and projection intact.
+        var variant=Double(seed%113)
+        if inset != nil {
+            historicCount+=1
+            variant+=113*((high-low)*20).rounded()
+        }
         precondition(w>0 && w<3 && high>low)
         for (s,t) in [(0.0,0.0),(1,0),(1,1),(1,1),(0,1),(0,0)] {
             let p=v(centre,low+t*(high-low)+f.m.offset)+u*((s-0.5)*w)
@@ -34,7 +41,7 @@ final class HouseWindows {
         let material=SCNMaterial()
         material.lightingModel = .constant
         // Upload and generate the mip chain during level loading. Deferring
-        // a 35-megapixel image to the first visible pane can stall a frame.
+        // the street atlas to the first visible pane can stall a frame.
         let loader=MTKTextureLoader(device:MTLCreateSystemDefaultDevice()!)
         let texture=try loader.newTexture(cgImage:image.cgImage!,options:[.generateMipmaps:true,.SRGB:true])
         let atlas=SCNMaterialProperty(contents:texture)
@@ -86,7 +93,9 @@ final class HouseWindows {
     // Window space is in metres, with positive depth pointing into the room.
     float width=3.0*_surface.diffuse.b;
     float2 aperture=_surface.diffuse.rg;
-    float2 dimensions=float2(width,1.22);
+    float heightSlot=floor(variant/113.0);
+    variant-=heightSlot*113.0;
+    float2 dimensions=float2(width,heightSlot>0.0 ? heightSlot*0.05:1.22);
     float2 point=(aperture-0.5)*dimensions;
     float facing=saturate(-dot(V,N));
     float2 slope=float2(dot(V,T),V.y)/max(0.06,facing);
@@ -144,6 +153,11 @@ final class HouseWindows {
     room*=0.48+0.52*smoothstep(0.0,0.086,min(edge.x,edge.y));
     float fresnel=0.198+0.60*pow(1.0-facing,3.8);
     float3 colour=room*float3(0.78,0.88,0.91)*(1.0-fresnel)+street*float3(0.73,0.91,1.0)*fresnel;
+    // Older small lights sit deeper behind their glazing bars.
+    if (heightSlot>0.0) {
+        float shade=0.89-0.27*smoothstep(0.15,0.62,ray.y);
+        colour*=shade*(0.66+0.34*smoothstep(0.0,0.073,min(edge.x,edge.y)));
+    }
     colour+=float3(0.006,0.012,0.017);
     _surface.diffuse.rgb=colour;
     """

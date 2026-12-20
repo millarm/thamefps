@@ -448,6 +448,22 @@ final class World {
     let glazing=Glazing()
     let residential=Glazing()
     let windows=HouseWindows()
+    // Sample road centrelines once. A perpendicular ray to a street is too
+    // restrictive at bends and on ranges angled across a market place.
+    lazy var centreRoads:[P] = town.roads.filter{!$0.name.isEmpty}.flatMap { road in
+        zip(road.points,road.points.dropFirst()).flatMap { a,b -> [P] in
+            guard length_squared(a)<550*550 || length_squared(b)<550*550 else {return []}
+            let steps=max(1,Int(ceil(distance(a,b)/4)))
+            return (0...steps).map {a+(b-a)*(Double($0)/Double(steps))}
+        }
+    }
+    func streetFacing(_ mid:P,_ n:P)->Bool {
+        guard length_squared(mid)<440*440 else {return false}
+        return centreRoads.contains { p in
+            let d=p-mid, depth=dot(n,d)
+            return depth>2 && depth<29 && length_squared(d)<1.65*depth*depth
+        } && shopApproach(mid,n)
+    }
     let sunlight=Sunlight()
     let turf=Turf()
     let town:Town
@@ -695,7 +711,7 @@ final class World {
             // projecting window here would cut through the passage lining.
             if b.id==BellLane.house && [b.points[3],b.points[4],b.points[5]].contains(a)
                 && [b.points[3],b.points[4],b.points[5]].contains(c) {
-                m.wall(a,c,-0.5,h,brick)
+                m.wall(a,c,-0.5,h,0xe6dac4)
                 continue
             }
             let storefront = !factory && retailEdge(a,c) && shopApproach((a+c)/2,n)
@@ -720,6 +736,9 @@ final class World {
             if len<2.1 || h<3 {continue}
             let count=max(1,Int(len/3.2))
             let floors=max(1,Int((h+0.4)/3))
+            let centre=(a+c)*0.5
+            let street=len<61 && streetFacing(centre,n)
+            var capture:Int?
             for j in 0..<count {
                 let mid=a+u*(len*(Double(j)+0.5)/Double(count))
                 for f in 0..<floors {
@@ -731,7 +750,7 @@ final class World {
                         let p=mid+n*offset
                         m.wall(p-u*width,p+u*width,low,high,tint)
                     }
-                    if length_squared(mid)<320*320 {
+                    if street || length_squared(mid)<320*320 {
                         // The coarse silhouette remains in the terrain tile. Group
                         // reveals, joinery and hardware by local viewing distance.
                         let key=PKey(floor(mid/32))
@@ -741,6 +760,15 @@ final class World {
                         let facade=Front(detail,mid-(P(key)*32+16),u)
                         let seed=b.id+j
                         let span=facade.opening(bottom,top,door,seed,storefront)
+                        if street && !door && top<11.5 {
+                            if capture==nil {
+                                let key="street/\(b.id)/\(pts.firstIndex(of:a)!)"
+                                capture=residential.register(Front(m,centre,u),min(4.0,h*0.54),key)
+                            }
+                            let i=capture!
+                            windows.add(residential.probes[i],i,Front(m,mid,u),0,span-0.086,
+                                        bottom+0.019,top-0.045,seed+f*43,inset:0.042)
+                        }
                         panel(span/2+0.066,0.012,bottom-0.045,top+0.086,0xd3cabb)
                         panel(span/2,0.017,bottom,top,door ? 0x263e39:0x344451)
                         continue

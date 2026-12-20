@@ -374,6 +374,20 @@ if CommandLine.arguments.contains("--test") {
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:760,height:697),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/croft-photo.png"))
         }
+        do {
+            // Figure 35. Keep the eye on the near side of the opposite wall.
+            let p=BellLane.point(18.81617849,20)
+            precondition(world.clear(p))
+            let jetty=world.town.buildings.first{$0.id==BellLane.jetty}!
+            let ground=world.survey.height(jetty.points.reduce(P.zero,+)/Double(jetty.points.count))
+            let yaw = -38.30254954*Double.pi/180
+            let dir=BellLane.axis*sin(yaw)-BellLane.out*cos(yaw)
+            camera.position=sc(v(p,ground+1.04))
+            camera.eulerAngles=sc(V(10.37656574*Double.pi/180,atan2(-dir.x,-dir.y),0))
+            camera.camera!.fieldOfView=36.30537061
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1026,height:867),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/row-photo.png"))
+        }
         // The fit uses the uncropped design-code page at 1100 × 778.
         let angle = -13.55993616*Double.pi/180
         let facing=Bank.u*sin(angle)-Bank.n*cos(angle)

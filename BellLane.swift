@@ -6,7 +6,7 @@ import simd
 enum BellLane {
     static let croft=9000000263, house=152495463, jetty=152665091, bay=152495183, inn=152665475
     static let faces=[croft:(3,4),house:(0,5),jetty:(5,6),bay:(3,0),inn:(8,9)]
-    static let bayOutline=[P(1.6,0.04),P(2.03,0.55),P(3.77,0.55),P(4.2,0.04)]
+    static let bayOutline=[P(2.24,0.04),P(2.62,0.55),P(4.06,0.55),P(4.44,0.04)]
     static let origin=P(-149.89,-126.5), axis=normalize(P(-5.93,-3.32))
     static let out=P(-axis.y,axis.x)
     static let left=0.16, right=2.28, depth=4.32
@@ -19,6 +19,8 @@ enum BellLane {
 
 private struct Elevation {
     let f:Front
+    let world:World
+    let probe:Int
     var m:Batch {f.m}
     let sash=0xe6e1d3, black=0x292527, pane=0x344451, lead=0x4c4945
     func pt(_ x:Double,_ z:Double,_ y:Double)->V {v(f.point(x,z),y)}
@@ -31,6 +33,9 @@ private struct Elevation {
         let jamb=min(0.086,w*0.08)
         f.panel(x,z,w+0.07,low-0.045,high+0.04,0x211e21)
         f.panel(x,z+0.012,w,low,high,pane)
+        let view=world.residential.probes[probe]
+        let seed=Int(x*137+low*47)+Int(abs(f.origin.x)*13)
+        world.windows.add(view,probe,f,x,w-2*jamb,low+0.018,high-0.044,seed,inset:z+0.021)
         for side in [-1.0,1.0] {
             f.box(x+side*(w-jamb)/2,z+0.042,jamb,0.085,low,high,casing)
         }
@@ -205,6 +210,19 @@ private struct Elevation {
         chimney(3.06,-3.6,6.1,8.48,1)
         chimney(6.48,-4.1,5.87,8.44,2)
     }
+    func downpipe(_ x:Double,_ z:Double,_ top:Double) {
+        for j in 0..<10 {
+            func rim(_ k:Int,_ y:Double)->V {
+                let t=Double(k)*Double.pi/5
+                return pt(x+0.057*cos(t),z+0.057*sin(t),y)
+            }
+            m.quad(rim(j,0.12),rim(j+1,0.12),rim(j+1,top),rim(j,top),0x302d2b)
+        }
+        for y in stride(from:0.36,to:top,by:1.55) {
+            f.box(x,z,0.138,0.145,y,y+0.041,0x423e38)
+        }
+        f.box(x,z,0.195,0.19,top-0.18,top,black)
+    }
     func georgian(_ w:Double,_ h:Double) {
         let stucco=0xe6dac4, stone=0xefe6d5
         f.panel(w/2,0.015,w,-0.5,h,stucco)
@@ -213,15 +231,15 @@ private struct Elevation {
             f.box(w/2,0.048,w+0.18,d,y,y+0.124,stone)
         }
         f.box(w/2,0,w,0.25,h-0.4,h+0.12,stucco)
-        for x in [w*0.17,w*0.50,w*0.83] {
-            for (lo,hi) in [(0.8,2.77),(3.69,5.63),(6.37,7.36)] {
+        for x in [w*0.205,w*0.50,w*0.769] {
+            for (lo,hi) in [(0.8,2.77),(3.21,5.19),(6.37,7.36)] {
                 if lo<1 && x==w*0.5 {continue}
-                let width=lo>6 ? 1.18:1.42
+                let width=lo>6 ? 1.09:1.19
                 window(x,0.075,width,lo,hi,4,lo>6 ? 2:4,stone,0xbeb9a7)
                 for side in [-1.0,1.0] {f.box(x+side*(width/2+0.09),0.087,0.13,0.135,lo-0.09,hi+0.1,stone)}
                 f.box(x,0.13,width+0.53,0.232,hi+0.08,hi+0.19,stone)
                 if hi<6 {
-                    for side in [-1.0,1.0] {f.box(x+side*0.69,0.156,0.152,0.21,hi-0.15,hi+0.08,0xcebda6)}
+                    for side in [-1.0,1.0] {f.box(x+side*0.566,0.156,0.152,0.21,hi-0.15,hi+0.08,0xcebda6)}
                 }
             }
         }
@@ -269,14 +287,17 @@ private struct Elevation {
         f.box(w/2,0.205,w,0.421,head-0.08,head+0.081,oak)
         f.box(w/2,0.225,w,0.425,head+0.081,head+0.114,0x58412b)
         f.panel((w+r)/2,0.031,w-r,-0.44,0.47,0x857663)
-        window(4.44,0.065,1.4,0.97,2.34,4,5,sash)
-        window(4.13,0.379,1.52,3.55,4.96,4,6,sash)
-        window(0.99,0.379,0.87,3.56,4.43,4,3,sash,lead)
+        downpipe(w-0.068,0.414,h+0.035)
+        downpipe(0.062,0.445,h+0.035)
+        f.panel(5.75,0.058,0.21,0.29,0.483,0x3c3934)
+        window(4.77,0.065,1.4,1.08,2.45,4,5,sash)
+        window(4.49,0.379,1.52,3.62,5.03,4,6,sash)
+        window(0.99,0.379,0.87,3.56,4.43,2,1,sash,sash)
         gable(1.72,w,4.16,0.336,6.12,h,7.74,ochre,0x854d3d)
         m.quad(pt(0,0.359,h),pt(1.72,0.359,h),pt(4.16,-2.59,7.74),pt(0,-2.59,7.74),0x854d3d)
         m.quad(pt(0,-2.59,7.74),pt(4.16,-2.59,7.74),pt(4.16,-5.7,h),pt(0,-5.7,h),0x854d3d)
         f.box(0.87,0.33,1.78,0.166,h-0.12,h+0.012,black)
-        chimney(3.51,-2.8,6.42,8.05,1)
+        chimney(2.13,-2.8,6.15,8.86,1)
     }
     func doorOnFlank(_ side:Front) {
         side.panel(0,0.023,1.17,-0.3,2.3,black)
@@ -289,21 +310,36 @@ private struct Elevation {
         let red=0x9b5137
         f.panel(w/2,0.01,w,-0.5,h,red)
         f.panel(w/2,0.029,w,-0.5,0.43,black)
-        gable(0.21,w-0.15,w*0.54,0.094,5.52,h,8.26,red,0x514f57)
-        window(2.94,0.165,0.93,6.15,7.19,2,2,sash)
-        window(2.89,0.084,1.85,3.46,4.99,3,2,sash)
-        door(0.72,0.095,0.869,2.46,0x8d3c25)
+        // The cross-gable only covers the upper sash. A short slate
+        // slope returns to the party wall above the entrance.
+        gable(1.38,w-0.28,w*0.574,0.094,5.52,h,8.26,red,0x514f57)
+        m.quad(pt(0,0.116,h),pt(1.38,0.116,h),pt(w*0.574,-2.61,8.26),pt(0,-2.61,8.26),0x514f57)
+        f.box(0.69,0.12,1.4,0.146,h-0.117,h+0.026,black)
+        downpipe(w-0.105,0.145,h)
+        f.box(w-0.164,0.11,0.31,0.149,h-0.124,h+0.018,black)
+        window(3.20,0.165,0.73,6.24,7.28,1,1,sash)
+        window(3.17,0.084,1.89,3.48,5.17,1,2,sash)
+        for side in [-1.0,1.0] {f.box(3.17+side*0.456,0.14,0.084,0.062,3.49,5.12,sash)}
+        f.arch(3.17,0.116,5.19,0.998,0.137,0.132,0x7d422e)
+        door(1.17,0.095,0.869,2.46,0x853a24)
+        f.panel(1.17,0.152,0.81,2.21,2.438,0x28413b)
+        f.box(1.17,0.163,0.94,0.077,2.145,2.212,black)
         let outline=BellLane.bayOutline
         for (a,b) in zip(outline,outline.dropFirst()) {
             let p=f.point(a.x,a.y),q=f.point(b.x,b.y)
             let side=Front(m,(p+q)/2,q-p), span=distance(p,q)
-            side.box(0,-0.052,span,0.108,-0.23,2.78,sash)
-            Elevation(f:side).window(0,0.025,span-0.076,0.78,2.49,span>1 ? 2:1,2,sash)
-            side.box(0,0,span+0.095,0.194,2.77,2.91,lead)
-            m.tri(v(p,2.91),v(q,2.91),pt(2.9,0,3.15),lead)
+            side.box(0,-0.052,span,0.108,-0.23,0.97,black)
+            side.box(0,-0.052,span,0.108,0.97,2.96,sash)
+            side.box(0,0.026,span,0.14,1.008,1.096,0xcac5bb)
+            side.box(0,0.024,span,0.145,2.771,2.845,0xd3cfc5)
+            // Each return looks along the High Street in a different direction.
+            let i=world.residential.register(side,1.65,"bell/bay/\(a.x)")
+            Elevation(f:side,world:world,probe:i).window(0,0.025,span-0.076,1.10,2.67,1,2,sash)
+            side.box(0,0,span+0.095,0.194,2.95,3.09,lead)
+            m.tri(v(p,3.09),v(q,3.09),pt(3.34,0,3.28),lead)
         }
-        f.box(2.28,0.076,4.52,0.16,2.88,2.996,black)
-        chimney(4.45,-2.93,5.06,8.41,2)
+        f.box(2.55,0.076,5.07,0.16,3.03,3.146,black)
+        chimney(4.03,-2.93,5.06,9.37,2)
     }
     func inn(_ w:Double,_ h:Double) {
         f.panel(w/2,0.015,w,-0.41,h,0xe6d9c0)
@@ -328,7 +364,10 @@ extension World {
         guard main || neighbour else {return false}
         let first=m.vert.count, ground=m.offset
         let f=Front(m,neighbour ? b.points[2]:p,neighbour ? p-b.points[2]:q-p)
-        let facade=Elevation(f:f), w=distance(a,end)
+        let w=distance(a,end)
+        let view=Front(m,f.point(w/2,b.id==BellLane.bay ? 0.58:0),f.u)
+        let probe=residential.register(view,3.0,"bell/\(b.id)/\(main)")
+        let facade=Elevation(f:f,world:self,probe:probe)
         if neighbour {
             // The OS outline combines the cottage with the taller brick range.
             f.box(w*0.67,-3.04,w*0.66,6.08,-0.52,8.29,0xa45b41)
@@ -390,7 +429,7 @@ func checkBellLane() {
     precondition(dot(visit.position-BellLane.origin,BellLane.out) < -3.8 && world.clear(visit.position))
     let bay=world.town.buildings.first{$0.id==BellLane.bay}!
     let along=normalize(bay.points[0]-bay.points[3])
-    let centre=bay.points[3]+along*2.9, outward=P(-along.y,along.x)
+    let centre=bay.points[3]+along*3.34, outward=P(-along.y,along.x)
     precondition(!world.clear(centre+outward*0.68) && world.clear(centre+outward*1.05))
     let glass=world.contact(world.survey.point(centre+outward*2,1.6),world.survey.point(centre,1.6))!
     precondition(dot(P(glass.point.x,glass.point.z)-centre,outward)>0.54)

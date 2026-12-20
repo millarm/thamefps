@@ -47,10 +47,32 @@ def check():
     homes = load('homes')
     buildings = load('town')['buildings'] + survey['buildings']
     names = [str(b['id']) for b in buildings if str(b['id']) in homes]
-    assert names == load('Streetscape') and len(names) == len(homes)
+    atlas = load('Streetscape')
+    assert [key for key in atlas if key.isdigit()] == names and len(names) == len(homes)
+    assert len(set(atlas)) == len(atlas)
+    assert sum(key.startswith('bell/') for key in atlas) == 9
+    assert sum(key.startswith('street/') for key in atlas) == 745
+    assert len(atlas) == len(names)+754
+    # Look for cameras buried in walls. Some narrow courts face a wall,
+    # so check the three outward directions together as well as head-on.
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', NotGeoreferencedWarning)
+        with rasterio.open('Streetscape.jpg') as src:
+            assert src.shape == (96*((len(atlas)+23)//24), 96*72)
+            for row in range((len(atlas)+23)//24):
+                cells = src.read(window=rasterio.windows.Window(0, row*96, 96*72, 96))
+                grey = cells.mean(axis=0).reshape(96,24,3,96)
+                for k, key in enumerate(atlas[row*24:row*24+24]):
+                    if key.isdigit():
+                        continue
+                    contrast = grey[:,k].std(axis=(0,2))
+                    assert contrast[1] > 8 and max(contrast) > 18, (key, contrast)
+                    if key.startswith('bell/'):
+                        assert min(contrast) > 22, (key, contrast)
+    print('Checked 754 town-centre captures in three directions each')
     elevation = np.array(survey['elevation']).reshape(-1, 311)/100
     key = '766732854'
-    j = names.index(key)
+    j = atlas.index(key)
     strip = rasterio.windows.Window(j % 24 * 288, j // 24 * 96, 288, 96)
     tiles = read('Streetscape.jpg', strip)
     row = homes[key]

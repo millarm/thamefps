@@ -232,10 +232,14 @@ extension World {
 }
 
 func checkHomes() {
-    precondition(world.residential.probes.count==world.homes.count)
-    precondition(Set(world.residential.probes.map(\.name))==Set(world.homes.keys.map(String.init)))
-    print("Registered \(world.windows.count) residential windows")
-    precondition(world.windows.count>4000)
+    let names=world.residential.probes.map(\.name)
+    let houses=names.filter{Int($0) != nil}
+    precondition(houses.count==world.homes.count && Set(names).count==names.count)
+    precondition(names.filter{$0.hasPrefix("bell/")}.count==9)
+    precondition(Set(houses)==Set(world.homes.keys.map(String.init)))
+    print("Registered \(world.windows.count-world.windows.historicCount) residential and \(world.windows.historicCount) town centre windows")
+    precondition(world.windows.historicCount>100)
+    precondition(world.windows.count-world.windows.historicCount>4000)
     var count=0
     for b in world.town.buildings+world.survey.buildings {
         guard let h=world.homes[b.id] else {continue}
