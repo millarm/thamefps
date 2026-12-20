@@ -167,7 +167,7 @@ final class Batch {
                 col*=float3(0.43,0.50,0.51);
             }
         }
-        bool slate = all(paint==float3(81,79,87)) || all(paint==float3(69,68,81)) ||
+        bool slate = all(paint==float3(78,80,86)) || all(paint==float3(81,79,87)) || all(paint==float3(69,68,81)) ||
                      all(paint==float3(85,72,71)) || all(paint==float3(73,72,80));
         bool clay = all(paint==float3(133,77,61));
         if ((slate || clay) && normal.y>0.29 && normal.y<0.998) {
@@ -313,6 +313,8 @@ final class Batch {
 final class World {
     let scene=SCNScene()
     let glazing=Glazing()
+    let residential=Glazing()
+    let windows=HouseWindows()
     let sunlight=Sunlight()
     let town:Town
     let survey:Survey
@@ -462,11 +464,20 @@ final class World {
         merchandise.removeAll()
         joinery.removeAll()
         tiles.removeAll()
-        if CommandLine.arguments.contains("--bake-glass") {
+        if CommandLine.arguments.contains("--bake-homes") {
+            try residential.bake(scene,sunlight,columns:24,size:96,file:"Streetscape.jpg")
+            try JSONEncoder().encode(residential.probes.map(\.name)).write(to:URL(fileURLWithPath:"Streetscape.json"),options:.atomic)
+        } else if CommandLine.arguments.contains("--bake-glass") {
             try glazing.bake(scene,sunlight)
         } else {
             try glazing.install(scene,url.deletingLastPathComponent().appendingPathComponent("Reflections.jpg"))
             triangles+=glazing.paneCount*2
+            let atlas=url.deletingLastPathComponent().appendingPathComponent("Streetscape.jpg")
+            let manifest=try Data(contentsOf:atlas.deletingPathExtension().appendingPathExtension("json"))
+            let names=try JSONDecoder().decode([String].self,from:manifest)
+            precondition(names==residential.probes.map(\.name),"Rebuild the housing atlas with bash build.sh --bake-homes")
+            try windows.install(scene,atlas,residential.probes.count)
+            triangles+=windows.count*2
         }
     }
     func wallHeight(_ b:Building)->Double {

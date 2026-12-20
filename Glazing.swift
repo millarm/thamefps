@@ -25,7 +25,7 @@ final class Glazing {
             uv.append(CGPoint(x:Double(index)*64+32+dx,y:pos.y-probe.centre.y))
         }
     }
-    func bake(_ scene:SCNScene,_ sunlight:Sunlight) throws {
+    func bake(_ scene:SCNScene,_ sunlight:Sunlight,columns:Int=4,size:Int=256,file:String="Reflections.jpg") throws {
         let camera=SCNNode()
         camera.camera=SCNCamera()
         camera.camera!.fieldOfView=90
@@ -34,25 +34,33 @@ final class Glazing {
         defer {camera.removeFromParentNode()}
         let renderer=SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil)
         renderer.scene=scene;renderer.pointOfView=camera
-        let rows=(probes.count+3)/4
-        let ctx=CGContext(data:nil,width:3072,height:rows*256,bitsPerComponent:8,bytesPerRow:0,
+        let rows=(probes.count+columns-1)/columns
+        let ctx=CGContext(data:nil,width:columns*3*size,height:rows*size,bitsPerComponent:8,bytesPerRow:0,
                           space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:CGImageAlphaInfo.noneSkipLast.rawValue)!
-        for (i,probe) in probes.enumerated() {
+        // Visit nearby views together to reuse the two sunlight projections.
+        func cell(_ p:Probe)->Int {
+            let c=PKey(floor(P(p.centre.x,p.centre.z)/32+0.5))
+            return c.x*1024+c.y
+        }
+        let order=probes.indices.sorted {cell(probes[$0])<cell(probes[$1])}
+        for (done,i) in order.enumerated() {
+            if done%100==99 {print("Rendering frontage \(done+1) of \(order.count)")}
+            let probe=probes[i]
             let n=probe.normal, right=P(-n.y,n.x)
             camera.position=sc(probe.centre)
             sunlight.prepare(camera.position)
             for (face,d) in [-right,n,right].enumerated() {
                 autoreleasepool {
                     camera.eulerAngles=sc(V(0,atan2(-d.x,-d.y),0))
-                    let shot=renderer.snapshot(atTime:0,with:CGSize(width:256,height:256),antialiasingMode:.multisampling2X)
-                    let region=CGRect(x:((i%4)*3+face)*256,y:(rows-1-i/4)*256,width:256,height:256)
+                    let shot=renderer.snapshot(atTime:0,with:CGSize(width:size,height:size),antialiasingMode:.multisampling2X)
+                    let region=CGRect(x:((i%columns)*3+face)*size,y:(rows-1-i/columns)*size,width:size,height:size)
                     ctx.draw(shot.cgImage(forProposedRect:nil,context:nil,hints:nil)!,in:region)
                 }
             }
         }
         let jpeg=NSBitmapImageRep(cgImage:ctx.makeImage()!).representation(using:.jpeg,properties:[.compressionFactor:0.93])!
-        try jpeg.write(to:URL(fileURLWithPath:"Reflections.jpg"),options:.atomic)
-        print("Baked \(probes.count*3) street views for \(paneCount) panes")
+        try jpeg.write(to:URL(fileURLWithPath:file),options:.atomic)
+        print("Baked \(probes.count*3) street views in \(file)")
     }
     func install(_ scene:SCNScene,_ url:URL) throws {
         let img=try NSBitmapImageRep(data:Data(contentsOf:url))!

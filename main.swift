@@ -4,7 +4,7 @@ import GameController
 import simd
 
 let world=try World(url:Bundle.main.url(forResource:"town",withExtension:"json")!)
-if CommandLine.arguments.contains("--bake-glass") {exit(0)}
+if CommandLine.arguments.contains("--bake-glass") || CommandLine.arguments.contains("--bake-homes") {exit(0)}
 let spawn=Crossing.centre
 let route=[P(0.76,22.21),P(-9.07,11.59),P(-20.27,-0.52),P(-29.56,-10.56),P(-45.68,-27.99),P(-71.16,-55.52)]
 let camera=SCNNode()
@@ -165,6 +165,18 @@ if CommandLine.arguments.contains("--test") {
             camera.position=sc(world.survey.point(p,75))
             camera.eulerAngles=sc(V(-0.56,atan2(-dir.x,-dir.y),0));camera.camera!.fieldOfView=51
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1280,height:800),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
+        // Matched views on the same opening, for parallax checks.
+        let row=world.homes[766732854]!
+        let centre=row.splits[0]*0.276
+        for (name,shift) in [("sash-left",-0.65),("sash-centre",0.0),("sash-right",0.65)] {
+            let p=row.point(centre+shift,2.4)
+            precondition(world.clear(p))
+            camera.position=sc(world.survey.point(p,1.58))
+            camera.eulerAngles=sc(V(0,atan2(row.n.x,row.n.y),0))
+            camera.camera!.fieldOfView=51
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:768),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
         for (id,name,x,z,target) in [

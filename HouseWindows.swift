@@ -1,0 +1,155 @@
+import SceneKit
+import MetalKit
+import simd
+
+/// Opaque parallax panes keep the same building shell and depth tests as
+/// the coarse glass. The street atlas is indexed in building traversal order.
+final class HouseWindows {
+    private var cells=[PKey:[Vertex]]()
+    private(set) var count=0
+    func add(_ probe:Glazing.Probe,_ index:Int,_ f:Front,_ x:Double,_ w:Double,
+             _ low:Double,_ high:Double,_ seed:Int) {
+        let centre=f.point(x,0.058)
+        let key=PKey(floor(centre/48))
+        let origin=v(P(key)*48+24,0)
+        let u=v(f.u,0), n=SIMD3<Float>(v(f.n,0))
+        let variant=Double(seed%113)
+        precondition(w>0 && w<3 && high>low)
+        for (s,t) in [(0.0,0.0),(1,0),(1,1),(1,1),(0,1),(0,0)] {
+            let p=v(centre,low+t*(high-low)+f.m.offset)+u*((s-0.5)*w)
+            let delta=p-probe.centre
+            let dx=dot(delta,u)
+            precondition(abs(dx)<31.9 && abs(delta.y)<7.9)
+            // Red/green carry aperture coordinates. Texcoords retain metres
+            // relative to the probe as well as a per-window furnishing variant.
+            let uv=P(Double(index)*64+32+dx,variant*16+8+delta.y)
+            let aperture=SIMD3<Float>(Float(s),Float(t),Float(w/3))
+            cells[key,default:[]].append(Vertex(pos:SIMD3<Float>(p-origin),normal:n,rgb:aperture,uv:SIMD2<Float>(uv)))
+        }
+        count+=1
+    }
+    func install(_ scene:SCNScene,_ url:URL,_ probes:Int) throws {
+        let image=try NSBitmapImageRep(data:Data(contentsOf:url))!
+        precondition(image.pixelsWide==72*96 && image.pixelsHigh==((probes+23)/24)*96)
+        let material=SCNMaterial()
+        material.lightingModel = .constant
+        // Upload and generate the mip chain during level loading. Deferring
+        // a 35-megapixel image to the first visible pane can stall a frame.
+        let loader=MTKTextureLoader(device:MTLCreateSystemDefaultDevice()!)
+        let texture=try loader.newTexture(cgImage:image.cgImage!,options:[.generateMipmaps:true,.SRGB:true])
+        let atlas=SCNMaterialProperty(contents:texture)
+        atlas.mipFilter = .linear
+        material.setValue(atlas,forKey:"neighbourhood")
+        material.shaderModifiers=[.surface:Self.shader]
+        for (key,vertices) in cells {
+            let data=vertices.withUnsafeBytes {Data($0)}
+            let sources:[SCNGeometrySource]=[SCNGeometrySource.Semantic.vertex,.normal,.color,.texcoord].enumerated().map { i,s in
+                SCNGeometrySource(data:data,semantic:s,vectorCount:vertices.count,usesFloatComponents:true,componentsPerVector:i==3 ? 2:3,bytesPerComponent:4,dataOffset:16*i,dataStride:MemoryLayout<Vertex>.stride)
+            }
+            let element=SCNGeometryElement(data:nil,primitiveType:.triangles,primitiveCount:vertices.count/3,bytesPerIndex:4)
+            let g=SCNGeometry(sources:sources,elements:[element])
+            g.materials=[material]
+            g.levelsOfDetail=[SCNLevelOfDetail(geometry:nil,worldSpaceDistance:100)]
+            let node=SCNNode(geometry:g)
+            node.position=sc(v(P(key)*48+24,0))
+            node.castsShadow=false
+            scene.rootNode.addChildNode(node)
+        }
+        cells.removeAll()
+    }
+    static let shader="""
+    #pragma arguments
+    texture2d<float> neighbourhood;
+    #pragma body
+    float2 packed=_surface.diffuseTexcoord;
+    float index=floor(packed.x/64.0), variant=floor(packed.y/16.0);
+    float2 offset=packed-float2(index*64.0+32.0,variant*16.0+8.0);
+    float3 N=normalize((scn_frame.inverseViewTransform*float4(_surface.normal,0.0)).xyz);
+    float3 V=normalize((scn_frame.inverseViewTransform*float4(_surface.position,0.0)).xyz);
+    float3 T=float3(N.z,0,-N.x);
+    float3 reflected=reflect(V,N);
+    // Approximate translation against a plane across the road. Side cameras
+    // use the same basis as the three shopfront captures.
+    float3 ray=normalize(reflected*19.0+T*offset.x+float3(0,offset.y,0));
+    float x=-dot(ray,T), z=dot(ray,N);
+    float face=1.0;
+    float2 screen=float2(x,ray.y)/max(z,0.001);
+    if (abs(x)>z) {
+        face=x<0.0 ? 0.0:2.0;
+        screen=float2(-sign(x)*z,ray.y)/max(abs(x),0.001);
+    }
+    float2 cell=float2(fmod(index,24.0)*3.0+face,floor(index/24.0));
+    float2 tiles=float2(72.0,float(neighbourhood.get_height())/96.0);
+    float dist=length(_surface.position);
+    float lod=clamp(log2(max(1.0,dist/19.0)),0.0,2.0);
+    float pad=exp2(ceil(lod))*0.006;
+    float2 st=clamp(0.5+screen*float2(0.5,-0.5),float2(pad),float2(1.0-pad));
+    constexpr sampler filtering(coord::normalized,filter::linear,mip_filter::linear);
+    float3 street=neighbourhood.sample(filtering,(cell+st)/tiles,level(lod)).rgb;
+    street=mix(street,float3(0.30,0.49,0.73),smoothstep(0.88,1.28,screen.y));
+    street=mix(street,float3(0.14,0.13,0.12),smoothstep(0.9,1.4,-screen.y));
+    // Window space is in metres, with positive depth pointing into the room.
+    float width=3.0*_surface.diffuse.b;
+    float2 aperture=_surface.diffuse.rg;
+    float2 dimensions=float2(width,1.22);
+    float2 point=(aperture-0.5)*dimensions;
+    float facing=saturate(-dot(V,N));
+    float2 slope=float2(dot(V,T),V.y)/max(0.06,facing);
+    float seed=fract(variant*0.618034);
+    float warm=fract(variant*0.392739);
+    float2 halfRoom=float2(1.65+0.58*seed,1.26);
+    float2 wallDist=(halfRoom-point*sign(slope))/max(abs(slope),float2(0.001));
+    float depth=3.25+seed;
+    float t=min(min(wallDist.x,wallDist.y),depth);
+    float2 hit=point+t*slope;
+    float3 plaster=mix(float3(0.068,0.077,0.082),float3(0.125,0.095,0.067),warm);
+    float3 room=plaster*(0.78-0.106*t);
+    if (t==wallDist.y) {
+        room*=hit.y>0.0 ? 1.28:0.31;
+        if (hit.y>0.0 && abs(hit.x)<0.035 && t<0.92) room*=0.63;
+    } else {
+        float along=t==depth ? hit.x:t-depth*0.58;
+        float2 frame=abs(float2(along+seed-0.5,hit.y-0.19));
+        if (frame.x<0.49 && frame.y<0.37) {
+            room*=0.24;
+            if (frame.x<0.44 && frame.y<0.32) room+=float3(0.035,0.029,0.021);
+            if (frame.x<0.36 && frame.y<0.25) room*=0.46+0.17*cos(hit.y*23.0+sin(along*6.0));
+        }
+        if (hit.y < -0.46 && abs(along)<1.17) room*=0.30;
+        if (hit.y>1.16) room*=1.33;
+    }
+    // A pendant sits forward of the far wall, so it moves relative to its frame.
+    float2 pendant=point+slope*1.72-float2(seed-0.5,0.50);
+    if (t>1.72 && warm>0.28) {
+        if (abs(pendant.x)<0.011 && pendant.y>0.06) room*=0.21;
+        if (abs(pendant.x)<0.185-0.39*pendant.y && abs(pendant.y)<0.135) {
+            room=warm>0.78 ? float3(0.49,0.292,0.118):plaster*1.28;
+            room*=1.0-0.38*smoothstep(0.05,0.2,abs(pendant.x));
+        }
+    }
+    // The shallow reveal, folds and blinds travel at different rates.
+    float2 beyond=point+slope*0.115;
+    float2 clearance=dimensions*0.5-abs(beyond);
+    float hem=0.052+width*(0.045+0.17*warm)+0.029*sin(beyond.y*4.2+seed*7.0);
+    float fold=beyond.x*68.0+0.51*sin(4.0*beyond.y+seed*8.0);
+    float detail=1.0-smoothstep(13.0,39.0,dist);
+    float wave=0.72+detail*(0.19*sin(fold)+0.07*cos(2.0*fold));
+    float3 fabric=mix(float3(0.076,0.094,0.101),float3(0.355,0.31,0.235),warm);
+    if (seed<0.18) {
+        float slat=fract((point.y+slope.y*0.085)*18.0);
+        float closing=0.64-1.09*warm;
+        if (beyond.y>closing) room=float3(0.24,0.225,0.19)*(0.72+detail*(0.21-0.46*slat));
+    } else if (clearance.x<hem || seed>0.91) {
+        room=fabric*wave;
+    } else if (seed>0.62) {
+        room=mix(room,float3(0.26,0.235,0.204)*wave,0.56);
+    }
+    if (min(clearance.x,clearance.y)<-0.017) room=plaster*0.85;
+    float2 edge=min(aperture,1.0-aperture)*dimensions;
+    room*=0.48+0.52*smoothstep(0.0,0.086,min(edge.x,edge.y));
+    float fresnel=0.198+0.60*pow(1.0-facing,3.8);
+    float3 colour=room*float3(0.78,0.88,0.91)*(1.0-fresnel)+street*float3(0.73,0.91,1.0)*fresnel;
+    colour+=float3(0.006,0.012,0.017);
+    _surface.diffuse.rgb=colour;
+    """
+}

@@ -76,10 +76,12 @@ The residential build presented every submitted drawable in both 1080p runs with
 
 | Live test | Frames | FPS | Sample to presentation, median / p95 | Intervals over 25 ms |
 |---|---:|---:|---:|---:|
-| Controller snapshot combat | 874 | 52.52 | 36.58 / 36.81 ms | 3 |
-| Explore tour | 1,767 | 52.41 | 36.60 / 36.81 ms | 10 |
+| Controller snapshot combat | 875 | 52.58 | 36.79 / 36.93 ms | 2 |
+| Explore tour | 1,775 | 52.62 | 36.76 / 36.94 ms | 3 |
 
-Both Chinnor Road and Lea Park sustained 52.70 fps during their sweeps. Entering each view took 37.95 ms between presentations. Across the tour, the longest observed delay from sampling to presentation was 74.31 ms. Input polls were occasionally up to 56.77 ms apart. Both warrant further tuning.
+Both Chinnor Road and Lea Park sustained 52.70 fps during their sweeps. Entering each view took 18.97 ms between presentations. Across the tour the longest observed delay from sampling to presentation was 59.11 ms. The longest interval between input polls was 41.31 ms.
+
+The housing material uses a Metal texture uploaded with its mip chain during level loading. With deferred image loading, frame 134 during the turn near St Mary’s took 113.84 ms between presentations on the first run and 37.95 ms on the repeat. Preparing the material alone or rendering a small offscreen view still left a hitch. With direct texture upload, that interval was 18.97 ms in both final runs. These are short observations on one Mac. The benchmark excludes startup.
 
 The current 14-view tour rotates in place and jumps between stops. It does not cover every walking route. No physical gamepad was connected. These measurements do not establish hardware input latency or sustained 60 fps.
 
@@ -115,6 +117,14 @@ Run `build/geo/bin/python check_homes.py` to validate all 1,854 approaches longe
 The [Thame design code, pages 62–67 and 72–73](https://www.thametowncouncil.gov.uk/wp-content/uploads/2024/05/8c.-Thame-Detailed-Design-Codes-LR-Publication-06032023.pdf#page=63) informed the white weatherboarding at Lea Park, darker weatherboarding in South Thame, the wider front gardens in Chiltern Vale and the brick terraces along Chinnor Road. Compare figures 58, 63–64, 66–68 and 78 with the walking-height renders in `build/lea-park.png`, `windmill.png`, `maple.png` and `chinnor.png`. Further details draw on [Chinnor Road brick surrounds and chimney pots](https://www.rightmove.co.uk/properties/173968220), [other Chinnor Road terraces](https://www.rightmove.co.uk/house-prices/ox9/chinnor-road.html) and [painted and brick façades on Queen’s Road](https://www.onthemarket.com/details/16741304/). These are street and district references. The individual properties have not been matched to the photographs. No photographs are packaged in the housing data.
 
 To rebuild just the housing data after preparing the survey environment, keep the same `thame.osm` extract, run `bash fetch-homes.sh` and then `build/geo/bin/python roofs.py`. The national ZIP download is about 621 MB. The script keeps a local subset of coordinate columns under `build/`. The game file contains frontage geometry, bay divisions, paving estimates and material classes keyed to building outlines. It omits address identifiers and the original point records.
+
+### Residential windows
+
+[HouseWindows.swift](HouseWindows.swift) renders 5,881 panes. The camera looks through each opening into an estimated room. The shader intersects the sightline with a shallow reveal, curtains or a blind, a light fitting and a room shell. A frame on the rear wall, the pendant and the curtain folds shift by different amounts as the player moves. The rooms and furnishings are fictional. They are confined to the window surface and cannot be entered. Close-up models of the timber frames, dividing bars, sloping header pattern and cream brick bands draw on the Chinnor Road photographs above. Roof courses now include the grey slate used along the terraces.
+
+`Streetscape.jpg` stores three 96 × 96 views per frontage, 3,753 images in all, captured from the game 0.52 m outside the wall and 2.67 m above ground. `Streetscape.json` records the building order. A normal build loads both offline and checks that order against the game. Regenerate them with `bash build.sh --bake-homes` after changing the town geometry or lighting. The capture omits moving subjects and uses plain glass to avoid recursive reflections. The shader estimates reflected depth at 19 m. Nearby objects can slide and a single capture position can miss differences along a long terrace. The detailed panes drop out beyond 100 m from their 48 m cell centre, leaving simple glass in the building mesh.
+
+After `--test --render`, run `build/geo/bin/python check_windows.py` in the survey environment. The three `build/sash-*.png` renders move 1.30 m along a Chinnor Road terrace. The measured horizontal displacement places the frame 2.285 m away and the pendant 4.080 m away, against model values of 2.287 m and 4.062 m. The checker separately projects the appropriate street images onto the upper sash and compares blue minus red values with the final composite. Correlation ranged from 0.85 to 0.94. Substituting the next frontage in the atlas reduced the left view’s correlation to 0.51 and failed the test. Reusing the central image for every camera also failed the frame-position check. These checks cover one opening at three angles. They test the renderer, not the physical dimensions of a real room.
 
 ### Roof meshes
 
@@ -184,6 +194,7 @@ The Cornmarket bus stop point lies at the edge of the road. The shelter sits bac
 build/geo/bin/python roads.py
 build/geo/bin/python check_roads.py
 bash build.sh --bake-glass
+bash build.sh --bake-homes
 ```
 
 The generator omits centre dashes on ways marked `lane_markings=no`, including [Park Street at Elms Park](https://www.openstreetmap.org/way/72455473). The short double yellow lines here follow the entrance photograph. Their extents are estimated.

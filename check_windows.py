@@ -1,0 +1,105 @@
+"""Reproject a reflected street and check two depth planes on Chinnor Road."""
+import json
+from pathlib import Path
+import warnings
+
+import numpy as np
+import rasterio
+from rasterio.errors import NotGeoreferencedWarning
+from scipy.ndimage import map_coordinates
+
+
+def load(name):
+    return json.loads(Path(name + '.json').read_text())
+
+
+def read(path, region=None):
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', NotGeoreferencedWarning)
+        with rasterio.open(path) as src:
+            return src.read([1, 2, 3], window=region).astype(float)
+
+
+def height(p, elevation):
+    x, y = p / 10 + [155, 110]
+    i, j = int(x), int(y)
+    x -= i
+    y -= j
+    a, b = elevation[j, i:i+2]
+    c, d = elevation[j+1, i:i+2]
+    if x+y <= 1:
+        return (1-x-y)*a + x*b + y*c
+    return (x+y-1)*d + (1-x)*c + (1-y)*b
+
+
+def check():
+    survey = load('survey')
+    homes = load('homes')
+    buildings = load('town')['buildings'] + survey['buildings']
+    names = [str(b['id']) for b in buildings if str(b['id']) in homes]
+    assert names == load('Streetscape') and len(names) == len(homes)
+    elevation = np.array(survey['elevation']).reshape(-1, 311)/100
+    key = '766732854'
+    j = names.index(key)
+    strip = rasterio.windows.Window(j % 24 * 288, j // 24 * 96, 288, 96)
+    tiles = read('Streetscape.jpg', strip)
+    row = homes[key]
+    a, b = np.array(row['a']), np.array(row['b'])
+    length = np.linalg.norm(b-a)
+    u = (b-a)/length
+    n = np.array([-u[1], u[0]])
+    centre = row['splits'][0]*0.276
+    focal = 384/np.tan(np.deg2rad(25.5))
+    frame, pendant = [], []
+    for name, shift in [('left', -0.65), ('centre', 0), ('right', 0.65)]:
+        data = read('build/sash-' + name + '.png')
+        assert data.shape == (3, 768, 1024)
+        eye = a + u*(centre+shift) + n*2.4
+        pane_x = 512 - shift*focal/2.342
+
+        # Locate the outer edge of the light left jamb and the dark cord.
+        line = data[:, 200:240].mean(axis=(0, 1))
+        cols = np.arange(len(line))
+        jamb = np.where((line > 190) & (abs(cols-(pane_x-218)) < 22))[0]
+        # Select the widest run so pale header bricks cannot move the edge.
+        jamb = max(np.split(jamb, np.where(np.diff(jamb) > 1)[0]+1), key=len)
+        assert len(jamb) >= 16
+        frame.append(jamb.min())
+        # Reject the curved curtain edge by requiring a straight dark line.
+        band = data[:, 173:235].mean(axis=0)
+        # Relative contrast keeps the detector stable where the reflected
+        # roof darkens the glass behind the cord.
+        surround = (np.roll(band, 5, axis=1)+np.roll(band, -5, axis=1))/2
+        contrast = (surround-band)/np.maximum(surround, 1)
+        contrast = np.percentile(contrast, 20, axis=0)
+        cord = np.where((contrast > 0.08) & (abs(cols-(531-shift*focal/4.062)) < 19))[0]
+        assert 2 <= len(cord) <= 7
+        pendant.append(cord.mean())
+
+        # Independent pixel-to-atlas projection over the upper light, using
+        # the known camera translation, vertical FOV and terrain at both eyes.
+        y, x = np.mgrid[174:320, int(pane_x)-78:int(pane_x)+79]
+        sx, sy = (x+0.5-512)/focal, (384-y-0.5)/focal
+        dx = centre + shift + sx*2.342 - length/2
+        dy = height(eye, elevation)+1.58 + sy*2.342 - height((a+b)/2, elevation)-2.67
+        z = 19/np.sqrt(1+sx*sx+sy*sy)
+        horizontal = -(sx+dx/z)
+        vertical = sy+dy/z
+        face = np.sign(horizontal)*(abs(horizontal) > 1)
+        scale = np.maximum(abs(horizontal), 1)
+        px = 47.5 + 96*(1+face) + 48*np.where(face != 0, -face/scale, horizontal)
+        py = 47.5 - 48*vertical/scale
+        expected = map_coordinates(tiles[2]-tiles[0], [py, px], order=1)
+        actual = data[2, y, x] - data[0, y, x]
+        correlation = np.corrcoef(expected.ravel(), actual.ravel())[0, 1]
+        print(name, 'reflected blue minus red correlation', round(correlation, 3))
+        assert correlation > 0.72
+    for label, coords, expected in [('frame', frame, 2.287), ('pendant', pendant, 4.062)]:
+        measured = 1.30*focal/(coords[0]-coords[2])
+        print(label, 'depth from disparity (m)', round(measured, 3))
+        assert abs(measured-expected) < 0.055
+        assert abs(coords[1]-(coords[0]+coords[2])/2) < 3
+
+
+if __name__ == '__main__':
+    check()

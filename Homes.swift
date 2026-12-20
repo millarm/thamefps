@@ -42,6 +42,8 @@ extension World {
         let peak=roofs[id]?.vertices.map(\.z).max() ?? 0
         let span=distance(home.a,home.b)
         let wall=Front(m,home.a,home.u)
+        let centre=home.point(span/2,0)
+        let probe=residential.register(Front(m,centre,home.u),survey.height(centre)-ground+2.67,String(id))
         wall.box(span/2,0.097,span+0.07,0.204,height-0.155,height-0.052,cream)
         wall.box(span/2,0.185,span+0.09,0.102,height-0.105,height+0.015,iron)
         if cottage, let roof=roofs[id] {
@@ -90,7 +92,7 @@ extension World {
             let mesh=joinery[key]!
             mesh.offset=ground
             let f=Front(mesh,pos-(P(key)*32+16),home.u)
-            let paint=[0x304b46,0x243b51,0x702e26,0x3c4748,0x627b75,0x2d303c,0x566976][seed%7]
+            let paint=cottage && seed%3==0 ? [0x9cad9e,0x93aabb,0xd3cdbf][seed%7%3]:[0x304b46,0x243b51,0x702e26,0x3c4748,0x627b75,0x2d303c,0x566976][seed%7]
             let render=cottage && (home.splits.count<3 || id==804674813) && seed%4 != 0
             let finish=render ? [0xe3dac4,0xe8e5da,0xc9c4b4][seed%3]:home.brick(id)
             front.panel(0,0.009,width,base-0.39,height-0.12,finish)
@@ -106,6 +108,14 @@ extension World {
                     f.panel(offset,0.027,w,y-0.014,y,lea ? 0xaba99f:0x372d29)
                 }
             }
+            if cottage && upper && !render && id%3==0 {
+                let y=height*0.52
+                f.panel(0,0.023,width,y-0.085,y-0.055,buff)
+                f.panel(0,0.023,width,y+0.053,y+0.083,buff)
+                for k in stride(from:0.11,to:width-0.08,by:0.233) {
+                    f.panel(k-width/2,0.026,0.10,y-0.033,y+0.033,0xceb398)
+                }
+            }
             // Stagger the contrasting header bricks at cottage reveals.
             func trim(_ cx:Double,_ w:Double,_ y:Double,_ top:Double) {
                 if cottage && !render {
@@ -119,7 +129,11 @@ extension World {
                     for i in 0...pieces {
                         let t=Double(i)/Double(pieces)-0.5
                         let p=cx+(w+0.15)*t
-                        f.panel(p,0.066,0.058,top,top+0.138-0.111*t*t,cream)
+                        let lift=0.045-0.18*t*t
+                        let left=f.point(p-0.029,0.066), right=f.point(p+0.029,0.066)
+                        let shift=f.u*(t*0.096)
+                        mesh.quad(v(left,top+lift),v(right,top+lift),
+                                  v(right+shift,top+lift+0.122),v(left+shift,top+lift+0.122),cream)
                     }
                 } else {
                     f.panel(cx,0.065,w+0.19,top,top+0.094,render ? buff:0x704534)
@@ -131,21 +145,37 @@ extension World {
                 front.panel(cx,0.04,w+0.11,y-0.06,top+0.035,0x51463c)
                 front.panel(cx,0.049,w,y,top,frame)
                 front.panel(cx,0.054,w-0.133,y+0.068,top-0.068,0x344451)
+                windows.add(residential.probes[probe],probe,front,cx,w-0.133,y+0.068,top-0.068,
+                            seed+Int((cx+5)*19)+Int((y-base)*7))
                 trim(cx,w,y,top)
+                // Projecting timber beads surround the recessed pane.
+                // Keep the inner returns visible at oblique walking angles.
+                let depth=cottage ? 0.113:0.092
+                for s in [-1.0,1.0] {
+                    let inner=cx+s*(w/2-0.0665)
+                    let a=f.point(inner,0.054), b=f.point(inner,depth)
+                    mesh.wall(a,b,y,top,frame)
+                    f.panel(inner+s*0.034,depth,0.068,y,top,frame)
+                }
+                for edge in [y+0.068,top-0.068] {
+                    let l=cx-w/2, r=cx+w/2
+                    mesh.quad(v(f.point(l,depth),edge),v(f.point(r,depth),edge),
+                              v(f.point(r,0.054),edge),v(f.point(l,0.054),edge),frame)
+                    let start=edge<y+0.1 ? y:edge
+                    f.panel(cx,depth,w,start,start+0.068,frame)
+                }
                 let panes=cottage ? 1:(w>1.82 ? 3:2)
                 let split=cottage ? 0.51:0.715
                 let rail=y+(top-y)*split
-                f.panel(cx,0.078,w,rail-0.032,rail+0.031,frame)
+                f.box(cx,0.078,w-0.127,0.038,rail-0.028,rail+0.031,frame)
+                if cottage && seed%5==1 && w>1.05 {
+                    for s in [-1.0,1.0] {
+                        f.panel(cx+s*w*0.255,0.081,0.037,y+0.05,top-0.057,frame)
+                    }
+                }
                 for i in 1..<panes {
                     let p=cx+w*(Double(i)/Double(panes)-0.5)
-                    f.panel(p,0.081,0.063,y,top,frame)
-                }
-                if seed%3==1 {
-                    f.panel(cx,0.071,w-0.16,top-0.27,top-0.075,0x958975)
-                    f.panel(cx,0.076,w-0.15,top-0.29,top-0.264,0x6a6152)
-                }
-                for s in [-1.0,1.0] {
-                    f.panel(cx+s*(w/2-0.115),0.063,0.09,y+0.07,top-0.074,seed%2==0 ? 0x8c867d:0x706967)
+                    f.box(p,0.081,0.063,0.041,y+0.066,top-0.066,frame)
                 }
                 f.box(cx,0.112,w+0.17,0.165,y-0.08,y-0.001,frame)
             }
@@ -202,6 +232,10 @@ extension World {
 }
 
 func checkHomes() {
+    precondition(world.residential.probes.count==world.homes.count)
+    precondition(Set(world.residential.probes.map(\.name))==Set(world.homes.keys.map(String.init)))
+    print("Registered \(world.windows.count) residential windows")
+    precondition(world.windows.count>4000)
     var count=0
     for b in world.town.buildings+world.survey.buildings {
         guard let h=world.homes[b.id] else {continue}
