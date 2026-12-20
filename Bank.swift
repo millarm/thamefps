@@ -215,6 +215,7 @@ extension World {
             m.quad(a-t,b-t,b+t,a+t,dark)
             f.box(s*(span-0.065),0.103,0.111,0.127,0,8.0,dark)
         }
+        let ribs=m.vert.count
         for s in [-1.0,1.0] {
             f.box(c+s*(r-0.045),end/2,0.09,-end,0.07,0.39,0x433832)
             for d in [-0.28,-2.36,-4.57] {
@@ -232,6 +233,11 @@ extension World {
                 }
                 m.quad(vault(j,d),vault(j+1,d),vault(j+1,d-0.15),vault(j,d-0.15),0x433126)
             }
+        }
+        // The narrow pier faces can obstruct the weapon even when the
+        // centre of the optic has a clear line through the passage.
+        for i in stride(from:ribs,to:m.vert.count,by:3) {
+            bankShell.append((V(m.vert[i].pos),V(m.vert[i+1].pos),V(m.vert[i+2].pos)))
         }
         // Terracotta console brackets and projecting keystones below the attic.
         for x in [-6.25,-3.49,-0.97,1.27,3.75,6.31] {
@@ -351,6 +357,12 @@ func checkBank() {
     precondition(abs(dot(P(gate.point.x,gate.point.z)-Bank.centre,Bank.n)+Bank.depth)<0.002)
     let vault=world.contact(inside,inside+V(0,5,0))!
     precondition(abs(vault.point.y-world.survey.height(Bank.centre)-Bank.radius-Bank.spring)<0.002)
+    let ribEye=world.survey.point(Bank.point(centre,-2.43),1.71)
+    let rib=world.contact(ribEye,ribEye+V(0,5,0))!
+    precondition(abs(vault.point.y-rib.point.y-0.11)<0.002)
+    let edge=world.survey.point(Bank.point(Bank.east-0.052,0.64),1.71)
+    let pier=world.contact(edge,edge-v(Bank.n*2,0))!
+    precondition(abs(distance(edge,pier.point)-0.81)<0.002)
     let gable=world.contact(v(Bank.point(3.48,3),10),v(Bank.point(3.48,-1),10))
     precondition(gable != nil)
     var visit=Run(exploring:true)

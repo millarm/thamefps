@@ -211,15 +211,16 @@ final class Equipment {
         let reach=ramp(0,0.21)-ramp(0.69,0.985)
         let pull=ramp(0.21,0.40)-ramp(0.49,0.625)
         let cant=ramp(0,0.32)-ramp(0.66,1)
-        let sprint=run.sprinting*hip*(1-cant)
+        let low=run.obstruction*(1-cant)*(1-zoom)
+        let sprint=run.sprinting*hip*(1-cant)*(1-low)
         let breath=sin(run.elapsed*1.72)*0.0016*hip
         weapon.isHidden=run.exploring
-        weapon.position=sc(V(0.157*hip+sin(run.bob)*movement*hip*0.009-0.041*cant-0.043*sprint,
-                             -0.078-0.089*hip+up*hip+breath+0.078*cant-0.033*sprint,
-                             -0.437+run.kick*0.038-0.07*cant))
-        weapon.eulerAngles=sc(V(run.kick*0.054+0.026*hip+0.155*cant-0.117*sprint,
-                                hip*0.105+0.14*cant+0.25*sprint,
-                                -cant*0.89-up*2*hip+0.17*sprint))
+        weapon.position=sc(V(0.157*hip+sin(run.bob)*movement*hip*0.009-0.041*cant-0.043*sprint-0.048*low,
+                             -0.078-0.089*hip+up*hip+breath+0.078*cant-0.033*sprint-0.034*low,
+                             -0.437+run.kick*0.038-0.07*cant+0.045*low))
+        weapon.eulerAngles=sc(V(run.kick*0.054+0.026*hip+0.155*cant-0.117*sprint-0.34*low,
+                                hip*0.105+0.14*cant+0.25*sprint+0.47*low,
+                                -cant*0.89-up*2*hip+0.17*sprint+0.19*low))
         battery.position=sc(V(0,-0.066*pull,-0.011*pull))
         slide.position=sc(V(0,0,run.kick*0.036+pull*0.017))
         hands.pose(weapon,reach,pull)

@@ -18,7 +18,8 @@ enum ResultState { case playing, clear, timeout, depleted }
 
 struct Run {
     static let recharge=1.1
-    var sprinting=0.0
+    var sprinting=0.0, obstruction=0.0
+    var barrelBlocked=false
     static let step=1.0/120.0
     var exploring=false
     var position=spawn, velocity=P.zero
@@ -65,7 +66,7 @@ struct Run {
     private mutating func update(_ input:Controls,_ cues:inout [Cue]) {
         let dt=Self.step
         elapsed+=dt
-        let desiredZoom:Double=input.aim && reload<=0 ? 1:0
+        let desiredZoom:Double=input.aim && reload<=0 && !barrelBlocked ? 1:0
         zoom+=(desiredZoom-zoom)*(1-exp(-dt*21))
         turn(input.look*(dt*(2.9-1.6*zoom)))
         let requested=forward*input.move.y+right*input.move.x
@@ -90,6 +91,7 @@ struct Run {
             cues.append(leftFoot ? .left:.right)
         }
         if exploring {return}
+        updateClearance()
         time+=dt
         if time>=90-1e-8 {result = .timeout; cues.append(.failure); return}
         cooldown=max(0,cooldown-dt)
@@ -105,7 +107,7 @@ struct Run {
             reload=Self.recharge; cues.append(.reload)
         }
         let dronePosition=target
-        if (input.fire || pendingFire) && cooldown<=0 && reload==0 {
+        if (input.fire || pendingFire) && cooldown<=0 && reload==0 && !barrelBlocked {
             ammo-=1; shots+=1; cooldown=0.158; flash=0.046; kick=1
             cues.append(.pulse)
             if confirmedHit(eye,direction,dronePosition) {

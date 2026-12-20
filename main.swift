@@ -50,6 +50,7 @@ if CommandLine.arguments.contains("--test") {
     checkRoofs()
     checkContacts()
     checkEquipment()
+    checkClearance()
     let stems=world.trunks.values.flatMap{$0}
     precondition(stems.count>2000)
     for (p,_) in stems {precondition(!world.clear(p))}
@@ -97,6 +98,7 @@ if CommandLine.arguments.contains("--test") {
         hud.mapOpen=true; hud.state=Run(exploring:true)
         try hud.snapshot(image,"map")
         hud.mapOpen=false
+        try renderClearance(renderer,hud)
         var sight=Run()
         sight.zoom=1
         let delta=sight.target-sight.eye
