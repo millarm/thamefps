@@ -43,6 +43,7 @@ func heading(_ yaw:Double)->String {
 if CommandLine.arguments.contains("--test") {
     Synthesis.validate()
     checkMap()
+    checkMuseum()
     let stems=world.trunks.values.flatMap{$0}
     precondition(stems.count>2000)
     for (p,_) in stems {precondition(!world.clear(p))}
@@ -105,10 +106,10 @@ if CommandLine.arguments.contains("--test") {
             let shot=renderer.snapshot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/stop-\(i+1).png"))
         }
-        for (name,p,look,fov) in [("hall",P(-34,-13),P(-5,-5),57.0),("market",P(-71.16,-55.52),P(-10,-8),61.0),("parking",P(-69,-61),P(-45,-42),57.0),("cornmarket",P(1,21),P(45,69),57.0)] {
+        for (name,p,look,fov) in [("museum",P(-193.63,-159.41),P(-187.28,-174.32),37.0),("hall",P(-34,-13),P(-5,-5),57.0),("market",P(-71.16,-55.52),P(-10,-8),61.0),("parking",P(-69,-61),P(-45,-42),57.0),("cornmarket",P(1,21),P(45,69),57.0)] {
             let dir=normalize(look-p)
             camera.position=sc(world.survey.point(p,1.67))
-            camera.eulerAngles=sc(V(name=="hall" ? 0.235:0.09,atan2(-dir.x,-dir.y),0))
+            camera.eulerAngles=sc(V(name=="hall" ? 0.235:name=="museum" ? 0.128:0.09,atan2(-dir.x,-dir.y),0))
             camera.camera!.fieldOfView=fov
             let shot=renderer.snapshot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             let data=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!

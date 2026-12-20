@@ -139,3 +139,61 @@ extension World {
         }
     }
 }
+
+extension Front {
+    /// Timber casements and sash windows in the historic core. The frontage
+    /// rhythm is estimated where no individual architectural survey exists.
+    func opening(_ low:Double,_ top:Double,_ door:Bool,_ seed:Int,_ retail:Bool)->Double {
+        let w=door ? 1.06:(retail ? 1.15:1.04+Double(seed%3)*0.11)
+        let frame=[0xefe9dc,0xdedacc,0xe9dfca,0xd4cab2][seed%4]
+        let surround=retail ? 0xcbbca3:0x9a705b
+        let paint=[0x263e39,0x293342,0x5e3533,0x343335,0x435652][seed%5]
+        panel(0,0.024,w+0.22,low-0.072,top+0.12,0x584943)
+        box(0,0.079,w+0.33,0.18,top+0.035,top+0.175,surround)
+        box(0,0.087,w+0.21,0.18,low-0.091,low+0.019,door ? 0x8e8070:frame)
+        panel(0,0.035,w,low,top,door ? paint:0x344451)
+        for side in [-1.0,1.0] {
+            panel(side*w*0.5,0.123,0.086,low,top+0.08,frame)
+            let x=side*(w*0.5-0.043)
+            m.wall(point(x,0.034),point(x,0.123),low,top,frame)
+        }
+        panel(0,0.094,w,top-0.045,top+0.047,frame)
+        if door {
+            panel(0,0.061,w-0.07,top-0.325,top-0.05,0x344451)
+            panel(0,0.09,w,top-0.395,top-0.319,frame)
+            for s in [-1.0,1.0] {
+                for j in 0...1 {
+                    let y=low+0.13+Double(j)*0.91
+                    panel(s*0.222,0.053,0.372,y,y+0.746,0x171d1f)
+                    panel(s*0.222,0.066,0.304,y+0.035,y+0.711,paint)
+                }
+            }
+            box(0,0.101,0.342,0.048,low+0.877,low+0.947,0xc0a465)
+            box(0.375,0.121,0.049,0.056,low+0.986,low+1.092,0xc0a465)
+        } else {
+            let mid=(low+top)*0.5
+            let divisions=retail || seed%3==0 ? 3:2
+            for i in 1..<divisions {
+                panel(w*(Double(i)/Double(divisions)-0.5),0.075,0.029,low,top,frame)
+            }
+            if divisions==3 {
+                for h in [(low+mid)/2,(mid+top)/2] {panel(0,0.078,w,h-0.014,h+0.014,frame)}
+            }
+            panel(0,0.104,w,mid-0.033,mid+0.033,frame)
+            if seed%4==1 {
+                panel(0,0.049,w-0.08,top-0.37,top-0.046,0x9e9381)
+                panel(0,0.059,w-0.08,top-0.398,top-0.36,0x716757)
+            }
+            if seed%5==1 && retail {
+                for s in [-1.0,1.0] {
+                    box(s*(w/2+0.335),0.061,0.42,0.096,low,top,paint)
+                    for i in 0..<12 {
+                        let y=low+Double(i)*0.123
+                        panel(s*(w/2+0.335),0.116,0.34,y,y+0.022,0x181e24)
+                    }
+                }
+            }
+        }
+        return w
+    }
+}

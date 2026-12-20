@@ -109,12 +109,33 @@ final class Batch {
             col *= 0.89 + 0.038*patch + 0.11*(grit-0.5)*fade;
         }
         if (normal.y < 0.05 && paint.r >= 150 && paint.r < 200 && paint.g >= 68 && paint.g <= 128 && col.r > col.g * 1.45) {
-            float row = uv.y / 0.078;
-            float brick = uv.x / 0.23 + 0.5 * fmod(floor(row),2.0);
-            float joint = min(fract(row),fract(brick)*2.8);
+            // Project along the wall tangent so oblique streets retain the brick module.
+            float along = dot(p.xz,normalize(float2(wNormal.z,-wNormal.x)));
+            float row = p.y / 0.078;
+            float brick = along / 0.23 + 0.5 * floor(row);
+            float2 edge = abs(fract(float2(brick,row))-0.5);
+            float joint = min((0.5-edge.x)*0.23,(0.5-edge.y)*0.078);
             float patina=fract(sin(dot(floor(float2(brick,row)),float2(28.7,99.1)))*4731.4);
-            col *= 1.0 + (patina-0.5)*0.27*fade;
-            col = mix(col, float3(0.52,0.42,0.34),fade*0.33*(1.0-smoothstep(0.025,0.11,joint)));
+            float stains=sin(along*1.73+sin(p.y*1.59))*cos(p.y*0.98+sin(along*0.51));
+            float detail=1.0-smoothstep(16.0,65.0,length(_surface.position));
+            col *= 1.0 + ((patina-0.5)*0.43+0.095*stains)*detail;
+            float seam = 1.0-smoothstep(0.001,0.008,joint);
+            col = mix(col,float3(0.43,0.34,0.26),detail*0.41*seam);
+            col *= 1.0-detail*0.13*smoothstep(0.85,0.96,fract(row));
+        }
+        bool slate = all(paint==float3(81,79,87)) || all(paint==float3(69,68,81)) ||
+                     all(paint==float3(85,72,71)) || all(paint==float3(73,72,80));
+        bool clay = all(paint==float3(133,77,61));
+        if ((slate || clay) && normal.y>0.29 && normal.y<0.998) {
+            float2 tangent=normalize(float2(wNormal.z,-wNormal.x));
+            float course=p.y/(length(wNormal.xz)*(clay ? 0.125:0.21));
+            float tile=dot(p.xz,tangent)/(clay ? 0.174:0.275)+floor(course)*0.5;
+            float tone=fract(sin(dot(floor(float2(tile,course)),float2(57.28,37.22)))*4371.61);
+            float chip=0.02*(grit-0.5);
+            float overlap=smoothstep(0.83,0.99,fract(course)+chip);
+            float split=1.0-smoothstep(0.0,0.04,fract(tile));
+            float detail=1.0-smoothstep(25.0,68.0,length(_surface.position));
+            col *= 1.0+detail*((tone-0.5)*0.44-0.42*overlap-0.26*split);
         }
         if (normal.y > 0.95 && col.r > 0.4 && col.g > 0.32) {
             float2 pavingUV = float2(uv.x+uv.y,uv.x-uv.y)*0.707107 / float2(0.75,0.48);
@@ -138,6 +159,7 @@ final class World {
     let town:Town
     let survey:Survey
     var tiles=[SIMD2<Int>:Batch]()
+    var joinery=[PKey:Batch]()
     var grid=[SIMD2<Int>:[Building]]()
     var triangles=0
     var trunks=[PKey:[(P,Double)]]()
@@ -238,9 +260,20 @@ final class World {
             for label in m.labels {root.addChildNode(label)}
             root.addChildNode(SCNNode(geometry:m.geometry(m.central ? light:shade)))
         }
+        for (key,batch) in joinery {
+            let g=batch.geometry(light)
+            g.levelsOfDetail=[SCNLevelOfDetail(geometry:nil,worldSpaceDistance:81)]
+            let node=SCNNode(geometry:g)
+            node.position=sc(v(P(key)*32+16,0))
+            node.castsShadow=false
+            root.addChildNode(node)
+            triangles+=batch.vert.count/3
+        }
+        joinery.removeAll()
         tiles.removeAll()
     }
     func wallHeight(_ b:Building)->Double {
+        if b.id==1355446716 {return 5.32}
         if b.id==97558663 {return 8}
         if b.name=="Thame Town Hall" {return 8.4}
         let height=survey.roofs[b.id]?.x ?? b.height
@@ -260,6 +293,7 @@ final class World {
         defer {m.offset=0}
         var sides=edges(pts)
         if sides.reduce(0.0,{$0+$1.0.x*$1.1.y-$1.1.x*$1.0.y})>0 {sides=edges(Array(pts.reversed()))}
+        if b.id==1355446716 {museum(b,m);return}
         if b.id==97558663 {church(m);return}
         if b.name=="Thame Town Hall" {townHall(m);return}
         let brick=retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][b.id%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6]
@@ -287,6 +321,20 @@ final class World {
                     func panel(_ width:Double,_ offset:Double,_ low:Double,_ high:Double,_ tint:Int){
                         let p=mid+n*offset
                         m.wall(p-u*width,p+u*width,low,high,tint)
+                    }
+                    if length_squared(mid)<320*320 {
+                        // The coarse silhouette remains in the terrain tile. Group
+                        // reveals, joinery and hardware by local viewing distance.
+                        let key=PKey(floor(mid/32))
+                        if joinery[key]==nil {joinery[key]=Batch()}
+                        let detail=joinery[key]!
+                        detail.offset=ground
+                        let facade=Front(detail,mid-(P(key)*32+16),u)
+                        let seed=b.id+j
+                        let span=facade.opening(bottom,top,door,seed,storefront)
+                        panel(span/2+0.066,0.012,bottom-0.045,top+0.086,0xd3cabb)
+                        panel(span/2,0.017,bottom,top,door ? 0x263e39:0x344451)
+                        continue
                     }
                     panel(w+0.1,0.035,bottom-0.04,top+0.12,0xe9dfca)
                     panel(w,0.06,bottom,top,door ? 0x23433e:0x344451)

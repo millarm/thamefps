@@ -24,6 +24,7 @@ extension World {
             }
             m.quad(v(pt(5.05*s,-11.35),8.45),v(pt(5.05*s,11.35),8.45),v(pt(0,11.35),12.65),v(pt(0,-11.35),12.65),slate)
             for side in [true,false] {
+                if !side && s<0 {continue}
                 let count=side ? 6:3
                 for i in 0..<count {
                     let pos=side ? (Double(i)-2.5)*3.58:Double(i-1)*3.05
@@ -99,6 +100,7 @@ extension World {
                 m.quad(v(f.point(k*1.78,0.25),9.96),v(f.point(k*1.78,-2.61),9.96),v(f.point(0,-2.61),11.45),v(f.point(0,0.25),11.45),slate)
             }
         }
+        marketGable(Front(m,pt(0,-11.35),-across))
         let turret=pt(0,-9.6)
         block(0,-9.6,2.5,2.5,11.3,15.3,0xebe4d6)
         for x in [-1.21,1.21] {for z in [-10.81,-8.39] {block(x,z,0.17,0.17,11.32,15.4,0x242429)}}
@@ -134,5 +136,114 @@ extension World {
         }
         block(0,-9.6,0.075,0.075,19.4,20.7,0x292b2e)
         block(0,-9.6,1.35,0.05,20.28,20.34,0x292b2e)
+    }
+}
+
+extension World {
+    /// Northwest gable facing the market. The upper central sash and stone
+    /// panels are continuous across the line of the eaves.
+    func marketGable(_ f:Front) {
+        let red=0x9b4832, buff=0xccb698, cream=0xe6d7bf, iron=0x26272b
+        let glass=0x465465, shade=0x73432e
+        func window(_ x:Double,_ bottom:Double,_ spring:Double,_ rise:Double,_ radius:Double,_ trim:Bool) {
+            let frame=trim ? buff:cream
+            f.panel(x,0.041,2*radius+0.18,bottom-0.1,spring,shade)
+            f.panel(x,0.058,2*radius,bottom,spring,glass)
+            for i in 0..<32 {
+                func rim(_ j:Int)->V {
+                    let a=Double(j)*Double.pi/32
+                    return v(f.point(x+radius*cos(a),0.058),spring+rise*sin(a))
+                }
+                f.m.tri(v(f.point(x,0.058),spring),rim(i+1),rim(i),glass)
+            }
+            f.arch(x,0.166,spring,radius,rise,0.125,frame)
+            f.arch(x,0.135,spring,radius+0.125,rise+0.125,0.095,shade)
+            f.arch(x,0.146,spring,radius+0.22,rise+0.22,0.094,buff)
+            f.box(x,0.145,0.2,0.19,spring+rise+0.07,spring+rise+0.36,buff)
+            for sign in [-1.0,1.0] {
+                f.box(x+sign*(radius+0.056),0.098,0.12,0.17,bottom-0.09,spring,frame)
+                f.box(x+sign*radius/3,0.113,0.10,0.155,bottom,spring+rise*0.945,frame)
+                f.panel(x+sign*radius*2/3,0.112,0.025,bottom,spring+rise*0.755,cream)
+            }
+            f.panel(x,0.112,0.025,bottom,spring+rise,cream)
+            let mid=(bottom+spring)*0.5
+            for y in [(bottom+mid)/2,mid,(mid+spring)/2,spring] {
+                f.panel(x,0.118,2*radius,y-0.016,y+0.016,cream)
+            }
+            f.box(x,0.12,2*radius,0.092,mid-0.034,mid+0.034,frame)
+            f.box(x,0.14,radius*2+0.43,0.32,bottom-0.132,bottom+0.016,buff)
+        }
+        for sign in [-1.0,1.0] {
+            let x=sign*3.13
+            window(x,1.13,2.77,0.22,1.01,false)
+            window(x,4.96,6.45,0.23,1.01,false)
+            f.box(x,0.075,3.55,0.15,0.79,0.88,0x713823)
+            f.box(x,0.085,3.55,0.175,3.83,3.93,shade)
+            f.box(x,0.105,3.55,0.21,3.93,4.04,red)
+            f.box(x,0.075,3.52,0.14,8.01,8.11,shade)
+            for i in 0..<15 {f.box(x+Double(i-7)*0.216,0.11,0.105,0.12,8.10,8.25,buff)}
+            // Brick piers with pale bands and tapering stone finials.
+            let k=1.41*sign
+            f.box(k,0.13,0.38,0.34,4.28,8.68,red)
+            for y in [4.57,5.65,6.73,7.81,8.47] {f.box(k,0.145,0.44,0.37,y,y+0.086,buff)}
+            f.box(k,0.16,0.52,0.39,8.49,8.68,buff)
+            for j in 0..<4 {
+                let w=0.36-Double(j)*0.061
+                f.box(k,0.17,w,w,8.68+0.18*Double(j),8.86+0.18*Double(j),cream)
+            }
+            f.box(k,0.22,0.49,0.43,-0.26,1.04,red)
+            f.box(k,0.25,0.57,0.53,0.91,1.09,buff)
+            f.box(k,0.23,0.25,0.35,1.08,3.48,cream)
+            f.box(k,0.23,0.4,0.45,3.36,3.53,buff)
+            f.box(k,0.27,0.52,0.51,3.51,3.68,buff)
+            // Lamps on the upper sill with swept iron supports.
+            f.box(x,0.24,0.105,0.13,4.02,4.72,iron)
+            f.box(x,0.41,0.085,0.47,4.56,4.64,iron)
+            f.box(x,0.63,0.23,0.22,4.57,4.94,iron)
+            f.panel(x,0.749,0.17,4.64,4.88,0xb7bbb0)
+            f.box(x,0.63,0.34,0.32,4.94,5.01,iron)
+            f.box(x,0.63,0.08,0.08,5.01,5.12,iron)
+            f.box(sign*0.952,0.077,0.35,0.105,1.10,1.81,iron)
+            f.panel(sign*0.952,0.141,0.31,1.14,1.77,sign<0 ? cream:0xae8054)
+            for j in 0..<4 {
+                let y=1.27+Double(j)*0.117
+                f.panel(sign*0.952,0.151,0.22,y,y+0.02,shade)
+            }
+        }
+        window(0,4.86,6.38,0.18,1.04,true)
+        window(0,7.92,9.21,0.62,1.04,true)
+        f.box(0,0.138,2.31,0.27,6.57,7.85,buff)
+        for i in [-0.71,0.0,0.71] {
+            f.panel(i,0.279,0.63,6.71,7.72,0x998365)
+            f.panel(i,0.289,0.56,6.76,7.65,0xd7c3a7)
+        }
+        f.box(0,0.17,2.44,0.36,7.78,7.92,cream)
+        f.box(0,0.23,3.25,0.49,3.68,4.64,buff)
+        f.box(0,0.265,3.46,0.58,3.68,3.82,0x96846e)
+        f.box(0,0.29,3.49,0.62,4.56,4.74,cream)
+        f.panel(0,0.491,2.76,3.89,4.49,0x937963)
+        f.panel(0,0.502,2.68,3.93,4.45,0xd8c8ac)
+        f.sign("THAME TOWN HALL",2.4,0.201,0.521,4.19,0x655643)
+        f.arch(0,0.16,2.65,1.08,0.49,0.16,buff)
+        f.arch(0,0.13,2.65,1.24,0.65,0.105,shade)
+        f.arch(0,0.14,2.65,1.345,0.755,0.09,buff)
+        f.panel(0,0.052,1.37,0,2.68,0x13181d)
+        f.arch(0,0.085,2.62,0.675,0.21,0.109,cream)
+        for side in [-1.0,1.0] {
+            f.box(side*0.717,0.08,0.102,0.16,-0.05,2.67,cream)
+            f.panel(side*0.317,0.083,0.61,0.06,2.55,0x24364a)
+            for j in 0..<3 {
+                let y=0.17+Double(j)*0.777
+                f.panel(side*0.317,0.092,0.49,y,y+0.66,0x192331)
+                f.panel(side*0.317,0.101,0.40,y+0.052,y+0.6,0x26374a)
+            }
+            f.box(side*0.077,0.12,0.042,0.082,1.03,1.33,0xc3a470)
+            f.panel(side*0.977,0.08,0.34,2.02,2.61,cream)
+            for k in 0..<3 {
+                let y=2.06+Double(k)*0.18
+                f.panel(side*0.977,0.092,0.25,y,y+0.134,glass)
+            }
+        }
+        f.box(0,0.27,1.55,0.55,-0.25,0.106,0x84786c)
     }
 }

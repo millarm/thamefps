@@ -11,7 +11,7 @@ struct Viewpoint {
 let viewpoints=[
     Viewpoint("Town Hall",P(-34,-13),P(-5,-5),0.22),
     Viewpoint("St Mary’s Church",P(-261.69,-347.24),P(-236.8,-391.9),0.16),
-    Viewpoint("Thame Museum",P(-179,-157),P(-195,-180),0.08),
+    Viewpoint("Thame Museum",P(-189.58,-164.08),P(-187.52,-174.47),0.18),
     Viewpoint("Cuttle Brook",P(-483.35,380.25),P(-474.97,362.49),-0.16),
     Viewpoint("Phoenix Trail",P(-648.98,503.91),P(-609.08,507.67),-0.06),
     Viewpoint("Elms Park",P(316,459),P(330,350))
