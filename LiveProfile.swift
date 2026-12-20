@@ -50,7 +50,8 @@ final class LiveProfile {
     let mapTour=CommandLine.arguments.contains("--map-tour")
     var mapFrame:Int {frames.count}
     private let tour=CommandLine.arguments.contains("--tour")
-    private let sites=viewpoints+[
+    private var sites:[Viewpoint] {Self.tourStops}
+    static let tourStops=viewpoints+[
         Viewpoint("Old Union Way",P(-489.19,-358.89),P(-482.5,-362.5),0.27),
         Viewpoint("Brook woodland",P(-394.75,363.39),P(-395.5,368.5),0.19),
         Viewpoint("Play area",PlayArea.at(23.64,5.2),PlayArea.at(25.24,13.8),0.084),

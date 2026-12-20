@@ -39,10 +39,18 @@ final class Sunlight {
     private var cells=[Casters]()
     // Index projected bounds once. Keep references into the existing
     // geometry arrays so a large mesh spanning many squares is shared.
-    private struct DrawList {
-        var opaque=[Int]()
-        var leaves=[Int]()
+    // Spans refer to adjacent index ranges in a single mesh. A hole in
+    // the projected coverage or a change of buffer always starts a new draw.
+    private struct Span {
+        let first:Int
+        var count:Int
     }
+    private struct DrawList {
+        var opaque=[Span]()
+        var leaves=[Span]()
+    }
+    private var references=0
+    private let merge = !CommandLine.arguments.contains("--separate-casters")
     private var drawLists=[Key:DrawList]()
     private let baseline=CommandLine.arguments.contains("--reference-sunlight")
     private var comparing=false
@@ -153,19 +161,45 @@ final class Sunlight {
         guard !bins.isEmpty else {return}
         let width=MemoryLayout<I>.stride
         var packed=[I](), ranges=[(Int,Int,P,P)]()
-        for bin in bins.values {
+        // Keep nearby bins contiguous. Group by 128 m squares, then 32 m
+        // squares, then by row inside each group. Arithmetic shifts floor
+        // negative coordinates on the west and north sides of town.
+        let order=bins.keys.sorted { a,b in
+            for shift in [3,1,0] {
+                let az=a.y>>shift,bz=b.y>>shift
+                if az != bz {return az<bz}
+                let ax=a.x>>shift,bx=b.x>>shift
+                if ax != bx {return ax<bx}
+            }
+            return false
+        }
+        for key in order {
+            let bin=bins[key]!
             if packed.count*width%4 != 0 {packed.append(0)}
             ranges.append((packed.count*width,separate ? bin.indices.count:source.count,bin.lo,bin.hi))
             packed.append(contentsOf:bin.indices)
         }
         let list=separate ? packed.withUnsafeBytes {device.makeBuffer(bytes:$0.baseAddress!,length:$0.count,options:.storageModeShared)!}:indices
         if separate {StaticMesh.register(list)}
+        let firstIndex=leaves ? foliage.count:cells.count
         for (start,count,lo,hi) in ranges {
             let cell=Casters(vertices:buffer,indices:list,start:start,count:count,
                              type:width==2 ? .uint16:.uint32,origin:local,minPt:lo,maxPt:hi)
             let index=leaves ? foliage.count:cells.count
             if leaves {foliage.append(cell)} else {cells.append(cell)}
             if baseline {continue}
+            func append(_ spans:inout [Span]) {
+                references+=1
+                if merge, let last=spans.last, last.first>=firstIndex {
+                    let prior=leaves ? foliage[last.first]:cells[last.first]
+                    // Offsets are bytes. Never draw the UInt16 alignment pad.
+                    if prior.start+last.count*width==start {
+                        spans[spans.count-1].count+=count
+                        return
+                    }
+                }
+                spans.append(Span(first:index,count:count))
+            }
             // Bounds are inclusive in the reference intersection test.
             for scale in 0...1 {
                 let step=scale==0 ? 32.0:128.0
@@ -173,8 +207,8 @@ final class Sunlight {
                 let high=SIMD2<Int>(floor(hi/step))
                 for z in low.y...high.y {for x in low.x...high.x {
                     let key=Key(scale:scale,x:x,z:z)
-                    if leaves {drawLists[key,default:DrawList()].leaves.append(index)}
-                    else {drawLists[key,default:DrawList()].opaque.append(index)}
+                    if leaves {append(&drawLists[key,default:DrawList()].leaves)}
+                    else {append(&drawLists[key,default:DrawList()].opaque)}
                 }}
             }
         }
@@ -199,11 +233,11 @@ final class Sunlight {
         let lo=P(Double(key.x),Double(key.z))*cell, hi=lo+cell
         var grid=SIMD4<Float>(Float(lo.x+cell/2),Float(lo.y+cell/2),Float(2/cell),0)
         encoder.setVertexBytes(&grid,length:16,index:1)
-        func draw(_ tile:Casters,_ instances:Int) {
+        func draw(_ tile:Casters,_ instances:Int,_ count:Int?=nil) {
             encoder.setVertexBuffer(tile.vertices,offset:0,index:0)
             var origin=tile.origin
             encoder.setVertexBytes(&origin,length:16,index:2)
-            encoder.drawIndexedPrimitives(type:.triangle,indexCount:tile.count,indexType:tile.type,
+            encoder.drawIndexedPrimitives(type:.triangle,indexCount:count ?? tile.count,indexType:tile.type,
                                           indexBuffer:tile.indices,indexBufferOffset:tile.start,instanceCount:instances)
         }
         let list=drawLists[key]
@@ -214,14 +248,14 @@ final class Sunlight {
         if baseline || comparing {
             for tile in cells where intersects(tile) {draw(tile,2)}
         } else if let list {
-            for index in list.opaque {draw(cells[index],2)}
+            for span in list.opaque {draw(cells[span.first],2,span.count)}
         }
         encoder.setRenderPipelineState(leafPipeline)
         encoder.setFragmentTexture(leafTexture,index:0)
         if baseline || comparing {
             for tile in foliage where intersects(tile) {draw(tile,1)}
         } else if let list {
-            for index in list.leaves {draw(foliage[index],1)}
+            for span in list.leaves {draw(foliage[span.first],1,span.count)}
         }
         encoder.endEncoding()
     }
@@ -379,6 +413,37 @@ extension Sunlight {
         precondition(updates==before+1 && abs(sample(turret,1,0)-distant)<0.05)
     }
 
+    // Check every indexed square, including parts of town beyond the tour.
+    // Reconstruct the original sequence of draws from the full caster scan.
+    private func checkSpans() {
+        var checked=0
+        for (key,list) in drawLists {
+            let step=key.scale==0 ? 32.0:128.0
+            let lo=P(Double(key.x),Double(key.z))*step, hi=lo+step
+            func check(_ groups:[Casters],_ spans:[Span]) {
+                var current=0, consumed=0
+                for (i,tile) in groups.enumerated() {
+                    guard tile.minPt.x<=hi.x && tile.minPt.y<=hi.y &&
+                          tile.maxPt.x>=lo.x && tile.maxPt.y>=lo.y else {continue}
+                    let span=spans[current], head=groups[span.first]
+                    if consumed==0 {precondition(i==span.first)}
+                    precondition(tile.vertices === head.vertices && tile.indices === head.indices)
+                    precondition(tile.origin==head.origin && tile.type==head.type)
+                    precondition(tile.start==head.start+consumed*(tile.type == .uint16 ? 2:4))
+                    consumed+=tile.count
+                    precondition(consumed<=span.count)
+                    if consumed==span.count {current+=1;consumed=0}
+                    checked+=1
+                }
+                precondition(current==spans.count && consumed==0)
+            }
+            check(cells,list.opaque)
+            check(foliage,list.leaves)
+        }
+        precondition(checked==references)
+        print("Verified \(checked) caster ranges against full scans in \(drawLists.count) occupied sunlight squares")
+    }
+
     /// Compare a closed walk to freshly rasterised height fields, including
     /// the exposed strips, their seams and both projections. Test-only buffers.
     func checkScroll() {
@@ -410,10 +475,11 @@ extension Sunlight {
             precondition(work.status == .completed)
         }
         if !baseline {
+            checkSpans()
             let entries=drawLists.values.reduce(0){$0+$1.opaque.count+$1.leaves.count}
-            print("Sunlight index: \(drawLists.count) squares, \(entries) group references for \(cells.count+foliage.count) geometry groups")
+            print("Sunlight index: \(drawLists.count) squares, \(entries) draws from \(references) group references for \(cells.count+foliage.count) geometry groups")
         }
-        for stop in viewpoints where !baseline {
+        for stop in LiveProfile.tourStops where !baseline {
             let eye=sc(v(stop.p,2))
             centres=[nil,nil]
             prepare(eye)
@@ -428,7 +494,7 @@ extension Sunlight {
                              "Travel sunlight differs at \(stop.name) scale \(i)")
             }
         }
-        if !baseline {print("Verified both sunlight maps against the full caster scan at \(viewpoints.count) Explore stops")}
+        if !baseline {print("Verified both sunlight maps against the full caster scan at \(LiveProfile.tourStops.count) tour stops")}
         if staging.count==9 {
             for (i,map) in [fine,wide].enumerated() {
                 let half=i==0 ? 16.0:64.0
