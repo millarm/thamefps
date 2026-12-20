@@ -42,6 +42,9 @@ enum Synthesis {
                 if t>0.065 {value+=low*0.17*exp(-(t-0.065)*28)}
             case .hit:
                 value=0.27*ring(984,18)+0.20*ring(1476,17,0.036)+0.9*low*exp(-t*18)+0.19*ring(58,14)
+            case .armour:
+                value=0.25*ring(382,13)+0.17*ring(1111,24)+0.16*ring(1640,22,0.038)
+                value+=0.31*(noise-low)*exp(-t*48)
             case .scatter:
                 let age=max(0,t-0.032)
                 if t>0.032 {
@@ -119,7 +122,7 @@ final class Soundscape {
             let player=players[next]
             next=(next+1)%players.count
             switch cue {
-            case .hit,.warning,.damage:player.pan=pan
+            case .hit,.warning,.damage,.armour:player.pan=pan
             case .left:player.pan = -0.22
             case .right:player.pan=0.22
             default:player.pan=0

@@ -68,3 +68,29 @@ print('Largest nearest-axis discrepancies:',sorted(gaps,reverse=True)[:3])
 print('Nearest axis',len(nearest),'samples',np.round(np.percentile(nearest,[50,90,95,100]),2))
 print(len(names),'matched street names,',len(unknown),'unmatched,',len(distances),'inside samples')
 print('Median, p90, p95, max separation in metres',np.round(np.percentile(distances,[50,90,95,100]),2))
+
+# Compare the actual simulation routes exported by --test --render. The
+# Business Park road lacks a matching OS street name in this release.
+from pathlib import Path
+if Path('build/courses.json').is_file():
+    courses=json.load(open('build/courses.json'))
+    for name,street in [('Chinnor Road','Chinnor Road'),('Museum Run','High Street'),
+                        ('Lea Park','Cromwell Avenue'),('Business Park','Bertie Road')]:
+        line=sh.LineString(courses[name])
+        points=sh.line_interpolate_point(line,np.arange(0,line.length,1))
+        assert boundary.covers(line)
+        road_distance=sh.distance(points,road_index.geometries.take(road_index.nearest(points)))
+        assert np.max(road_distance)<.002, name
+        key=normal(street)
+        mapped=sh.MultiLineString([r['points'] for r in town['roads'] if normal(r['name'])==key])
+        osm=sh.distance(points,mapped)
+        assert np.max(osm)<2, name
+        if key in axes:
+            ref=sh.MultiLineString(axes[key])
+            match='same name'
+        else:
+            ref=index.geometries.take(index.nearest(points))
+            match='nearest'
+        os_distance=sh.distance(points,ref)
+        print(name,len(points),'road samples, max OSM offset',round(float(osm.max()),2),
+              'OS',match,'median / max (m)',np.round(np.percentile(os_distance,[50,100]),2))

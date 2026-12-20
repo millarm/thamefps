@@ -12,6 +12,7 @@ final class Game: MTKView {
     private var testing=false
     private var keys=Set<UInt16>()
     private var run=Run()
+    private var picker=CoursePicker()
     private var captured=false, firing=false, aiming=false, running=false
     private var navigation=PadNavigation()
     private var last=CACurrentMediaTime(), streetUpdate=0.0
@@ -22,6 +23,7 @@ final class Game: MTKView {
     func setup(profileMode:Bool){
         guard let device,let commands=device.makeCommandQueue() else {fatalError("Thame needs a Metal device")}
         queue=commands
+        if !profileMode {hud.records = .load()}
         renderer=SCNRenderer(device:device,options:nil)
         renderer.scene=world.scene;renderer.pointOfView=camera
         colorPixelFormat = .bgra8Unorm_srgb
@@ -126,16 +128,29 @@ final class Game: MTKView {
         hud.selection=(hud.selection+viewpoints.count+delta)%viewpoints.count
         hud.needsDisplay=true
     }
+    func browse(_ direction:Int){
+        guard !running else {return}
+        let shown=picker.browse(direction,from:run)
+        display(shown)
+        hud.browsing=picker.preview != nil
+        hud.state=shown
+        hud.needsDisplay=true
+    }
     func pause(){
+        if picker.preview != nil {
+            picker.cancel()
+            hud.browsing=false
+            display(run)
+        }
         hud.mapOpen=false
         running=false; capture(false)
         hud.running=false; hud.state=run; hud.needsDisplay=true
     }
     func start(explore:Bool){
-        if explore != run.exploring || run.result != .playing {
-            run=Run(exploring:explore)
-            streetUpdate=0
-        }
+        run=picker.start(run,explore:explore)
+        hud.browsing=false
+        hud.newBest=false
+        streetUpdate=0
         last=CACurrentMediaTime()
         running=true; capture(true)
     }
@@ -153,8 +168,11 @@ final class Game: MTKView {
             return
         }
         if e.keyCode==53 {pause();return}
-        if e.keyCode==36 && !running {start(explore:run.exploring);return}
-        if e.keyCode==14 && !running && !e.isARepeat {start(explore:!run.exploring);return}
+        if !running && !e.isARepeat && (e.keyCode==123 || e.keyCode==124) {
+            browse(e.keyCode==123 ? -1:1);return
+        }
+        if e.keyCode==36 && !running {start(explore:picker.preview==nil && run.exploring);return}
+        if e.keyCode==14 && !running && !e.isARepeat {start(explore:picker.preview != nil || !run.exploring);return}
         if running {
             keys.insert(e.keyCode)
             if e.keyCode==15 {run.pendingReload=true}
@@ -169,7 +187,7 @@ final class Game: MTKView {
     override func rightMouseDragged(with e:NSEvent){mouseMoved(with:e)}
     override func mouseDown(with e:NSEvent){
         if profile != nil {return}
-        if !captured {start(explore:run.exploring)}
+        if !captured {start(explore:picker.preview==nil && run.exploring)}
         else if !hud.mapOpen {firing=true;run.pendingFire=true}
     }
     override func mouseUp(with e:NSEvent){firing=false}
@@ -181,9 +199,12 @@ final class Game: MTKView {
         let pad=GCController.controllers().first(where:{$0.extendedGamepad != nil})?.extendedGamepad
         switch navigation.poll(pad,running:running,mapOpen:hud.mapOpen) {
         case .pause:pause()
-        case .start:start(explore:run.exploring)
-        case .switchMode:start(explore:!run.exploring)
-        case .openMap,.cancel:toggleMap()
+        case .start:start(explore:picker.preview==nil && run.exploring)
+        case .switchMode:start(explore:picker.preview != nil || !run.exploring)
+        case .openMap:toggleMap()
+        case .cancel:if hud.mapOpen {toggleMap()} else {pause()}
+        case .courseLeft:browse(-1)
+        case .courseRight:browse(1)
         case .travel:toggleMap(travel:true)
         case .previous:selectStop(-1)
         case .next:selectStop(1)
@@ -199,19 +220,28 @@ final class Game: MTKView {
         input.reload=input.reload || keys.contains(15)
         simulate(now,dt,input)
     }
-    func simulate(_ now:Double,_ dt:Double,_ input:Controls) {
-        let delta=run.target-run.eye
-        let pan=dot(P(delta.x,delta.z),run.right)/max(1,length(delta))
-        let events=run.advance(dt,input)
-        sounds.play(events,pan:Float(pan))
+    private func display(_ run:Run) {
         SCNTransaction.begin();SCNTransaction.animationDuration=0
         camera.position=sc(run.eye)
         camera.eulerAngles=sc(V(run.pitch,run.yaw,0))
         camera.camera!.fieldOfView=67-24*run.zoom
         equipment.apply(run)
         SCNTransaction.commit()
+    }
+    func simulate(_ now:Double,_ dt:Double,_ input:Controls) {
+        let delta=run.target-run.eye
+        let pan=dot(P(delta.x,delta.z),run.right)/max(1,length(delta))
+        let events=run.advance(dt,input)
+        sounds.play(events,pan:Float(pan))
+        display(run)
         if now>=streetUpdate {hud.street=streetName(run.position);streetUpdate=now+0.35}
         hud.running=true;hud.state=run;hud.needsDisplay=true
-        if run.result != .playing {pause()}
+        if run.result != .playing {
+            if profile==nil && hud.records.record(run) {
+                hud.records.save()
+                hud.newBest=true
+            }
+            pause()
+        }
     }
 }

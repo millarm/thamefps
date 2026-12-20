@@ -41,11 +41,16 @@ final class LiveProfile {
         Viewpoint("Park footway",P(406.31,419.24),P(367.75,488.5)),
         Viewpoint("Games area",Elms.pitch(9.2,4.4),Elms.pitch(1,6.94),0.086)
     ]
+    private let courseID=requestedCourse()
     private var site = -1
     private var siteStarts=[Int]()
     private let sweep=2.4
     func controls(_ run:inout Run)->Controls {
         guard tour else {
+            if frames.isEmpty && courseID != 0 {
+                run=Run.challenge(courseID)
+                print("Live course",run.course.name)
+            }
             if let controller {return controller.input(run)}
             return replayInput(&run)
         }
@@ -183,7 +188,7 @@ final class LiveProfile {
             print(String(format:"%.2f presented fps, %d intervals over 25 ms.",fps,intervals.filter{$0>25}.count))
         }
         if let activity {ProcessInfo.processInfo.endActivity(activity)}
-        let completed=tour ? (siteStarts.count==sites.count && run.exploring):(run.result == .clear && run.index==route.count && run.shots==route.count)
+        let completed=tour ? (siteStarts.count==sites.count && run.exploring):(run.result == .clear && run.index==run.course.anchors.count && run.shots==run.course.minimumShots)
         exit(completed && delivered.count>100 && errors==0 && hud.paints>100 && pending==0 && (!verifyFrame || pixels != nil) ? 0:2)
     }
 }

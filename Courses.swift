@@ -1,0 +1,161 @@
+import Foundation
+import simd
+
+/// Local east/south metres. Each entry is an anchor along a mapped road.
+/// Drones weave across the incoming segment, never along world axes.
+struct Course {
+    let name:String, briefing:String
+    let start:P, anchors:[P], armour:[Int], rate:Double, sway:Double
+    var simpleFlight:Bool {armour.allSatisfy{$0==1}}
+    var distanceMetres:Int {
+        Int(zip([start]+anchors,anchors).reduce(0.0){$0+distance($1.0,$1.1)}.rounded())
+    }
+    var minimumShots:Int {armour.reduce(0,+)}
+    func target(_ i:Int,_ seconds:Double)->V {
+        let j=min(i,anchors.count-1)
+        let phase=seconds*rate+Double(j)*1.13
+        let travel=normalize(anchors[j]-(j==0 ? start:anchors[j-1]))
+        let weave=simpleFlight ? sin(phase):0.77*sin(phase)+0.23*sin(phase*2.35)
+        let p=anchors[j]+P(-travel.y,travel.x)*(weave*sway)
+        let lift=simpleFlight ? 0.38:0.72
+        return world.survey.point(p,2.4+lift*sin(phase*1.57))
+    }
+}
+let courses=[
+    Course(name:"High Street",briefing:"Follow the market street. Break line of sight to evade a pulse.",
+           start:spawn,anchors:route,armour:[1,1,1,1,1,1],rate:1.65,sway:1.22),
+    Course(name:"Chinnor Road",briefing:"Track the weaving drones above the terraces. Blue rings need extra hits.",
+           start:P(713.8,622.58),anchors:[P(735.5,630.1),P(758.2,637.9),P(781.7,647.3),
+                 P(803.3,656.9),P(827.0,667.95),P(851.5,679.6),P(873.6,691.26),P(899.1,704.5)],
+           armour:[1,1,2,1,2,1,2,2],rate:2.23,sway:1.49),
+    Course(name:"Museum Run",briefing:"Push past the museum. Hold the trigger to strip the blue rings.",
+           start:P(-314.3,-239.8),anchors:[P(-293.08,-225.3),P(-271.4,-211.5),P(-248.2,-197.0),
+                 P(-226.88,-183.68),P(-203.4,-169.4),P(-180.6,-155.6),P(-157.1,-142.3),P(-138.0,-126.5)],
+           armour:[1,2,1,2,2,2,2,3],rate:1.89,sway:1.25),
+    Course(name:"Lea Park",briefing:"Follow the bend on Cromwell Avenue. Recharge before the final pair.",
+           start:P(863.31,-232.48),anchors:[P(862.2,-209.6),P(857.35,-183.83),P(848.34,-162.33),
+                 P(835.69,-143.78),P(819.61,-127.44),P(797.49,-108.71),P(777.5,-100.0),
+                 P(755.28,-93.72),P(732,-92.05),P(708.59,-93.75)],
+           armour:[1,2,2,1,2,1,2,2,3,3],rate:2.08,sway:1.14),
+    Course(name:"Business Park",briefing:"Turn west at the loading bays. Keep firing until every core breaks.",
+           start:P(686.8,924.8),anchors:[P(692.2,902.2),P(698.93,876.96),P(704.5,851.8),
+                 P(709.97,826.46),P(697.42,823.39),P(675.4,818.02),P(651.0,812.05),
+                 P(627.7,806.38),P(604.0,800.55)],
+           armour:[2,2,3,1,2,2,3,2,3],rate:2.28,sway:1.09)
+]
+
+extension Run {
+    var course:Course {courses[courseID]}
+    var core:Int {course.armour[min(index,course.armour.count-1)]-damage}
+    static func challenge(_ id:Int)->Run {
+        var run=Run()
+        run.courseID=id
+        guard id != 0 else {return run}
+        run.position=run.course.start
+        run.floorOffset=world.streetRise(run.position)-0.05
+        let delta=run.target-run.eye
+        run.yaw=atan2(-delta.x,-delta.z)
+        run.pitch=atan2(delta.y,hypot(delta.x,delta.z))
+        return run
+    }
+}
+
+func requestedCourse()->Int {
+    guard let i=CommandLine.arguments.firstIndex(of:"--course") else {return 0}
+    guard i+1<CommandLine.arguments.count, let n=Int(CommandLine.arguments[i+1]),
+          courses.indices.contains(n-1) else {fatalError("Choose a course from 1 to 5")}
+    return n-1
+}
+
+struct CourseRecords {
+    static let key="thame.courseBest.v1"
+    private(set) var times=[String:Double]()
+    mutating func record(_ run:Run)->Bool {
+        guard run.result == .clear, run.time>0, run.time<(times[run.course.name] ?? .infinity) else {return false}
+        times[run.course.name]=run.time
+        return true
+    }
+    static func load()->CourseRecords {
+        CourseRecords(times:UserDefaults.standard.dictionary(forKey:key) as? [String:Double] ?? [:])
+    }
+    func save() {UserDefaults.standard.set(times,forKey:Self.key)}
+}
+
+func checkCourses() {
+    var picker=CoursePicker(), records=CourseRecords()
+    var paused=Run.challenge(4)
+    paused.lock=1.81
+    let cues=paused.advance(Run.step,Controls(fire:true))
+    precondition(cues.contains(.armour) && !cues.contains(.hit) && paused.core==1)
+    precondition(paused.index==0 && paused.damageWarning && paused.ammo==11 && !records.record(paused))
+    precondition(picker.browse(1,from:paused).courseID==0)
+    picker.cancel()
+    let resumed=picker.start(paused,explore:false)
+    precondition(resumed.core==1 && resumed.lock==paused.lock && resumed.time==paused.time)
+    precondition(picker.browse(-1,from:resumed).courseID==3)
+    let selected=picker.start(resumed,explore:false)
+    precondition(selected.courseID==3 && selected.time==0 && selected.position==courses[3].start && picker.preview==nil)
+    let quiet=picker.start(selected,explore:true)
+    precondition(quiet.exploring && quiet.position==spawn)
+    precondition(picker.browse(-1,from:quiet).courseID==4 && picker.start(quiet,explore:false).courseID==4)
+
+    for (id,c) in courses.enumerated() where id>0 {
+        precondition(c.armour.count==c.anchors.count)
+        precondition(c.armour.allSatisfy{(1...3).contains($0)})
+        for (i,p) in c.anchors.enumerated() {
+            let from=i==0 ? c.start:c.anchors[i-1]
+            for j in 0...100 {
+                let t=Double(j)*0.01
+                let q=from+(p-from)*t
+                precondition(world.clear(q),"Blocked route on \(c.name) at \(q)")
+                let a=c.target(i,t*16)
+                let xy=P(a.x,a.z)
+                precondition(world.clear(xy) && world.unobstructed(world.survey.point(from,1.67),a),
+                             "Blocked flight on \(c.name) at \(xy)")
+            }
+        }
+        for hz in [30,60,120,144] {
+            var run=Run.challenge(id)
+            let driver=ControllerReplay()
+            var reloads=0, armour=0, hits=0
+            for _ in 0..<(hz*58) {
+                let input=driver.input(run)
+                let events=run.advance(1/Double(hz),input)
+                if events.contains(.reload) {reloads+=1}
+                if events.contains(.armour) {armour+=1}
+                if events.contains(.hit) {hits+=1}
+                precondition(world.clear(run.position))
+                if run.result != .playing {break}
+            }
+            precondition(run.result == .clear && hits==c.anchors.count && run.shots==c.minimumShots)
+            precondition(length(run.target).isFinite)
+            precondition(armour+hits==run.shots && reloads==(run.shots-1)/12)
+            if hz==30 {
+                precondition(records.record(run) && !records.record(run))
+                let retry=picker.start(run,explore:false)
+                precondition(retry.courseID==id && retry.time==0 && retry.ammo==12 && retry.position==c.start)
+            }
+            print(String(format:"%@ %d Hz, %d drones, %d hits, reloads %d, %.2f s",c.name,hz,hits,run.shots,reloads,run.time))
+        }
+    }
+}
+
+/// Only commit a different course on Start. Browsing away from a paused run
+/// and cancelling must leave the entire simulation, including its timer, intact.
+struct CoursePicker {
+    private(set) var preview:Run?
+    mutating func browse(_ step:Int,from current:Run) -> Run {
+        let i=preview?.courseID ?? current.courseID
+        let next=(i+step+courses.count)%courses.count
+        preview=next==current.courseID && !current.exploring ? nil:Run.challenge(next)
+        return preview ?? current
+    }
+    mutating func cancel() {preview=nil}
+    mutating func start(_ current:Run,explore:Bool)->Run {
+        defer {cancel()}
+        if explore {return current.exploring ? current:Run(exploring:true)}
+        if let preview {return preview}
+        if current.exploring || current.result != .playing {return .challenge(current.courseID)}
+        return current
+    }
+}

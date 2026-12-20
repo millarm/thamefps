@@ -16,7 +16,9 @@ func benchmark(_ renderer:SCNRenderer) throws {
     let size=CGSize(width:1920,height:1080)
     let hud=HUD(frame:NSRect(origin:.zero,size:size))
     hud.running=true
-    var run=Run(), times=[Double](), mixedPeak:Float=0
+    let id=requestedCourse()
+    let controller=id==0 ? nil:ControllerReplay()
+    var run=Run.challenge(id), times=[Double](), mixedPeak:Float=0
     var warnings=0, bursts=0
     var output="frame,simulation_s,latency_ms,simulation_audio_ms,scene_readback_ms,hud_ms,shield,cleared\n"
     let format=AVAudioFormat(standardFormatWithSampleRate:Synthesis.rate,channels:2)!
@@ -26,7 +28,7 @@ func benchmark(_ renderer:SCNRenderer) throws {
     for frame in 0..<5400 {
         if run.result != .playing {break}
         try autoreleasepool {
-            let input=replayInput(&run)
+            let input=controller?.input(run) ?? replayInput(&run)
             let delta=run.target-run.eye
             let pan=dot(P(delta.x,delta.z),run.right)/max(1,length(delta))
             let start=CACurrentMediaTime()
@@ -72,7 +74,7 @@ func benchmark(_ renderer:SCNRenderer) throws {
             }
         }
     }
-    precondition(run.result == .clear && bursts==6 && warnings>0)
+    precondition(run.result == .clear && bursts==run.course.anchors.count && (id != 0 || warnings>0) && run.shots==run.course.minimumShots)
     precondition(mixedPeak>0.1 && mixedPeak<1)
     try output.write(toFile:"build/profile.csv",atomically:true,encoding:.utf8)
     times.sort()

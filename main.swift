@@ -73,6 +73,7 @@ if CommandLine.arguments.contains("--test") {
     checkBellLane()
     playtest()
     checkController()
+    checkCourses()
     checkPadNavigation()
     precondition(heading(0)=="N" && heading(-Double.pi/2)=="E" && heading(0.78)=="NW")
     precondition(streetName(spawn)=="CORNMARKET" && streetName(route.last!)=="HIGH STREET")
@@ -104,6 +105,48 @@ if CommandLine.arguments.contains("--test") {
         try png.write(to:URL(fileURLWithPath:"build/street.png"))
         let hud=HUD(frame:NSRect(x:0,y:0,width:1024,height:576))
         try hud.snapshot(image,"menu")
+        let lines=Dictionary(uniqueKeysWithValues:courses.map{($0.name,[$0.start]+$0.anchors)})
+        try JSONEncoder().encode(lines).write(to:URL(fileURLWithPath:"build/courses.json"))
+        for id in courses.indices where id>0 {
+            let r=Run.challenge(id)
+            camera.position=sc(r.eye)
+            camera.eulerAngles=sc(V(r.pitch,r.yaw,0))
+            equipment.apply(r)
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)
+            let menu=HUD(frame:NSRect(x:0,y:0,width:1024,height:576))
+            menu.state=r;menu.browsing=true
+            try menu.snapshot(shot,"course-\(id+1)")
+            menu.running=true;menu.street=streetName(r.position)
+            try menu.snapshot(shot,"start-\(id+1)")
+            if id==4 {
+                let compact=HUD(frame:NSRect(x:0,y:0,width:800,height:540))
+                compact.state=r;compact.browsing=true
+                try compact.snapshot(shot,"course-compact")
+                var run=r
+                let driver=ControllerReplay()
+                var frames=Set<String>()
+                while run.result == .playing && run.time<42 {
+                    let input=driver.input(run)
+                    let events=run.advance(1.0/60,input)
+                    let frame=events.contains(.armour) ? "armour":run.reload>0.48 && run.reload<0.54 ? "recharge":run.result == .clear ? "win":run.index==4 && run.zoom>0.79 ? "turn":""
+                    if frame.isEmpty || !frames.insert(frame).inserted {continue}
+                    camera.position=sc(run.eye)
+                    camera.eulerAngles=sc(V(run.pitch,run.yaw,0))
+                    camera.camera!.fieldOfView=67-24*run.zoom
+                    equipment.apply(run)
+                    let view=renderer.daylightShot(atTime:run.elapsed,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)
+                    menu.browsing=false;menu.state=run;menu.running=run.result == .playing
+                    menu.newBest=menu.records.record(run)
+                    menu.street=streetName(run.position)
+                    try menu.snapshot(view,"course-"+frame)
+                }
+            }
+        }
+        camera.position=sc(world.survey.point(spawn,1.67))
+        camera.eulerAngles=SCNVector3(0,0.53,0)
+        camera.camera!.fieldOfView=67
+        equipment.apply(Run())
+
         hud.running=true
         try hud.snapshot(image,"gameplay")
         hud.mapOpen=true; hud.state=Run(exploring:true)

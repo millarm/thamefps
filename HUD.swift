@@ -4,6 +4,9 @@ import simd
 
 final class HUD:NSView {
     private(set) var paints=0
+    var records=CourseRecords()
+    var newBest=false
+    var browsing=false
     var mapOpen=false, selection=0
     var state=Run(), running=false, street="CORNMARKET"
     let white=color(0xf6f5ee), accent=color(0x87e8e2), orange=color(0xff9d60)
@@ -79,29 +82,88 @@ final class HUD:NSView {
         }
         let dark=color(0x101b23)
         if !running {
-            fill(0,0,w,h,dark,0.24)
-            let left=max(32,w*0.065)
-            fill(0,0,w,h*0.36,dark,0.9)
-            fill(left,h*0.36-2,84,3,accent)
+            fill(0,0,w,h,dark,0.12)
+            let left=max(32,w*0.057), panel=max(208,min(262,h*0.35))
+            fill(0,0,w,panel,dark,0.94)
+            fill(left,panel-2,84,3,accent)
             let title:String
             switch r.result {
-            case .clear:title="Street clear"
+            case .clear:title="Course clear"
             case .depleted:title="Shield depleted"
             case .timeout:title="Time expired"
-            case .playing:title=r.exploring ? "Explore Thame":r.time>0 ? "Paused":"High Street"
+            case .playing:title=r.exploring ? "Explore Thame":r.time>0 ? "Paused":r.course.name
             }
-            label("THAME     /     OXFORDSHIRE",left,h*0.36-35,12,accent)
-            label(title,left,h*0.36-93,44,white,true)
+            let course=r.course
+            let context=r.exploring ? "THAME   /   OXFORDSHIRE":
+              String(format:"THAME   /   COURSE %02d   OF   %02d",r.courseID+1,courses.count)
+            label(context,left,panel-33,12,accent)
+            if !r.exploring, let best=records.times[course.name] {
+                let fresh=newBest && r.result == .clear && !browsing
+                label(String(format:"%@  %.2f s",fresh ? "NEW BEST":"BEST",best),left+267,panel-33,12,fresh ? orange:accent)
+            }
+            label(title,left,panel-84,40,white,true)
             let detail:String
             if r.result != .playing {
-                detail=String(format:"%d / %d drones     %.1f s     %d shots",r.index,route.count,r.time,r.shots)
-            } else if r.exploring {detail="Walk the town at your own pace."}
-            else {detail="Clear six drones in 90 seconds. Break their line of sight to evade a pulse."}
-            label(detail,left,h*0.36-121,14,white,true)
-            let action=r.exploring || (r.time>0 && r.result == .playing) ? "RESUME":"START"
-            label("CLICK / A   "+action,left,50,14,accent)
-            label("E / Y   "+(r.exploring ? "CHALLENGE":"EXPLORE"),left+203,50,14,white)
-            label("WASD  Move     Shift  Sprint     RMB  Aim   LMB  Fire     R  Reload     Esc  Pause",left,22,11,white)
+                detail=String(format:"%@     %d / %d drones     %.2f s     %d shots",course.name,r.index,course.anchors.count,r.time,r.shots)
+                    + (r.result == .clear ? String(format:"     %.0f%% accuracy",100*Double(course.minimumShots)/Double(max(r.shots,1))):"")
+            } else if r.exploring {detail="Walk the town at your own pace. Press M for the town map."}
+            else if r.time>0 {detail=String(format:"%@     %d / %d drones     %.1f s left",course.name,r.index,course.anchors.count,90-r.time)}
+            else {detail=course.briefing}
+            label(detail,left,panel-111,14,white,true)
+            let action=r.exploring || (r.time>0 && r.result == .playing) ? "RESUME":r.result == .playing ? "START":"RETRY"
+            label("CLICK / A   "+action,left,54,14,accent)
+            label("← →   COURSE",left+183,54,14,white)
+            label("E / Y   "+(r.exploring ? "CHALLENGE":"EXPLORE"),left+335,54,14,white)
+            if browsing {label("ESC / B   BACK",left+512,54,14,orange)}
+            label("WASD  Move     Shift  Sprint     RMB  Aim     LMB  Fire     R  Reload     Esc  Pause",left,22,11,white)
+            if !r.exploring {
+                let box=NSRect(x:w-268,y:h-242,width:238,height:212)
+                fill(box.minX,box.minY,box.width,box.height,dark,0.86)
+                fill(box.minX,box.maxY-2,box.width,2,accent)
+                label(course.name.uppercased(),box.minX+14,box.maxY-30,13,white,true)
+                label("\(course.distanceMetres) m",box.maxX-12,box.maxY-30,12,accent,false,1)
+                let map=box.insetBy(dx:12,dy:39)
+                let points=[course.start]+course.anchors
+                let low=points.reduce(course.start,simd_min), high=points.reduce(course.start,simd_max)
+                let scale=min((map.width-18)/(high.x-low.x+10),(map.height-18)/(high.y-low.y+10))
+                let mid=(low+high)*0.5
+                func project(_ p:P)->NSPoint {
+                    NSPoint(x:map.midX+(p.x-mid.x)*scale,y:map.midY-(p.y-mid.y)*scale)
+                }
+                func path(_ line:[P])->NSBezierPath {
+                    let stroke=NSBezierPath()
+                    stroke.move(to:project(line[0]))
+                    for p in line.dropFirst() {stroke.line(to:project(p))}
+                    return stroke
+                }
+                NSGraphicsContext.saveGraphicsState()
+                NSBezierPath(rect:map).addClip()
+                fill(map.minX,map.minY,map.width,map.height,color(0x1e333d))
+                color(0x3e5259).setFill()
+                for b in world.town.buildings+world.survey.buildings where distance_squared(mid,b.points[0])<170000 {
+                    let shape=path(b.points);shape.close();shape.fill()
+                }
+                color(0x72828a).setStroke()
+                for road in world.town.roads where road.width>=3.5 {
+                    let line=path(road.points)
+                    line.lineWidth=max(0.7,road.width*scale*0.65)
+                    line.stroke()
+                }
+                accent.setStroke()
+                let courseLine=path(points)
+                courseLine.lineWidth=2.3;courseLine.lineJoinStyle = .round;courseLine.stroke()
+                for (i,p) in points.enumerated() {
+                    let q=project(p)
+                    let radius:Double=i==0 ? 5:3.3
+                    let circle=NSBezierPath(ovalIn:NSRect(x:q.x-radius,y:q.y-radius,width:radius*2,height:radius*2))
+                    (i==0 ? orange:accent).setFill();circle.fill()
+                    dark.setStroke();circle.lineWidth=1.2;circle.stroke()
+                }
+                NSGraphicsContext.restoreGraphicsState()
+                label("\(course.anchors.count) DRONES",box.minX+13,box.minY+12,12,white)
+                label("90 s",box.maxX-13,box.minY+12,12,white,false,1)
+                label("\(course.minimumShots) HITS",box.midX+10,box.minY+12,12,accent,false,0.5)
+            }
         } else {
             if r.hurt>0 {
                 for i in 0..<18 {
@@ -122,12 +184,22 @@ final class HUD:NSView {
                 label(edge<25 ? "Town edge  \(Int(edge)) m":"M / D-pad up  Town map",w-128,h-57,14,edge<25 ? orange:white,true,0.5)
             } else {
                 fill(w-235,h-73,210,48,dark,0.76)
-                label("\(r.index) / \(route.count)  DRONES",w-218,h-57,14,white)
+                label("\(r.index) / \(r.course.anchors.count)  DRONES",w-218,h-57,14,white)
                 label("\(Int(ceil(90-r.time)))s",w-39,h-61,23,r.time>75 ? orange:accent,true,1)
                 let delta=P(r.target.x,r.target.z)-r.position
                 let bearing=atan2(dot(r.right,delta),dot(r.forward,delta))
                 let arrow=abs(bearing)<0.12 ? "↑":bearing>0 ? "→":"←"
+                if r.courseID>0 {fill(cx-46,h-73,92,48,dark,0.65)}
                 label("\(arrow)  \(Int(length(delta))) m",cx,h-54,15,white,true,0.5)
+                if r.courseID>0 {
+                    let layers=r.course.armour[min(r.index,r.course.armour.count-1)]
+                    let span=Double(layers)*19-3
+                    for i in 0..<layers {
+                        let x=cx-span*0.5+19*Double(i)
+                        fill(x-1,h-69,18,6,dark,0.86)
+                        if i<r.core {fill(x,h-68,16,4,i==0 ? orange:accent)}
+                    }
+                }
                 let danger=r.damageWarning
                 if r.lock>0 {
                     fill(cx-66,cy+48,132,3,dark,0.8)

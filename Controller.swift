@@ -21,7 +21,7 @@ final class ControllerReplay {
         let delta=run.target-run.eye,flat=P(delta.x,delta.z)
         let yaw=atan2(dot(flat,run.right),dot(flat,run.forward))
         let pitch=atan2(delta.y,length(flat))-run.pitch
-        let close=length(flat)<11
+        let close=length(flat)<(run.courseID==0 ? 11:17)
         let offset=P(yaw,pitch)
         // Proportional steering with the same acceleration curve and
         // radial dead zone a physical thumbstick passes through.
@@ -72,7 +72,7 @@ func checkController() {
 }
 
 enum PadAction:Hashable {
-    case start, switchMode, pause, openMap, cancel, travel, previous, next
+    case start, switchMode, pause, openMap, cancel, travel, previous, next, courseLeft, courseRight
 }
 
 /// Resolve menu edges before applying movement. Holding A across a resume
@@ -88,9 +88,14 @@ struct PadNavigation {
         if pad.buttonB.isPressed {down.insert(.cancel)}
         if pad.dpad.up.isPressed {down.insert(.previous)}
         if pad.dpad.down.isPressed {down.insert(.next)}
+        if pad.dpad.left.isPressed {down.insert(.courseLeft)}
+        if pad.dpad.right.isPressed {down.insert(.courseRight)}
         let pressed=down.subtracting(held)
         held=down
         if !running {
+            if pressed.contains(.cancel) {return .cancel}
+            if pressed.contains(.courseLeft) {return .courseLeft}
+            if pressed.contains(.courseRight) {return .courseRight}
             if pressed.contains(.switchMode) {return .switchMode}
             return pressed.contains(.start) ? .start:nil
         }
@@ -111,6 +116,14 @@ func checkPadNavigation() {
     func action(_ running:Bool,_ map:Bool)->PadAction? {
         nav.poll(pad,running:running,mapOpen:map)
     }
+    pad.dpad.setValueForXAxis(1,yAxis:0)
+    precondition(action(false,false) == .courseRight && action(false,false)==nil)
+    pad.dpad.setValueForXAxis(-1,yAxis:0)
+    precondition(action(false,false) == .courseLeft && action(true,false)==nil)
+    pad.dpad.setValueForXAxis(0,yAxis:0)
+    pad.buttonB.setValue(1)
+    precondition(action(false,false) == .cancel)
+    pad.buttonB.setValue(0)
     pad.buttonY.setValue(1)
     precondition(action(false,false) == .switchMode)
     pad.buttonY.setValue(0)

@@ -12,7 +12,7 @@ struct Controls {
 }
 
 enum Cue: String, CaseIterable {
-    case pulse, hit, reload, ready, left, right, warning, damage, success, failure, scatter
+    case pulse, hit, reload, ready, left, right, warning, damage, success, failure, scatter, armour
 }
 enum ResultState { case playing, clear, timeout, depleted }
 
@@ -22,6 +22,7 @@ struct Run {
     var barrelBlocked=false
     static let step=1.0/120.0
     var exploring=false
+    var courseID=0, damage=0
     var position=spawn, velocity=P.zero
     var yaw=0.53, pitch=0.0, time=0.0, bob=0.0, strideDistance=0.0
     var zoom=0.0, kick=0.0, flash=0.0, impact=0.0, hurt=0.0
@@ -38,13 +39,7 @@ struct Run {
     var floorOffset=0.016
     var eye:V {v(position,world.walkingHeight(position)+1.67+floorOffset+sin(bob*2)*0.023*min(1,length(velocity)/4))}
     var direction:V {v(forward*cos(pitch),sin(pitch))}
-    var target:V {
-        let base=route[min(index,route.count-1)]
-        let phase=elapsed*1.65+Double(index)*1.13
-        let travel=normalize(base-(index==0 ? spawn:route[min(index-1,route.count-1)]))
-        let p=base+P(-travel.y,travel.x)*(sin(phase)*1.22)
-        return world.survey.point(p,2.4+0.38*sin(phase*1.57))
-    }
+    var target:V {course.target(index,elapsed)}
     var damageWarning:Bool {lock>=1.55}
     mutating func turn(_ delta:P){
         yaw-=delta.x
@@ -112,9 +107,15 @@ struct Run {
             cues.append(.pulse)
             if confirmedHit(eye,direction,dronePosition) {
                 hitPoint=dronePosition;beamEnd=hitPoint;scatter=0
-                index+=1; impact=0.19; lock=0; grace=0.65
+                impact=0.19
+                if core>1 {
+                    damage+=1
+                    cues.append(.armour)
+                    return
+                }
+                damage=0; index+=1; lock=0; grace=0.65
                 cues.append(.hit)
-                if index==route.count {result = .clear; cues.append(.success)}
+                if index==course.anchors.count {result = .clear; cues.append(.success)}
                 return
             }
             beamEnd=eye+direction*150
@@ -145,7 +146,7 @@ func replayInput(_ run:inout Run)->Controls {
     let flat=P(delta.x,delta.z)
     let yaw=atan2(-flat.x,-flat.y), pitch=atan2(delta.y,length(flat))
     run.turn(P(run.yaw-yaw,pitch-run.pitch))
-    let close=length(flat)<11
+    let close=length(flat)<(run.courseID==0 ? 11:17)
     return Controls(move:P(0,close ? 0:1),sprint:true,aim:close,fire:close && run.zoom>0.8)
 }
 

@@ -7,11 +7,23 @@ bash build.sh
 open build/Thame.app
 ```
 
-Press **E** or controller **Y** at the start screen to explore without a weapon, targets or time limit. The display shows the nearest named road within 45 m, compass heading and ground elevation in metres above Ordnance Datum. Pause before switching modes. Switching resets your location to Cornmarket.
+Press **E** or controller **Y** at the start screen to explore without a weapon, targets or time limit. The display shows the nearest named road within 45 m, compass heading and ground elevation in metres above Ordnance Datum. Pause before switching modes. Entering Explore from a challenge starts you at Cornmarket.
 
 Press **M** or D-pad up in Explore to open the north-up map. The orange pointer shows your heading and location. Distances are measured in a straight line. Choose a stop with the up and down arrows or D-pad and press Return or A to visit it. Press M, Escape or B to close the map without travelling. Travel is disabled during challenges.
 
-Click or press Return to start the challenge. Clear six hovering drones in order along Cornmarket and High Street within 90 seconds. Each drone moves laterally, charges an attack within 32 m and sounds a warning before firing. Break its line of sight behind a building to dissipate the charge. Five incoming hits deplete the shield. Centre the sight on the glowing core to destroy the drone. The pulse weapon has 12 charges and recharges automatically when empty. Click again after a result to restart.
+Use **← / →** or the **D-pad left and right** on the start, pause or result screen to browse five 90-second courses. The camera moves to the start and the map shows the route, with orange for the starting point and cyan for the drone positions. **Click, Return or A** commits the selection. **Escape or B** cancels a preview and restores the previous screen. A paused run keeps its current drone, armour damage, ammo and timer while you browse. Starting another course replaces that run.
+
+| Course | Route length | Drones | Hits required | 60 Hz scripted time |
+|---|---:|---:|---:|---:|
+| 01 High Street | 126 m | 6 | 6 | 16.61 s |
+| 02 Chinnor Road | 203 m | 8 | 12 | 27.23 s |
+| 03 Museum Run | 210 m | 8 | 15 | 28.64 s |
+| 04 Lea Park | 239 m | 10 | 19 | 33.76 s |
+| 05 Business Park | 210 m | 9 | 20 | 28.06 s |
+
+Destroy the drones in sequence. Aim at the orange core and hold the trigger to keep firing. Each blue ring takes one extra hit. A metallic sound and an extinguished ring confirm armour damage. The bars under the range indicator show the remaining hits. Armour damage leaves the drone’s attack charge intact. Within 32 m a visible drone charges a pulse and gives an audible warning. Break line of sight to drain its charge. Five incoming hits deplete your shield. The weapon carries 12 charges and recharges automatically when empty. On courses 3–5 you need at least one recharge. Press R or X between encounters to recharge early.
+
+The result shows time, shots and accuracy. The game stores the fastest successful time per course in local Mac preferences. Automated profiles and replays never set personal records. Click, press Return or A to retry. Course length is the distance from the starting point through all drone anchors. You can move freely inside the playable town and take shots from a distance.
 
 | Action | Keyboard and mouse | Extended gamepad |
 |---|---|---|
@@ -19,7 +31,9 @@ Click or press Return to start the challenge. Clear six hovering drones in order
 | Sprint | Shift | Press left stick |
 | Aim and fire | Right and left mouse buttons | Left and right triggers |
 | Reload | R | X |
-| Start or resume | Click or Return | A |
+| Start, resume or retry | Click or Return | A |
+| Browse courses while paused | Left and right arrows | D-pad left and right |
+| Cancel preview | Escape | B |
 | Pause and release cursor | Escape | Menu |
 | Switch modes while paused | E | Y |
 
@@ -37,7 +51,7 @@ Blue pulses show your shots. A missed shot scatters particles at the first conta
 
 ## Playtests and performance
 
-The simulation advances in 1/120 s increments. The game and replay share movement, collision, aiming, charge, reload, shield and scoring logic. The build tests recharge hand alignment, sprint recovery, sight centring, muzzle clearance, clear paths and shots, first contacts on terrain, roofs, a car and the telephone box, Town Hall occlusion, missed shots, automatic recharging, defeat, timeout and untimed exploration. The map tests sample both sides of each perimeter segment at three points, check six exterior locations and verify all eleven travel destinations and the challenge lock. The 30, 60, 120 and 144 Hz tests feed a scripted player into the simulation. The original script tracks the exact target and fires inside 11 m. The second driver in [Controller.swift](Controller.swift) writes to an Apple extended gamepad snapshot. It starts 0.71 radians off heading and 0.22 radians below level. It steers through the same stick curves, dead zones, sprint button and triggers used during play. It has access to target coordinates and cannot set the camera pose or bypass turn speed. Both drivers cleared all six drones in six shots at all four rates. Separate snapshot tests cover reload, the dead zone, diagonal movement, mode switching, map navigation, pause, resume and held buttons. These checks do not measure human difficulty, hardware connections, controller transport latency or physical feel.
+The simulation advances in 1/120 s increments. The game and replay share movement, collision, aiming, charge, reload, shield and scoring logic. The build tests recharge hand alignment, sprint recovery, sight centring, muzzle clearance, clear paths and shots, first contacts on terrain, roofs, a car and the telephone box, Town Hall occlusion, missed shots, automatic recharging, defeat, timeout and untimed exploration. The map tests sample both sides of each perimeter segment at three points, check six exterior locations and verify all eleven travel destinations and the challenge lock. The 30, 60, 120 and 144 Hz tests feed a scripted player into the simulation. The original script tracks the exact target and fires inside 11 m. The second driver in [Controller.swift](Controller.swift) writes to an Apple extended gamepad snapshot. It starts 0.71 radians off heading and 0.22 radians below level. It steers through the same stick curves, dead zones, sprint button and triggers used during play. It has access to target coordinates and cannot set the camera pose or bypass turn speed. Both drivers cleared High Street in six shots at all four rates. For the other four routes the gamepad driver starts on the normal spawn heading and closes to 17 m. Each run must finish with the minimum shot count, the expected number of armour hits and full recharges, and legal player positions. Each route segment also gets 101 player clearance checks and 101 drone position and sightline checks over a 16-second sample. The test checks browsing, cancellation during a charged attack, a fresh start, replaying a completed course and score comparisons in memory. Separate snapshot tests cover reload, the dead zone, diagonal movement, mode switching, map navigation, pause, resume and held buttons. These checks do not measure human difficulty, hardware connections, controller transport latency or physical feel.
 
 ```sh
 build/Thame.app/Contents/MacOS/Thame --test --render --profile --replay
@@ -46,8 +60,8 @@ build/Thame.app/Contents/MacOS/Thame --test --render --profile --replay
 - `--render` writes the opening scene, menu, gameplay, aimed and architectural views, the town map and eleven numbered exploration views under `build/`. The `charge-*.png`, `pulse-*.png` and `sprint.png` frames cover weapon transitions. The elevated inspection views are `roofs.png`, `terraces.png`, `estate.png` and `business-park.png`. The HUD samples use the same AppKit drawing code as the live view.
 - The `cover-blocked.png`, `cover-lift.png`, `cover-ready.png` and `cover-pulse.png` captures follow a sidestep past the projecting pier at 13–14 Cornmarket. The test verifies an open sightline, an off-axis pier contact, a blocked trigger, recovery and a hit on the rear gate. It also checks a sprint into the façade, a recharge and a turn away at four input rates.
 - `--profile` measures 60 synchronous 1280 × 720 snapshots after 12 warm-up frames. It includes image readback and excludes the HUD.
-- `--replay` renders the entire challenge at 1920 × 1080 with a simulated 60 Hz input stream, the HUD and a 48 kHz stereo mix of eleven available generated cues. It saves `profile.csv`, `replay.wav`, `warning.png`, `impact.png` and `clear.png`. The timing columns separate simulation and audio, scene updates and readback, and HUD composition. The synchronous work includes copying images into CPU memory. Physical input, output-device latency and live display pacing require separate verification.
-- Optional `bash replay.sh` exports `build/Thame-Replay.mp4` from the same run with a 1.2 s hold for the result. It uses FFmpeg from PATH or installs imageio-ffmpeg in the build environment. The encoder runs concurrently and can affect timing. No encoder is needed to play.
+- `--replay` renders the entire challenge at 1920 × 1080 with a simulated 60 Hz input stream, the HUD and a 48 kHz stereo mix of twelve available generated cues. It saves `profile.csv`, `replay.wav`, `warning.png`, `impact.png` and `clear.png`. The timing columns separate simulation and audio, scene updates and readback, and HUD composition. The synchronous work includes copying images into CPU memory. Physical input, output-device latency and live display pacing require separate verification.
+- Optional `bash replay.sh` exports `build/Thame-Replay.mp4` from the same run with a 1.2 s hold for the result. It uses FFmpeg from PATH or installs imageio-ffmpeg in the build environment. The encoder runs concurrently and can affect timing. No encoder is needed to play. Pass a number from 2 to 5 to export another course. For example, `bash replay.sh 5` uses the gamepad driver and writes `build/Thame-Course-5.mp4`. Replays share a temporary audio and profiling output, so run one at a time.
 
 ### Live display test
 
@@ -62,13 +76,29 @@ The HUD and map cache immutable Core Text lines and draw the text and shadow fro
 The game uses an AppKit display link to acquire each Metal drawable before polling controls and advancing the simulation. The renderer uses two drawables and 2× MSAA where supported. It schedules the Metal buffer, then presents the drawable in the same Core Animation transaction as the HUD. The live test uses the same scene, simulation, sound engine and HUD as play. It substitutes scripted controls for human input. The first second and at least 35 frames warm up the renderer.
 
 - `--full-hd` requests a 1920 × 1080 render target inside the test window. Omit it for the window's native backing dimensions. The profiler enforces the requested size on the Metal layer and checks every measured drawable. A mismatch stops the run before it exports misleading timings.
-- Add `--controller-replay` to `--live-profile --full-hd` to run the live challenge with a writable extended gamepad snapshot. The tour option takes precedence if both are set.
+- Add `--controller-replay` to `--live-profile --full-hd` to run the live challenge with a writable extended gamepad snapshot. Use `--course 1` through `--course 5` to choose the course. The tour option takes precedence if both are set.
 - Add `--tour` to `--live-profile --full-hd` to turn through a full circle over 2.4 simulation seconds at each Explore stop, then inside the play area, along the Elms Park path, inside a court. The test writes `build/tour.csv`. The per-site rates exclude the jump into each location. The aggregate includes jumps, which can redraw both sunlight maps.
 - Add `--verify-frame` to copy one warm-up frame to `build/live-frame.png`. This checks the 3D rendering before AppKit adds the HUD. The test also counts HUD draw calls. Leave this option off for routine profiling because it changes how Metal allocates the drawable.
 - `build/live.csv` records callback start, CPU encoding duration, GPU execution time, presentation timestamp, frame interval and cumulative light-map redraws. A change in `sunlight_updates` identifies a frame that updated one or both static sunlight textures. Draw-to-presentation starts at the display callback, before drawable acquisition. It excludes time waiting for the callback, physical input and panel response. The test reports unavailable drawables or command buffers, skipped frames, pending callbacks and Metal errors.
 - `acquire_ms` measures time from callback entry until just before reading controls, including drawable acquisition and render pass setup. `encode_ms` includes that wait. `sample_interval_ms` measures the time between input polls. `sample_to_present_ms` measures time from starting the input poll to the drawable’s reported presentation. Neither measurement includes the delay before the poll, device transport or panel response. A zero interval on the first frame means there is no previous sample.
 
-Run `python3 check_frames.py` after profiling both combat and the tour. It checks the raw timestamps against the recorded intervals and detects skipped, failed or out-of-order presentations. Pass specific CSV paths to compare saved runs. Both combat drivers write `build/live.csv`, so preserve that file before switching drivers.
+Run `bash check_courses.sh` after building to exercise all five courses consecutively with the controller driver. It saves each course’s log and CSV separately. Run `python3 check_frames.py` after profiling both combat and the tour. It checks the raw timestamps against the recorded intervals and detects skipped, failed or out-of-order presentations. Pass specific CSV paths to compare saved runs. Both combat drivers write `build/live.csv`, so preserve that file before switching drivers.
+
+### Five-course live test
+
+On the Apple M4 with the approximately 53 Hz display, the 1080p gamepad driver finished all five courses without missing a shot. The five runs presented all 7,047 submitted frames, with zero missing callbacks or Metal errors. One run per course gives a snapshot of performance. The controller had access to target coordinates and no physical controller was connected.
+
+| Course | Frames | FPS | Sample to presentation, median / p95 | Intervals over 25 ms |
+|---|---:|---:|---:|---:|
+| High Street | 874 | 52.34 | 36.67 / 36.91 ms | 6 |
+| Chinnor Road | 1,431 | 52.48 | 36.68 / 36.91 ms | 6 |
+| Museum Run | 1,506 | 52.39 | 36.67 / 36.91 ms | 9 |
+| Lea Park | 1,771 | 52.29 | 36.71 / 36.91 ms | 13 |
+| Business Park | 1,465 | 52.17 | 55.50 / 55.88 ms | 14 |
+
+The profiler warms up in Cornmarket before moving to the selected starting point on frame zero. The first Chinnor Road frame took 155.03 ms from sampling to presentation. This includes first use of scenery after the jump. The higher sustained latency at Business Park and occasional long frames warrant further investigation. In interactive play the player can view a course before starting its timer.
+
+### Earlier display comparisons
 
 The presentation settings were compared on the same Apple M4 with a roughly 53 Hz display. At 1920 × 1080 the original scripted challenge measured 30.92 ms median from control sampling to presentation with two drawables, 50.16 ms with three, and 56.72 ms using a Metal display link configured for one frame. These short runs include window compositor latency. A separate pair of controller snapshot runs compared two drawables with asynchronous presentation and shared HUD transactions. Median times were 31.42 and 31.38 ms respectively, with nine and four intervals over 25 ms. The latter is the current setting. Single-run differences can vary with display timing and system load.
 
@@ -196,6 +226,8 @@ build/geo/bin/python check_roads.py
 bash build.sh --bake-glass
 bash build.sh --bake-homes
 ```
+
+After rendering, the checker also reads `build/courses.json`, exported from the live simulation data. All 863 points sampled at one-metre intervals along the four additional routes land on asphalt. The lines lie inside the game boundary and the largest sampled offset to a corresponding OpenStreetMap road axis was 1.58 m. Comparing with the same named OS road gave median offsets of 0.23 m on Chinnor Road, 0.59 m on the Museum Run and 1.37 m along Cromwell Avenue. Bertie Road had no matching OS name. The median distance to the nearest OS road axis was 2.36 m, so the Business Park comparison is less conclusive. These distances refer to the route between drone anchors, not the player’s actual path.
 
 The generator omits centre dashes on ways marked `lane_markings=no`, including [Park Street at Elms Park](https://www.openstreetmap.org/way/72455473). The short double yellow lines here follow the entrance photograph. Their extents are estimated.
 

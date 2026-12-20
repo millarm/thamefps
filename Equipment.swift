@@ -33,6 +33,7 @@ final class Equipment {
     let sparks=SCNNode(), battery=SCNNode(), slide=SCNNode()
     let hands:Hands
     let viewModel=SCNNode(), dust=SCNNode(), outgoing=SCNNode(), incoming=SCNNode()
+    let shields=[SCNNode(),SCNNode()]
     let rotors=[SCNNode(),SCNNode()]
     var cells=[SCNNode]()
     let ink=0x141b24, steel=0x485763, ivory=0xd4cbb5, amber=0xe47c2b, cyan=0x45ddff
@@ -163,6 +164,13 @@ final class Equipment {
         SCNTransaction.flush()
         world.sunlight.lightEquipment(weapon)
         world.sunlight.lightEquipment(drone)
+        // Emissive indicators have no solid surface or shadow. Each cracked
+        // armour layer extinguishes one ring around the exposed central lens.
+        for (i,pivot) in shields.enumerated() {
+            drone.addChildNode(pivot)
+            let ring=SCNTorus(ringRadius:0.226+CGFloat(i)*0.064,pipeRadius:0.021)
+            part(ring,V(0,0,0.354),cyan,pivot,true).eulerAngles.x = .pi/2
+        }
         apply(Run())
     }
     func ray(_ node:SCNNode,_ a:V,_ b:V,_ radius:Double) {
@@ -234,6 +242,7 @@ final class Equipment {
         let charge=run.reload>0 ? Int(ramp(0.40,0.68)*12):run.ammo
         for (i,node) in cells.enumerated() {node.isHidden=(i%6)*2>=charge}
         drone.isHidden=run.exploring || run.result == .clear
+        for (i,pivot) in shields.enumerated() {pivot.isHidden=run.core<=i+1}
         let t=run.target, eye=run.eye
         drone.position=sc(t)
         drone.eulerAngles=sc(V(0.04*sin(run.elapsed*4),atan2(eye.x-t.x,eye.z-t.z),0.11*cos(run.elapsed*1.65)))
