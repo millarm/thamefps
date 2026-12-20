@@ -10,7 +10,7 @@ extension World {
         for (tri,h) in streetGrid[PKey(floor(p/8))] ?? [] {
             let a=tri[0], b=tri[1], c=tri[2]
             func side(_ q:P,_ r:P)->Double {(r.x-q.x)*(p.y-q.y)-(r.y-q.y)*(p.x-q.x)}
-            if side(a,b) >= -1e-8 && side(b,c) >= -1e-8 && side(c,a) >= -1e-8 {return h}
+            if side(a,b) >= -1e-8 && side(b,c) >= -1e-8 && side(c,a) >= -1e-8 {return Crossing.rise(p,h)}
         }
         return 0.05
     }
@@ -20,7 +20,7 @@ extension World {
                 let lo=PKey(floor(tri.reduce(tri[0],simd_min)/8))
                 let hi=PKey(floor(tri.reduce(tri[0],simd_max)/8))
                 for i in lo.x...hi.x {for j in lo.y...hi.y {streetGrid[PKey(i,j),default:[]].append((tri,rise))}}
-                surface([tri[0],tri[2],tri[1]],rise,tint)
+                surface([tri[0],tri[2],tri[1]],rise,tint,market:true)
             }
         }
         // Split vertical returns on exactly the same terrain seams as their tops.
@@ -30,10 +30,14 @@ extension World {
                 let x=dot(a,axis), y=dot(b,axis)
                 for k in stride(from:floor(min(x,y)/10)*10+10,to:max(x,y),by:10) {cuts.append((k-x)/(y-x))}
             }
+            for (axis,cut) in Crossing.cuts {
+                let x=dot(a,axis),y=dot(b,axis)
+                if (x-cut)*(y-cut)<0 {cuts.append((cut-x)/(y-x))}
+            }
             cuts.sort()
             for (s,t) in zip(cuts,cuts.dropFirst()) {
                 let p=a+(b-a)*s,q=a+(b-a)*t
-                tile(p).quad(survey.point(p,bottom),survey.point(q,bottom),survey.point(q,top),survey.point(p,top),paint)
+                tile(p).quad(survey.point(p,bottom),survey.point(q,bottom),survey.point(q,Crossing.rise(q,top)),survey.point(p,Crossing.rise(p,top)),paint)
             }
         }
         for ring in paving.walls {
@@ -56,6 +60,7 @@ extension World {
                 for i in 0..<count {
                     let p=a+u*(Double(i)*step+0.006), q=p+u*(step-0.012)
                     let paint=[0x978e7e,0x9c9486,0x8c867b,0x948e84,0xa39b8d][(i+Int(abs(a.x)))%5]
+                    if abs(dot((p+q)/2-Crossing.centre,Crossing.along))<2.9 && distance((p+q)/2,Crossing.centre)<7 {continue}
                     face(p+n*0.017,q+n*0.017,0.063,0.15,0x696155)
                     ribbon(p-n*0.088,q-n*0.088,0.178,0.168,paint)
                     tile(p).quad(survey.point(p+n*0.017,0.15),survey.point(q+n*0.017,0.15),survey.point(q,0.168),survey.point(p,0.168),0xb9ae98)
@@ -94,4 +99,96 @@ func checkMarket() {
     for _ in 0..<150 {_=walk.advance(Run.step,Controls(move:P(0,-1)))}
     precondition(walk.position.x < -23 && abs(walk.floorOffset-0.016)<0.001)
     print("Validated High Street paving, challenge carriageway and pavement impact height")
+}
+
+/// OSM node 5615082850. Along is positive towards the Town Hall.
+/// The west and east kerbs lie at slightly different centreline offsets.
+enum Crossing {
+    static let centre=P(14.09,36.62)
+    static let along=normalize(P(0.76,22.21)-centre)
+    static let across=P(-along.y,along.x)
+    static func point(_ x:Double,_ z:Double)->P {centre+across*x+along*z}
+    static func rise(_ p:P,_ h:Double)->Double {
+        if h<0.145 || distance_squared(p,centre)>50 {return h}
+        let delta=p-centre
+        let z=abs(dot(delta,along)),x=abs(dot(delta,across))
+        let ramp=max(0,min(1,(2.43-z)/0.88,(5.92-x)/1.92))
+        return h-0.084*ramp
+    }
+    static let cuts:[(P,Double)] = {
+        var planes=[(P,Double)]()
+        for sign in [-1.0,1.0] {
+            for z in [1.55,2.43] {planes.append((along,dot(centre,along)+z*sign))}
+            for x in [4.0,5.92] {planes.append((across,dot(centre,across)+x*sign))}
+            for side in [-1.0,1.0] {
+                let axis=along*sign/0.88-across*side/1.92
+                planes.append((axis,dot(centre,axis)+1.55/0.88-4/1.92))
+            }
+        }
+        return planes
+    }()
+}
+
+extension World {
+    func cornmarketCrossing() {
+        let pt=Crossing.point, paint=0xe1dfd3, metal=0x323535
+        for sign in [-1.0,1.0] {
+            let kerb=sign>0 ? 3.78:3.4
+            let p=pt(sign*(kerb+0.46),sign*1.94)
+            let m=tile(p)
+            m.offset=survey.height(p)+streetRise(p)
+            let post=Front(m,p,Crossing.across*sign)
+            post.box(0,0,0.12,0.12,-0.13,3.54,metal)
+            post.box(0,0,0.19,0.19,-0.07,0.34,0x1e2224)
+            post.box(0,0,0.168,0.168,3.54,3.61,0x141619)
+            for s in [-1.0,1.0] {
+                let f=Front(m,p,Crossing.across*s)
+                f.box(0,0.15,0.47,0.18,2.19,3.48,0x171c1d)
+                f.panel(0,0.246,0.44,2.215,3.455,0xeee9dd)
+                f.panel(0,0.251,0.405,2.24,3.43,0x161b1c)
+                for k in 0..<3 {
+                    let y=2.46+Double(k)*0.37
+                    f.circle(0,0.26,y,0.149,0x080c0f)
+                    f.circle(0,0.269,y,0.114,[0x33ea93,0x47361d,0x49221c][k])
+                    f.box(0,0.333,0.29,0.174,y+0.129,y+0.151,0x121717)
+                }
+            }
+            let push=Front(m,p,-Crossing.along*sign)
+            push.box(0,0.13,0.206,0.18,0.87,1.29,0xdfa426)
+            push.panel(0,0.225,0.175,0.91,1.25,0x1b2022)
+            push.circle(0,0.234,1.0,0.055,0xc0c1ba)
+            push.panel(0,0.236,0.13,1.13,1.214,0x372319)
+            push.box(0,0.19,0.38,0.26,1.6,2.23,0x191d1f)
+            push.circle(0,0.329,2.095,0.042,0xeb4936)
+            push.panel(0,0.33,0.067,1.95,2.05,0xeb4936)
+            for leg in [-0.043,0.043] {push.panel(leg,0.33,0.034,1.86,1.96,0xeb4936)}
+            m.offset=0
+            obstacles.append((p,0.15))
+            addCover(p,0.148,3.63)
+            // Two rows of crossing studs, approach stop bars and edge/centre zig-zags.
+            for j in -6...7 {
+                let x=Double(j)*0.46
+                ribbon(pt(x-0.052,1.57*sign),pt(x+0.052,1.57*sign),0.103,0.073,paint)
+            }
+            ribbon(pt(-sign*0.08,-sign*3.23),pt(-sign*3.09,-sign*3.23),0.2,0.072,paint)
+            for x in [-2.81,0.0,3.05] {
+                for j in 0..<8 {
+                    let d=Double(j)*1.98+3.46
+                    let shift=j%2==0 ? 0.225:-0.225
+                    ribbon(pt(x+shift,sign*d),pt(x-shift,sign*(d+1.9)),0.102,0.072,paint)
+                }
+            }
+            let cx=(kerb+0.756)*sign
+            surface([pt(cx-0.59,-1.47),pt(cx-0.59,1.47),pt(cx+0.59,1.47),pt(cx+0.59,-1.47)],0.166,0x9c5d4c,market:true)
+            for j in -3...3 {
+                let x=cx+Double(j)*0.16
+                for k in -9...9 {
+                    let z=Double(k)*0.15
+                    let a=pt(x-0.025,z-0.025),b=pt(x-0.025,z+0.025),c=pt(x+0.025,z+0.025),d=pt(x+0.025,z-0.025)
+                    func tip(_ q:P)->V {survey.point(q,Crossing.rise(q,0.172))}
+                    tile(a).quad(tip(a),tip(b),tip(c),tip(d),0xc4856c)
+                }
+            }
+        }
+    }
 }

@@ -1,0 +1,134 @@
+import Cocoa
+import SceneKit
+import simd
+
+/// Each frontage sees three square views, looking left, straight out and right.
+/// Bake once without reflective panes, player equipment or moving targets.
+final class Glazing {
+    struct Probe {
+        let centre:V, normal:P, name:String
+    }
+    var probes=[Probe]()
+    private var points=[SCNVector3](), normals=[SCNVector3](), uv=[CGPoint]()
+    var paneCount:Int {points.count/6}
+    func register(_ f:Front,_ y:Double,_ name:String)->Int {
+        probes.append(Probe(centre:v(f.point(0,0.52),y+f.m.offset),normal:f.n,name:name))
+        return probes.count-1
+    }
+    func pane(_ index:Int,_ f:Front,_ x:Double,_ width:Double,_ low:Double,_ high:Double) {
+        let probe=probes[index]
+        for (i,h) in [(-1.0,low),(1,low),(1,high),(1,high),(-1,high),(-1,low)] {
+            let dx=x+i*width/2
+            let pos=v(f.point(dx,0.174),h+f.m.offset)
+            points.append(sc(pos))
+            normals.append(sc(v(f.n,0)))
+            uv.append(CGPoint(x:Double(index)*64+32+dx,y:pos.y-probe.centre.y))
+        }
+    }
+    func bake(_ scene:SCNScene) throws {
+        let camera=SCNNode()
+        camera.camera=SCNCamera()
+        camera.camera!.fieldOfView=90
+        camera.camera!.zNear=0.08; camera.camera!.zFar=320
+        scene.rootNode.addChildNode(camera)
+        defer {camera.removeFromParentNode()}
+        let renderer=SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil)
+        renderer.scene=scene;renderer.pointOfView=camera
+        let rows=(probes.count+3)/4
+        let ctx=CGContext(data:nil,width:3072,height:rows*256,bitsPerComponent:8,bytesPerRow:0,
+                          space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:CGImageAlphaInfo.noneSkipLast.rawValue)!
+        for (i,probe) in probes.enumerated() {
+            let n=probe.normal, right=P(-n.y,n.x)
+            camera.position=sc(probe.centre)
+            for (face,d) in [-right,n,right].enumerated() {
+                autoreleasepool {
+                    camera.eulerAngles=sc(V(0,atan2(-d.x,-d.y),0))
+                    let shot=renderer.snapshot(atTime:0,with:CGSize(width:256,height:256),antialiasingMode:.multisampling2X)
+                    let region=CGRect(x:((i%4)*3+face)*256,y:(rows-1-i/4)*256,width:256,height:256)
+                    ctx.draw(shot.cgImage(forProposedRect:nil,context:nil,hints:nil)!,in:region)
+                }
+            }
+        }
+        let jpeg=NSBitmapImageRep(cgImage:ctx.makeImage()!).representation(using:.jpeg,properties:[.compressionFactor:0.93])!
+        try jpeg.write(to:URL(fileURLWithPath:"Reflections.jpg"),options:.atomic)
+        print("Baked \(probes.count*3) street views for \(paneCount) panes")
+    }
+    func install(_ scene:SCNScene,_ url:URL) throws {
+        let img=try NSBitmapImageRep(data:Data(contentsOf:url))!
+        precondition(img.pixelsWide==3072 && img.pixelsHigh==((probes.count+3)/4)*256)
+        let g=SCNGeometry(sources:[SCNGeometrySource(vertices:points),SCNGeometrySource(normals:normals),SCNGeometrySource(textureCoordinates:uv)],
+                          elements:[SCNGeometryElement(data:nil,primitiveType:.triangles,primitiveCount:points.count/3,bytesPerIndex:4)])
+        let material=SCNMaterial()
+        material.lightingModel = .constant
+        material.blendMode = .alpha
+        material.writesToDepthBuffer=false
+        material.transparencyMode = .aOne
+        let atlas=SCNMaterialProperty(contents:img.cgImage!)
+        atlas.mipFilter = .linear
+        material.setValue(atlas,forKey:"streetMap")
+        material.shaderModifiers=[.fragment:"""
+        #pragma arguments
+        texture2d<float> streetMap;
+        #pragma transparent
+        #pragma body
+        float2 packedUV = _surface.diffuseTexcoord;
+        float index = floor(packedUV.x/64.0);
+        float offset = packedUV.x-index*64.0-32.0;
+        float3 eyeRay = normalize((scn_frame.inverseViewTransform * float4(_surface.position,0.0)).xyz);
+        float3 N = normalize((scn_frame.inverseViewTransform * float4(_surface.normal,0.0)).xyz);
+        float3 R = reflect(eyeRay,N);
+        float3 T = float3(-N.z,0.0,N.x);
+        // Approximate translation of the reflection across a long display.
+        float3 dir = normalize(R*22.0 - T*offset + float3(0,packedUV.y,0));
+        float x=dot(dir,T), z=dot(dir,N);
+        float face=1.0;
+        float2 screen=float2(x,dir.y)/max(z,0.001);
+        if (abs(x)>z) {
+            face=x<0.0 ? 0.0:2.0;
+            screen=float2(-sign(x)*z,dir.y)/max(abs(x),0.001);
+        }
+        float2 cell=float2(fmod(index,4.0)*3.0+face,floor(index/4.0));
+        float2 st=clamp(0.5+screen*float2(0.5,-0.5),float2(0.006),float2(0.994));
+        constexpr sampler streetSampler(coord::normalized,filter::linear,mip_filter::linear);
+        float2 tileCount=float2(12.0,float(streetMap.get_height())/256.0);
+        float lod=clamp(log2(max(1.0,length(_surface.position)/11.0)),0.0,2.0);
+        float3 sampleRGB=streetMap.sample(streetSampler,(cell+st)/tileCount,level(lod)).rgb;
+        float sky=smoothstep(0.88,1.3,screen.y);
+        float3 glass=mix(sampleRGB*float3(0.76,0.9,0.97),float3(0.35,0.53,0.71),sky);
+        float alpha=0.27+0.59*pow(1.0-abs(dot(eyeRay,N)),3.0);
+        _output.color=float4((glass+float3(0.012,0.021,0.029))*alpha,alpha);
+        """]
+        g.materials=[material]
+        let node=SCNNode(geometry:g)
+        node.castsShadow=false;node.renderingOrder=8
+        scene.rootNode.addChildNode(node)
+    }
+}
+
+func checkRetail() {
+    let panes=world.glazing
+    precondition(panes.probes.count==60 && panes.paneCount==279)
+    precondition(panes.probes.filter{$0.name=="Sainsbury's"}.count==2)
+    let shop=world.town.buildings.first{$0.id==158796971}!
+    let centre=shop.points.reduce(P.zero,+)/Double(shop.points.count)
+    let base=world.survey.height(centre)+world.wallHeight(shop)
+    for (i,pair) in edges(shop.points).enumerated() where i==6 || i==7 {
+        let (a,b)=pair,u=normalize(b-a)
+        let p=(a+b)/2+P(u.y,-u.x)*4.85
+        let hit=world.contact(v(p,base+6),v(p,base-1))!
+        precondition(abs(hit.point.y-base-(i==6 ? 2.01:2.72))<0.002)
+    }
+    for sign in [-1.0,1.0] {
+        let kerb=sign>0 ? 3.78:3.4
+        let post=Crossing.point(sign*(kerb+0.46),sign*1.94)
+        precondition(!world.clear(post))
+        let rise=world.streetRise(Crossing.point(sign*(kerb+0.15),0))
+        precondition(abs(rise-0.077)<0.001)
+        precondition(abs(world.streetRise(Crossing.point(sign*(kerb+0.3),3.2))-0.161)<0.001)
+        let a=world.survey.point(post-Crossing.along,1.11)
+        let b=world.survey.point(post+Crossing.along,1.11)
+        precondition(!world.unobstructed(a,b))
+    }
+    for i in -28...28 {precondition(world.clear(Crossing.point(Double(i)*0.2,0)))}
+    print("Validated 279 panes, 60 shopfronts, both supermarket ridges, dropped kerbs and signal posts")
+}

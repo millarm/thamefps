@@ -38,14 +38,22 @@ extension World {
         let u=normalize(b-a), side=P(-u.y,u.x)*width*0.5
         surface([a-side,a+side,b+side,b-side],h,tint)
     }
-    func surface(_ polygon:[P],_ h:Double,_ tint:Int) {
+    func surface(_ polygon:[P],_ h:Double,_ tint:Int,market:Bool=false) {
         var pieces=[polygon]
+        var planes=[(P,Double)]()
         for axis in [P(1,0),P(0,1),P(1,1)] {
+            let proj=polygon.map{dot($0,axis)}
+            for cut in stride(from:floor(proj.min()!/10)*10+10,to:proj.max()!,by:10) {planes.append((axis,cut))}
+        }
+        if market {
+            let lo=polygon.reduce(polygon[0],simd_min), hi=polygon.reduce(polygon[0],simd_max)
+            if distance_squared(simd_clamp(Crossing.centre,lo,hi),Crossing.centre)<50 {planes+=Crossing.cuts}
+        }
+        for (axis,cut) in planes {
             var next=[[P]]()
-            for var poly in pieces {
+            for poly in pieces {
                 let proj=poly.map{dot($0,axis)}
-                let start=floor(proj.min()!/10)*10+10
-                for cut in stride(from:start,to:proj.max()!,by:10){
+                if proj.min()!<cut && proj.max()!>cut {
                     var lower=[P](), upper=[P]()
                     guard var last=poly.last else {break}
                     for pt in poly {
@@ -59,14 +67,13 @@ extension World {
                         last=pt
                     }
                     if lower.count>=3 {next.append(lower)}
-                    poly=upper
-                }
-                if poly.count>=3 {next.append(poly)}
+                    if upper.count>=3 {next.append(upper)}
+                } else {next.append(poly)}
             }
             pieces=next
         }
         for poly in pieces where abs(poly[0].x)<1550 && abs(poly[0].y)<1100 {
-            let m=tile(poly[0]), p=poly.map{survey.point($0,h)}
+            let m=tile(poly[0]), p=poly.map{survey.point($0,market ? Crossing.rise($0,h):h)}
             m.pavement=true
             for j in 2..<p.count {m.tri(p[0],p[j-1],p[j],tint)}
             m.pavement=false

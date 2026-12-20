@@ -74,6 +74,7 @@ extension World {
                         }
                     }
                     guard max(from.y,to.y)>=base,let roof=roofs[b.id] else {continue}
+                    if b.id==158796971 {marketRoof(b,base){a,c,d,_ in cast(a,c,d)}}
                     let pts=roof.positions(eave,base)
                     for i in stride(from:0,to:roof.faces.count,by:3) {
                         cast(pts[roof.faces[i]],pts[roof.faces[i+1]],pts[roof.faces[i+2]])

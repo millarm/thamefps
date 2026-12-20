@@ -195,11 +195,13 @@ final class Batch {
 }
 final class World {
     let scene=SCNScene()
+    let glazing=Glazing()
     let town:Town
     let survey:Survey
     let roofs:[Int:Roof]
     var tiles=[SIMD2<Int>:Batch]()
     var streetGrid=[PKey:[([P],Double)]]()
+    var merchandise=[PKey:Batch]()
     var joinery=[PKey:Batch]()
     var grid=[SIMD2<Int>:[Building]]()
     var triangles=0
@@ -275,6 +277,7 @@ final class World {
         parking()
         businessPark()
         furniture()
+        cornmarketCrossing()
         let light=contactMap(), shade=woodlandLight()
         for m in tiles.values where !m.vert.isEmpty {
             triangles+=m.vert.count/3
@@ -290,8 +293,31 @@ final class World {
             root.addChildNode(node)
             triangles+=batch.vert.count/3
         }
+        for (key,batch) in merchandise where !batch.vert.isEmpty {
+            let g=batch.geometry(light)
+            // Small goods sit behind a second layer of glass. Keep their matte
+            // shading inexpensive and retain the larger shelves at every range.
+            let stock=SCNMaterial()
+            stock.lightingModel = .lambert
+            stock.isDoubleSided=true
+            stock.emission.contents=color(0x17130f)
+            g.materials=[stock]
+            g.levelsOfDetail=[SCNLevelOfDetail(geometry:nil,worldSpaceDistance:48)]
+            let node=SCNNode(geometry:g)
+            node.position=sc(v(P(key)*20+10,0))
+            node.castsShadow=false
+            root.addChildNode(node)
+            triangles+=batch.vert.count/3
+        }
+        merchandise.removeAll()
         joinery.removeAll()
         tiles.removeAll()
+        if CommandLine.arguments.contains("--bake-glass") {
+            try glazing.bake(scene)
+        } else {
+            try glazing.install(scene,url.deletingLastPathComponent().appendingPathComponent("Reflections.jpg"))
+            triangles+=glazing.paneCount*2
+        }
     }
     func wallHeight(_ b:Building)->Double {
         if b.id==1355446716 {return 5.32}
@@ -325,17 +351,23 @@ final class World {
         let roof=office ? 0x494850:flats ? 0x494b51:factory ? 0xb7bdbe:[0x554847,0x494850,0x854d3d][b.id%3]
         if let model=roofs[b.id] {model.draw(m,h,roof,brick)}
         else {infillRoof(pts,m,h,roof,brick)}
+        if b.id==158796971 {marketRoof(b,h){a,c,d,t in m.tri(a,c,d,t)}}
         for (a,c) in sides {
             let len=distance(a,c)
             if len<0.1 {continue}
             let u=(c-a)/len, n=P(-u.y,u.x)
-            m.wall(a,c,min(-0.2,min(survey.height(a),survey.height(c))-ground-0.15),h,brick)
+            let storefront = !factory && retailEdge(a,c)
+            let bottom=min(-0.2,min(survey.height(a),survey.height(c))-ground-0.15)
+            m.wall(a,c,storefront ? survey.height((a+c)/2)-ground+2.6:bottom,h,brick)
             if factory {
                 factoryWall(b,Front(m,(a+c)/2,u),len,h,ground)
                 continue
             }
-            let storefront=retailEdge(a,c)
-            if storefront {shop(b,Front(m,(a+c)/2,u),len,h,ground)}
+            if storefront {
+                let front=Front(m,(a+c)/2,u)
+                shop(b,front,len,h,ground)
+                if b.id==158796971 {supermarketFront(front,len,h);continue}
+            }
             m.wall(a+n*0.09,c+n*0.09,h-0.19,h+0.05,0x423833)
             if len<2.1 || h<3 {continue}
             let count=max(1,Int(len/3.2))
