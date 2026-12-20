@@ -36,6 +36,7 @@ final class LiveProfile {
     // normal play. Include the first frame after each long-distance jump.
     private let tour=CommandLine.arguments.contains("--tour")
     private let sites=viewpoints+[
+        Viewpoint("Play area",PlayArea.at(23.64,5.2),PlayArea.at(25.24,13.8),0.084),
         Viewpoint("Park footway",P(406.31,419.24),P(367.75,488.5)),
         Viewpoint("Games area",Elms.pitch(9.2,4.4),Elms.pitch(1,6.94),0.086)
     ]

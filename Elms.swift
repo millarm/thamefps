@@ -27,7 +27,7 @@ struct ParkBarrier {
 }
 
 extension World {
-    private func barrier(_ a:P,_ b:P,_ radius:Double) {
+    func barrier(_ a:P,_ b:P,_ radius:Double) {
         let reach=radius+0.34
         let lo=PKey(floor((simd_min(a,b)-reach)/20)),hi=PKey(floor((simd_max(a,b)+reach)/20))
         for i in lo.x...hi.x {for j in lo.y...hi.y {
@@ -36,7 +36,7 @@ extension World {
     }
     // Index the actual open ironwork, including spaces between bars, for
     // impact and visibility tests. The movement hull spans a whole panel.
-    private func parkMesh(_ p:P,_ direction:P,_ draw:(Front)->Void) {
+    func parkMesh(_ p:P,_ direction:P,_ draw:(Front)->Void) {
         let m=tile(p), first=m.vert.count
         m.offset=survey.height(p)
         draw(Front(m,p,direction))
@@ -136,6 +136,7 @@ extension World {
         parkHouse()
         parkLights()
         gamesArea()
+        playground()
     }
     private func parkHouse() {
         // The combined OS outline includes a low rear range. The street half

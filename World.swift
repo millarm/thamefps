@@ -267,7 +267,25 @@ final class Batch {
         float3 skyLight=mix(float3(0.218,0.191,0.173),float3(0.465,0.538,0.657),0.5+0.5*N.y);
         float3 direct=float3(1.48,1.306,1.073)*cosSun*(1.0-occlusion);
         float3 daylight=(skyLight+direct)*(1.0-0.66*ambientBlock);
-        _surface.diffuse.rgb = col*daylight;
+        if (all(paint==float3(197,150,88))) {
+            // Lightly weathered roundwood. Grain follows each upright.
+            float grain=dot(p.xz,float2(171.0,52.0))+sin(p.y*3.1+p.z*10.0);
+            float fibre=0.081*sin(grain)+0.051*sin(3.43*grain)+0.09*sin(0.57*grain);
+            col*=1.0+fibre*fade;
+        }
+        if (all(paint==float3(56,57,58)) || all(paint==float3(70,124,147)) || all(paint==float3(120,140,100))) {
+            float rubber=fract(sin(dot(floor(p.xz*209.0),float2(28.17,71.25)))*4728.7);
+            col*=1.0+0.55*(rubber-0.5)*(1.0-smoothstep(3.0,12.0,length(_surface.position)));
+        }
+        float3 lit=col*daylight;
+        if (all(paint==float3(169,175,182))) {
+            float3 ray=reflect(viewRay,N);
+            float3 env=mix(float3(0.12,0.132,0.102),float3(0.49,0.61,0.76),smoothstep(-0.15,0.28,ray.y));
+            env+=float3(0.23)*exp(-abs(ray.y)*8.0);
+            float spec=pow(saturate(dot(ray,L)),32.0)*(1.0-occlusion);
+            lit=mix(lit,env,0.57)+float3(0.75,0.7,0.62)*spec;
+        }
+        _surface.diffuse.rgb = lit;
         """]
          g.materials=[m]
         return g

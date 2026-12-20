@@ -258,6 +258,20 @@ extension World {
                 }
             }
         }
+        // The post-installation review describes hedge planting on two
+        // sides. The opening photograph shows a continuous hedge at the rear.
+        for (a,b) in [(PlayArea.at(0,26.13),PlayArea.at(51.5,26.13)),
+                      (PlayArea.at(-0.31,0),PlayArea.at(-0.31,26.13))] {
+            let axis=normalize(b-a), side=P(-axis.y,axis.x)
+            for x in stride(from:0.0,to:distance(a,b),by:0.34) {
+                let p=a+axis*x+side*(hedge.next()-0.5)*0.27
+                let h=2.15+0.16*sin(x*0.86)+0.28*hedge.next()
+                let tint=SIMD3<Float>(0.49,0.69,0.49)*Float(0.86+0.22*hedge.next())
+                for u in [axis,side] {
+                    cover[PKey(floor(p/42)),default:Sprays()].add(survey.point(p,h*0.41),v(u*0.84,0),v(axis*0.06,h*0.64),tint)
+                }
+            }
+        }
         for stream in town.streams {strip(stream,true)}
         for path in town.roads where path.name=="Phoenix Trail" {strip(path.points,false)}
         for (key,var patch) in cover {
