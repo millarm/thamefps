@@ -49,6 +49,14 @@ extension World {
             if r < -tolerance || r+s>1+tolerance {return}
             accept(dot(w,q)/divisor,cross(u,w),material)
         }
+        // The racks are close to the start, but below most sightlines.
+        // Cull each assembly before testing its open ironwork.
+        if min(from.y,to.y)<cycleCeiling {
+            let lo=simd_min(from,to),hi=simd_max(from,to)
+            for part in cycleParts where part.intersects(lo,hi) {
+                for (a,b,c) in part.faces {cast(a,b,c,.metal)}
+            }
+        }
         for j in 0...steps {
             let t=Double(j)/Double(steps), p=origin+t*ray
             let key=PKey(floor(p/20))

@@ -66,6 +66,7 @@ if CommandLine.arguments.contains("--test") {
     checkRail()
     checkWatkins()
     checkHall()
+    CycleParking.check(world)
     checkHallStop()
     world.sunlight.checkRegistration()
     if CommandLine.arguments.contains("--check-sunlight") {world.sunlight.checkScroll()}
@@ -414,7 +415,7 @@ if CommandLine.arguments.contains("--test") {
             ("bazaar",Bazaar.at(5.42,9.12),Bazaar.at(5.42,0),1.67,0.262),
             ("tim-russ",Bazaar.at(12.94,9.92),Bazaar.at(12.94,0),1.67,0.285),
             ("jewellery",Bazaar.at(2.84,3.54),Bazaar.at(4.57,0),1.67,0.031),
-            ("east-row",EastRow.at(12.51,12.82),EastRow.at(12.51,0),1.67,0.219),
+            ("east-row",EastRow.at(12.51,11.86),EastRow.at(12.51,0),1.67,0.236),
             ("east-hardware",EastRow.at(14.25,10.05),EastRow.at(14.25,0),1.67,0.298),
             ("east-chemist",EastRow.at(4.84,10),EastRow.at(4.84,0),1.67,0.289),
             ("east-corner",EastRow.at(26.65,8.0),EastRow.at(19.2,0),1.67,0.269),
@@ -451,6 +452,10 @@ if CommandLine.arguments.contains("--test") {
             ("lawn",lea.point(10.2,6.65),lea.point(13,1.4),1.67,-0.58),
             ("hall-bay",HallStop.bay(-8.2,3.2),HallStop.bay(0,2.15),1.67,-0.162),
             ("hall-stop",HallStop.point(3.2,6.4),HallStop.point(0,0),1.67,-0.065),
+            ("cycle-row",Hall.point(11.13,13.43),Hall.point(5.96,5.08),1.65,-0.064),
+            ("cycle-side",Hall.point(8.42,5.47),Hall.point(5.95,4.0),1.46,-0.245),
+            ("cycle-front",Hall.point(13.45,4),Hall.point(5.85,4),1.67,-0.093),
+            ("cycle-corner",Hall.point(16.7,19.5),Hall.point(3.9,6.51),1.65,0.19),
             ("hall-annex",Hall.point(-1,23),Hall.point(0,9),1.63,0.271),
             ("watkins",Watkins.point(-2.2,3.8),Watkins.point(4.4,0),1.53,-0.112),
             ("watkins-deck",Watkins.point(0.28,0),Watkins.point(9.4,0),1.67,-0.23),
@@ -476,10 +481,10 @@ if CommandLine.arguments.contains("--test") {
             ("upper-high",P(121.91,132.55),P(89,105),1.67,-0.083),
             ("refuge",P(171.5,165.96),P(166.63,167.79),1.67,-0.235),
             ("southern-road",P(-135,173),P(-144.71,157.56),1.67,-0.12)] {
-            if name.hasPrefix("east-") || ["buttermarket-turn","iron-seats","baskets","seat-detail"].contains(name) {precondition(world.clear(p))}
+            if name.hasPrefix("cycle-") || name.hasPrefix("east-") || ["buttermarket-turn","iron-seats","baskets","seat-detail"].contains(name) {precondition(world.clear(p))}
             let dir=normalize(look-p)
             camera.position=sc(v(p,world.walkingHeight(p)+rise))
-            camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0));camera.camera!.fieldOfView=name=="east-row" ? 72:(name=="play-castle" ? 49:(rise>5 ? 54:57))
+            camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0));camera.camera!.fieldOfView=name=="east-row" ? 76.3:(name=="play-castle" ? 49:(rise>5 ? 54:57))
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
@@ -509,6 +514,17 @@ if CommandLine.arguments.contains("--test") {
             camera.camera!.fieldOfView=51.81
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1224,height:716),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/unit-4-photo.png"))
+        }
+        do {
+            // Design code, figure 37. Reproduce the photograph's crop.
+            let p=Hall.point(11.70111236,17.42257018)
+            let yaw=0.6755892
+            let dir = -Hall.across*sin(yaw)-Hall.along*cos(yaw)
+            camera.position=sc(v(p,world.survey.height(.zero)+2.43774596))
+            camera.eulerAngles=sc(V(0.14999972,atan2(-dir.x,-dir.y),0))
+            camera.camera!.fieldOfView=50.93067572
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:739,height:825),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/cycle-photo.png"))
         }
         do {
             // Fixed pixel comparison with the southeast view in hall_camera.py.

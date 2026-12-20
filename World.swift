@@ -599,6 +599,8 @@ final class World {
     var triangles=0
     var trunks=[PKey:[(P,Double)]]()
     var parkEdges=[PKey:[ParkBarrier]]()
+    var cycleParts=[CyclePart]()
+    var cycleCeiling = -Double.infinity
     var parkShell=[PKey:[(V,V,V,SurfaceKind)]]()
     var obstacles=[(P,Double)]()
     func tile(_ p:P)->Batch {

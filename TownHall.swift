@@ -536,7 +536,7 @@ extension World {
         f.box(0,0.094,9.82,0.16,2.96,3.072,buff)
         for i in -2...2 {
             let x=Double(i)*1.86
-            if abs(i)==1 {
+            if abs(i)==1 || i==2 {
                 hallWindow(f,x,1.32,2.11,0.185,0.64,false)
                 continue
             }
@@ -562,7 +562,22 @@ extension World {
         }
         for s in [-1.0,1.0] {
             let g=Front(f.m,f.point(s*4.85,-1.44),-f.n*s)
-            hallWindow(g,0,1.36,2.1,0.18,0.66,false)
+            if s>0 {
+                // Buttermarket side, visible behind the bike stands in
+                // figure 37 of the design code. The door faces the lane.
+                hallWindow(g,-0.644,1.36,2.1,0.18,0.457,false)
+                let door=0.635
+                g.panel(door,0.047,0.82,0.085,2.15,0x182338)
+                g.arch(door,0.058,2.15,0.39,0.111,0.137,0x803e30)
+                g.arch(door,0.074,2.15,0.527,0.248,0.047,buff)
+                for i in -4...4 {
+                    let t=Double(i)*0.21
+                    g.panel(door+t*0.395,0.052,0.08,0.142,2.15+0.111*sqrt(1-t*t),i%2==0 ? 0x203050:0x233555)
+                }
+                g.box(door-0.298,0.082,0.052,0.061,1.02,1.16,0xb4a581)
+            } else {
+                hallWindow(g,0,1.36,2.1,0.18,0.66,false)
+            }
             g.box(0,0.071,2.9,0.145,2.95,3.07,buff)
             g.box(s*1.11,0.092,0.096,0.104,0.1,3.08,0x323336)
         }

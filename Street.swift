@@ -106,6 +106,7 @@ extension World {
             back.circle(0,0.047,2.56,0.362,0x797875)
         }
         townHallKiosk()
+        cycleParking()
         place(P(-14.29,-16.38),P(-0.7,0.71),0.45){$0.bench(0,0)}
         marketSeats()
         for p in [P(-3.78,6.63),P(-12.63,-17.63)] {

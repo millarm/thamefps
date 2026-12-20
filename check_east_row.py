@@ -38,11 +38,11 @@ def check(directory):
     # Hand-picked points on img-8169.jpeg at 650 px wide. Four corners
     # per facade followed by the top and bottom rows from left to right.
     hardware = windows(image, 108,
-                       [(490, 177), (842, 177), (867, 440), (477, 440)],
+                       [(493, 183), (838, 183), (866, 439), (475, 439)],
                        [(67, 123), (236, 80), (228, 253), (53, 262)],
                        [(96, 164), (140, 155), (193, 146), (91, 228), (137, 223), (189, 220)])
     optician = windows(image, 109,
-                       [(847, 227), (1099, 227), (1140, 438), (867, 438)],
+                       [(844, 231), (1094, 231), (1139, 434), (867, 434)],
                        [(234, 124), (395, 87), (400, 267), (228, 267)],
                        [(276, 170), (339, 162), (276, 242), (339, 238)])
     delta = np.abs(np.vstack([hardware, optician]))

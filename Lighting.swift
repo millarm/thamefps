@@ -36,7 +36,30 @@ extension World {
         let narrow=base.clampedToExtent().applyingGaussianBlur(sigma:2.7)
         let wide=base.clampedToExtent().applyingGaussianBlur(sigma:13)
         let mix=narrow.applyingFilter("CIMultiplyCompositing",parameters:[kCIInputBackgroundImageKey:wide])
-        return CIContext().createCGImage(mix,from:base.extent)!
+        // The broad building pass loses narrow supports. Keep the tyres
+        // and rack feet on a shorter falloff, aligned to the same ground UVs.
+        ctx.setFillColor(gray:1,alpha:1)
+        ctx.fill(CGRect(x:-128,y:-128,width:256,height:256))
+        func footprint(_ p:P,_ width:Double,_ depth:Double,_ value:CGFloat) {
+            ctx.saveGState()
+            ctx.translateBy(x:p.x,y:p.y)
+            ctx.rotate(by:atan2(Hall.across.y,Hall.across.x))
+            ctx.setFillColor(gray:value,alpha:1)
+            ctx.fillEllipse(in:CGRect(x:-width/2,y:-depth/2,width:width,height:depth))
+            ctx.restoreGState()
+        }
+        for (i,_,_) in CycleParking.slots {
+            let p=CycleParking.bike(i)
+            footprint(p,1.81,0.42,0.86)
+            for x in [-0.515,0.515] {footprint(p+Hall.across*x,0.4,0.19,0.28)}
+        }
+        for i in CycleParking.stations.indices {
+            for x in [-0.414,0.414] {footprint(CycleParking.stand(i)+Hall.across*x,0.255,0.255,0.48)}
+        }
+        footprint(CycleParking.bin,1.12,1.05,0.35)
+        let feet=CIImage(cgImage:ctx.makeImage()!).clampedToExtent().applyingGaussianBlur(sigma:0.72)
+        let result=mix.applyingFilter("CIMultiplyCompositing",parameters:[kCIInputBackgroundImageKey:feet])
+        return CIContext().createCGImage(result,from:base.extent)!
     }
 }
 
