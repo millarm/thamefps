@@ -37,6 +37,8 @@ final class LiveProfile {
     private let controller=CommandLine.arguments.contains("--controller-replay") ? ControllerReplay():nil
     private let tour=CommandLine.arguments.contains("--tour")
     private let sites=viewpoints+[
+        Viewpoint("Old Union Way",P(-489.19,-358.89),P(-482.5,-362.5),0.27),
+        Viewpoint("Brook woodland",P(-394.75,363.39),P(-395.5,368.5),0.19),
         Viewpoint("Play area",PlayArea.at(23.64,5.2),PlayArea.at(25.24,13.8),0.084),
         Viewpoint("Park footway",P(406.31,419.24),P(367.75,488.5)),
         Viewpoint("Games area",Elms.pitch(9.2,4.4),Elms.pitch(1,6.94),0.086)

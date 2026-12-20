@@ -64,6 +64,8 @@ final class Batch {
         texture2d<float> lawnRelief;
         texture2d<float> leafColor;
         texture2d<float> leafRelief;
+        texture2d<float> barkColor;
+        texture2d<float> barkRelief;
         #pragma declaration
         \(Ground.declarations)
         // Four bilinear depth tests with a small tent filter. Compare depths
@@ -277,7 +279,23 @@ final class Batch {
         // two-sided geometry use the normal facing the observer.
         float3 N=dot(viewRay,wNormal)>0.0 ? -wNormal:wNormal;
         float3 L=normalize(float3(-1.38,1.0,0.77));
-        float cosSun=saturate(dot(normalize(N+float3(slope.x,0,slope.y)),L));
+        float3 lightingNormal=N+float3(slope.x,0,slope.y);
+        // Keep the grain vertical. Blend the two projections across the
+        // girth so both sides of a sloping stem retain legible fissures.
+        bool bark=all(paint==float3(82,70,56));
+        if (bark && fade>0.0) {
+            constexpr sampler wood(coord::normalized,filter::linear,mip_filter::linear,
+                                   address::repeat,max_anisotropy(4));
+            float2 a=float2(p.x,-p.y)/2.15, b=float2(p.z,-p.y)/2.15;
+            float w=smoothstep(0.19,0.81,normal.x);
+            float3 scan=mix(barkColor.sample(wood,a).rgb,barkColor.sample(wood,b).rgb,w);
+            float2 ra=barkRelief.sample(wood,a).rg*2.0-1.0;
+            float2 rb=barkRelief.sample(wood,b).rg*2.0-1.0;
+            float3 grain=mix(float3(ra.x,-ra.y,0),float3(0,-rb.y,rb.x),w);
+            lightingNormal+=fade*(grain-N*dot(grain,N))*0.85;
+            col=mix(col,scan*float3(0.68,0.71,0.63),fade);
+        }
+        float cosSun=saturate(dot(normalize(lightingNormal),L));
         float2 cameraXZ=scn_frame.inverseViewTransform[3].xz;
         float2 nearOrigin=floor(cameraXZ/32.0+0.5)*32.0;
         float2 farOrigin=floor(cameraXZ/128.0+0.5)*128.0;
@@ -364,6 +382,7 @@ final class World {
     let sunlight=Sunlight()
     let turf=Turf()
     let town:Town
+    let woodland:[SIMD4<Double>]
     let survey:Survey
     let roofs:[Int:Roof]
     let homes:[Int:Home]
@@ -421,6 +440,7 @@ final class World {
     var cover=[PKey:[Cover]]()
     init(url:URL) throws {
         town=try JSONDecoder().decode(Town.self,from:Data(contentsOf:url))
+        woodland=try JSONDecoder().decode([SIMD4<Double>].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("woodland.json")))
         survey=try JSONDecoder().decode(Survey.self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("survey.json")))
         homes=try JSONDecoder().decode([Int:Home].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("homes.json")))
         var fitted=try JSONDecoder().decode([Int:Roof].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("roofs.json")))
@@ -449,7 +469,7 @@ final class World {
         let sky=SCNNode(); sky.light=SCNLight(); sky.light!.type = .ambient
         sky.light!.color=color(0xdce9ff); sky.light!.intensity=500; root.addChildNode(sky)
         let buildings=town.buildings+survey.buildings+highStreetInfill()
-        turf.begin(town,canopySamples,buildings)
+        turf.begin(town,canopySamples+woodland,buildings)
         terrain()
         watercourses()
         phoenixBridge()

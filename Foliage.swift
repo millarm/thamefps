@@ -28,24 +28,24 @@ private func spray()->CGImage {
             }
         } else {
             let tone=0.33+rng.next()*0.32+0.34*end.y/768
-            for _ in 0..<21 {
-                let t=rng.next()*6.283, d=32*sqrt(rng.next())
+            for _ in 0..<12 {
+                let t=rng.next()*6.283, d=39*sqrt(rng.next())
                 let q=end+P(cos(t),sin(t))*d
                 let l=tone*(0.64+0.52*rng.next())
                 c.saveGState()
                 c.translateBy(x:q.x,y:q.y); c.rotate(by:t+0.9*rng.next())
                 c.setFillColor(red:l*0.66,green:l*0.82,blue:l*0.36,alpha:1)
-                c.fillEllipse(in:CGRect(x:-11,y:-5,width:17+9*rng.next(),height:8+4*rng.next()))
+                c.fillEllipse(in:CGRect(x:-11,y:-5,width:14+8*rng.next(),height:6+4*rng.next()))
                 c.restoreGState()
             }
         }
     }
     for i in 0..<18 {
-        branch(P(384,375),Double(i)*2.399,91+33*rng.next(),4)
+        branch(P(384,375),Double(i)*2.399,78+49*rng.next(),4)
     }
-    for _ in 0..<650 {
-        let angle=rng.next()*6.283, r=105*sqrt(rng.next())
-        let l=0.25+0.23*rng.next()
+    for _ in 0..<410 {
+        let angle=rng.next()*6.283, r=158*sqrt(rng.next())
+        let l=0.43+0.33*rng.next()
         c.setFillColor(red:l*0.63,green:l*0.8,blue:l*0.34,alpha:1)
         c.fillEllipse(in:CGRect(x:370+cos(angle)*r,y:370+sin(angle)*r,width:18,height:13))
     }
@@ -79,6 +79,60 @@ extension World {
         precondition(survey.trees.count==survey.radii.count)
         return town.trees.map{SIMD4<Double>($0.x,$0.y,9,3.24)} + zip(survey.trees,survey.radii).map{SIMD4<Double>($0.0,$0.1)}
     }
+    // Broadleaf clumps occupy lidar gaps between the dominant crowns.
+    // A shared stool forks into uneven, outward leaning stems. The sprays
+    // wrap the terminal twigs rather than crossing at one flat centre.
+    private func coppice(_ t:SIMD4<Double>,_ near:inout Sprays,_ far:inout Sprays) {
+        let p=P(t.x,t.y), h=t.z, r=t.w, base=survey.point(p,0)
+        let bark=tile(p), width=min(0.26,0.023*h)
+        var rng=RandomStream(state:UInt64(abs(Int(t.x*12345+t.y*117))))
+        let phase=rng.next()*6.283
+        let tint=SIMD3<Float>(0.74,0.87,0.63)*Float(0.8+rng.next()*0.32)
+        func wood(_ a:V,_ b:V,_ start:Double,_ end:Double) {
+            let d=normalize(b-a)
+            let x=normalize(cross(d,abs(d.x)>0.88 ? V(0,0,1):V(1,0,0))), z=cross(d,x)
+            func radial(_ i:Int)->V {
+                let angle=phase+Double(i)*Double.pi*0.4
+                return x*cos(angle)+z*sin(angle)
+            }
+            for i in 0..<5 {
+                let u=radial(i), w=radial(i+1)
+                bark.quad(a+u*start,a+w*start,b+w*end,b+u*end,0x524638)
+            }
+        }
+        let lean=V(cos(phase),0,sin(phase))*width
+        let fork=base+lean*0.89+V(0,min(2.1,h*(0.1+rng.next()*0.16)),0)
+        let foot=base-V(0,0.23,0)
+        wood(foot,fork,width*1.29,width*0.84)
+        for k in 0..<5 {
+            let a=phase+Double(k)*1.257+0.24*rng.next()
+            let end=base+V(cos(a),-0.44,sin(a))*width*(2.2+1.6*rng.next())
+            wood(base+lean*0.28+V(0,width*(1.9+rng.next()),0),end,width*0.91,0.024)
+        }
+        registerTrunk(p,width)
+        let count=3+Int(rng.next()*3)
+        for i in 0..<count {
+            let angle=phase+(Double(i)+rng.next()*0.36)*6.283/Double(count)
+            let dir=V(cos(angle),0,sin(angle)), side=V(-dir.z,0,dir.x)
+            let rise=i==0 ? 1:0.66+rng.next()*0.32
+            let reach=r*(i==0 ? 0.21:0.38+rng.next()*0.2)
+            let joint=base+dir*(reach*(0.23+rng.next()*0.39))+side*width*(rng.next()-0.5)+V(0,h*rise*0.51,0)
+            let top=base+dir*reach+V(0,h*rise*0.72,0)
+            wood(fork-V(0,width*(0.38+1.1*rng.next()),0),joint,width*0.67,width*0.38)
+            wood(joint,top,width*0.39,width*0.14)
+            let light=Float(0.74+0.29*rise-0.18*dir.x+0.09*dir.z)
+            let up=dir*(r*0.14)+V(0,h*rise*0.34,0)
+            near.add(top,side*r*0.79,up,tint*light)
+            near.add(top,dir*r*0.69,up,tint*light*0.86)
+            far.add(top,side*r*1.04,up*1.15,tint*light)
+            for sign in [-1.0,1.0] {
+                let tip=joint+dir*r*(0.39+rng.next()*0.18)+side*r*sign*0.24+V(0,h*rise*(0.02+rng.next()*0.18),0)
+                wood(joint,tip,width*0.26,0.008)
+                near.add(tip,(side-dir*sign*0.43)*r*0.52,dir*r*0.21+V(0,h*rise*0.22,0),tint*light*0.71)
+            }
+        }
+    }
+
     func vegetation(){
         let leaves=SCNMaterial()
         leaves.lightingModel = .constant;leaves.isDoubleSided=true
@@ -117,7 +171,9 @@ extension World {
         _output.color.a = 1.0;
         """]
         undergrowth(leaves)
-        let all=canopySamples
+        let copse=Set(woodland)
+        let all=canopySamples+woodland
+        var clumps=0
         let patches=Dictionary(grouping:all){PKey(floor(P($0.x,$0.y)/54))}
         for (key,trees) in patches {
             var near=Sprays(), far=Sprays()
@@ -128,6 +184,11 @@ extension World {
                     if Rail.keepOpen(p) || (q.y < 0 && q.y > -21 && abs(q.x-Rail.stair(q.y))<1.18+1.5*t.w) {continue}
                 }
                 if inside(p,town.boundary) && !clear(p) {continue}
+                if copse.contains(t) {
+                    coppice(t,&near,&far)
+                    clumps+=1
+                    continue
+                }
                 let m=tile(p)
                 // Pollarded trees flank the diagonal churchyard path in design-code figure 55.
                 let local=p-StMary.centre
@@ -144,7 +205,7 @@ extension World {
                     let a=angle+Double(j)*2*Double.pi/5
                     let b=a+2*Double.pi/5
                     let q=V(cos(a),0,sin(a))*trunkWidth, r=V(cos(b),0,sin(b))*trunkWidth
-                    let bark=j%2==0 ? 0x524638:0x665440
+                    let bark=0x524638
                     let collar=base+V(0,trunkWidth*2.7,0)
                     m.quad(base+q*1.52-V(0,0.16,0),collar+q,collar+r,base+r*1.52-V(0,0.16,0),bark)
                     m.quad(collar+q,head+q*0.44,head+r*0.44,collar+r,bark)
@@ -182,6 +243,7 @@ extension World {
             scene.rootNode.addChildNode(node)
             triangles+=near.vertices.count/3
         }
+        print("Placed \(clumps) of \(woodland.count) woodland clusters")
     }
 }
 
@@ -245,6 +307,27 @@ extension World {
         }
         // Broken cover on the steep railway cutting and low, arching
         // branches over the channel, based on the reserve-side photograph.
+        // Individual compound shoots break up the clipped outline of the
+        // hedge cards near the stair. Keep this detail within the cutting.
+        var growth=RandomStream(state:9185)
+        func shoot(_ m:Batch,_ start:V,_ end:V,_ size:Double) {
+            let axis=normalize(end-start)
+            let across=normalize(cross(axis,abs(axis.x)>0.88 ? V(0,0,1):V(1,0,0)))
+            let lateral=cross(axis,across)
+            let w=across*0.004
+            m.tri(start-w,start+w,end,0x645129)
+            let palette=[0x697843,0x526132,0x85924f,0x687537,0x4c6036]
+            for j in 0..<9 {
+                let t=Double(j)*0.084+0.27, angle=Double(j)*2.86+growth.next()*0.55
+                let side=across*cos(angle)+lateral*sin(angle)
+                let stem=start+(end-start)*t
+                let span=size*(0.71+growth.next()*0.49)
+                let tip=stem+(side+axis*0.56)*span-V(0,span*0.41,0)
+                let mid=(stem+tip)*0.5+V(0,span*0.24,0)
+                let wing=normalize(cross(side,axis))*span*0.31
+                m.quad(stem,mid-wing,tip,mid+wing,palette[Int(growth.next()*5)])
+            }
+        }
         var brook=RandomStream(state:81953)
         func sprayAt(_ p:P,_ centre:V,_ size:Double,_ h:Double) {
             let a=brook.next()*6.28, axis=P(cos(a),sin(a))
@@ -258,7 +341,15 @@ extension World {
             let p=Rail.point(x,z), gap=abs(x-Rail.stair(z)), bank=abs(x-Rail.centre(z))
             if gap<1.17 || bank<2.77 || survey.height(p)+survey.datum<62.65 {continue}
             let h=(0.21+brook.next()*0.57)*(0.81+0.3*cos(x*1.6+z*0.43))
-            sprayAt(p,survey.point(p,h*0.35),min(gap-0.98,0.32+h*0.48),h*0.77)
+            sprayAt(p,survey.point(p,h*0.28),min(gap-0.98,0.32+h*0.48),h*0.61)
+            if gap<4.2 && gap>1.46 {
+                for _ in 0..<3 {
+                    let a=growth.next()*6.28, axis=P(cos(a),sin(a))
+                    let start=survey.point(p,h*0.34)
+                    let end=survey.point(p+axis*0.31,h*(1.04+growth.next()*0.61))
+                    shoot(tile(p),start,end,0.095)
+                }
+            }
         }
         let root=Rail.point(15.74,-13.6)
         let bark=tile(root)
@@ -273,7 +364,15 @@ extension World {
                 bark.quad(a+p,a+q,b+q*0.66,b+p*0.66,0x44392f)
             }
             if depth<3 {
-                sprayAt(root,b,0.24+brook.next()*0.33,0.18+brook.next()*0.23)
+                let size=0.24+brook.next()*0.33, h=0.18+brook.next()*0.23
+                if depth==2 {sprayAt(root,b,size*0.74,h*0.48)}
+                else {
+                    for _ in 0..<4 {
+                        let angle=growth.next()*6.283
+                        let direction=d+side*cos(angle)+up*sin(angle)
+                        shoot(bark,b,b+direction*size*0.67,0.12)
+                    }
+                }
             }
             if depth==0 {return}
             for sign in [-1.0,1.0] {

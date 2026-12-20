@@ -17,8 +17,9 @@ with rasterio.open('build/first.tif') as first, rasterio.open('build/surface.tif
     top=first.read(1)
     target=(top-ground.read(1)>3)&(uniform_filter((top-last.read(1)>1).astype('f'),5)>.17)
     grid=first.transform
-trees=np.array(survey['trees'])
-radii=np.array(survey['radii'])
+clusters=np.array(json.load(open('woodland.json')))
+trees=np.vstack((survey['trees'],clusters[:,:3]))
+radii=np.concatenate((survey['radii'],clusters[:,3]))
 assert len(trees)==len(radii) and np.all((radii>=1)&(radii<=8.6))
 assert sh.contains_xy(boundary.buffer(16.01),*trees[:,:2].T).all()
 for name,x,y in [('Watkins Bridge',-483,380),('Phoenix Trail',-649,504),('St Mary’s',-262,-347),('Elms Park',316,459)]:

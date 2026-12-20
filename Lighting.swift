@@ -50,7 +50,7 @@ extension World {
         return ctx.makeImage()!
     }
     func foliageShade(_ ctx:CGContext) {
-        for t in canopySamples {
+        for t in canopySamples+woodland {
             let p=P(t.x,t.y), r=t.w
             if !ctx.boundingBoxOfClipPath.insetBy(dx:-42,dy:-42).contains(CGPoint(x:p.x,y:p.y)) {continue}
             func patch(_ q:P,_ width:Double,_ gray:Double,_ alpha:Double){

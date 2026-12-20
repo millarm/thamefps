@@ -66,6 +66,8 @@ if CommandLine.arguments.contains("--test") {
         let group=world.survey.trees.filter{distance(P($0.x,$0.y),p)<50}
         precondition(group.count>=20 && group.contains{$0.z>=12})
     }
+    let centres=Set(stems.map{$0.0})
+    precondition(world.woodland.count>400 && world.woodland.allSatisfy{centres.contains(P($0.x,$0.y))})
     print("Validated tree collisions and canopy coverage at the brook, trail and churchyard")
     checkMarket()
     checkStreets()
@@ -267,6 +269,11 @@ if CommandLine.arguments.contains("--test") {
         }
         blades.isHidden=false
         for (name,p,look,rise,pitch) in [
+            ("old-union",P(-489.19,-358.89),P(-482.5,-362.5),1.67,0.27),
+            ("wood-path",P(-394.75,363.39),P(-395.5,368.5),1.67,0.19),
+            ("wood-bank",P(-372.69,283.71),P(-368.5,281.5),1.67,0.15),
+            ("wood-south",P(-494.4,425.13),P(-497.5,420.5),1.67,0.14),
+            ("wood-north",P(-384.4,-445.46),P(-385.5,-458.5),1.67,0.26),
             ("hall-rear",Hall.point(-15.7,16.9),Hall.point(0,3.54),1.65,0.196),
             ("aggregate",HallStop.bay(-3.1,2.4),HallStop.bay(0,2.15),1.67,-0.83),
             ("flags",P(-18,-5),P(-21,-6),1.67,-0.94),
