@@ -62,6 +62,7 @@ if CommandLine.arguments.contains("--test") {
     checkMap()
     DrawableCadence.check()
     checkElms()
+    checkPearce()
     checkPlayground()
     checkRail()
     checkWatkins()
@@ -485,13 +486,21 @@ if CommandLine.arguments.contains("--test") {
             ("cornmarket-mini",P(103,117),P(89,105),23.0,-0.87),
             ("north-road",P(44.66,-243.87),P(5,-252),1.67,-0.092),
             ("bell-lane",P(-139.99,-128.24),P(-155,-142),1.67,-0.125),
+            ("pearce-road",Pearce.at(0,20.55),Pearce.centre,1.63,0.082),
+            ("pearce",Pearce.at(0,20.55),Pearce.centre,1.63,0.082),
+            ("pearce-side",Pearce.at(-6.01,5.83),Pearce.centre,1.66,0.172),
+            ("pearce-head",Pearce.at(0,5.7),Pearce.centre,1.67,0.671),
+            ("pearce-garden",Pearce.at(0,4.4),Pearce.centre,19.5,-Double.pi/2),
+            ("pearce-base",Pearce.at(0,3.55),Pearce.centre,1.58,-0.05),
             ("upper-high",P(121.91,132.55),P(89,105),1.67,-0.083),
             ("refuge",P(171.5,165.96),P(166.63,167.79),1.67,-0.235),
             ("southern-road",P(-135,173),P(-144.71,157.56),1.67,-0.12)] {
-            if (name.hasPrefix("bays-") && rise<5) || name.hasPrefix("cycle-") || name.hasPrefix("east-") || ["buttermarket-turn","iron-seats","baskets","seat-detail"].contains(name) {precondition(world.clear(p))}
+            if (name.hasPrefix("pearce") && rise<5) || (name.hasPrefix("bays-") && rise<5) || name.hasPrefix("cycle-") || name.hasPrefix("east-") || ["buttermarket-turn","iron-seats","baskets","seat-detail"].contains(name) {precondition(world.clear(p))}
             let dir=normalize(look-p)
             camera.position=sc(v(p,world.walkingHeight(p)+rise))
             camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0));camera.camera!.fieldOfView=name=="east-row" ? 76.3:(name=="play-castle" ? 49:(rise>5 ? 54:57))
+            if name=="pearce" {camera.camera!.fieldOfView=28}
+            if name=="pearce-head" {camera.camera!.fieldOfView=19}
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }

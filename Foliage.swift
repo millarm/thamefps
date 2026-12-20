@@ -425,6 +425,21 @@ extension World {
                 }
             }
         }
+        // Clipped planting and the low beds visible in the garden photographs.
+        var pearce=RandomStream(state:488787571)
+        for (a,b,h) in Pearce.beds {
+            let axis=normalize(b-a), side=P(-axis.y,axis.x)
+            for x in stride(from:0.0,to:distance(a,b),by:0.145) {
+                let p=a+axis*x+side*(pearce.next()-0.5)*0.27
+                let height=h*(0.94+0.12*pearce.next())
+                let top=survey.point(p,height*0.86)
+                cover[PKey(floor(p/42)),default:Sprays()].add(top,v(axis*0.51,0.04),v(side*0.49,0.08),SIMD3<Float>(0.72,0.8,0.43))
+                for u in [axis,side] {
+                    let tint=SIMD3<Float>(0.78,0.83,0.42)*Float(0.75+0.25*pearce.next())
+                    cover[PKey(floor(p/42)),default:Sprays()].add(survey.point(p,height*0.47),v(u*0.48,0),v(u*0.026,height*0.64),tint)
+                }
+            }
+        }
         // The post-installation review describes hedge planting on two
         // sides. The opening photograph shows a continuous hedge at the rear.
         for (a,b) in [(PlayArea.at(0,26.13),PlayArea.at(51.5,26.13)),

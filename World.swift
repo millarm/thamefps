@@ -724,6 +724,7 @@ final class World {
         for b in buildings {indexFootprint(b)}
         for b in buildings {build(b)}
         elmsPark()
+        pearceGarden()
         vegetation()
         parking()
         businessPark()
