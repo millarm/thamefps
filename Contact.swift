@@ -86,11 +86,11 @@ extension World {
                     }
                 }
             }
-            if from.y+delta.y*t<=survey.height(p)+0.05 {
+            if from.y+delta.y*t<=survey.height(p)+streetRise(p) {
                 var low=Double(max(0,j-1))/Double(steps), high=t
                 for _ in 0..<10 {
                     let mid=(low+high)*0.5
-                    if from.y+delta.y*mid<=survey.height(origin+ray*mid)+0.05 {high=mid}
+                    if from.y+delta.y*mid<=survey.height(origin+ray*mid)+streetRise(origin+ray*mid) {high=mid}
                     else {low=mid}
                 }
                 let q=origin+ray*high, h=survey.height(q)

@@ -34,7 +34,8 @@ struct Run {
     var remainder=0.0
     var forward:P {P(-sin(yaw),-cos(yaw))}
     var right:P {P(cos(yaw),-sin(yaw))}
-    var eye:V {world.survey.point(position,1.67+sin(bob*2)*0.023*min(1,length(velocity)/4))}
+    var floorOffset=0.016
+    var eye:V {world.survey.point(position,1.67+floorOffset+sin(bob*2)*0.023*min(1,length(velocity)/4))}
     var direction:V {v(forward*cos(pitch),sin(pitch))}
     var target:V {
         let base=route[min(index,route.count-1)]
@@ -78,6 +79,7 @@ struct Run {
             next[axis]+=velocity[axis]*dt
             if world.clear(next) {position=next} else {velocity[axis]=0}
         }
+        floorOffset+=(world.streetRise(position)-0.05-floorOffset)*(1-exp(-dt*20))
         let metres=distance(position,before)
         let running=input.sprint && !input.aim && !input.fire && !pendingFire && reload<=0 && cooldown<=0 && metres/dt>4.65
         sprinting+=((running ? 1.0:0.0)-sprinting)*(1-exp(-dt*(running ? 9:25)))

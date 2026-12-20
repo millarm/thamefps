@@ -24,7 +24,7 @@ extension Run {
         let stop=viewpoints[index]
         guard world.clear(stop.p) else {return}
         self=Run(exploring:true)
-        position=stop.p; yaw=stop.yaw; pitch=stop.pitch
+        position=stop.p; floorOffset=world.streetRise(position)-0.05; yaw=stop.yaw; pitch=stop.pitch
     }
 }
 

@@ -106,7 +106,7 @@ extension World {
         let axis=normalize(P(0.68,0.73))
         func place(_ p:P,_ dir:P,_ radius:Double,_ draw:(Front)->Void){
             let m=tile(p)
-            m.offset=survey.height(p)
+            m.offset=survey.height(p)+streetRise(p)
             draw(Front(m,p,dir))
             m.offset=0
             obstacles.append((p,radius))
@@ -118,7 +118,7 @@ extension World {
                 for x in [-2.0,2.0] {obstacles.append((f.point(x,0.55),0.08))}
             }
         }
-        addCover(P(-8.76,-13.57),0.50,2.44)
+        addCover(P(-8.76,-13.57),0.50,2.44+streetRise(P(-8.76,-13.57)))
         place(P(-8.76,-13.57),P(-0.7,0.71),0.61){$0.telephone()}
         for p in [P(-14.29,-16.38),P(19.56,-1.07)] {
             place(p,P(-0.7,0.71),0.45){$0.bench(0,0)}

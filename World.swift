@@ -119,6 +119,10 @@ final class Batch {
             float stains=sin(along*1.73+sin(p.y*1.59))*cos(p.y*0.98+sin(along*0.51));
             float detail=1.0-smoothstep(16.0,65.0,length(_surface.position));
             col *= 1.0 + ((patina-0.5)*0.43+0.095*stains)*detail;
+            if (all(paint==float3(155,72,50)) && length(p.xz)<17.0) {
+                float damp=1.0-smoothstep(0.14,0.88,p.y+0.12*stains+0.07*patina);
+                col=mix(col,col*float3(0.48,0.65,0.65),damp);
+            }
             float seam = 1.0-smoothstep(0.001,0.008,joint);
             col = mix(col,float3(0.43,0.34,0.26),detail*0.41*seam);
             col *= 1.0-detail*0.13*smoothstep(0.85,0.96,fract(row));
@@ -147,7 +151,32 @@ final class Batch {
             float detail=1.0-smoothstep(25.0,68.0,length(_surface.position));
             col *= 1.0+detail*((tone-0.5)*0.44-0.42*overlap-0.26*split);
         }
-        if (normal.y > 0.95 && col.r > 0.4 && col.g > 0.32) {
+        if (normal.y>0.95 && all(paint==float3(171,161,142))) {
+            // Flags laid along the market axis with staggered joints and worn edges.
+            float2 local=float2(dot(p.xz,float2(0.681,0.732)),dot(p.xz,float2(-0.732,0.681)));
+            float2 module=local/float2(0.762,0.508);
+            module.x+=0.5*floor(module.y);
+            float2 id=floor(module);
+            float stone=fract(sin(dot(id,float2(68.3,17.1)))*2357.2);
+            float2 distToEdge=min(fract(module),1.0-fract(module))*float2(0.762,0.508);
+            float joint=min(distToEdge.x,distToEdge.y)+0.003*(grit-0.5);
+            float fine=1.0-smoothstep(5.0,22.0,length(_surface.position));
+            float variation=sin(local.x*3.1+sin(local.y*9.1))*cos(local.y*5.7+sin(local.x*4.8));
+            col*=0.85+(stone-0.5)*0.27+0.07*variation+0.13*fade*(grit-0.5);
+            col+=float3(0.024,0.01,-0.011)*(stone-0.5);
+            col*=1.0-0.57*fine*(1.0-smoothstep(0.002,0.009,joint));
+            col*=1.0+0.14*fine*(1.0-smoothstep(0.002,0.007,abs(joint-0.012)));
+        }
+        if (normal.y>0.95 && all(paint==float3(80,80,84))) {
+            float2 local=float2(dot(p.xz,float2(0.681,0.732)),dot(p.xz,float2(-0.732,0.681)));
+            float noise=fract(sin(dot(floor(p.xz*137.0),float2(31.3,15.72)))*2435.6);
+            float fine=1.0-smoothstep(2.0,9.0,length(_surface.position));
+            float wear=sin(local.x*1.6+sin(local.y*1.2))*cos(local.y*3.4+sin(local.x*2.7));
+            float sheen=pow(1.0-abs(viewRay.y),5.0);
+            col*=0.97+0.11*wear+0.24*(grit-0.5)*fade+0.55*(noise-0.5)*fine;
+            col+=float3(0.024,0.032,0.04)*sheen;
+        }
+        if (normal.y > 0.95 && col.r > 0.4 && col.g > 0.32 && !all(paint==float3(171,161,142))) {
             float2 pavingUV = float2(uv.x+uv.y,uv.x-uv.y)*0.707107 / float2(0.75,0.48);
             pavingUV.x+=0.5*fmod(floor(pavingUV.y),2.0);
             float2 paving = fract(pavingUV);
@@ -170,6 +199,7 @@ final class World {
     let survey:Survey
     let roofs:[Int:Roof]
     var tiles=[SIMD2<Int>:Batch]()
+    var streetGrid=[PKey:[([P],Double)]]()
     var joinery=[PKey:Batch]()
     var grid=[SIMD2<Int>:[Building]]()
     var triangles=0
@@ -238,6 +268,8 @@ final class World {
                 }
             }
         }
+        let pavingURL=url.deletingLastPathComponent().appendingPathComponent("paving.json")
+        marketSurfaces(try JSONDecoder().decode(Paving.self,from:Data(contentsOf:pavingURL)))
         for b in town.buildings+survey.buildings+highStreetInfill() {build(b)}
         vegetation()
         parking()

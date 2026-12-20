@@ -102,9 +102,11 @@ extension World {
         }
         marketGable(Front(m,pt(0,-11.35),-across))
         let turret=pt(0,-9.6)
-        block(0,-9.6,2.5,2.5,11.3,15.3,0xebe4d6)
+        block(0,-9.6,2.5,2.5,11.3,15.3,0x474446)
+        block(0,-9.6,2.93,2.93,15.35,15.44,0x242529)
+        block(0,-9.6,2.74,2.74,12.76,12.85,0x292a30)
         for x in [-1.21,1.21] {for z in [-10.81,-8.39] {block(x,z,0.17,0.17,11.32,15.4,0x242429)}}
-        for h in [12.83,15.18] {block(0,-9.6,2.85,2.85,h,h+0.23,stone)}
+        for h in [12.83,15.18] {block(0,-9.6,2.85,2.85,h,h+0.16,0x675e51)}
         for i in 0..<4 {
             let angle=Double(i)*Double.pi/2
             let normal=across*cos(angle)+along*sin(angle), tangent=P(-normal.y,normal.x)
@@ -112,30 +114,66 @@ extension World {
             let center=v(base,14.12)
             let f=Front(m,base,-tangent)
             f.circle(0,-0.005,14.12,1.065,0x161b23)
+            for s in [-1.0,1.0] {
+                for h in [13.24,15.0] {
+                    f.circle(s*0.954,0.013,h,0.109,0xae905a)
+                    f.circle(s*0.954,0.019,h,0.066,0x302a27)
+                }
+                f.box(s*1.125,0.025,0.063,0.09,12.98,15.18,0x937647)
+            }
+            f.circle(0,0.008,14.12,0.965,0xb0925d)
+            f.circle(0,0.011,14.12,0.925,0xe2dfcf)
+            f.circle(0,0.014,14.12,0.648,0x35312e)
+            f.circle(0,0.016,14.12,0.628,0xf5ebd7)
+            let numerals=["XII","I","II","III","IV","V","VI","VII","VIII","IX","X","XI"]
             for j in 0..<12 {
                 let theta=Double(j)*Double.pi/6
-                let d=v(tangent*sin(theta),cos(theta))
-                let t=v(tangent*cos(theta),-sin(theta))*0.036
-                let c=center+v(normal*0.018,0)
-                m.quad(c+d*0.74-t,c+d*0.74+t,c+d*0.93+t,c+d*0.93-t,0x19191e)
-            }
-            for q in [-0.9,-0.3,0.3,0.9] {f.panel(q,0.025,0.4,12.21,12.79,0x303036)}
-            for j in 0..<32 {
-                func clock(_ k:Int)->V {
-                    let t=Double(k)*Double.pi/16
-                    return center+v(tangent*(0.92*cos(t)),0.92*sin(t))
+                let radial=v(-tangent*sin(theta),cos(theta))
+                let horizontal=v(-tangent*cos(theta),-sin(theta))
+                let origin=center+v(normal*0.021,0)+radial*0.775
+                let chars=Array(numerals[j])
+                for (i,ch) in chars.enumerated() {
+                    let p=origin+horizontal*((Double(i)-Double(chars.count-1)/2)*0.092)
+                    func stroke(_ a:Double,_ b:Double) {
+                        let top=p+radial*0.1+horizontal*a, low=p-radial*0.1+horizontal*b
+                        let w=horizontal*0.014
+                        m.quad(top-w,top+w,low+w,low-w,0x252327)
+                    }
+                    if ch=="I" {stroke(0,0)}
+                    else if ch=="V" {stroke(-0.04,0);stroke(0.04,0)}
+                    else {stroke(-0.038,0.038);stroke(0.038,-0.038)}
                 }
-                m.tri(center,clock(j),clock(j+1),0xf3e9ce)
             }
-            m.wall(base+normal*0.02-tangent*0.035,base+normal*0.02+tangent*0.035,14.1,14.86,0x151819)
-            m.wall(base+normal*0.03,base+normal*0.03+tangent*0.54,14.07,14.17,0x151819)
+            for q in [-0.9,-0.3,0.3,0.9] {
+                f.panel(q,0.025,0.45,12.21,12.75,0x1e2025)
+                for k in 0..<5 {
+                    let y=12.24+Double(k)*0.103
+                    f.box(q,0.048,0.44,0.074,y,y+0.035,0x77716b)
+                }
+            }
+            m.wall(base+normal*0.032-tangent*0.031,base+normal*0.032+tangent*0.031,14.02,14.86,0x151819)
+            m.wall(base+normal*0.039,base+normal*0.039+tangent*0.54,14.08,14.16,0x151819)
+            f.circle(0,0.055,14.12,0.088,0x24201b)
+            f.circle(0,0.061,14.12,0.038,0xc0a363)
             let left=turret+normal*1.62+tangent*1.62, right=turret+normal*1.62-tangent*1.62
             let l=turret+normal*0.49+tangent*0.49, r=turret+normal*0.49-tangent*0.49
             m.quad(v(left,15.4),v(right,15.4),v(r,16.0),v(l,16.0),slate)
             m.tri(v(l,16),v(r,16),v(turret,19.5),slate)
         }
         block(0,-9.6,0.075,0.075,19.4,20.7,0x292b2e)
-        block(0,-9.6,1.35,0.05,20.28,20.34,0x292b2e)
+        for i in 0..<7 {
+            let w=0.28*sqrt(1-pow((Double(i)-3)/3.5,2))
+            let h=19.42+0.04*Double(i)
+            block(0,-9.6,w,w,h,h+0.04,0xac8751)
+        }
+        for i in 0..<2 {
+            let axis=i==0 ? across:along
+            let a=turret-axis*0.71, b=turret+axis*0.71
+            m.wall(a,b,20.18,20.23,0x292b2e)
+            m.tri(v(b,20.08),v(b,20.33),v(b+axis*0.27,20.205),0x292b2e)
+            m.wall(a,a+axis*0.23,20.09,20.32,0x292b2e)
+        }
+        block(0,-9.6,0.12,0.12,20.62,20.74,0xb19159)
     }
 }
 
@@ -205,6 +243,12 @@ extension World {
             f.box(x,0.63,0.08,0.08,5.01,5.12,iron)
             f.box(sign*0.952,0.077,0.35,0.105,1.10,1.81,iron)
             f.panel(sign*0.952,0.141,0.31,1.14,1.77,sign<0 ? cream:0xae8054)
+            if sign>0 {
+                for (i,word) in ["TOWN","HALL","THAME","TOWN","COUNCIL"].enumerated() {
+                    f.sign(word,0.266,0.055,0.158,1.63-Double(i)*0.098,0x342920,x)
+                }
+                continue
+            }
             for j in 0..<4 {
                 let y=1.27+Double(j)*0.117
                 f.panel(sign*0.952,0.151,0.22,y,y+0.02,shade)
@@ -244,6 +288,6 @@ extension World {
                 f.panel(side*0.977,0.092,0.25,y,y+0.134,glass)
             }
         }
-        f.box(0,0.27,1.55,0.55,-0.25,0.106,0x84786c)
+        f.box(0,0.27,1.55,0.55,-0.25,0.215,0x84786c)
     }
 }
