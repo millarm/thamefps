@@ -171,11 +171,33 @@ if CommandLine.arguments.contains("--test") {
         hud.running=true
         try hud.snapshot(image,"gameplay")
         hud.mapOpen=true; hud.state=Run(exploring:true)
-        try hud.snapshot(image,"map")
+        func mapShot(_ overlay:HUD,_ name:String) throws {
+            var preview=overlay.state
+            preview.travel(to:overlay.selection)
+            camera.position=sc(preview.eye)
+            camera.eulerAngles=sc(V(preview.pitch,preview.yaw,0))
+            equipment.apply(preview)
+            let rect=overlay.previewRect
+            let window=renderer.daylightShot(atTime:0,with:rect.size,antialiasingMode:.multisampling2X)
+            let backdrop=NSImage(size:overlay.bounds.size)
+            backdrop.lockFocus()
+            window.draw(in:rect)
+            backdrop.unlockFocus()
+            try overlay.snapshot(backdrop,name)
+        }
+        try mapShot(hud,"map")
+        hud.selection=3
+        try mapShot(hud,"map-brook")
         let smallMap=HUD(frame:NSRect(x:0,y:0,width:800,height:540))
         smallMap.running=true;smallMap.state=hud.state;smallMap.mapOpen=true
         smallMap.selection=viewpoints.count-1
-        try smallMap.snapshot(image,"map-compact")
+        try mapShot(smallMap,"map-compact")
+        smallMap.state.travel(to:0)
+        smallMap.selection=7
+        try mapShot(smallMap,"map-centre")
+        camera.position=sc(world.survey.point(spawn,1.67))
+        camera.eulerAngles=SCNVector3(0,0.53,0)
+        equipment.apply(Run())
         hud.mapOpen=false
         try renderClearance(renderer,hud)
         try renderMovingLight(renderer)

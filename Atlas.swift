@@ -71,10 +71,20 @@ func checkMap(){
 }
 
 extension HUD {
-    func drawMap() {
+    var previewRect:NSRect {
         let w=bounds.width, h=bounds.height
-        color(0x0d1a24).setFill();bounds.fill()
-        let panel=NSRect(x:24,y:61,width:w-315,height:h-140)
+        let width=round(min(424,max(248,min(w*0.29,(h-300)*1.05))))
+        let height=round(min(width*0.54,h-417))
+        return NSRect(x:w-24-width,y:h-73-height,width:width,height:height)
+    }
+    func previewViewport(_ size:CGSize)->CGRect {
+        let r=previewRect, sx=size.width/bounds.width, sy=size.height/bounds.height
+        return CGRect(x:r.minX*sx,y:(bounds.height-r.maxY)*sy,width:r.width*sx,height:r.height*sy).integral
+    }
+    func drawMap(prepareOnly:Bool=false) {
+        let h=bounds.height
+        let preview=previewRect
+        let panel=NSRect(x:24,y:87,width:preview.minX-44,height:h-160)
         let scale=min((panel.width-32)/3000,(panel.height-34)/2100)
         func point(_ p:P)->NSPoint {
             NSPoint(x:panel.midX+(p.x-30)*scale,y:panel.midY-(p.y-84)*scale)
@@ -95,36 +105,62 @@ extension HUD {
         }
         let town=world.town
         let border=path(town.boundary,true)
-        color(0x152631).setFill();NSBezierPath(roundedRect:panel,xRadius:10,yRadius:10).fill()
-        NSGraphicsContext.saveGraphicsState()
-        border.addClip()
-        color(0x233640).setFill();border.fill()
-        color(0x285346).setFill()
-        for green in town.greens {path(green,true).fill()}
-        for stream in town.streams {stroke(path(stream),0x588fb5,1.3)}
-        color(0x617078).setFill()
-        for b in town.buildings+world.survey.buildings+world.highStreetInfill() {path(b.points,true).fill()}
-        for road in town.roads {
-            stroke(path(road.points),road.width>=6 ? 0xede2c9:road.width>=3 ? 0xa2b4b8:0x5d7979,max(0.45,road.width*scale))
+        // A selection changes the marker, list and 3D view only. Keep the
+        // thousands of static building outlines in a resolution-aware image.
+        if mapBase?.size != bounds.size {
+            let base=NSImage(size:bounds.size)
+            base.lockFocus()
+            color(0x152631).setFill();NSBezierPath(roundedRect:panel,xRadius:10,yRadius:10).fill()
+            NSGraphicsContext.saveGraphicsState()
+            border.addClip()
+            color(0x233640).setFill();border.fill()
+            color(0x285346).setFill()
+            for green in town.greens {path(green,true).fill()}
+            for stream in town.streams {
+                var points=[P]()
+                for (a,b) in zip(stream,stream.dropFirst()) {
+                    if let reach=Banks.local.run(a,b) {points+=reach.rows.dropLast().map{$0.centre}}
+                    else {points.append(a)}
+                }
+                if let end=stream.last {points.append(end);stroke(path(points),0x588fb5,1.3)}
+            }
+            color(0x617078).setFill()
+            for b in town.buildings+world.survey.buildings+world.highStreetInfill() {path(b.points,true).fill()}
+            for road in town.roads {
+                stroke(path(road.points),road.width>=6 ? 0xede2c9:road.width>=3 ? 0xa2b4b8:0x5d7979,max(0.45,road.width*scale))
+            }
+            NSGraphicsContext.restoreGraphicsState()
+            stroke(border,0x80cec7,2)
+            let closure=path(Array(town.boundary[town.closure[0]...town.closure[1]]))
+            stroke(closure,0x152631,3.8)
+            closure.setLineDash([6,3],count:2,phase:0)
+            stroke(closure,0xf5ac72,2.4)
+            text("THAME",26,h-58,30,white,true)
+            text("OXFORDSHIRE   /   TOWN MAP",160,h-50,12,accent)
+            base.unlockFocus()
+            mapBase=base
         }
-        NSGraphicsContext.restoreGraphicsState()
-        stroke(border,0x80cec7,2)
-        let closure=path(Array(town.boundary[town.closure[0]...town.closure[1]]))
-        stroke(closure,0x152631,3.8)
-        closure.setLineDash([6,3],count:2,phase:0)
-        stroke(closure,0xf5ac72,2.4)
-        let x=panel.maxX+20
-        text("THAME",26,h-58,30,white,true)
-        text("OXFORDSHIRE   /   TOWN MAP",160,h-50,12,accent)
+        if prepareOnly {return}
+        let mask=NSBezierPath(rect:bounds)
+        let opening=NSBezierPath(roundedRect:preview,xRadius:10,yRadius:10)
+        mask.append(opening)
+        mask.windingRule = .evenOdd
+        color(0x0d1a24).setFill();mask.fill()
+        color(0x40585e).setStroke();opening.lineWidth=1;opening.stroke()
+        mapBase?.draw(in:bounds)
         text("N ↑",panel.minX+17,panel.maxY-32,15,white)
         let barX=panel.minX+19, barY=panel.minY+19
         white.setFill();NSRect(x:barX,y:barY,width:scale*250,height:2).fill()
         text("250 m",barX,barY+6,10,white)
-        text("EXPLORE",x,h-103,13,accent)
-        let gap=min(49,(h-306)/Double(viewpoints.count-1))
-        let highlight=min(35,gap-1)
+        let x=preview.minX
+        text("EXPLORE",x,h-52,13,accent)
+        text(String(format:"%02d / %02d",selection+1,viewpoints.count),preview.maxX-59,h-52,12,white)
+        let gap=min(47,(preview.minY-99)/Double(viewpoints.count-1))
+        let highlight=min(36,gap-2)
+        let player=point(state.position)
+        var markers=[NSPoint]()
         for (i,stop) in viewpoints.enumerated() {
-            let anchor=point(stop.p), selected=i==selection, y=h-139-Double(i)*gap
+            let anchor=point(stop.p), selected=i==selection, y=preview.minY-35-Double(i)*gap
             // Keep the closely spaced High Street stops legible at window scale.
             var p=anchor
             switch i {
@@ -133,6 +169,24 @@ extension HUD {
             case 7:p.x+=15;p.y-=7
             default:break
             }
+            // The player can be standing exactly on the numbered stop.
+            // Find the closest free label position, retaining the true anchor.
+            func free(_ q:NSPoint)->Bool {
+                if hypot(player.x-q.x,player.y-q.y)<22 {return false}
+                return !markers.contains{hypot(q.x-$0.x,q.y-$0.y)<22}
+            }
+            if !free(p) {
+                search: for radius in [23.0,33.0,46.0] {
+                    for j in 0..<12 {
+                        let angle=Double(j)*Double.pi/6
+                        let q=NSPoint(x:anchor.x-radius*cos(angle),y:anchor.y+radius*sin(angle))
+                        if panel.insetBy(dx:12,dy:12).contains(q) && free(q) {
+                            p=q;break search
+                        }
+                    }
+                }
+            }
+            markers.append(p)
             if p != anchor {
                 let leader=NSBezierPath()
                 leader.move(to:anchor);leader.line(to:p)
@@ -142,11 +196,11 @@ extension HUD {
             let ink=selected ? accent:white
             if selected {
                 color(0x223843).setFill()
-                NSBezierPath(roundedRect:NSRect(x:x-6,y:y+8-highlight/2,width:248,height:highlight),xRadius:6,yRadius:6).fill()
+                NSBezierPath(roundedRect:NSRect(x:x,y:y+8-highlight/2,width:preview.width,height:highlight),xRadius:6,yRadius:6).fill()
             }
-            text(String(format:"%02d",i+1),x+6,y,13,ink)
+            text(String(format:"%02d",i+1),x+10,y,13,ink)
             text(stop.name,x+40,y-1,15,ink,true)
-            text("\(Int(distance(stop.p,state.position)))m",x+190,y,11,ink)
+            text("\(Int(distance(stop.p,state.position)))m",preview.maxX-50,y,11,ink)
             let rect=NSRect(x:p.x-10,y:p.y-10,width:20,height:20)
             let dot=NSBezierPath(ovalIn:rect)
             color(0x10232f).setFill();dot.fill()
@@ -160,9 +214,9 @@ extension HUD {
             if i==0 {arrow.move(to:q)} else {arrow.line(to:q)}
         }
         arrow.close();stroke(arrow,0x0f1920,3);orange.setFill();arrow.fill()
-        text("▲   Your position",x,145,12,orange)
-        text("━━  Road boundary",x,119,12,accent)
-        text("┄┄  Southwest closure",x,94,12,orange)
+        text("▲  Your position",26,62,11,orange)
+        text("━━  Road boundary",162,62,11,accent)
+        text("┄┄  Southwest closure",307,62,11,orange)
         text("↑ ↓  Select     Return / A  Travel     M / B  Close",26,26,13,white)
         text("© OpenStreetMap contributors",x,26,10,white)
     }

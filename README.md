@@ -9,7 +9,7 @@ open build/Thame.app
 
 Press **E** or controller **Y** at the start screen to explore without a weapon, targets or time limit. The display shows the nearest named road within 45 m, compass heading and ground elevation in metres above Ordnance Datum. Pause before switching modes. Entering Explore from a challenge starts you at Cornmarket.
 
-Press **M** or D-pad up in Explore to open the north-up map. The orange pointer shows your heading and location. Distances are measured in a straight line. Choose a stop with the up and down arrows or D-pad and press Return or A to visit it. Press M, Escape or B to close the map without travelling. Travel is disabled during challenges.
+Press **M** or D-pad up in Explore to open the north-up map. The orange pointer shows your heading and location. Distances are measured in a straight line. Use the up and down arrows or D-pad to preview a stop. The live view above the list looks out from the selected arrival point. The orange pointer stays at your current position until you press Return or A to travel. Press M, Escape or B to close the map without travelling. Travel is disabled during challenges.
 
 Use **← / →** or the **D-pad left and right** on the start, pause or result screen to browse five 90-second courses. The camera moves to the start and the map shows the route, with orange for the starting point and cyan for the drone positions. **Click, Return or A** commits the selection. **Escape or B** cancels a preview and restores the previous screen. A paused run keeps its current drone, armour damage, ammo and timer while you browse. Starting another course replaces that run.
 
@@ -78,7 +78,8 @@ The game uses an AppKit display link to acquire each Metal drawable before polli
 - `--full-hd` requests a 1920 × 1080 render target inside the test window. Omit it for the window's native backing dimensions. The profiler enforces the requested size on the Metal layer and checks every measured drawable. A mismatch stops the run before it exports misleading timings.
 - Add `--controller-replay` to `--live-profile --full-hd` to run the live challenge with a writable extended gamepad snapshot. Use `--course 1` through `--course 5` to choose the course. The tour option takes precedence if both are set.
 - Add `--tour` to `--live-profile --full-hd` to turn through a full circle over 2.4 simulation seconds at each Explore stop, then on Old Union Way, in the brook woodland, inside the play area, along the Elms Park path and inside a court. The test writes `build/tour.csv`. The per-site rates exclude the jump into each location. The aggregate includes jumps, which can redraw both sunlight maps.
-- Add `--verify-frame` to copy one warm-up frame to `build/live-frame.png`. This checks the 3D rendering before AppKit adds the HUD. The test also counts HUD draw calls. Leave this option off for routine profiling because it changes how Metal allocates the drawable.
+- Add `--map-tour` to `--live-profile --full-hd` to open the map, browse all eleven destinations, confirm each trip and cancel a final selection. It writes `build/map-tour.csv`. Use this separately from `--tour`, which measures direct jumps without a preview.
+- Add `--verify-frame` to copy one warm-up frame (the Cuttle Brook preview during a map tour) to `build/live-frame.png`. This checks the 3D rendering before AppKit adds the HUD. The test also counts HUD draw calls. Leave this option off for routine profiling because it changes how Metal allocates the drawable.
 - `build/live.csv` records callback start, CPU encoding duration, GPU execution time, presentation timestamp, frame interval and cumulative light-map redraws. A change in `sunlight_updates` identifies a frame that updated one or both static sunlight textures. Draw-to-presentation starts at the display callback, before drawable acquisition. It excludes time waiting for the callback, physical input and panel response. The test reports unavailable drawables or command buffers, skipped frames, pending callbacks and Metal errors.
 - `acquire_ms` measures time from callback entry until just before reading controls, including drawable acquisition and render pass setup. `encode_ms` includes that wait. `sample_interval_ms` measures the time between input polls. `sample_to_present_ms` measures time from starting the input poll to the drawable’s reported presentation. Neither measurement includes the delay before the poll, device transport or panel response. A zero interval on the first frame means there is no previous sample.
 
@@ -99,6 +100,33 @@ On the M4, all 2,032 frames in the 16-site test presented at 52.70 fps with no i
 The five 1080p controller snapshot courses cleared 41 drones in 72 shots. All 7,091 frames presented, with 11 intervals over 25 ms and a 37.95 ms maximum. Per-course rates were 52.58–52.65 fps and median sample-to-presentation times were 55.60–55.61 ms. No physical gamepad was connected.
 
 A High Street trial with direct Metal presentation and display sync disabled reduced median sampling to presentation to 13.58 ms but ran at 47.17 fps with 242 intervals over 25 ms. Waiting 6 ms after acquiring a drawable with direct synchronized presentation gave 48.36 ms and 79 intervals over 25 ms. Deferring acquisition in the shared transaction also caused missing presentations. Those experimental modes were removed. The game retains the synchronized HUD transaction. Input latency remains unresolved.
+
+### Live destination previews
+
+The map uses the same camera and renderer as play. Selecting a destination positions a copy of the Explore state there, with the player’s actual position, orientation and elapsed time preserved. Metal renders into the preview rectangle. AppKit draws the map around that opening. The base image caches buildings, greens, streets, water and the playable perimeter at the current window size. The map follows the surveyed Cuttle Brook bends. Labels move away from the player arrow and show a line back to the stop.
+
+For a map check, run the following commands after building. The last command requires the local terrain tools environment. Compare `build/map.png`, `build/map-brook.png`, `build/map-compact.png` and `build/map-centre.png`. The two compact captures use the minimum 800 × 540 window size.
+
+```sh
+app=build/Thame.app/Contents/MacOS/Thame
+"$app" --test --render
+"$app" --live-profile --full-hd --map-tour --verify-frame
+build/geo/bin/python -B check_map.py
+```
+
+The test drives the normal map actions directly. It checks the player and camera positions while browsing, on arrival and after cancellation. It records every frame, including the first time the map opens. Each of the 12 visits takes 48 frames. The map opens on frame 5, moves down on frame 12 and confirms or cancels on frame 28. The first visit also moves back up on frame 18. The image check reads the live 1080p Metal attachment, checks the preview bounds and compares the brook with two independently rendered map captures. It does not capture the final desktop composition.
+
+Three fresh 1080p launches per version on the M4 used the same map actions and timing harness with frame capture off. The baseline was `22a20ad` with that harness added. The new build prepares the base image during setup, outside the measured frames. Each version presented all 1,728 submitted frames. The table counts display intervals longer than 25 ms.
+
+| Action | Previous map | Live preview |
+|---|---:|---:|
+| Open map | 35 of 36 | 2 of 36 |
+| Change selection | 36 of 39 | 12 of 39 |
+| Confirm travel | 13 of 33 | 0 of 33 |
+| Cancel | 0 of 3 | 0 of 3 |
+| Whole run | 84 of 1,725 | 14 of 1,725 |
+
+All 33 confirmations reused the preview’s two sunlight maps. Each confirmation frame arrived 18.97 ms after the preceding frame. This measures presentation spacing, not button latency. Selection can still stall. The worst gap increased from 113.84 ms opening the old map to 151.79 ms while previewing Cornmarket and Bell Lane on the first new run. Confirming immediately before a preview renders can still require a full redraw. Direct jumps without a map retain the earlier rendering path.
 
 ### Texture memory and fast travel after the town-centre window update
 

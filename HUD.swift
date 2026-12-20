@@ -8,6 +8,7 @@ final class HUD:NSView {
     var newBest=false
     var browsing=false
     var mapOpen=false, selection=0
+    var mapBase:NSImage?
     var state=Run(), running=false, street="CORNMARKET"
     let white=color(0xf6f5ee), accent=color(0x87e8e2), orange=color(0xff9d60)
     private struct Key:Hashable {

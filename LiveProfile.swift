@@ -43,6 +43,8 @@ final class LiveProfile {
     // Exercise the same travel, simulation, sunlight and presentation paths as
     // normal play. Include the first frame after each long-distance jump.
     private let controller=CommandLine.arguments.contains("--controller-replay") ? ControllerReplay():nil
+    let mapTour=CommandLine.arguments.contains("--map-tour")
+    var mapFrame:Int {frames.count}
     private let tour=CommandLine.arguments.contains("--tour")
     private let sites=viewpoints+[
         Viewpoint("Old Union Way",P(-489.19,-358.89),P(-482.5,-362.5),0.27),
@@ -93,6 +95,7 @@ final class LiveProfile {
     private var imageWidth=0,imageHeight=0
     init(_ hud:HUD) {
         self.hud=hud
+        precondition(!mapTour || !tour)
         if controller != nil && !tour {print("Using a writable extended gamepad snapshot for combat")}
         activity=ProcessInfo.processInfo.beginActivity(options:[.userInitiated,.latencyCritical],reason:"Thame frame timing")
         DispatchQueue.main.asyncAfter(deadline:.now()+45) {[weak self] in
@@ -108,7 +111,7 @@ final class LiveProfile {
         return !finished && warmup>35 && now-begin>1.0
     }
     func record(_ start:Double,_ sampled:Double,_ run:Run,_ buffer:MTLCommandBuffer,_ drawable:CAMetalDrawable) {
-        if verifyFrame && warmup==20 {
+        if verifyFrame && (mapTour ? frames.count==3*48+22:warmup==20) {
             let t=drawable.texture
             imageWidth=t.width;imageHeight=t.height
             let bytes=t.width*t.height*4
@@ -129,7 +132,7 @@ final class LiveProfile {
             exit(4)
         }
         resolution=actual
-        if tour ? (site==sites.count-1 && run.elapsed>=sweep) : run.result != .playing {
+        if mapTour ? frames.count==48*(viewpoints.count+1) : (tour ? (site==sites.count-1 && run.elapsed>=sweep) : run.result != .playing) {
             finished=true
             DispatchQueue.main.asyncAfter(deadline:.now()+0.55) {self.report(run)}
         }
@@ -162,10 +165,19 @@ final class LiveProfile {
             if i>0 {cadence.append(period)}
             output+="\(i),\(s.simulation),\(s.start-start),\(s.encoded*1000),\(cost*1000),\(time>0 ? time-start:0),\(time>0 ? (time-s.start)*1000:0),\(interval),\(callback),\(error),\(s.sunlightUpdates),\(wait),\(sampleTime),\(period),\(end-start),\(notified-start),\(s.site),\(s.fixedYaw),\(s.yaw)\n"
         }
-        let path=tour ? "build/tour.csv":"build/live.csv"
+        let path=mapTour ? "build/map-tour.csv":(tour ? "build/tour.csv":"build/live.csv")
         do {try output.write(toFile:path,atomically:true,encoding:.utf8)}
         catch {print(error);exit(3)}
-        if tour {
+        if mapTour {
+            for i in 0...viewpoints.count {
+                let base=48*i
+                func interval(_ t:Int)->Double {(frames[base+t].read().0-frames[base+t-1].read().0)*1000}
+                let name=i==viewpoints.count ? "Cancel":viewpoints[i].name
+                let redraws=frames[base+28].sunlightUpdates-frames[base+27].sunlightUpdates
+                if i<viewpoints.count {precondition(redraws==0)}
+                print(String(format:"%@ open %.2f ms, preview %.2f ms, exit %.2f ms, exit redraws %d",name,interval(5),interval(i==0 ? 18:12),interval(28),redraws))
+            }
+        } else if tour {
             print("Live Explore sweep at \(Int(resolution.width)) × \(Int(resolution.height))")
             for i in sites.indices {
                 let start=siteStarts[i], end=i+1<sites.count ? siteStarts[i+1]:frames.count
@@ -198,7 +210,7 @@ final class LiveProfile {
             print(String(format:"%.2f presented fps, %d intervals over 25 ms.",fps,intervals.filter{$0>25}.count))
         }
         if let activity {ProcessInfo.processInfo.endActivity(activity)}
-        let completed=tour ? (siteStarts.count==sites.count && run.exploring):(run.result == .clear && run.index==run.course.anchors.count && run.shots==run.course.minimumShots)
+        let completed=mapTour ? (frames.count==48*(viewpoints.count+1) && run.exploring && !hud.mapOpen) : tour ? (siteStarts.count==sites.count && run.exploring):(run.result == .clear && run.index==run.course.anchors.count && run.shots==run.course.minimumShots)
         exit(completed && delivered.count>100 && errors==0 && hud.paints>100 && pending==0 && (!verifyFrame || pixels != nil) ? 0:2)
     }
 }

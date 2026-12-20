@@ -40,6 +40,7 @@ final class Game: MTKView {
         sampleCount=device.supportsTextureSampleCount(2) ? 2:1
         preferredFramesPerSecond=60
         hud.wantsLayer=true; hud.frame=bounds; hud.autoresizingMask=[.width,.height]; addSubview(hud)
+        hud.drawMap(prepareOnly:true)
         if profileMode {
             profile=LiveProfile(hud)
             if profile!.verifyFrame {framebufferOnly=false}
@@ -106,19 +107,44 @@ final class Game: MTKView {
         if let profile {
             if profile.ready(sampled) {
                 if !testing {testing=true;running=true;last=sampled-Run.step}
-                let input=profile.controls(&run)
-                simulate(sampled,sampled-last,input)
+                if profile.mapTour {
+                    exerciseMap(profile.mapFrame,sampled)
+                } else {
+                    let input=profile.controls(&run)
+                    simulate(sampled,sampled-last,input)
+                }
                 last=sampled
             }
         } else {tick(sampled)}
         world.sunlight.prepare(camera.position,into:buffer)
-        renderer.render(atTime:sceneClock.elapsed(sampled),viewport:CGRect(origin:.zero,size:size),commandBuffer:buffer,passDescriptor:pass)
+        let viewport=hud.mapOpen ? hud.previewViewport(size):CGRect(origin:.zero,size:size)
+        renderer.render(atTime:sceneClock.elapsed(sampled),viewport:viewport,commandBuffer:buffer,passDescriptor:pass)
         profile?.record(now,sampled,run,buffer,drawable)
         // Present inside the same Core Animation transaction as the AppKit
         // overlay. Wait only for scheduling, leaving GPU work asynchronous.
         buffer.commit()
         buffer.waitUntilScheduled()
         drawable.present()
+    }
+    // Exercise the same selection, cancellation and confirmation actions
+    // used by both keyboard and controller. Keep every transition in the trace.
+    private func exerciseMap(_ frame:Int,_ now:Double) {
+        let index=frame/48, step=frame%48
+        if frame==0 {run=Run(exploring:true)}
+        let previous=index==0 ? spawn:viewpoints[index-1].p
+        if step==5 {toggleMap()}
+        if step==12 {selectStop(1)}
+        if step==18 && index==0 {selectStop(-1)}
+        if step==28 {toggleMap(travel:index<viewpoints.count)}
+        if hud.mapOpen {
+            precondition(run.position==previous && hud.state.position==previous)
+            let p=viewpoints[hud.selection].p
+            precondition(distance(P(Double(camera.position.x),Double(camera.position.z)),p)<0.001)
+        } else {
+            simulate(now,now-last,Controls())
+            let place=step>=28 && index<viewpoints.count ? viewpoints[index].p:previous
+            precondition(run.position==place && distance(P(Double(camera.position.x),Double(camera.position.z)),place)<0.001)
+        }
     }
     func capture(_ on:Bool){
         guard captured != on else {return}
@@ -130,11 +156,18 @@ final class Game: MTKView {
         guard running && run.exploring else {return}
         if travel && hud.mapOpen {run.travel(to:hud.selection);streetUpdate=0}
         hud.mapOpen.toggle()
+        if hud.mapOpen {showDestination()} else {display(run)}
         keys.removeAll();firing=false;aiming=false;run.velocity = .zero
         hud.state=run;hud.needsDisplay=true
     }
+    private func showDestination() {
+        var preview=run
+        preview.travel(to:hud.selection)
+        display(preview)
+    }
     func selectStop(_ delta:Int){
         hud.selection=(hud.selection+viewpoints.count+delta)%viewpoints.count
+        showDestination()
         hud.needsDisplay=true
     }
     func browse(_ direction:Int){
@@ -151,6 +184,7 @@ final class Game: MTKView {
             hud.browsing=false
             display(run)
         }
+        if hud.mapOpen {display(run)}
         hud.mapOpen=false
         running=false; capture(false)
         hud.running=false; hud.state=run; hud.needsDisplay=true
