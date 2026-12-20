@@ -379,37 +379,3 @@ func checkBank() {
     for sign in [-1.0,1.0] {precondition(!world.clear(refuge+axis*(sign*1.85)))}
     print("Validated Cornmarket carriage passage, side piers, rear gate, vault and gable")
 }
-
-extension World {
-    /// Unmarked crossing with a refuge, OSM node 1133965976.
-    func bankIsland() {
-        let centre=P(63.03,87.91), along=normalize(P(72,95.02)-P(50.5,75.3))
-        let across=P(-along.y,along.x)
-        for side in [-1.0,1.0] {
-            let base=centre+along*(1.85*side)
-            let m=tile(base)
-            let f=Front(m,base,-across*side)
-            var kerb=[P]()
-            for i in 0..<24 {
-                let t=Double(i)*Double.pi/12
-                kerb.append(f.point(0.58*cos(t),sin(t)*0.82))
-            }
-            surface(kerb,0.188,0xb7af9e)
-            for (a,b) in edges(kerb) {
-                m.quad(survey.point(a,0.05),survey.point(b,0.05),survey.point(b,0.188),survey.point(a,0.188),0x797267)
-            }
-            m.offset=survey.height(base)+0.188
-            f.box(0,0,0.38,0.295,0,0.16,0x262525)
-            f.box(0,0,0.31,0.18,0.14,1.15,0x262525)
-            f.box(0,0.08,0.403,0.078,0.2,1.125,0xf6b225)
-            f.circle(0,0.129,0.899,0.182,0xf4eee2)
-            f.circle(0,0.136,0.899,0.165,0x17569f)
-            func arrow(_ x:Double,_ y:Double)->V {v(f.point(x,0.145),0.899+y)}
-            m.quad(arrow(0.096,0.064),arrow(0.064,0.096),arrow(-0.085,-0.053),arrow(-0.053,-0.085),0xf5ebd7)
-            m.tri(arrow(-0.094,-0.094),arrow(0.04,-0.094),arrow(-0.094,0.04),0xf5ebd7)
-            m.offset=0
-            obstacles.append((base,0.24))
-            addCover(base,0.24,1.34)
-        }
-    }
-}

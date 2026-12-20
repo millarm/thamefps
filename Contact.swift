@@ -98,7 +98,10 @@ extension World {
             }
             if from.y+delta.y*t<=survey.height(p)+streetRise(p) {
                 var low=Double(max(0,j-1))/Double(steps), high=t
-                for _ in 0..<10 {
+                // Vertical rays can span the full weapon range in one interval.
+                // Bound the residual in world metres, even for steep impacts.
+                let span=length(delta)
+                while (high-low)*span>0.00025 {
                     let mid=(low+high)*0.5
                     if from.y+delta.y*mid<=survey.height(origin+ray*mid)+streetRise(origin+ray*mid) {high=mid}
                     else {low=mid}

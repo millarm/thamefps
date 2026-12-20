@@ -6,12 +6,15 @@ struct Paving:Decodable {
 }
 
 extension World {
+    func marketRise(_ p:P,_ h:Double)->Double {
+        h<0.145 ? h:footwayRise(p,Crossing.rise(p,h))
+    }
     func streetRise(_ p:P)->Double {
         if distance_squared(p,Bank.centre)<72 && Bank.passage(p) {return 0.163}
         for (tri,h) in streetGrid[PKey(floor(p/8))] ?? [] {
             let a=tri[0], b=tri[1], c=tri[2]
             func side(_ q:P,_ r:P)->Double {(r.x-q.x)*(p.y-q.y)-(r.y-q.y)*(p.x-q.x)}
-            if side(a,b) >= -1e-8 && side(b,c) >= -1e-8 && side(c,a) >= -1e-8 {return Crossing.rise(p,h)}
+            if side(a,b) >= -1e-8 && side(b,c) >= -1e-8 && side(c,a) >= -1e-8 {return h==Streets.raised ? footwayRise(p,h):marketRise(p,h)}
         }
         return 0.05
     }
@@ -31,14 +34,14 @@ extension World {
                 let x=dot(a,axis), y=dot(b,axis)
                 for k in stride(from:floor(min(x,y)/10)*10+10,to:max(x,y),by:10) {cuts.append((k-x)/(y-x))}
             }
-            for (axis,cut) in Crossing.cuts {
+            for (axis,cut) in Crossing.cuts+footwayCuts(simd_min(a,b),simd_max(a,b)) {
                 let x=dot(a,axis),y=dot(b,axis)
                 if (x-cut)*(y-cut)<0 {cuts.append((cut-x)/(y-x))}
             }
             cuts.sort()
             for (s,t) in zip(cuts,cuts.dropFirst()) {
                 let p=a+(b-a)*s,q=a+(b-a)*t
-                tile(p).quad(survey.point(p,bottom),survey.point(q,bottom),survey.point(q,Crossing.rise(q,top)),survey.point(p,Crossing.rise(p,top)),paint)
+                tile(p).quad(survey.point(p,bottom),survey.point(q,bottom),survey.point(q,marketRise(q,top)),survey.point(p,marketRise(p,top)),paint)
             }
         }
         for ring in paving.walls {
@@ -62,6 +65,7 @@ extension World {
                     let p=a+u*(Double(i)*step+0.006), q=p+u*(step-0.012)
                     let paint=[0x978e7e,0x9c9486,0x8c867b,0x948e84,0xa39b8d][(i+Int(abs(a.x)))%5]
                     if abs(dot((p+q)/2-Crossing.centre,Crossing.along))<2.9 && distance((p+q)/2,Crossing.centre)<7 {continue}
+                    if footwayRise((p+q)/2,0.161)<0.161 {continue}
                     face(p+n*0.017,q+n*0.017,0.063,0.15,0x696155)
                     ribbon(p-n*0.088,q-n*0.088,0.178,0.168,paint)
                     tile(p).quad(survey.point(p+n*0.017,0.15),survey.point(q+n*0.017,0.15),survey.point(q,0.168),survey.point(p,0.168),0xb9ae98)

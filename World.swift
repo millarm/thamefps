@@ -199,12 +199,21 @@ final class Batch {
             float2 local=float2(dot(p.xz,float2(0.681,0.732)),dot(p.xz,float2(-0.732,0.681)));
             float noise=fract(sin(dot(floor(p.xz*137.0),float2(31.3,15.72)))*2435.6);
             float fine=1.0-smoothstep(2.0,9.0,length(_surface.position));
-            float wear=sin(local.x*1.6+sin(local.y*1.2))*cos(local.y*3.4+sin(local.x*2.7));
+            float wear=sin(local.x*0.83+sin(local.y*1.2))*cos(local.y*1.4+sin(local.x*2.7));
+            wear*=1.0-smoothstep(8.0,33.0,length(_surface.position));
             float sheen=pow(1.0-abs(viewRay.y),5.0);
             col*=0.97+0.11*wear+0.24*(grit-0.5)*fade+0.55*(noise-0.5)*fine;
             col+=float3(0.024,0.032,0.04)*sheen;
         }
-        if (normal.y > 0.95 && col.r > 0.4 && col.g > 0.32 && !all(paint==float3(171,161,142))) {
+        if (normal.y>0.95 && all(paint==float3(136,132,126))) {
+            float patch=sin(p.x*0.51+sin(p.z*0.83))*cos(p.z*0.38+sin(p.x*1.52));
+            col*=0.89+0.078*patch+0.27*fade*(grit-0.5);
+        }
+        if (normal.y>0.95 && all(paint==float3(236,231,215))) {
+            float chip=fract(sin(dot(floor(p.xz*63.0),float2(65.81,91.74)))*1853.91);
+            col*=0.85+fade*(0.29*(grit-0.5)-0.58*smoothstep(0.90,1.0,chip));
+        }
+        if (normal.y > 0.95 && col.r > 0.4 && col.g > 0.32 && !all(paint==float3(171,161,142)) && !all(paint==float3(236,231,215))) {
             float2 pavingUV = float2(uv.x+uv.y,uv.x-uv.y)*0.707107 / float2(0.75,0.48);
             pavingUV.x+=0.5*fmod(floor(pavingUV.y),2.0);
             float2 paving = fract(pavingUV);
@@ -272,6 +281,7 @@ final class World {
     let survey:Survey
     let roofs:[Int:Roof]
     var tiles=[SIMD2<Int>:Batch]()
+    var refuges=[Refuge]()
     var streetGrid=[PKey:[([P],Double)]]()
     var merchandise=[PKey:Batch]()
     var joinery=[PKey:Batch]()
@@ -311,7 +321,7 @@ final class World {
         town=try JSONDecoder().decode(Town.self,from:Data(contentsOf:url))
         survey=try JSONDecoder().decode(Survey.self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("survey.json")))
         roofs=try JSONDecoder().decode([Int:Roof].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("roofs.json")))
-        precondition(survey.elevation.count==311*221)
+        precondition(survey.elevation.count==311*225)
         let root=scene.rootNode
         scene.background.contents=NSImage(contentsOf:url.deletingLastPathComponent().appendingPathComponent("Daylight.png"))!
         scene.fogColor=color(0xc8d7dc); scene.fogStartDistance=90; scene.fogEndDistance=370
@@ -327,33 +337,26 @@ final class World {
         watercourses()
         // Approximate central paved envelope pending measured kerb lines.
         ribbon(P(-146,-132),P(85,99),53,0.012,0xb7afa4)
-        for road in town.roads {
-            for (a,b) in zip(road.points,road.points.dropFirst()){
-                let w=road.width
-                if distance(a,b)<0.05 {continue}
+        for road in town.roads where road.width<3.5 {
+            for (a,b) in zip(road.points,road.points.dropFirst()) where distance(a,b)>0.05 {
+                if road.width<2 && length(a)<110 && abs(a.x-a.y)<46 {continue}
                 let u=normalize(b-a)
-                if w<2 && length(a)<110 && abs(a.x-a.y)<46 {continue}
-                if w>4 {
-                    ribbon(a-u,b+u,w+3,0.018,0xb5aea0)
-                    ribbon(a-u*0.6,b+u*0.6,w+0.32,0.03,0xd4cdbc)
-                }
-                ribbon(a-u*0.4,b+u*0.4,w,w>4 ? 0.05:0.04,w>2 ? 0x515459:0x9b9589)
-                if w>6 {
-                    for d in stride(from:0.5,to:distance(a,b)-2,by:6){
-                        ribbon(a+u*d,a+u*(d+2),0.105,0.059,0xece7d7)
-                    }
-                }
+                ribbon(a-u*0.4,b+u*0.4,road.width,0.04,road.width>2 ? 0x515459:0x9b9589)
             }
         }
         let pavingURL=url.deletingLastPathComponent().appendingPathComponent("paving.json")
+        let streetsURL=url.deletingLastPathComponent().appendingPathComponent("streets.json")
+        let network=try JSONDecoder().decode(Streets.self,from:Data(contentsOf:streetsURL))
+        refuges=network.refuges
         marketSurfaces(try JSONDecoder().decode(Paving.self,from:Data(contentsOf:pavingURL)))
+        streets(network)
         for b in town.buildings+survey.buildings+highStreetInfill() {build(b)}
         vegetation()
         parking()
         businessPark()
         furniture()
         cornmarketCrossing()
-        bankIsland()
+        for r in refuges {crossingIsland(r)}
         let light=contactMap(), shade=woodlandLight()
         for m in tiles.values where !m.vert.isEmpty {
             sunlight.include(m)

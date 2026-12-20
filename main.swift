@@ -60,6 +60,7 @@ if CommandLine.arguments.contains("--test") {
     }
     print("Validated tree collisions and canopy coverage at the brook, trail and churchyard")
     checkMarket()
+    checkStreets()
     checkRetail()
     checkBank()
     playtest()
@@ -149,6 +150,21 @@ if CommandLine.arguments.contains("--test") {
             camera.position=sc(world.survey.point(p,75))
             camera.eulerAngles=sc(V(-0.56,atan2(-dir.x,-dir.y),0));camera.camera!.fieldOfView=51
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1280,height:800),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
+        for (name,p,look,rise,pitch) in [
+            ("north-circle",P(22,-238),P(5,-252),34.0,-0.97),
+            ("double-mini",P(-143,-156),P(-159,-143),31.0,-0.94),
+            ("cornmarket-mini",P(103,117),P(89,105),23.0,-0.87),
+            ("north-road",P(44.66,-243.87),P(5,-252),1.67,-0.092),
+            ("bell-lane",P(-139.99,-128.24),P(-155,-142),1.67,-0.125),
+            ("upper-high",P(121.91,132.55),P(89,105),1.67,-0.083),
+            ("refuge",P(171.5,165.96),P(166.63,167.79),1.67,-0.235),
+            ("southern-road",P(-135,173),P(-144.71,157.56),1.67,-0.12)] {
+            let dir=normalize(look-p)
+            camera.position=sc(world.survey.point(p,rise))
+            camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0));camera.camera!.fieldOfView=rise>5 ? 54:57
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
         // The fit uses the uncropped design-code page at 1100 × 778.

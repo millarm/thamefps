@@ -22,7 +22,7 @@ with rasterio.open('build/ground.tif') as dtm, rasterio.open('build/surface.tif'
     ground=dtm.read(1)
     height=dsm.read(1)-ground
 assert 50<ground.min()<ground.max()<100
-gx,gy=np.meshgrid(np.arange(-1550,1551,10),np.arange(-1100,1101,10))
+gx,gy=np.meshgrid(np.arange(-1550,1551,10),np.arange(-1100,1141,10))
 px,py=pixel(gx,gy)
 smooth=gaussian_filter(ground,4)
 elev=smooth[py.astype(int),px.astype(int)]

@@ -1,0 +1,165 @@
+"""Rebuild continuous motor roads, pavements and markings from thame.osm.
+
+Uses the same rounded local metres and way selection as town.json. Run after
+map.py and paving.py. The inputs do not survey lane widths or kerb positions.
+"""
+import json
+from collections import defaultdict
+import xml.etree.ElementTree as ET
+import numpy as np
+import shapely as sh
+import mapbox_earcut as ear
+from shapely.ops import substring
+from shapely.geometry.polygon import orient
+
+town=json.load(open('town.json'))
+paving=json.load(open('paving.json'))
+lon,lat=town['origin']
+root=ET.parse('thame.osm')
+def tags(n):
+    return {t.get('k'):t.get('v') for t in n.findall('tag')}
+def pos(n):
+    return round((float(n.get('lon'))-lon)*69060,2),round((lat-float(n.get('lat')))*111260,2)
+nodes={n.get('id'):pos(n) for n in root.findall('node')}
+ways={tuple(nodes[n.get('ref')] for n in w.findall('nd')):tags(w)
+      for w in root.findall('way') if w.find("tag[@k='highway']") is not None}
+islands={pos(n):int(n.get('id')) for n in root.findall('node') if tags(n).get('highway')=='crossing' and tags(n).get('crossing:island')=='yes'}
+minis={pos(n):int(n.get('id')) for n in root.findall('node') if tags(n).get('highway')=='mini_roundabout'}
+domain=sh.box(-1549,-1099,1549,1139)
+central=sh.union_all([sh.Polygon(t) for key in ('stone','bitumen','road') for t in paving[key]]).buffer(.015)
+refuges=[]
+motor=[]; joins=defaultdict(list); walks=[]; surfaces=[]; circles=[]
+for r in town['roads']:
+    if r['width']<3.5:continue
+    pts=tuple(map(tuple,r['points']))
+    t=ways[pts]
+    line=sh.LineString(pts)
+    ring=t.get('junction')=='roundabout'
+    one=t.get('oneway')=='yes'
+    w=r['width']
+    if one and not ring and t.get('lanes')!='2':w=min(w,4.2)
+    if ring:circles.append(line)
+    motor.append((line,w,t))
+    surfaces.append(line.buffer(w/2,quad_segs=4))
+    for j,p in enumerate(pts):
+        if p in islands and 0<j<len(pts)-1:
+            refuges.append(dict(centre=p,axis=np.subtract(pts[j+1],pts[j-1]).round(4).tolist(),source=islands[p]))
+        for k in (j-1,j+1):
+            if 0<=k<len(pts) and pts[k]!=p:
+                u=np.subtract(pts[k],p)
+                joins[p].append((u/np.linalg.norm(u),w,ring,one))
+    side=t.get('sidewalk','no' if w<=4.2 or t['highway']=='trunk' or ring else 'both')
+    # In this east/south coordinate frame positive offsets are on the right.
+    if side in ('left','right'):
+        walks.append(line.buffer((1 if side=='right' else -1)*(w/2+1.6),single_sided=True,quad_segs=4))
+    if side in ('both','yes'):walks.append(line.buffer(w/2+1.6,quad_segs=4))
+minis={p:i for p,i in minis.items() if p in joins}
+for p in minis:
+    surfaces.append(sh.Point(p).buffer(5.2,quad_segs=12))
+    if any(w>4 for _,w,_,_ in joins[p]):walks.append(sh.Point(p).buffer(6.75,quad_segs=12))
+# A short morphological close rounds inside corners where streets meet.
+def rounded(polys,radius):
+    union=sh.union_all(polys,grid_size=.003)
+    return union.buffer(radius,quad_segs=4).buffer(-radius,quad_segs=4).simplify(.045).intersection(domain)
+road=rounded(surfaces,1.35)
+outer=rounded(walks,1.45)
+# Provide a narrow rim around raised traffic islands even without a footway.
+rim=sh.union_all(circles).buffer(3.75,quad_segs=4)
+# The two complete circulating ways have grass centres. Remove approach
+# end caps from their interiors before adding a continuous narrow kerb.
+for island in sh.get_parts(sh.polygonize(circles)):
+    outer=outer.difference(island)
+outer=outer.union(rim)
+# Pavement continues to the narrow shop and house frontages in figures 33
+# and 86 of the design code. Close the verge between the two mini-roundabouts.
+frontage=sh.LineString([(-176.89,-153.31),(-166.96,-147.25),(-157.18,-143.38),(-150.74,-139.11),(-139.99,-128.24)])
+outer=outer.union(frontage.buffer(8.7,quad_segs=5))
+walk=outer.difference(road).difference(central)
+# Keep service entrances, parking and hand-built market paving open.
+parking=sh.union_all([sh.Polygon(p).buffer(0) for p in town['lots']+town['bays']])
+walk=walk.difference(parking)
+def polys(g):
+    if g.geom_type=='Polygon':
+        if not g.is_empty and g.area>.00001:yield g
+    elif hasattr(g,'geoms'):
+        for part in g.geoms:yield from polys(part)
+walk=sh.MultiPolygon([p for p in polys(walk) if p.area>.32])
+assert road.is_valid and walk.is_valid and walk.intersection(road).area<.001
+# Carry winding into Swift. Left of each edge is the raised side.
+walls=[]; kerbs=[]
+roadEdge=road.buffer(.012)
+sh.prepare(roadEdge)
+for part in polys(walk):
+    p=orient(part)
+    for ring in [p.exterior,*p.interiors]:
+        points=np.array(ring.coords).round(5)
+        walls.append(points.tolist())
+        kerbs.append(sh.contains_xy(roadEdge,*((points[:-1]+points[1:])*.5).T).tolist())
+# Subdivide before triangulation to bound both terrain splits and contact queries.
+def chunks(g):
+    if g.is_empty:return
+    l,t,r,b=g.bounds
+    if max(r-l,b-t)<65:
+        yield from polys(g)
+        return
+    if r-l>b-t:
+        x=(l+r)/2
+        boxes=[(l-1,t-1,x,b+1),(x,t-1,r+1,b+1)]
+    else:
+        y=(t+b)/2
+        boxes=[(l-1,t-1,r+1,y),(l-1,y,r+1,b+1)]
+    for box in boxes:yield from chunks(g.intersection(sh.box(*box)))
+def mesh(g):
+    triangles=[]
+    for p in chunks(g):
+        rings=[p.exterior,*p.interiors]
+        xy=np.concatenate([np.array(r.coords[:-1]) for r in rings])
+        end=np.cumsum([len(r.coords)-1 for r in rings],dtype=np.uint32)
+        ids=ear.triangulate_float64(xy,end).reshape(-1,3)
+        triangles.extend(xy[ids].round(5).tolist())
+    tri=np.array(triangles)
+    a,b=(tri[:,1]-tri[:,0]),(tri[:,2]-tri[:,0])
+    area=(a[:,0]*b[:,1]-a[:,1]*b[:,0])/2
+    assert area.min()>-.001 and abs(area.sum()-g.area)<.1,(area.min(),area.sum(),g.area)
+    return tri[area>1e-6].tolist()
+
+# Centre lines retain their phase across every vertex. Leave junction mouths
+# and one-way links unpainted. The market has independent zigzag markings.
+gaps=[central.buffer(1)]+[sh.Point(a["centre"]).buffer(4.5) for a in refuges]
+for p,arms in joins.items():
+    if len(arms)<3:continue
+    if p in minis:gaps.append(sh.Point(p).buffer(7.7))
+    elif any(a[2] for a in arms):gaps.append(sh.Point(p).buffer(6.2))
+    elif sum(a[1]>4 for a in arms)>=3:gaps.append(sh.Point(p).buffer(4.6))
+mask=sh.union_all(gaps)
+sh.prepare(mask)
+paint=[]
+for line,w,t in motor:
+    if w<6 or t.get('junction')=='roundabout' or t.get('oneway')=='yes':continue
+    for start in np.arange(.55,line.length-1.6,6):
+        part=substring(line,start,min(start+2,line.length))
+        if not mask.intersects(part) and domain.contains(part):paint.append(list(part.coords))
+
+# Incoming traffic keeps left. A local +90 degree turn is clockwise on the map.
+bars=[]
+for p,arms in joins.items():
+    ring=any(a[2] for a in arms)
+    if p not in minis and not ring:continue
+    for u,w,circle,one in arms:
+        if circle or one or w<4:continue
+        side=np.array([-u[1],u[0]])
+        c=np.array(p)+u*(6.35 if p in minis else 5.15)
+        for offset in (.0,.34):
+            for d in np.arange(.13,w/2-.38,.62):
+                a=c+u*offset+side*d; b=a+side*.36
+                bars.append([a.tolist(),b.tolist()])
+valid=road.buffer(-.095).difference(central)
+sh.prepare(valid)
+paint=[np.round(a,4).tolist() for a in paint if valid.contains(sh.LineString(a))]
+bars=[np.round(a,4).tolist() for a in bars if valid.contains(sh.LineString(a))]
+print('Ways',len(motor),'minis',len(minis),'roundabout ways',len(circles),'road m²',round(road.area),'walk m²',round(walk.area))
+print('Centre dashes',len(paint),'entry bars',len(bars),'edge metres',round(walk.length))
+data=dict(road=mesh(road),walk=mesh(walk),walls=walls,kerbs=kerbs,paint=paint,bars=bars,
+          refuges=refuges,minis=list(minis),source=list(minis.values()),attribution=town['attribution'])
+print('Road triangles',len(data['road']),'walk triangles',len(data['walk']),'wall points',sum(map(len,walls)))
+with open('streets.json','w') as f:json.dump(data,f,separators=(',',':'))

@@ -8,8 +8,8 @@ struct Survey: Decodable {
     }
     // Same diagonal as the rendered ground triangles.
     func height(_ p:P)->Double {
-        let q=simd_clamp(p/10+P(155,110),.zero,P(310,220))
-        let i=min(Int(q.x),309), j=min(Int(q.y),219)
+        let q=simd_clamp(p/10+P(155,110),.zero,P(310,224))
+        let i=min(Int(q.x),309), j=min(Int(q.y),223)
         let x=q.x-Double(i), z=q.y-Double(j)
         if x+z<=1 {return (1-x-z)*sample(i,j)+x*sample(i+1,j)+z*sample(i,j+1)}
         return (x+z-1)*sample(i+1,j+1)+(1-x)*sample(i,j+1)+(1-z)*sample(i+1,j)
@@ -19,7 +19,7 @@ struct Survey: Decodable {
 
 extension World {
     func terrain() {
-        for j in 0..<220 {
+        for j in 0..<224 {
             for i in 0..<310 {
                 let p=P(Double(i-155)*10,Double(j-110)*10)
                 let m=tile(p)
@@ -38,13 +38,14 @@ extension World {
         let u=normalize(b-a), side=P(-u.y,u.x)*width*0.5
         surface([a-side,a+side,b+side,b-side],h,tint)
     }
-    func surface(_ polygon:[P],_ h:Double,_ tint:Int,market:Bool=false) {
+    func surface(_ polygon:[P],_ h:Double,_ tint:Int,market:Bool=false,footway:Bool=false) {
         var pieces=[polygon]
         var planes=[(P,Double)]()
         for axis in [P(1,0),P(0,1),P(1,1)] {
             let proj=polygon.map{dot($0,axis)}
             for cut in stride(from:floor(proj.min()!/10)*10+10,to:proj.max()!,by:10) {planes.append((axis,cut))}
         }
+        if footway || (market && h>=0.145) {planes+=footwayCuts(polygon.reduce(polygon[0],simd_min),polygon.reduce(polygon[0],simd_max))}
         if market {
             let lo=polygon.reduce(polygon[0],simd_min), hi=polygon.reduce(polygon[0],simd_max)
             if distance_squared(simd_clamp(Crossing.centre,lo,hi),Crossing.centre)<50 {planes+=Crossing.cuts}
@@ -72,8 +73,8 @@ extension World {
             }
             pieces=next
         }
-        for poly in pieces where abs(poly[0].x)<1550 && abs(poly[0].y)<1100 {
-            let m=tile(poly[0]), p=poly.map{survey.point($0,market ? Crossing.rise($0,h):h)}
+        for poly in pieces where abs(poly[0].x)<1550 && poly[0].y > -1100 && poly[0].y<1140 {
+            let m=tile(poly[0]), p=poly.map{survey.point($0,market ? marketRise($0,h):(footway ? footwayRise($0,h):h))}
             m.pavement=true
             for j in 2..<p.count {m.tri(p[0],p[j-1],p[j],tint)}
             m.pavement=false
@@ -82,7 +83,7 @@ extension World {
     func watercourses(){
         for stream in town.streams {
             for (a,b) in zip(stream,stream.dropFirst()) where distance(a,b)>0.05 {
-                guard abs(a.x)<1550 && abs(a.y)<1100 else {continue}
+                guard abs(a.x)<1550 && a.y > -1100 && a.y<1140 else {continue}
                 let u=normalize(b-a)
                 ribbon(a-u*0.74,b+u*0.74,5.6,0.006,0x475f36)
                 ribbon(a-u*0.48,b+u*0.48,3.8,0.011,0x416872)
