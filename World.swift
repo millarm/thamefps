@@ -22,10 +22,6 @@ func inside(_ p:P,_ poly:[P])->Bool {
     }
     return hit
 }
-struct Vertex {
-    let pos, normal, rgb: SIMD3<Float>
-    let uv: SIMD2<Float>
-}
 final class Batch {
     var vert=[Vertex]()
     var labels=[SCNNode]()
@@ -46,14 +42,7 @@ final class Batch {
     func wall(_ a:P,_ b:P,_ low:Double,_ high:Double,_ tint:Int){
         quad(v(a,low),v(b,low),v(b,high),v(a,high),tint)
     }
-    func geometry(_ light:CGImage,_ sunlight:Sunlight)->SCNGeometry {
-        let data=vert.withUnsafeBytes {Data($0)}
-        var sources:[SCNGeometrySource]=[SCNGeometrySource.Semantic.vertex,.normal,.color].enumerated().map { index,semantic in
-            SCNGeometrySource(data:data, semantic:semantic, vectorCount:vert.count, usesFloatComponents:true, componentsPerVector:3, bytesPerComponent:4, dataOffset:index*16, dataStride:MemoryLayout<Vertex>.stride)
-        }
-        sources.append(SCNGeometrySource(data:data,semantic:.texcoord,vectorCount:vert.count,usesFloatComponents:true,componentsPerVector:2,bytesPerComponent:4,dataOffset:48,dataStride:MemoryLayout<Vertex>.stride))
-        let element=SCNGeometryElement(data:nil, primitiveType:.triangles, primitiveCount:vert.count/3, bytesPerIndex:4)
-        let g=SCNGeometry(sources:sources,elements:[element])
+    static func material(_ light:CGImage,_ sunlight:Sunlight)->SCNMaterial {
         let m=SCNMaterial(); m.isDoubleSided=true; m.lightingModel = .constant
         sunlight.bind(m)
         sunlight.ground.bind(m)
@@ -336,8 +325,7 @@ final class Batch {
         }
         _surface.diffuse.rgb = lit;
         """]
-         g.materials=[m]
-        return g
+        return m
     }
 }
 final class World {
@@ -462,25 +450,28 @@ final class World {
         furniture()
         cornmarketCrossing()
         for r in refuges {crossingIsland(r)}
-        let light=contactMap(), shade=woodlandLight()
+        let light=Batch.material(contactMap(),sunlight), shade=Batch.material(woodlandLight(),sunlight)
         for m in tiles.values where !m.vert.isEmpty {
-            sunlight.include(m)
+            let g=StaticMesh.geometry(m.vert,sunlight:sunlight)
+            g.materials=[m.central ? light:shade]
             triangles+=m.vert.count/3
             for label in m.labels {root.addChildNode(label)}
-            root.addChildNode(SCNNode(geometry:m.geometry(m.central ? light:shade,sunlight)))
+            root.addChildNode(SCNNode(geometry:g))
+            m.vert.removeAll()
         }
         for (key,batch) in joinery {
-            sunlight.include(batch,offset:v(P(key)*32+16,0))
-            let g=batch.geometry(light,sunlight)
+            let g=StaticMesh.geometry(batch.vert,sunlight:sunlight,origin:v(P(key)*32+16,0))
+            g.materials=[light]
             g.levelsOfDetail=[SCNLevelOfDetail(geometry:nil,worldSpaceDistance:81)]
             let node=SCNNode(geometry:g)
             node.position=sc(v(P(key)*32+16,0))
             node.castsShadow=false
             root.addChildNode(node)
             triangles+=batch.vert.count/3
+            batch.vert.removeAll()
         }
         for (key,batch) in merchandise where !batch.vert.isEmpty {
-            let g=batch.geometry(light,sunlight)
+            let g=StaticMesh.geometry(batch.vert)
             // Small goods sit behind a second layer of glass. Keep their matte
             // shading inexpensive and retain the larger shelves at every range.
             let stock=SCNMaterial()
@@ -494,6 +485,7 @@ final class World {
             node.castsShadow=false
             root.addChildNode(node)
             triangles+=batch.vert.count/3
+            batch.vert.removeAll()
         }
         merchandise.removeAll()
         joinery.removeAll()
@@ -512,6 +504,7 @@ final class World {
             precondition(names==residential.probes.map(\.name),"Rebuild the housing atlas with bash build.sh --bake-homes")
             try windows.install(scene,atlas,residential.probes.count)
             triangles+=windows.count*2
+            StaticMesh.report()
         }
     }
     func wallHeight(_ b:Building)->Double {

@@ -62,18 +62,13 @@ private struct Sprays {
         let d=Vertex(pos:SIMD3<Float>(centre-axis+up),normal:normal,rgb:tint,uv:[0,0])
         vertices.append(contentsOf:[a,b,c,c,d,a])
     }
-    mutating func mesh(_ material:SCNMaterial, at origin:V)->SCNGeometry {
+    mutating func mesh(_ material:SCNMaterial, at origin:V,sunlight:Sunlight?=nil)->SCNGeometry {
         // SceneKit selects LOD from the node location. Keep every patch local.
         for i in vertices.indices {
             let item=vertices[i]
             vertices[i]=Vertex(pos:item.pos-SIMD3<Float>(origin),normal:item.normal,rgb:item.rgb,uv:item.uv)
         }
-        let data=vertices.withUnsafeBytes {Data($0)}
-        let sources:[SCNGeometrySource]=[SCNGeometrySource.Semantic.vertex,.normal,.color,.texcoord].enumerated().map {i,kind in
-            SCNGeometrySource(data:data,semantic:kind,vectorCount:vertices.count,usesFloatComponents:true,componentsPerVector:i==3 ? 2:3,bytesPerComponent:4,dataOffset:16*i,dataStride:MemoryLayout<Vertex>.stride)
-        }
-        let element=SCNGeometryElement(data:nil,primitiveType:.triangles,primitiveCount:vertices.count/3,bytesPerIndex:4)
-        let geometry=SCNGeometry(sources:sources,elements:[element])
+        let geometry=StaticMesh.geometry(vertices,sunlight:sunlight,origin:origin,foliage:true)
         geometry.materials=[material]
         return geometry
     }
@@ -179,8 +174,7 @@ extension World {
             }
             if near.vertices.isEmpty {continue}
             let origin=v(P(key)*54+27,0)
-            sunlight.includeLeaves(near.vertices)
-            let g=near.mesh(leaves,at:origin)
+            let g=near.mesh(leaves,at:origin,sunlight:sunlight)
             g.levelsOfDetail=[SCNLevelOfDetail(geometry:far.mesh(leaves,at:origin),worldSpaceDistance:97)]
             let node=SCNNode(geometry:g)
             node.position=sc(origin)
@@ -358,8 +352,7 @@ extension World {
         }
         for (key,var patch) in cover {
             let origin=v(P(key)*42+21,0)
-            sunlight.includeLeaves(patch.vertices)
-            let g=patch.mesh(material,at:origin)
+            let g=patch.mesh(material,at:origin,sunlight:sunlight)
             g.levelsOfDetail=[SCNLevelOfDetail(geometry:nil,worldSpaceDistance:116)]
             let node=SCNNode(geometry:g)
             node.position=sc(origin)

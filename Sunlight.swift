@@ -17,7 +17,8 @@ final class Sunlight {
     let moving:DroneShadow
     private var centres=[P?](repeating:nil,count:2)
     private struct Casters {
-        let vertices:MTLBuffer, count:Int
+        let vertices, indices:MTLBuffer
+        let count:Int, type:MTLIndexType, origin:SIMD3<Float>
         let minPt,maxPt:P
     }
     private var cells=[Casters]()
@@ -30,11 +31,14 @@ final class Sunlight {
         let shader="""
         #include <metal_stdlib>
         using namespace metal;
+        // Layout shared with StaticMesh.Vertex, 44 bytes per point.
+        struct Point { packed_float3 p, normal, rgb; packed_float2 uv; };
         struct Out {float4 position [[position]]; float2 height;};
         vertex Out project(uint i [[vertex_id]],uint view [[instance_id]],
-                           const device float3 *vertices [[buffer(0)]],
+                           const device Point *vertices [[buffer(0)]],
+                           constant float3 &origin [[buffer(2)]],
                            constant float4 &grid [[buffer(1)]]) {
-            float3 p=vertices[i];
+            float3 p=float3(vertices[i].p)+origin;
             float2 q=p.xz-grid.xy;
             if (view==0) q+=float2(1.38,-0.77)*p.y;
             Out v;
@@ -43,13 +47,13 @@ final class Sunlight {
             return v;
         }
         fragment float2 elevation(Out v [[stage_in]]) { return v.height; }
-        struct LeafPoint { float3 p; float2 uv; };
         struct LeafOut { float4 position [[position]]; float2 uv; float height; };
-        vertex LeafOut projectLeaf(uint i [[vertex_id]],const device LeafPoint *points [[buffer(0)]],
+        vertex LeafOut projectLeaf(uint i [[vertex_id]],const device Point *points [[buffer(0)]],
+                                   constant float3 &origin [[buffer(2)]],
                                    constant float4 &grid [[buffer(1)]]) {
-            float3 p=points[i].p;
+            float3 p=float3(points[i].p)+origin;
             float2 q=p.xz-grid.xy+float2(1.38,-0.77)*p.y;
-            return {float4(q*float2(grid.z,-grid.z),0.5,1.0),points[i].uv,p.y};
+            return {float4(q*float2(grid.z,-grid.z),0.5,1.0),float2(points[i].uv),p.y};
         }
         fragment float2 canopy(LeafOut v [[stage_in]],texture2d<float> spray [[texture(0)]]) {
             constexpr sampler filtering(filter::linear,mip_filter::linear);
@@ -75,38 +79,35 @@ final class Sunlight {
         tex.usage=[.shaderRead,.renderTarget];tex.storageMode = .private
         fine=gpu.makeTexture(descriptor:tex)!;wide=gpu.makeTexture(descriptor:tex)!
     }
-    func include(_ batch:Batch,offset:V = .zero) {
-        var pts=[SIMD3<Float>]()
+    /// Reuse the colour pass buffers for both sunlight projections. Only
+    /// tiles with mixed pavement and solid geometry need a second index list.
+    func include<I:FixedWidthInteger & UnsignedInteger>(_ source:[Vertex],_ buffer:MTLBuffer,_ indices:MTLBuffer,
+                                                       _ type:I.Type,_ offset:V,_ leaves:Bool) {
+        let local=SIMD3<Float>(offset)
         var lo=P(repeating:1e6),hi = -lo
-        for i in stride(from:0,to:batch.vert.count,by:3) {
-            // Ground ribbons receive shade. Excluding them prevents self-shadowing
-            // and keeps the depth atlas free of overlapping pavement layers.
-            if batch.vert[i].uv != .zero {continue}
+        let raw=indices.contents().assumingMemoryBound(to:I.self)
+        var filtered=[I]()
+        let mixed = !leaves && source.contains{$0.uv != .zero}
+        for i in stride(from:0,to:source.count,by:3) {
+            // Ribbons receive light but must never shade the ground.
+            if mixed && source[i].uv != .zero {continue}
             for j in i..<i+3 {
-                let v=batch.vert[j].pos+SIMD3<Float>(offset)
-                pts.append(v)
+                if mixed {filtered.append(raw[j])}
+                let v=source[j].pos+local
                 let p=P(Double(v.x),Double(v.z)), q=p+Self.ray*Double(v.y)
-                lo=simd_min(lo,simd_min(p,q));hi=simd_max(hi,simd_max(p,q))
+                lo=simd_min(lo,leaves ? q:simd_min(p,q))
+                hi=simd_max(hi,leaves ? q:simd_max(p,q))
             }
         }
-        guard !pts.isEmpty else {return}
-        let buffer=pts.withUnsafeBytes {device.makeBuffer(bytes:$0.baseAddress!,length:$0.count,options:.storageModeShared)!}
-        cells.append(Casters(vertices:buffer,count:pts.count,minPt:lo,maxPt:hi))
+        if mixed && filtered.isEmpty {return}
+        let list=mixed ? filtered.withUnsafeBytes {device.makeBuffer(bytes:$0.baseAddress!,length:$0.count,options:.storageModeShared)!}:indices
+        if mixed {StaticMesh.register(list)}
+        let cell=Casters(vertices:buffer,indices:list,count:mixed ? filtered.count:source.count,
+                         type:MemoryLayout<I>.stride==2 ? .uint16:.uint32,origin:local,minPt:lo,maxPt:hi)
+        if leaves {foliage.append(cell)} else {cells.append(cell)}
     }
     func setSpray(_ image:CGImage) {
         leafTexture=try! MTKTextureLoader(device:device).newTexture(cgImage:image,options:[.generateMipmaps:true,.SRGB:false])
-    }
-    func includeLeaves(_ vertices:[Vertex]) {
-        struct LeafPoint { let p:SIMD3<Float>,uv:SIMD2<Float> }
-        guard !vertices.isEmpty else {return}
-        var lo=P(repeating:1e6),hi = -lo
-        let pts=vertices.map { v in
-            let q=P(Double(v.pos.x),Double(v.pos.z))+Self.ray*Double(v.pos.y)
-            lo=simd_min(lo,q);hi=simd_max(hi,q)
-            return LeafPoint(p:v.pos,uv:v.uv)
-        }
-        let buffer=pts.withUnsafeBytes {device.makeBuffer(bytes:$0.baseAddress!,length:$0.count,options:.storageModeShared)!}
-        foliage.append(Casters(vertices:buffer,count:pts.count,minPt:lo,maxPt:hi))
     }
     func bind(_ m:SCNMaterial) {
         m.setValue(SCNMaterialProperty(contents:fine),forKey:"sunNear")
@@ -139,7 +140,10 @@ final class Sunlight {
                 let a=cell.minPt-centre, b=cell.maxPt-centre
                 if max(a.x,a.y)>span/2 || min(b.x,b.y) < -span/2 {continue}
                 encoder.setVertexBuffer(cell.vertices,offset:0,index:0)
-                encoder.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:cell.count,instanceCount:instances)
+                var origin=cell.origin
+                encoder.setVertexBytes(&origin,length:16,index:2)
+                encoder.drawIndexedPrimitives(type:.triangle,indexCount:cell.count,indexType:cell.type,
+                                               indexBuffer:cell.indices,indexBufferOffset:0,instanceCount:instances)
               }
             }
             draw(cells,instances:2)

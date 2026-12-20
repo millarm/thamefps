@@ -23,6 +23,7 @@ final class Game: MTKView {
     func setup(profileMode:Bool){
         guard let device,let commands=device.makeCommandQueue() else {fatalError("Thame needs a Metal device")}
         queue=commands
+        StaticMesh.prepare(commands)
         if !profileMode {hud.records = .load()}
         renderer=SCNRenderer(device:device,options:nil)
         renderer.scene=world.scene;renderer.pointOfView=camera

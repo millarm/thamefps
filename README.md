@@ -84,7 +84,40 @@ The game uses an AppKit display link to acquire each Metal drawable before polli
 
 Run `bash check_courses.sh` after building to exercise all five courses consecutively with the controller driver. It saves each course’s log and CSV separately. Run `python3 check_frames.py` after profiling both combat and the tour. It checks the raw timestamps against the recorded intervals and detects skipped, failed or out-of-order presentations. Pass specific CSV paths to compare saved runs. Both combat drivers write `build/live.csv`, so preserve that file before switching drivers.
 
-### Street material performance on Apple M4
+### Static geometry and fast travel
+
+[StaticMesh.swift](StaticMesh.swift) stores 7,145,941 vertices for 9,445,809 triangle corners, including alternate tree meshes. The 44-byte vertex keeps all 11 original Float32 components. Adjacent triangles share corners only if position, normal, colour and texture coordinates match. The colour buffers and 16- or 32-bit indices total 334,892,234 bytes. The original source array alone used 604,531,776 bytes. The app releases temporary construction data as each batch finishes. The sunlight passes reuse the geometry, with extra indices to omit paving from shadow casters.
+
+On supported Apple GPUs running macOS 15 or newer, the live command queue uses a [Metal residency set](https://developer.apple.com/documentation/metal/simplifying-gpu-resource-management-with-residency-sets) for static buffers. The M4 reported 12,025 allocations totalling 371.7 MB, including the additional shadow indices and allocation overhead. Other devices use Metal's ordinary resource management. The minimum runtime remains macOS 14. Building requires an SDK with the residency APIs.
+
+The build test reconstructs every indexed corner from Metal memory and compares all attributes with the input. Sixteen fixed camera views were compared with the previous build. The mean absolute channel difference was below 0.001 on the 0–255 scale for each image. Ten pixels across all views changed by more than six levels in any channel. The largest difference was 16. Foliage shadow coordinates now make a round trip through local coordinates.
+
+To repeat the comparison, save the previous build’s `--test --render` PNG files in a separate directory before rendering the new build. Run `build/geo/bin/python check_mesh_views.py path/to/saved/images`. It compares the new files under `build/` against that directory. Use matching hardware, resolution and game content for this check. Deliberate art changes require visual review.
+
+Use `/usr/bin/time -l build/Thame.app/Contents/MacOS/Thame --live-profile --full-hd --tour` to measure a fresh process. Peak footprint includes startup. The 14-site sweep measures presentation after warm-up. On this M4 with a roughly 53 Hz display, each of the 13 jumps coincided with a sunlight refresh. The frame checker separates those intervals from frames that reuse static sunlight. This grouping shows timing, without isolating the cost of the shadow pass.
+
+| Build | Peak footprint | FPS | GPU median | Median jump interval | Worst jump interval | All intervals over 25 ms |
+|---|---:|---:|---:|---:|---:|---:|
+| Previous, 46915ea | 3.84 GB | 50.27 | 4.75 ms | 56.92 ms | 132.82 ms | 47 |
+| Indexed meshes | 2.21 GB | 52.08 | 3.39 ms | 37.95 ms | 94.87 ms | 13 |
+| Shared shadow buffers and materials, first run | 1.83 GB | 52.29 | 3.38 ms | 18.97 ms | 132.82 ms | 9 |
+| Shared shadow buffers and materials, repeat | 1.98 GB | 52.17 | 3.42 ms | 37.95 ms | 132.82 ms | 10 |
+| With residency, first run | 1.98 GB | 52.47 | 3.42 ms | 18.97 ms | 75.89 ms | 5 |
+| With residency, repeat | 1.97 GB | 51.94 | 3.47 ms | 18.97 ms | 94.87 ms | 10 |
+
+Both final tours entered Chinnor Road and Lea Park in 18.97 ms each. All 3,529 submitted frames were presented. The repeat still had a 132.82 ms interval while turning in the games area. Short runs on one machine cannot rule out intermittent stalls.
+
+The five live controller replays completed all 41 drone encounters with 72 hits in 72 shots. All 7,058 submitted frames reached the display, with zero missing callbacks or Metal errors. The High Street run had a 170.76 ms interval at simulation time 10.84 s despite reusing both sunlight maps. That frame reported 148.89 ms of GPU time. The cause remains unresolved.
+
+| Course | Frames | FPS | Sample to presentation, median / p95 | Intervals over 25 ms |
+|---|---:|---:|---:|---:|
+| High Street | 865 | 51.98 | 36.69 / 36.88 ms | 5 |
+| Chinnor Road | 1,432 | 52.41 | 36.71 / 36.91 ms | 7 |
+| Museum Run | 1,505 | 52.36 | 36.69 / 36.89 ms | 8 |
+| Lea Park | 1,781 | 52.53 | 36.72 / 36.92 ms | 6 |
+| Business Park | 1,475 | 52.42 | 36.74 / 36.91 ms | 4 |
+
+### Earlier street material performance on Apple M4
 
 The 1080p High Street controller replay presented all 869 frames at 52.22 fps on the approximately 53 Hz display. It finished with six hits from six shots and 60 shield. Median time from sampling to presentation was 36.72 ms, p95 was 36.89 ms and eight presentation intervals exceeded 25 ms.
 

@@ -3,7 +3,7 @@ import SceneKit
 import GameController
 import simd
 
-let world=try World(url:Bundle.main.url(forResource:"town",withExtension:"json")!)
+let world=try autoreleasepool {try World(url:Bundle.main.url(forResource:"town",withExtension:"json")!)}
 if CommandLine.arguments.contains("--bake-glass") || CommandLine.arguments.contains("--bake-homes") {exit(0)}
 let spawn=Crossing.centre
 let route=[P(0.76,22.21),P(-9.07,11.59),P(-20.27,-0.52),P(-29.56,-10.56),P(-45.68,-27.99),P(-71.16,-55.52)]

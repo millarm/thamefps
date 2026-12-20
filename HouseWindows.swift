@@ -42,12 +42,7 @@ final class HouseWindows {
         material.setValue(atlas,forKey:"neighbourhood")
         material.shaderModifiers=[.surface:Self.shader]
         for (key,vertices) in cells {
-            let data=vertices.withUnsafeBytes {Data($0)}
-            let sources:[SCNGeometrySource]=[SCNGeometrySource.Semantic.vertex,.normal,.color,.texcoord].enumerated().map { i,s in
-                SCNGeometrySource(data:data,semantic:s,vectorCount:vertices.count,usesFloatComponents:true,componentsPerVector:i==3 ? 2:3,bytesPerComponent:4,dataOffset:16*i,dataStride:MemoryLayout<Vertex>.stride)
-            }
-            let element=SCNGeometryElement(data:nil,primitiveType:.triangles,primitiveCount:vertices.count/3,bytesPerIndex:4)
-            let g=SCNGeometry(sources:sources,elements:[element])
+            let g=StaticMesh.geometry(vertices)
             g.materials=[material]
             g.levelsOfDetail=[SCNLevelOfDetail(geometry:nil,worldSpaceDistance:100)]
             let node=SCNNode(geometry:g)
