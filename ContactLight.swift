@@ -1,0 +1,200 @@
+import SceneKit
+import MetalKit
+
+/// Short-range diffuse contact shading. Main-camera captures and gameplay
+/// share the same render path. Reflection cameras keep their baked lighting.
+final class ContactLight {
+    static let capture=ContactLight(MTLCreateSystemDefaultDevice()!)
+    private let pipeline, composite:MTLRenderPipelineState
+    private let enabled = !CommandLine.arguments.contains("--no-contact-light")
+    private var shade:MTLTexture?, depth:MTLTexture?, resolved:MTLTexture?, multisample:MTLTexture?
+    private lazy var queue=pipeline.device.makeCommandQueue()!
+
+    init(_ device:MTLDevice) {
+        let library=try! device.makeLibrary(source:Self.source,options:nil)
+        let d=MTLRenderPipelineDescriptor()
+        d.label="Short-range contact light"
+        d.vertexFunction=library.makeFunction(name:"screen")
+        d.fragmentFunction=library.makeFunction(name:"contact")
+        let rgb=d.colorAttachments[0]!
+        rgb.pixelFormat = .r8Unorm
+        pipeline=try! device.makeRenderPipelineState(descriptor:d)
+        d.label="Depth-aware contact filter"
+        d.fragmentFunction=library.makeFunction(name:"filterContact")
+        rgb.pixelFormat = .bgra8Unorm_srgb
+        rgb.isBlendingEnabled=true
+        rgb.sourceRGBBlendFactor = .zero
+        rgb.destinationRGBBlendFactor = .sourceColor
+        rgb.sourceAlphaBlendFactor = .zero
+        rgb.destinationAlphaBlendFactor = .one
+        composite=try! device.makeRenderPipelineState(descriptor:d)
+    }
+
+    func render(_ renderer:SCNRenderer,_ time:Double,_ rect:CGRect,_ buffer:MTLCommandBuffer,_ target:MTLTexture,_ samples:Int) {
+        if depth?.width != target.width || depth?.height != target.height || depth?.sampleCount != samples {
+            func attachment(_ format:MTLPixelFormat,_ count:Int,_ readable:Bool)->MTLTexture {
+                let d=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:format,width:target.width,height:target.height,mipmapped:false)
+                d.storageMode = .private
+                d.usage=readable ? [.renderTarget,.shaderRead]:.renderTarget
+                d.sampleCount=count
+                if count>1 {d.textureType = .type2DMultisample}
+                return target.device.makeTexture(descriptor:d)!
+            }
+            shade=enabled ? attachment(.r8Unorm,1,true):nil
+            depth=attachment(.depth32Float,samples,enabled && samples==1)
+            resolved=enabled && samples>1 ? attachment(.depth32Float,1,true):nil
+            multisample=samples>1 ? attachment(target.pixelFormat,samples,false):nil
+        }
+        let pass=MTLRenderPassDescriptor()
+        let color=pass.colorAttachments[0]!
+        color.texture=multisample ?? target
+        color.loadAction = .clear
+        color.storeAction=samples>1 ? .multisampleResolve:.store
+        if samples>1 {color.resolveTexture=target}
+        let z=pass.depthAttachment!
+        z.texture=depth
+        z.loadAction = .clear
+        z.storeAction=enabled ? (samples>1 ? .multisampleResolve:.store):.dontCare
+        z.clearDepth=renderer.usesReverseZ ? 0:1
+        if let resolved {z.resolveTexture=resolved;z.depthResolveFilter = .sample0}
+        renderer.render(atTime:time,viewport:rect,commandBuffer:buffer,passDescriptor:pass)
+        guard enabled,let lens=renderer.pointOfView?.camera else {return}
+        let overlay=MTLRenderPassDescriptor()
+        overlay.colorAttachments[0].texture=shade
+        overlay.colorAttachments[0].loadAction = .dontCare
+        overlay.colorAttachments[0].storeAction = .store
+        let draw=buffer.makeRenderCommandEncoder(descriptor:overlay)!
+        draw.label="Contact shading"
+        draw.setRenderPipelineState(pipeline)
+        let x=Int(rect.minX), y=Int(rect.minY), w=Int(rect.width), h=Int(rect.height)
+        draw.setScissorRect(MTLScissorRect(x:x,y:y,width:w,height:h))
+        let focal=0.5*Double(h)/tan(Double(lens.fieldOfView)*Double.pi/360)
+        var lensData=SIMD4<Float>(Float(lens.zNear),Float(lens.zFar),Float(focal),renderer.usesReverseZ ? 1:0)
+        var bounds=SIMD4<Int32>(Int32(x),Int32(y),Int32(x+w-1),Int32(y+h-1))
+        draw.setFragmentBytes(&lensData,length:16,index:0)
+        draw.setFragmentBytes(&bounds,length:16,index:1)
+        draw.setFragmentTexture(resolved ?? depth,index:0)
+        draw.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
+        draw.endEncoding()
+
+        overlay.colorAttachments[0].texture=target
+        overlay.colorAttachments[0].loadAction = .load
+        let blend=buffer.makeRenderCommandEncoder(descriptor:overlay)!
+        blend.label="Depth-aware contact filter"
+        blend.setRenderPipelineState(composite)
+        blend.setScissorRect(MTLScissorRect(x:x,y:y,width:w,height:h))
+        blend.setFragmentBytes(&lensData,length:16,index:0)
+        blend.setFragmentBytes(&bounds,length:16,index:1)
+        blend.setFragmentTexture(resolved ?? depth,index:0)
+        blend.setFragmentTexture(shade,index:1)
+        blend.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
+        blend.endEncoding()
+    }
+
+    func shot(_ renderer:SCNRenderer,_ time:Double,_ size:CGSize,_ mode:SCNAntialiasingMode)->NSImage {
+        // Offscreen frames have no AppKit run-loop turn to publish changes.
+        SCNTransaction.flush()
+        let w=Int(size.width), h=Int(size.height)
+        let d=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.bgra8Unorm_srgb,width:w,height:h,mipmapped:false)
+        d.storageMode = .shared
+        d.usage = .renderTarget
+        let output=queue.device.makeTexture(descriptor:d)!
+        let command=queue.makeCommandBuffer()!
+        let samples=mode == .multisampling4X ? 4:(mode == .multisampling2X ? 2:1)
+        render(renderer,time,CGRect(origin:.zero,size:size),command,output,samples)
+        command.commit()
+        command.waitUntilCompleted()
+        precondition(command.status == .completed,"Contact capture failed: \(String(describing:command.error))")
+        var data=Data(count:4*w*h)
+        data.withUnsafeMutableBytes {p in
+            output.getBytes(p.baseAddress!,bytesPerRow:w*4,from:MTLRegionMake2D(0,0,w,h),mipmapLevel:0)
+        }
+        let info=CGBitmapInfo.byteOrder32Little.union(CGBitmapInfo(rawValue:CGImageAlphaInfo.premultipliedFirst.rawValue))
+        let cg=CGImage(width:w,height:h,bitsPerComponent:8,bitsPerPixel:32,bytesPerRow:w*4,
+                       space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:info,provider:CGDataProvider(data:data as CFData)!,
+                       decode:nil,shouldInterpolate:false,intent:.defaultIntent)!
+        return NSImage(cgImage:cg,size:size)
+    }
+
+    private static let source="""
+    #include <metal_stdlib>
+    using namespace metal;
+    vertex float4 screen(uint id [[vertex_id]]) {
+        return float4(id==1 ? 3.0:-1.0,id==2 ? 3.0:-1.0,0,1);
+    }
+    inline float depthAt(depth2d<float,access::read> z,int2 q,float4 lens) {
+        float d=z.read(uint2(q));
+        float a=lens.w>0.5 ? d:1.0-d;
+        return lens.x/(a+(1.0-a)*lens.x/lens.y);
+    }
+    fragment half4 contact(float4 position [[position]],depth2d<float,access::read> z [[texture(0)]],
+                           constant float4 &lens [[buffer(0)]],constant int4 &bounds [[buffer(1)]]) {
+        int2 p=int2(position.xy);
+        float centre=depthAt(z,p,lens);
+        if (centre<0.72 || centre>37.0) return half4(1);
+        // Reconstruct a normal using the less discontinuous neighbour on
+        // each axis. Reject samples across a silhouette or on the same plane.
+        float2 offset=position.xy-0.5*float2(bounds.xy+bounds.zw+1);
+        float3 eye=float3(offset/lens.z,1);
+        float scale=centre/lens.z;
+        float3 tangent[2];
+        for (int i=0;i<2;i++) {
+            int2 axis=i==0 ? int2(1,0):int2(0,1);
+            float a=depthAt(z,max(p-axis,bounds.xy),lens)-centre;
+            float b=depthAt(z,min(p+axis,bounds.zw),lens)-centre;
+            float s=abs(a)<abs(b) ? -a:b;
+            tangent[i]=float3(float2(axis)*scale,0)+eye*s;
+        }
+        float3 n=normalize(cross(tangent[1],tangent[0]));
+        float sum=0;
+        // Bound the footprint close to the camera. The staggered
+        // sample directions stay fixed in screen space, including during pause.
+        float phase=fract(52.982*fract(dot(position.xy,float2(.06711056,.00583715))));
+        float angle=phase*.785398;
+        float2 rotation=float2(cos(angle),sin(angle));
+        float radial=fract(dot(position.xy,float2(.75487767,.56984029)));
+        float radius=clamp(0.59/scale,3.0,48.0);
+        const float2 rays[8]={float2(1,0),float2(.707,.707),float2(0,1),float2(-.707,.707),
+                              float2(-1,0),float2(-.707,-.707),float2(0,-1),float2(.707,-.707)};
+        for (int i=0;i<8;i++) {
+            float horizon=0;
+            float2 ray=rays[i];
+            float2 dir=float2(ray.x*rotation.x-ray.y*rotation.y,dot(ray,rotation.yx));
+            for (int j=0;j<3;j++) {
+                float step=(float(j)+radial)/3.0;
+                float r=max(1.0,radius*step*step);
+                int2 q=clamp(p+int2(round(dir*r)),bounds.xy,bounds.zw);
+                float sampleZ=depthAt(z,q,lens);
+                float3 d=eye*(sampleZ-centre)+float3(float2(q-p)*(sampleZ/lens.z),0);
+                float dist2=dot(d,d);
+                float angle=(dot(n,d)-(.002+scale*.12))*rsqrt(max(dist2,1e-8));
+                float falloff=saturate(1.0-dist2*1.6);
+                horizon=max(horizon,(angle-.06)*falloff);
+                dir=float2(.966*dir.x-.259*dir.y,.259*dir.x+.966*dir.y);
+            }
+            sum+=horizon;
+        }
+        float fade=smoothstep(.72,1.3,centre)*(1.0-smoothstep(22.0,37.0,centre));
+        return half4(1.0-min(.57,sum*.139)*fade);
+    }
+    fragment half4 filterContact(float4 position [[position]],depth2d<float,access::read> z [[texture(0)]],
+                                 texture2d<half,access::read> shade [[texture(1)]],
+                                 constant float4 &lens [[buffer(0)]],constant int4 &bounds [[buffer(1)]]) {
+        int2 p=int2(position.xy);
+        float centre=depthAt(z,p,lens);
+        if (centre<.72 || centre>37.0) return half4(1);
+        // Avoid spreading shadow across depth breaks, especially from
+        // trees onto the skyline and from the gun onto the street.
+        float tolerance=.012+centre*2.7/lens.z;
+        float sum=0,weights=0;
+        for (int j=-1;j<=1;j++) for (int i=-1;i<=1;i++) {
+            int2 q=clamp(p+int2(i,j),bounds.xy,bounds.zw);
+            float dz=(depthAt(z,q,lens)-centre)/tolerance;
+            float w=1.0/(1.0+dz*dz);
+            weights+=w;
+            sum+=w*float(shade.read(uint2(q)).r);
+        }
+        return half4(sum/weights);
+    }
+    """
+}

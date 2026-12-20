@@ -54,7 +54,10 @@ def roof():
             ('west',536,578,220,.624,8.64,11),
             ('east',622,657,200,.624,8.64,11)]:
         profile=plan[:,left:right].mean(axis=1)
-        ix=find_peaks(profile,prominence=8,height=threshold,distance=16)[0]
+        # Contact shading on the glazing introduces secondary peaks at
+        # pane centres. The bars have at least 20 levels of prominence
+        # in both lighting modes. Retain the joint test on the lead.
+        ix=find_peaks(profile,prominence=8 if name=="lead" else 19,height=threshold,distance=16)[0]
         ix=ix[(ix>70)&(ix<730)]
         print(name,len(ix),'bars, median spacing',np.median(np.diff(ix)),'px')
         assert len(ix)==count

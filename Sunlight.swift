@@ -313,7 +313,7 @@ final class Sunlight {
 extension SCNRenderer {
     func daylightShot(atTime time:TimeInterval,with size:CGSize,antialiasingMode:SCNAntialiasingMode)->NSImage {
         world.sunlight.prepare(pointOfView!.position)
-        return snapshot(atTime:time,with:size,antialiasingMode:antialiasingMode)
+        return ContactLight.capture.shot(self,time,size,antialiasingMode)
     }
 }
 

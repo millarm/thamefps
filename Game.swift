@@ -49,7 +49,7 @@ final class Game: MTKView {
     private var inlineWait=false, keepTransaction=false
     private var cadence=DrawableCadence()
     private var clock:CADisplayLink!
-    private var depth:MTLTexture?, multisample:MTLTexture?
+    private var lighting:ContactLight!
     private var renderer:SCNRenderer!
     private var queue:MTLCommandQueue!
     private var profile:LiveProfile?
@@ -67,6 +67,7 @@ final class Game: MTKView {
     func setup(profileMode:Bool){
         guard let device,let commands=device.makeCommandQueue() else {fatalError("Thame needs a Metal device")}
         queue=commands
+        lighting=ContactLight(device)
         StaticMesh.prepare(commands)
         if !profileMode {hud.records = .load()}
         renderer=SCNRenderer(device:device,options:nil)
@@ -101,32 +102,6 @@ final class Game: MTKView {
     }
     func shutdown() {closed=true; clock.invalidate(); capture(false)}
 
-    // Allocate attachments only when the backing pixel dimensions change.
-    private func renderPass(_ target:MTLTexture)->MTLRenderPassDescriptor {
-        if depth?.width != target.width || depth?.height != target.height {
-            func attachment(_ format:MTLPixelFormat)->MTLTexture {
-                let d=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:format,width:target.width,height:target.height,mipmapped:false)
-                d.storageMode = .private
-                d.usage = .renderTarget
-                d.sampleCount=sampleCount
-                if sampleCount>1 {d.textureType = .type2DMultisample}
-                return target.device.makeTexture(descriptor:d)!
-            }
-            depth=attachment(depthStencilPixelFormat)
-            multisample=sampleCount>1 ? attachment(colorPixelFormat):nil
-        }
-        let pass=MTLRenderPassDescriptor()
-        let color=pass.colorAttachments[0]!
-        color.texture=multisample ?? target
-        color.loadAction = .clear
-        color.storeAction=sampleCount>1 ? .multisampleResolve:.store
-        if sampleCount>1 {color.resolveTexture=target}
-        pass.depthAttachment.texture=depth
-        pass.depthAttachment.loadAction = .clear
-        pass.depthAttachment.storeAction = .dontCare
-        pass.depthAttachment.clearDepth=1
-        return pass
-    }
     private var renderSize:CGSize {
         if let fixed=profile?.targetSize {return fixed}
         let pixels=convertToBacking(bounds).size
@@ -187,7 +162,6 @@ final class Game: MTKView {
         guard let drawable=acquired else {profile?.missingDrawable();return}
         guard let buffer=queue.makeCommandBuffer() else {profile?.missingDrawable();return}
         let target=drawable.texture
-        let pass=renderPass(target)
         let size=CGSize(width:target.width,height:target.height)
         let sampled=CACurrentMediaTime()
         if let profile {
@@ -204,7 +178,7 @@ final class Game: MTKView {
         } else {tick(sampled)}
         world.sunlight.prepare(camera.position,into:buffer)
         let viewport=hud.mapOpen ? hud.previewViewport(size):CGRect(origin:.zero,size:size)
-        renderer.render(atTime:sceneClock.elapsed(sampled),viewport:viewport,commandBuffer:buffer,passDescriptor:pass)
+        lighting.render(renderer,sceneClock.elapsed(sampled),viewport,buffer,target,sampleCount)
         let generation=poolGeneration
         outstanding+=1
         drawable.addPresentedHandler { [weak self] _ in
