@@ -13,6 +13,7 @@ final class Sunlight {
     private var leafTexture:MTLTexture?
     private var foliage=[Casters]()
     let fine,wide:MTLTexture
+    let ground:Ground
     let moving:DroneShadow
     private var centres=[P?](repeating:nil,count:2)
     private struct Casters {
@@ -23,6 +24,7 @@ final class Sunlight {
     private(set) var updates=0
     init() {
         let gpu=MTLCreateSystemDefaultDevice()!
+        ground=Ground(gpu)
         moving=DroneShadow(gpu)
         device=gpu;queue=gpu.makeCommandQueue()!
         let shader="""

@@ -1,4 +1,4 @@
-"""Reproject a reflected street and check two depth planes on Chinnor Road."""
+"""Check shop captures, street reflections and two depth planes on Chinnor Road."""
 import json
 from pathlib import Path
 import warnings
@@ -33,6 +33,16 @@ def height(p, elevation):
 
 
 def check():
+    # A probe between two walls previously returned a near-uniform grey
+    # square (4.5 levels RMS contrast). Read one row of frontages at a time.
+    contrast = []
+    for row in range(16):
+        strip = rasterio.windows.Window(0, row*256, 3072, 256)
+        grey = read('Reflections.jpg', strip).mean(axis=0)
+        contrast.extend(grey.reshape(256, 12, 256).std(axis=(0, 2)))
+    assert min(contrast) > 15, f'Check enclosed shop capture {np.argmin(contrast)}'
+    print(f'{len(contrast)} shop and shelter views, minimum contrast {min(contrast):.1f}')
+
     survey = load('survey')
     homes = load('homes')
     buildings = load('town')['buildings'] + survey['buildings']

@@ -38,6 +38,18 @@ extension World {
         }
     }
 
+    // A plausible bearing alone also selects party walls and returns in
+    // narrow voids. Require an open approach out to a pedestrian viewpoint.
+    func shopApproach(_ centre:P,_ normal:P)->Bool {
+        for step in 1...10 {
+            let p=centre+normal*(Double(step)*0.27)
+            for building in grid[PKey(floor(p/20))] ?? [] where inside(p,building.points) {
+                return false
+            }
+        }
+        return true
+    }
+
     func retailEdge(_ a:P,_ c:P)->Bool {
         let mid=(a+c)/2, t=(mid.x+mid.y)/2, d=(mid.x-mid.y)*0.707107
         let u=normalize(c-a), n=P(-u.y,u.x)

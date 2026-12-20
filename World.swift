@@ -56,6 +56,7 @@ final class Batch {
         let g=SCNGeometry(sources:sources,elements:[element])
         let m=SCNMaterial(); m.isDoubleSided=true; m.lightingModel = .constant
         sunlight.bind(m)
+        sunlight.ground.bind(m)
         m.setValue(SCNMaterialProperty(contents:sunlight.moving.texture),forKey:"droneSun")
         m.multiply.contents=light
         m.multiply.wrapS = .clamp; m.multiply.wrapT = .clamp
@@ -65,7 +66,12 @@ final class Batch {
         texture2d<float> droneSun;
         texture2d<float> sunNear;
         texture2d<float> sunFar;
+        texture2d<float> roadColor;
+        texture2d<float> roadRelief;
+        texture2d<float> pathColor;
+        texture2d<float> pathRelief;
         #pragma declaration
+        \(Ground.declarations)
         // Four bilinear depth tests with a small tent filter. Compare depths
         // before interpolating, so a distant roof cannot bleed over a skylight.
         float thameShade(texture2d<float> tex,float2 texel,float reference) {
@@ -192,30 +198,54 @@ final class Batch {
             float joint=min(distToEdge.x,distToEdge.y)+0.003*(grit-0.5);
             float fine=1.0-smoothstep(5.0,22.0,length(_surface.position));
             float variation=sin(local.x*3.1+sin(local.y*9.1))*cos(local.y*5.7+sin(local.x*4.8));
-            col*=0.85+(stone-0.5)*0.27+0.07*variation+0.13*fade*(grit-0.5);
+            col=_surface.diffuse.rgb*(0.85+(stone-0.5)*0.27+0.07*variation);
             col+=float3(0.024,0.01,-0.011)*(stone-0.5);
             col*=1.0-0.57*fine*(1.0-smoothstep(0.002,0.009,joint));
             col*=1.0+0.14*fine*(1.0-smoothstep(0.002,0.007,abs(joint-0.012)));
         }
-        if (normal.y>0.95 && all(paint==float3(80,80,84))) {
-            float2 local=float2(dot(p.xz,float2(0.681,0.732)),dot(p.xz,float2(-0.732,0.681)));
-            float noise=fract(sin(dot(floor(p.xz*137.0),float2(31.3,15.72)))*2435.6);
-            float fine=1.0-smoothstep(2.0,9.0,length(_surface.position));
-            float wear=sin(local.x*0.83+sin(local.y*1.2))*cos(local.y*1.4+sin(local.x*2.7));
-            wear*=1.0-smoothstep(8.0,33.0,length(_surface.position));
-            float sheen=pow(1.0-abs(viewRay.y),5.0);
-            col*=0.97+0.11*wear+0.24*(grit-0.5)*fade+0.55*(noise-0.5)*fine;
-            col+=float3(0.024,0.032,0.04)*sheen;
-        }
-        if (normal.y>0.95 && all(paint==float3(136,132,126))) {
+        bool road=all(paint==float3(80,80,84));
+        bool bitumen=all(paint==float3(136,132,126)) || all(paint==float3(121,121,119));
+        bool flags=all(paint==float3(171,161,142));
+        bool kerb=all(paint==float3(178,171,160)) || all(paint==float3(151,142,126)) ||
+                  all(paint==float3(156,148,134)) || all(paint==float3(140,134,123)) ||
+                  all(paint==float3(148,142,132)) || all(paint==float3(163,155,141));
+        bool channel=all(paint==float3(62,59,57)) || all(paint==float3(39,40,41));
+        bool stripe=all(paint==float3(236,231,215)) || all(paint==float3(225,223,211)) || all(paint==float3(222,197,117));
+        float2 slope=0;
+        float2 dx=dfdx(p.xz),dy=dfdy(p.xz);
+        if (normal.y>0.95 && (road || bitumen || flags || kerb || channel || stripe)) {
+            float distM=length(_surface.position);
+            float strength=1.0-smoothstep(18.0,56.0,distM);
+            float3 scan=float3(1,0,0);
+            if (strength>0.0) {
+                if (bitumen || flags || kerb) {
+                    scan=scanGround(pathColor,pathRelief,p.xz/4.04,dx/4.04,dy/4.04,0.230);
+                } else {
+                    scan=scanGround(roadColor,roadRelief,p.xz/3.0,dx/3.0,dy/3.0,0.114);
+                }
+            }
+            slope=scan.yz*strength*(flags || stripe ? 0.48:0.88);
+            float grain=clamp(scan.x-1.0,-0.94,1.85)*strength;
             float patch=sin(p.x*0.51+sin(p.z*0.83))*cos(p.z*0.38+sin(p.x*1.52));
-            col*=0.89+0.078*patch+0.27*fade*(grit-0.5);
+            if (road) {
+                // Resurfaced stretches retain fine aggregate with less fissuring.
+                float age=smoothstep(-0.2,0.65,sin(p.x*0.21+p.z*0.13)+0.4*patch);
+                grain+=max(-0.29-grain,0.0)*0.86*age;
+                float sheen=pow(1.0-abs(viewRay.y),5.0);
+                col=float3(0.107,0.104,0.101)*(1.0+0.12*patch+0.97*grain);
+                col+=float3(0.022,0.03,0.041)*sheen;
+            } else if (stripe) {
+                float chip=1.0-smoothstep(-0.88,-0.39,grain);
+                col=_surface.diffuse.rgb*(0.89+0.18*grain-0.58*chip);
+            } else if (kerb) {
+                col=_surface.diffuse.rgb*(0.92+0.86*grain);
+            } else if (bitumen) {
+                col=_surface.diffuse.rgb*(0.76+0.088*patch+0.78*grain);
+            } else {
+                col*=1.0+(channel ? 0.87:0.53)*grain;
+            }
         }
-        if (normal.y>0.95 && all(paint==float3(236,231,215))) {
-            float chip=fract(sin(dot(floor(p.xz*63.0),float2(65.81,91.74)))*1853.91);
-            col*=0.85+fade*(0.29*(grit-0.5)-0.58*smoothstep(0.90,1.0,chip));
-        }
-        if (normal.y > 0.95 && col.r > 0.4 && col.g > 0.32 && !all(paint==float3(171,161,142)) && !all(paint==float3(236,231,215))) {
+        if (normal.y > 0.95 && !stripe && !bitumen && !road && !kerb && !flags && col.r > 0.4 && col.g > 0.32) {
             float2 pavingUV = float2(uv.x+uv.y,uv.x-uv.y)*0.707107 / float2(0.75,0.48);
             pavingUV.x+=0.5*fmod(floor(pavingUV.y),2.0);
             float2 paving = fract(pavingUV);
@@ -230,7 +260,7 @@ final class Batch {
         // two-sided geometry use the normal facing the observer.
         float3 N=dot(viewRay,wNormal)>0.0 ? -wNormal:wNormal;
         float3 L=normalize(float3(-1.38,1.0,0.77));
-        float cosSun=saturate(dot(N,L));
+        float cosSun=saturate(dot(normalize(N+float3(slope.x,0,slope.y)),L));
         float2 cameraXZ=scn_frame.inverseViewTransform[3].xz;
         float2 nearOrigin=floor(cameraXZ/32.0+0.5)*32.0;
         float2 farOrigin=floor(cameraXZ/128.0+0.5)*128.0;
@@ -420,7 +450,11 @@ final class World {
         refuges=network.refuges
         marketSurfaces(try JSONDecoder().decode(Paving.self,from:Data(contentsOf:pavingURL)))
         streets(network)
-        for b in town.buildings+survey.buildings+highStreetInfill() {build(b)}
+        let buildings=town.buildings+survey.buildings+highStreetInfill()
+        // The entire street must be indexed before choosing shop windows.
+        // Inferred gap buildings appear after the surveyed walls in the list.
+        for b in buildings {indexFootprint(b)}
+        for b in buildings {build(b)}
         elmsPark()
         vegetation()
         parking()
@@ -491,13 +525,16 @@ final class World {
         let height=roofs[b.id].flatMap{$0.kind=="estimated" ? nil:$0.base} ?? fallback
         return edges(b.points).contains{retailEdge($0.0,$0.1)} ? max(5.85,height):height
     }
+    private func indexFootprint(_ b:Building) {
+        let pts=b.points
+        let lo=SIMD2<Int>(floor((pts.reduce(pts[0],simd_min)-1)/20))
+        let hi=SIMD2<Int>(floor((pts.reduce(pts[0],simd_max)+1)/20))
+        for x in lo.x...hi.x {for y in lo.y...hi.y {grid[PKey(x,y),default:[]].append(b)}}
+    }
     func build(_ b:Building){
         let pts=b.points
         let retail=edges(pts).contains{ retailEdge($0.0,$0.1) }
         let h=wallHeight(b)
-        let lo=SIMD2<Int>(floor((pts.reduce(pts[0],simd_min)-1)/20))
-        let hi=SIMD2<Int>(floor((pts.reduce(pts[0],simd_max)+1)/20))
-        for x in lo.x...hi.x {for y in lo.y...hi.y {grid[PKey(x,y),default:[]].append(b)}}
         let center=pts.reduce(P.zero,+)/Double(pts.count)
         let m=tile(center)
         let ground=survey.height(center)
@@ -544,7 +581,7 @@ final class World {
                 m.wall(a,c,-0.5,h,brick)
                 continue
             }
-            let storefront = !factory && retailEdge(a,c)
+            let storefront = !factory && retailEdge(a,c) && shopApproach((a+c)/2,n)
             let bottom=min(-0.2,min(survey.height(a),survey.height(c))-ground-0.15)
             m.wall(a,c,storefront ? survey.height((a+c)/2)-ground+2.6:bottom,h,brick)
             if let home, home.a==a && home.b==c {

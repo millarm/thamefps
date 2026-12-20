@@ -234,8 +234,22 @@ if CommandLine.arguments.contains("--test") {
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
+        // The 1.6 m overhead view spans 800 pixels vertically. Translate
+        // exactly 32 pixels at the nominal surface for registration checks.
+        for (label,origin) in [("road",spawn),("stone",P(-18,-5))] {
+            for i in 0...1 {
+                let step=3.2*tan(57*Double.pi/360)*32/800
+                camera.position=sc(world.survey.point(origin+P(Double(i)*step,0),world.streetRise(origin)+1.6))
+                camera.eulerAngles=sc(V(-Double.pi/2,0,0))
+                camera.camera!.fieldOfView=57
+                let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+                try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/registration-\(label)-\(i).png"))
+            }
+        }
         for (name,p,look,rise,pitch) in [
             ("hall-rear",Hall.point(-15.7,16.9),Hall.point(0,3.54),1.65,0.196),
+            ("aggregate",HallStop.bay(-3.1,2.4),HallStop.bay(0,2.15),1.67,-0.83),
+            ("flags",P(-18,-5),P(-21,-6),1.67,-0.94),
             ("hall-bay",HallStop.bay(-8.2,3.2),HallStop.bay(0,2.15),1.67,-0.162),
             ("hall-stop",HallStop.point(3.2,6.4),HallStop.point(0,0),1.67,-0.065),
             ("hall-annex",Hall.point(-1,23),Hall.point(0,9),1.63,0.271),
