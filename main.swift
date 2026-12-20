@@ -70,6 +70,7 @@ if CommandLine.arguments.contains("--test") {
     world.sunlight.checkRegistration()
     if CommandLine.arguments.contains("--check-sunlight") {world.sunlight.checkScroll()}
     checkMuseum()
+    checkThatch()
     checkChurch()
     checkRoofs()
     checkHomes()
@@ -586,6 +587,21 @@ if CommandLine.arguments.contains("--test") {
             camera.eulerAngles=sc(V(stop.pitch,stop.yaw,0)); camera.camera!.fieldOfView=67
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/stop-\(i+1).png"))
+        }
+        let pub=world.town.buildings.first{$0.id==Thatch.id}!
+        let bar=Front(Batch(),pub.points[1],pub.points[0]-pub.points[1])
+        for (name,x,z,aim,pitch,fov) in [
+            ("thatch",10.9,13.4,14.24,0.154,61.0),
+            ("thatch-row",3.0,11.3,11.0,0.137,66.0),
+            ("thatch-sign",17.1,3.83,13.68,0.28,62.0),
+            ("thatch-west",29.52,7.44,20.0,0.16,56.0)] {
+            let at=bar.point(x,z), dir=normalize(bar.point(aim,0)-at)
+            precondition(world.clear(at))
+            camera.position=sc(world.survey.point(at,1.63))
+            camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0))
+            camera.camera!.fieldOfView=fov
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
         let court=world.town.buildings.first{$0.id==1355446716}!
         let entrance=Front(Batch(),(court.points[0]+court.points.last!)/2,court.points.last!-court.points[0])

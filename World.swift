@@ -282,6 +282,15 @@ final class Batch {
                 col*=float3(0.43,0.50,0.51);
             }
         }
+        if (all(paint==float3(103,80,57))) {
+            // Fibres run down each pitch, in bunches across the ridge.
+            constexpr sampler reeds(coord::normalized,filter::linear,mip_filter::linear,address::repeat,max_anisotropy(4));
+            float span=dot(p.xz,float2(-0.855,-0.518));
+            float2 uv=float2(span,p.y);
+            float3 bundle=woodGrain.sample(reeds,uv*float2(2.4,0.44)).rgb;
+            float age=woodGrain.sample(reeds,uv*0.21).r;
+            col*=float3(0.86,0.88,0.90)*(0.29+bundle.r+age*0.47+0.23*grit*fade);
+        }
         bool slate = all(paint==float3(78,80,86)) || all(paint==float3(81,79,87)) || all(paint==float3(69,68,81)) ||
                      all(paint==float3(85,72,71)) || all(paint==float3(73,72,80));
         bool clay = all(paint==float3(133,77,61));
@@ -634,6 +643,7 @@ final class World {
     var churchPlan=[P]()
     var churchShell=[(V,V,V)]()
     var museumApproach:MuseumApproach?
+    var thatchShell=[(V,V,V,SurfaceKind)]()
     var museumShell=[(V,V,V,SurfaceKind)]()
     var hallShell=[(V,V,V)]()
     var jettyPlan=[P](), bayPlan=[P]()
@@ -805,6 +815,7 @@ final class World {
         if b.id==BellLane.croft {return 4.38}
         if b.id==BellLane.jetty {return 5.21}
         if b.id==BellLane.bay {return 5.64}
+        if b.id==Thatch.id {return 3.5}
         if b.id==1355446716 {return 5.32}
         if b.id==97558663 {return 8}
         if b.name=="Thame Town Hall" {return 8.4}
@@ -830,6 +841,7 @@ final class World {
         var sides=edges(pts)
         if sides.reduce(0.0,{$0+$1.0.x*$1.1.y-$1.1.x*$1.0.y})>0 {sides=edges(Array(pts.reversed()))}
         if b.id==Greyhound.id {greyhound(b,m,h);return}
+        if b.id==Thatch.id {thatch(b,m);return}
         if b.id==1355446716 {museum(b,m);return}
         if b.id==StMary.id {
             churchPlan=b.points

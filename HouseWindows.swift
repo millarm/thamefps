@@ -10,7 +10,7 @@ final class HouseWindows {
     private(set) var historicCount=0
     private(set) var officeCount=0
     func add(_ probe:Glazing.Probe,_ index:Int,_ f:Front,_ x:Double,_ w:Double,
-             _ low:Double,_ high:Double,_ seed:Int, inset:Double?=nil, office:Bool=false) {
+             _ low:Double,_ high:Double,_ seed:Int, inset:Double?=nil, office:Bool=false, pub:Bool=false) {
         let centre=f.point(x,inset ?? 0.058)
         let key=PKey(floor(centre/48))
         let origin=v(P(key)*48+24,0)
@@ -19,7 +19,7 @@ final class HouseWindows {
         // Leave the original housing atlas variants and projection intact.
         var variant=Double(seed%113)
         if inset != nil {
-            if office {officeCount+=1; variant+=113*128} else {historicCount+=1}
+            if office {officeCount+=1; variant+=113*128} else {historicCount+=1; if pub {variant+=113*256}}
             variant+=113*((high-low)*20).rounded()
         }
         precondition(w>0 && w<3 && high>low)
@@ -92,6 +92,8 @@ final class HouseWindows {
     float2 aperture=_surface.diffuse.rg;
     float heightSlot=floor(variant/113.0);
     variant-=heightSlot*113.0;
+    bool pub=heightSlot>=256.0;
+    if (pub) heightSlot-=256.0;
     bool office=heightSlot>=128.0;
     if (office) heightSlot-=128.0;
     float2 dimensions=float2(width,heightSlot>0.0 ? heightSlot*0.05:1.22);
@@ -165,6 +167,7 @@ final class HouseWindows {
         float shade=0.89-0.27*smoothstep(0.15,0.62,ray.y);
         colour*=shade*(0.66+0.34*smoothstep(0.0,0.073,min(edge.x,edge.y)));
     }
+    if (pub) colour*=float3(0.255,0.245,0.22);
     colour+=float3(0.006,0.012,0.017);
     _surface.diffuse.rgb=colour;
     """
