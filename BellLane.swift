@@ -77,33 +77,98 @@ private struct Elevation {
             }
         }
     }
+    // Figure 33 resolves roughly 30 courses across the central strip
+    // of the photo. The fitted 4.59 m slope gives a 107 mm exposed gauge.
+    // These are finish surfaces. Keep the two roof planes for ray tests.
+    func plainTiles(_ w:Double) {
+        let run=3.36, rise=3.12, length=hypot(run,rise)
+        let rows=43, columns=55
+        let gauge=length/Double(rows), width=w/Double(columns)
+        let palette=[0x86513c,0x71443a,0x815042,0x95624b,0x996953,0x774938,0x855140,0x916155]
+        var seed:UInt64=83931
+        func sample()->Double {
+            seed=seed &* 6364136223846793005 &+ 1442695040888963407
+            return Double(seed >> 32)/4294967296.0
+        }
+        func surface(_ x:Double,_ d:Double,_ height:Double)->V {
+            let z=0.19+(rise*height-run*d)/length
+            return pt(x,z,4.39+(rise*d+run*height)/length)
+        }
+        for row in 0..<rows {
+            let d=Double(row)*gauge
+            let stagger=Double(row%2)*0.5
+            for i in 0..<(columns+row%2) {
+                let x=(Double(i)-stagger)*width
+                let l=max(0,x+0.0017), r=min(w,x+width-0.0017)
+                let toe=d-0.003+sample()*0.006+0.003*sin(4*x+Double(row))
+                let depth=0.020+0.009*sample()
+                let a=surface(l,toe,depth), b=surface(r,toe,depth+0.003*sample())
+                let c=surface(r,d+gauge+0.004,0.006), e=surface(l,d+gauge+0.004,0.006)
+                let tint=palette[Int(sample()*Double(palette.count))]
+                m.quad(a,b,c,e,tint)
+                m.quad(surface(l,toe,0.001),surface(r,toe,0.001),b,a,0x4a3027)
+            }
+        }
+        // Dark rainwater goods just under the leading edge and along
+        // the right post. Saddle clips stand proud of the pipe.
+        f.box(w/2,0.249,w+0.061,0.115,4.312,4.403,0x262525)
+        f.box(w-0.055,0.198,0.079,0.089,0.095,4.34,0x292627)
+        for y in [0.34,2.38,4.14] {f.box(w-0.055,0.203,0.107,0.106,y,y+0.048,0x433d36)}
+    }
     func croft(_ w:Double) {
-        let cream=0xe9e5d9, oak=0x393330, clay=0x854d3d, eave=4.39
-        f.panel(w/2,0.012,w,-0.6,eave,cream)
-        f.box(w/2,0.038,w,0.069,-0.57,0.92,0x302d2d)
+        let cream=0xe9e5d9, oak=0x393330, clay=0x593a30, eave=4.39
+        let left=4.275,right=5.205
+        for (a,b) in [(0.0,left),(right,w)] {
+            f.panel((a+b)/2,0.012,b-a,-0.6,eave,cream)
+            f.box((a+b)/2,0.038,b-a,0.069,-0.57,0.92,0x302d2d)
+        }
+        f.panel(4.74,0.012,right-left,2.32,eave,cream)
+        for x in [left,right] {
+            f.box(x,0.018,0.063,0.24,0.07,2.42,oak)
+        }
+        f.box(4.74,0.018,0.93,0.24,2.32,2.42,oak)
+        f.box(4.74,0.036,0.93,0.36,0.035,0.171,0x96846e)
         for (x,y) in [(0.12,0.24),(1.51,1.76),(2.21,2.38),(2.93,3.04),(4.33,4.35),(5.18,5.25),(7.52,7.58),(9.21,9.21)] {
-            let low=x==7.52 ? 0.68:(x==1.51 ? 2.48:(x==2.93 ? 2.46:0.64))
+            let low=x==7.52 ? 0.68:(x==2.93 ? 2.46:0.64)
             strip(P(x,low),P(y,x==7.52 ? 2.46:eave),0.085,0.112,oak)
         }
         for (a,b,y) in [(0.1,w,2.46),(0.1,5.17,3.54),(1.45,2.25,1.64),(2.15,5.2,4.32)] {
             f.box((a+b)/2,0.048,b-a,0.089,y-0.052,y+0.039,oak)
         }
-        // Split each herringbone panel at its spine. Clip the sloping
-        // courses against the rectangular oak frame.
-        for (a,b) in [(2.31,2.94),(4.39,5.16),(3.07,4.27)] {
+        // Individual brick ends run up to the oak spines. Clip each
+        // diagonal bed and stagger the short joints on alternate rows.
+        let terracotta=[0x8c4c38,0xa65c42,0x985e49,0x87523b,0xb57148,0x864532]
+        func infill(_ a:Double,_ b:Double,_ low:Double,_ high:Double,_ pitch:Double) {
             let mid=(a+b)/2
-            f.panel(mid,0.092,b-a,2.52,3.42,0xa5826b)
-            for side in [-1.0,1.0] {
-                let span=(b-a)/2
-                for j in -5...10 {
-                    let base=2.53+Double(j)*0.111
-                    let l=max(0,(2.53-base)/0.88),r=min(span,(3.4-base)/0.88)
-                    guard r>l else {continue}
-                    strip(P(mid+side*l,base+l*0.88),P(mid+side*r,base+r*0.88),0.099,0.071,
-                          [0x9d5037,0xb45f42,0x94432e,0xb36a48][abs(j)%4])
+            f.panel(mid,0.077,b-a,low,high,0x947a62)
+            for sign in [-1.0,1.0] {
+                let half=(b-a)/2, slope=pitch
+                let length=hypot(1,slope)
+                let dx=0.221/length
+                for j in -8...20 {
+                    let y=low+Double(j)*0.079*length
+                    for k in -1...4 {
+                        let start=(Double(k)+Double(abs(j)%2)*0.5)*dx
+                        var l=max(0,start), r=min(half,start+dx-0.007)
+                        if pitch != 0 {
+                            let lo=(low-y)/slope, hi=(high-y)/slope
+                            l=max(l,min(lo,hi));r=min(r,max(lo,hi))
+                        } else if y<low || y>high {continue}
+                        guard r>l+0.006 else {continue}
+                        let u=mid+sign*l, v=mid+sign*r
+                        let tone=abs(j*11+k*5+Int(sign)*3+Int(a*10))%terracotta.count
+                        strip(P(u,y+slope*l),P(v,y+slope*r),0.081,0.068,terracotta[tone])
+                    }
                 }
             }
         }
+        for (a,b) in [(2.31,2.94),(4.39,5.16)] {
+            infill(a,b,2.52,3.47,1.0)
+            infill(a,b,3.6,4.29,0)
+        }
+        infill(3.07,3.44,2.52,3.19,0)
+        infill(3.44,3.85,2.52,3.19,-1)
+        infill(3.85,4.27,2.52,3.19,0)
         for x in [3.44,3.85] {f.box(x,0.102,0.053,0.073,2.46,3.22,oak)}
         strip(P(0.78,2.46),P(0.83,3.2),0.105,0.103,oak)
         for x in [3.05,4.32,5.21] {f.box(x,0.097,0.097,0.12,2.46,4.31,oak)}
@@ -114,18 +179,29 @@ private struct Elevation {
             f.panel(x,0.212,0.036,3.23,4.17,sash)
             f.panel(x,0.214,0.44,3.73,3.77,sash)
         }
-        door(4.74,0.12,0.93,2.32,0x252326)
+        door(4.74,-0.124,0.93,2.32,0x201e20)
         f.sign("Nº 83",0.47,0.148,0.153,1.65,black,3.79)
         let ridge=7.51
         for (z,y) in [(0.19,eave),(-6.83,4.56)] {
-            m.quad(pt(0,z,y),pt(w,z,y),pt(w,-3.17,ridge),pt(0,-3.17,ridge),clay)
+            m.quad(pt(0,z,y),pt(w,z,y),pt(w,-3.17,ridge),pt(0,-3.17,ridge),z>0 ? clay:0x854d3d)
             f.box(w/2,z,w+0.04,0.135,y-0.079,y+0.039,0x433832)
         }
         for x in [0.0,w] {
             m.tri(pt(x,0.19,eave),pt(x,-3.17,ridge),pt(x,-6.83,4.56),cream)
             f.box(x,0.12,0.09,0.117,-0.12,4.4,black)
         }
-        f.box(w/2,-3.17,w+0.08,0.155,ridge-0.06,ridge+0.073,0xb06949)
+        // Half-round ridge tiles with fine mortar joints.
+        f.box(w/2,-3.17,w+0.04,0.138,ridge-0.055,ridge+0.067,0x806454)
+        for i in 0..<31 {
+            let start=Double(i)*w/31, finish=start+w/31-0.006
+            func rim(_ x:Double,_ k:Int)->V {
+                let t=Double(k)*Double.pi/8
+                return pt(x,-3.17+0.079*cos(t),ridge-0.006+0.079*sin(t))
+            }
+            for k in 0..<8 {
+                m.quad(rim(start,k),rim(start,k+1),rim(finish,k+1),rim(finish,k),[0xa36446,0x995937,0xb46a48,0xa66345][i%4])
+            }
+        }
         chimney(3.06,-3.6,6.1,8.48,1)
         chimney(6.48,-4.1,5.87,8.44,2)
     }
@@ -285,10 +361,11 @@ extension World {
         }
         // Keep local shot tests restricted to the parcel the ray enters.
         var shell=bellShell[b.id] ?? []
-        for i in stride(from:first,to:m.vert.count,by:3) where m.vert[i].uv == .zero {
+        for i in stride(from:first,to:m.vert.count,by:3) where !m.vert[i].isPaving {
             shell.append((V(m.vert[i].pos),V(m.vert[i+1].pos),V(m.vert[i+2].pos)))
         }
         bellShell[b.id]=shell
+        if main && b.id==BellLane.croft {facade.plainTiles(w)}
         return true
     }
 }
@@ -323,9 +400,17 @@ func checkBellLane() {
     for p in [mid+n*0.54,centre+outward*1.05,at(0.52)] {
         precondition(abs(world.streetRise(p)-Streets.raised)<0.001)
     }
+    // Shoot into the bare plaster below the sill at the edge of No. 24.
+    let masonry=BellLane.point(5.96,0)
+    let eyeLevel=world.survey.height(masonry)+1.55
+    let strike=world.contact(v(masonry+BellLane.out,eyeLevel),v(masonry-BellLane.out,eyeLevel))!
+    precondition(abs(dot(P(strike.point.x,strike.point.z)-masonry,BellLane.out))<0.003)
     let ridge=mid-n*3.17
     let roof=world.contact(world.survey.point(ridge,13),world.survey.point(ridge,3))!
     let ground=world.survey.height(cottage.points.reduce(P.zero,+)/Double(cottage.points.count))
     precondition(abs(roof.point.y-ground-7.583)<0.01)
-    print("Validated Croft Cottage ridge, Bell Lane paving, projecting bay, carriageway approach, headroom and rear gate")
+    let door=cottage.points[3]+u*4.74
+    let panel=world.contact(v(door+n*1.0,ground+1.16),v(door-n*0.4,ground+1.16))!
+    precondition(abs(dot(P(panel.point.x,panel.point.z)-door,n)+0.104)<0.003)
+    print("Validated Croft Cottage ridge, recessed door, Bell Lane paving, projecting bay, carriageway approach, headroom and rear gate")
 }

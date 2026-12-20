@@ -27,6 +27,24 @@ final class Batch {
     var labels=[SCNNode]()
     var offset=0.0
     var pavement=false, central=false
+    // Wall finishes share the spare clamped corner of the ground light UVs.
+    // Assign once, before the bank vault applies its vertex colour gradient.
+    private func wallFinish(_ tint:Int)->Float {
+        switch tint {
+        // Town Hall, brick arch, bank, museum and Bell Lane.
+        case 0x9b4832,0x964633,0x9e503d,0xa65440,0xb36343,0x9b5137,
+             0xa45b41,0xa56145,0x93553e,0xa05d40,0xa16a4d: return 1
+        // Residential palettes in Home.brick and the generic ranges.
+        case 0x9f4f37,0xa05039,0xad5941,0x964632,0xb57453,0xa45a3d,0xb06548,
+             0xb47054,0xab7456,0xb17151,0xc18961,0x98533d,0xa65a3f,0x9f5340,
+             0xb97450,0x99553c,0xbd8561,0xa9624b,0xc18765,0x9d5740,
+             0xb97861,0x985a43: return 2
+        // Painted render, including the jettied frontage at No. 24.
+        case 0xe9e5d9,0xe6dac4,0xd6b777,0xe6d9c0,0xe3dac4,0xe8e5da,0xc9c4b4,
+             0xeedbc0,0xe0d5bc,0xc0ad90,0xeae3d5,0xeddcc0,0xe1c4a4,0xd4b68b: return 3
+        default:return 0
+        }
+    }
     func tri(_ a:V,_ b:V,_ c:V,_ tint:Int) {
         let n=cross(b-a,c-a)
         if length_squared(n)<1e-10 {return}
@@ -34,7 +52,12 @@ final class Batch {
         let linear=rgb*rgb
         let normal=SIMD3<Float>(normalize(n))
         let span=central ? P(256,256):P(3200,2304)
-        for pt in [a,b,c] {vert.append(Vertex(pos:SIMD3<Float>(pt+V(0,offset,0)),normal:normal,rgb:linear,uv:pavement ? SIMD2<Float>(Float(pt.x/span.x+0.5),Float(pt.z/span.y+0.5)):SIMD2<Float>(0.0,0.0)))}
+        let finish=abs(normal.y)<0.05 && !pavement ? wallFinish(tint):0
+        for pt in [a,b,c] {
+            let uv=pavement ? SIMD2<Float>(Float(pt.x/span.x+0.5),Float(pt.z/span.y+0.5)):
+                SIMD2<Float>(-finish,finish==0 ? 0:-Float(pt.y))
+            vert.append(Vertex(pos:SIMD3<Float>(pt+V(0,offset,0)),normal:normal,rgb:linear,uv:uv))
+        }
     }
     func quad(_ a:V,_ b:V,_ c:V,_ d:V,_ tint:Int){
         tri(a,b,c,tint); tri(c,d,a,tint)
@@ -66,6 +89,12 @@ final class Batch {
         texture2d<float> leafRelief;
         texture2d<float> barkColor;
         texture2d<float> barkRelief;
+        texture2d<float> oldColor;
+        texture2d<float> oldRelief;
+        texture2d<float> houseColor;
+        texture2d<float> houseRelief;
+        texture2d<float> renderColor;
+        texture2d<float> renderRelief;
         #pragma declaration
         \(Ground.declarations)
         // Four bilinear depth tests with a small tent filter. Compare depths
@@ -136,24 +165,64 @@ final class Batch {
             float patch = sin(uv.x*2.7+sin(uv.y*4.3))*sin(uv.y*1.7+uv.x);
             col *= 0.89 + 0.038*patch + 0.11*(grit-0.5)*fade;
         }
-        if (normal.y < 0.05 && paint.r >= 150 && paint.r < 200 && paint.g >= 68 && paint.g <= 128 && col.r > col.g * 1.45) {
-            // Project along the wall tangent so oblique streets retain the brick module.
-            float along = dot(p.xz,normalize(float2(wNormal.z,-wNormal.x)));
-            float row = p.y / 0.078;
-            float brick = along / 0.23 + 0.5 * floor(row);
-            float2 edge = abs(fract(float2(brick,row))-0.5);
-            float joint = min((0.5-edge.x)*0.23,(0.5-edge.y)*0.078);
-            float patina=fract(sin(dot(floor(float2(brick,row)),float2(28.7,99.1)))*4731.4);
-            float stains=sin(along*1.73+sin(p.y*1.59))*cos(p.y*0.98+sin(along*0.51));
-            float detail=1.0-smoothstep(16.0,65.0,length(_surface.position));
-            col *= 1.0 + ((patina-0.5)*0.43+0.095*stains)*detail;
-            if (all(paint==float3(155,72,50)) && length(p.xz)<17.0) {
-                float damp=1.0-smoothstep(0.14,0.88,p.y+0.12*stains+0.07*patina);
-                col=mix(col,col*float3(0.48,0.65,0.65),damp);
+        // Outside corners can have opposite winding. Anchor the horizontal
+        // axis to the dominant wall direction, independent of the camera.
+        float3 masonryBump=0.0;
+        float3 dpdx=dfdx(p), dpdy=dfdy(p);
+        float finish=round(-_surface.multiplyTexcoord.x);
+        if (finish>0.0 && normal.y<0.05) {
+            _surface.multiply.rgb=float3(1);
+            if (length(_surface.position)<72.0) {
+                constexpr sampler face(coord::normalized,filter::linear,mip_filter::linear,
+                                       address::repeat,max_anisotropy(4));
+                float2 tangent=normalize(float2(wNormal.z,-wNormal.x));
+                tangent*=sign(abs(tangent.x)>abs(tangent.y) ? tangent.x:tangent.y);
+                float along=dot(p.xz,tangent);
+                // Adjust the scan repeats to the model's brick courses.
+                float2 span=finish==1 ? float2(2.645,3.276):(finish==2 ? float2(2.30,2.34):float2(2.0));
+                float2 uvWall=float2(along,-p.y)/span;
+                float2 wx=float2(dot(dpdx.xz,tangent),-dpdx.y)/span;
+                float2 wy=float2(dot(dpdy.xz,tangent),-dpdy.y)/span;
+                float3 tex;
+                float2 relief;
+                if (finish==1) {
+                    tex=oldColor.sample(face,uvWall,gradient2d(wx,wy)).rgb/float3(0.1264,0.0511,0.0201);
+                    relief=oldRelief.sample(face,uvWall,gradient2d(wx,wy)).rg;
+                } else if (finish==2) {
+                    tex=houseColor.sample(face,uvWall,gradient2d(wx,wy)).rgb/float3(0.3587,0.2354,0.1676);
+                    relief=houseRelief.sample(face,uvWall,gradient2d(wx,wy)).rg;
+                } else {
+                    tex=renderColor.sample(face,uvWall,gradient2d(wx,wy)).rgb/float3(0.6806,0.6518,0.6291);
+                    relief=renderRelief.sample(face,uvWall,gradient2d(wx,wy)).rg;
+                }
+                float detail=1.0-smoothstep(29.0,72.0,length(_surface.position));
+                float stains=sin(along*1.73+sin(p.y*1.59))*cos(p.y*0.98+sin(along*0.51));
+                float grain=dot(tex,float3(0.57,0.32,0.11));
+                float3 pigment=mix(float3(grain),tex,finish==1 ? 0.56:0.79);
+                float strength=finish==1 ? 0.78:(finish==2 ? 0.84:1.27);
+                float3 base=_surface.diffuse.rgb;
+                col=base*max(float3(0.15),1.0+detail*((min(pigment,3.3)-1.0)*strength+0.093*stains));
+                if (finish!=3) {
+                    // In shade the mortar reads much cooler than the clay.
+                    // Preserve pigment variation without tinting every joint red.
+                    float lime=finish==1 ? smoothstep(0.35,1.8,tex.b-tex.r):0.0;
+                    float grey=dot(col,float3(0.32,0.56,0.12));
+                    col=mix(col,float3(grey),detail*(finish==1 ? 0.21:0.14));
+                    col=mix(col,float3(0.385,0.321,0.25),lime*0.52*detail);
+                }
+                float foot=-_surface.multiplyTexcoord.y;
+                float damp=1.0-smoothstep(0.06,0.94,foot+0.16*stains+0.12*grain);
+                float loss=finish==1 ? 0.48:0.31;
+                col*=mix(float3(1),float3(1.0-loss,1.0-loss*0.7,1.0-loss*0.65),damp*detail);
+                // Pale lime mortar on the residential scan should not
+                // inherit the full saturation of the underlying red brick.
+                if (finish==2) {
+                    float joint=smoothstep(1.08,1.49,tex.g)*smoothstep(0.05,0.34,tex.g-tex.r);
+                    col=mix(col,float3(0.38,0.30,0.215),joint*0.68*detail);
+                }
+                float2 slope=(relief*2.0-1.0)*detail;
+                masonryBump=float3(tangent.x*slope.x,-slope.y,tangent.y*slope.x);
             }
-            float seam = 1.0-smoothstep(0.001,0.008,joint);
-            col = mix(col,float3(0.43,0.34,0.26),detail*0.41*seam);
-            col *= 1.0-detail*0.13*smoothstep(0.85,0.96,fract(row));
         }
         if (all(paint==float3(183,189,190)) || all(paint==float3(156,166,168))) {
             float along = dot(p.xz,float2(0.9726,0.2325));
@@ -279,7 +348,7 @@ final class Batch {
         // two-sided geometry use the normal facing the observer.
         float3 N=dot(viewRay,wNormal)>0.0 ? -wNormal:wNormal;
         float3 L=normalize(float3(-1.38,1.0,0.77));
-        float3 lightingNormal=N+float3(slope.x,0,slope.y);
+        float3 lightingNormal=N+float3(slope.x,0,slope.y)+masonryBump;
         // Keep the grain vertical. Blend the two projections across the
         // girth so both sides of a sloping stem retain legible fissures.
         bool bark=all(paint==float3(82,70,56));

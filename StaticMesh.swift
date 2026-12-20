@@ -10,6 +10,9 @@ struct Vertex:Equatable {
     var normal:SIMD3<Float> { [nx,ny,nz] }
     var rgb:SIMD3<Float> { [r,g,b] }
     var uv:SIMD2<Float> { [s,t] }
+    // Opaque batches use zero for ordinary geometry, negative material
+    // IDs for walls, and ground-map coordinates for paving ribbons.
+    var isPaving:Bool {s > -0.5 && (s != 0 || t != 0)}
     init(pos:SIMD3<Float>,normal:SIMD3<Float>,rgb:SIMD3<Float>,uv:SIMD2<Float>) {
         (x,y,z)=(pos.x,pos.y,pos.z)
         (nx,ny,nz)=(normal.x,normal.y,normal.z)

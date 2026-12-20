@@ -7,7 +7,8 @@ final class Ground {
     init(_ gpu:MTLDevice) {
         let loader=MTKTextureLoader(device:gpu)
         var textures=[String:MTLTexture]()
-        for (prefix,id) in [("road","asphalt_02"),("path","asphalt_04"),("lawn","grass_ground"),("leaf","leafy_grass"),("bark","bark_willow_02")] {
+        for (prefix,id) in [("road","asphalt_02"),("path","asphalt_04"),("lawn","grass_ground"),("leaf","leafy_grass"),("bark","bark_willow_02"),
+                            ("old","red_bricks_04"),("house","brick_wall_09"),("render","white_stucco")] {
             for (suffix,kind) in [("Color","diff"),("Relief","nor_dx")] {
                 let name="\(id)_\(kind)_2k"
                 let url=Bundle.main.url(forResource:name,withExtension:"jpg")!

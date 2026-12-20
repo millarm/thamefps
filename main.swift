@@ -246,6 +246,24 @@ if CommandLine.arguments.contains("--test") {
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
+        // A 32 px sideways step at the target wall. These surfaces are
+        // vertical and oblique to both grid axes, with three finishes.
+        for (label,face,axis) in [
+            ("old",Hall.point(-4.85,-1.4375),Hall.along),
+            ("house",row.point(row.splits[0]/2,0.009),row.u),
+            ("render",BellLane.point(5.96,0),BellLane.axis)] {
+            let n=P(-axis.y,axis.x)
+            for i in 0...1 {
+                let step=2.2*tan(49*Double.pi/360)*32/800
+                let p=face+n*1.1+axis*(Double(i)*step)
+                let y=world.survey.height(face)+(label=="old" ? 0.54:1.59)
+                camera.position=sc(v(p,y))
+                camera.eulerAngles=sc(V(0,atan2(n.x,n.y),0))
+                camera.camera!.fieldOfView=49
+                let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+                try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/wall-\(label)-\(i).png"))
+            }
+        }
         // The 1.6 m overhead view spans 800 pixels vertically. Translate
         // exactly 32 pixels at the nominal surface for registration checks.
         for (label,origin) in [("road",spawn),("stone",P(-18,-5))] {

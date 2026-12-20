@@ -87,10 +87,10 @@ final class Sunlight {
         var lo=P(repeating:1e6),hi = -lo
         let raw=indices.contents().assumingMemoryBound(to:I.self)
         var filtered=[I]()
-        let mixed = !leaves && source.contains{$0.uv != .zero}
+        let mixed = !leaves && source.contains{$0.isPaving}
         for i in stride(from:0,to:source.count,by:3) {
             // Ribbons receive light but must never shade the ground.
-            if mixed && source[i].uv != .zero {continue}
+            if mixed && source[i].isPaving {continue}
             for j in i..<i+3 {
                 if mixed {filtered.append(raw[j])}
                 let v=source[j].pos+local

@@ -80,6 +80,9 @@ extension World {
                     for (a,c) in edges(b.points) {
                         if b.id==Bank.id && a==Bank.left {continue}
                         if b.id==BellLane.jetty && a==BellLane.origin {continue}
+                        // Use the physical door and jambs inside the recessed
+                        // entrance rather than the footprint across the sill.
+                        if b.id==BellLane.croft && a==b.points[3] {continue}
                         let edge=c-a, divisor=det(ray,edge)
                         if abs(divisor)<1e-9 {continue}
                         let along=det(a-origin,edge)/divisor
