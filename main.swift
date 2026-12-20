@@ -42,6 +42,7 @@ func heading(_ yaw:Double)->String {
 
 if CommandLine.arguments.contains("--test") {
     Synthesis.validate()
+    checkMap()
     playtest()
     precondition(heading(0)=="N" && heading(-Double.pi/2)=="E" && heading(0.78)=="NW")
     precondition(streetName(spawn)=="CORNMARKET" && streetName(route.last!)=="HIGH STREET")
@@ -75,6 +76,9 @@ if CommandLine.arguments.contains("--test") {
         try hud.snapshot(image,"menu")
         hud.running=true
         try hud.snapshot(image,"gameplay")
+        hud.mapOpen=true; hud.state=Run(exploring:true)
+        try hud.snapshot(image,"map")
+        hud.mapOpen=false
         var sight=Run()
         sight.zoom=1
         let delta=sight.target-sight.eye
@@ -87,6 +91,12 @@ if CommandLine.arguments.contains("--test") {
         try hud.snapshot(view,"sights")
         equipment.apply(Run())
         gun.isHidden=true; drone.isHidden=true
+        for (i,stop) in viewpoints.enumerated() {
+            camera.position=sc(world.survey.point(stop.p,1.67))
+            camera.eulerAngles=sc(V(stop.pitch,stop.yaw,0)); camera.camera!.fieldOfView=67
+            let shot=renderer.snapshot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/stop-\(i+1).png"))
+        }
         for (name,p,look,fov) in [("hall",P(-34,-13),P(-5,-5),57.0),("market",P(-71.16,-55.52),P(-10,-8),61.0),("parking",P(-69,-61),P(-45,-42),57.0),("cornmarket",P(1,21),P(45,69),57.0)] {
             let dir=normalize(look-p)
             camera.position=sc(world.survey.point(p,1.67))

@@ -81,14 +81,58 @@ extension World {
         for j in 0..<6 {
             m.quad(ring(j,6,0.19,-0.1),ring(j,6,0.11,h*0.62),ring(j+1,6,0.11,h*0.62),ring(j+1,6,0.19,-0.1),0x554435)
         }
-        let bands=[(0.09,0.31),(0.80,0.42),(1.0,0.65),(0.75,0.85),(0.05,1.0)]
-        func leaf(_ j:Int,_ k:Int)->V {
-            let weight=sin(Double(seed+(j%11)*37+k*13))
-            return ring(j,11,r*bands[k].0*(1+0.16*weight),h*(bands[k].1+0.04*weight))
+        // A crown is made of overlapping irregular lobes along radial boughs.
+        func crown(_ pos:V,_ width:Double,_ rise:Double,_ index:Int) {
+            let count=7
+            func knot(_ j:Int,_ level:Int)->V {
+                let key=Double(j%count)*2*Double.pi/Double(count)+Double(index)*2.399
+                let latitude=Double(level)*Double.pi/4
+                let radius=sin(latitude)*width*(1+0.19*sin(key*4+Double(seed+level)))
+                return pos+V(radius*cos(key),rise*cos(latitude),radius*sin(key))
+            }
+            for j in 0..<count {
+                for k in 0..<4 {
+                    let tint=palette[(index+seed+k/3)%palette.count]
+                    m.quad(knot(j,k),knot(j+1,k),knot(j+1,k+1),knot(j,k+1),tint)
+                }
+            }
         }
-        for j in 0..<11 {
-            for k in 0..<4 {
-                m.quad(leaf(j,k),leaf(j,k+1),leaf(j+1,k+1),leaf(j+1,k),palette[(seed+j*3+k)%5])
+        crown(v(p,base+h*0.68),r*0.74,h*0.31,0)
+        for i in 1...9 {
+            let a=Double(i)*2.399+Double(seed)
+            let dir=P(cos(a),sin(a))
+            let q=p+dir*r*(0.62+0.13*sin(a*7))
+            let level=base+h*(0.4+Double(i)*0.045)
+            let branch=v(q,level), start=v(p,level-0.19*h)
+            let side=v(P(-dir.y,dir.x),0)*0.105
+            m.tri(start-side,start+side,branch,0x51402c)
+            m.tri(start-V(0,0.12,0),start+V(0,0.12,0),branch,0x493a2e)
+            crown(branch,r*(0.43+0.10*cos(a*3)),h*(0.16+0.04*sin(a)),i)
+        }
+    }
+
+    func watercourses(){
+        for stream in town.streams {
+            for (a,b) in zip(stream,stream.dropFirst()) where distance(a,b)>0.05 {
+                guard abs(a.x)<1550 && abs(a.y)<1100 else {continue}
+                let u=normalize(b-a)
+                ribbon(a-u*0.74,b+u*0.74,5.6,0.006,0x475f36)
+                ribbon(a-u*0.48,b+u*0.48,3.8,0.011,0x416872)
+            }
+        }
+        let a=P(-488.35,377.83), b=P(-479.12,382.29), u=normalize(b-a)
+        let f=Front(tile(a),a,u)
+        for s in [-1.0,1.0] {
+            for j in 0...6 {
+                let x=distance(a,b)*Double(j)/6
+                let y=survey.height(f.point(x,s))
+                f.box(x,s,0.12,0.12,y-0.13,y+1.14,0x655441)
+                if j==6 {continue}
+                let x2=distance(a,b)*Double(j+1)/6
+                for z in [0.48,1.03] {
+                    let p=f.point(x,s), q=f.point(x2,s)
+                    f.box((x+x2)/2,s,x2-x+0.04,0.11,survey.height(p)+z,survey.height(q)+z+0.09,0x897456)
+                }
             }
         }
     }

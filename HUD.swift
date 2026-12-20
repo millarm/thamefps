@@ -2,6 +2,7 @@ import Cocoa
 import simd
 
 final class HUD:NSView {
+    var mapOpen=false, selection=0
     var state=Run(), running=false, street="CORNMARKET"
     let white=color(0xf6f5ee), accent=color(0x87e8e2), orange=color(0xff9d60)
     override func hitTest(_ point:NSPoint)->NSView? {nil}
@@ -24,6 +25,7 @@ final class HUD:NSView {
         try bitmap.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
     }
     override func draw(_ dirtyRect:NSRect) {
+        if mapOpen {drawMap();return}
         let w=bounds.width, h=bounds.height, cx=w/2, cy=h/2
         let r=state
         func fill(_ x:Double,_ y:Double,_ width:Double,_ height:Double,_ c:NSColor,_ a:Double=1) {
@@ -77,7 +79,11 @@ final class HUD:NSView {
             label(street,40,h-49,14,white,true)
             let elevation=world.survey.height(r.position)+Double(world.survey.elevation[110*311+155])/100
             label("\(heading(r.yaw))    \(Int(elevation.rounded())) m ODN",40,h-65,11,accent)
-            if !r.exploring {
+            if r.exploring {
+                let edge=world.edgeDistance(r.position)
+                fill(w-232,h-73,207,48,dark,0.76)
+                label(edge<25 ? "Town edge  \(Int(edge)) m":"M / D-pad ↑  Town map",w-128,h-57,14,edge<25 ? orange:white,true,0.5)
+            } else {
                 fill(w-235,h-73,210,48,dark,0.76)
                 label("\(r.index) / \(route.count)  DRONES",w-218,h-57,14,white)
                 label("\(Int(ceil(90-r.time)))s",w-39,h-61,23,r.time>75 ? orange:accent,true,1)

@@ -6,7 +6,7 @@ typealias P = SIMD2<Double>
 typealias V = SIMD3<Double>
 struct Building: Decodable { let id: Int, name: String, points: [P], height: Double }
 struct Road: Decodable { let name: String, points: [P], width: Double }
-struct Town: Decodable { let boundary: [P], buildings: [Building], roads: [Road], trees: [P], lots:[[P]], bays:[[P]] }
+struct Town: Decodable { let boundary: [P], closure:[Int], greens:[[P]], churchyard:[P], streams:[[P]], buildings: [Building], roads: [Road], trees: [P], lots:[[P]], bays:[[P]] }
 func v(_ p:P,_ h:Double)->V { V(p.x,h,p.y) }
 func sc(_ p:V)->SCNVector3 { SCNVector3(p.x,p.y,p.z) }
 func color(_ n:Int)->NSColor {
@@ -73,6 +73,27 @@ final class Batch {
         col *= 1.0 + fade * (grit - 0.5) * 0.24;
         float3 wNormal = normalize((scn_frame.inverseViewTransform * float4(_surface.normal, 0.0)).xyz);
         float3 viewRay = normalize(p - scn_frame.inverseViewTransform[3].xyz);
+        if (abs(paint.r-137.0)<0.5 && abs(paint.g-147.0)<0.5) {
+            float broad = sin(p.x*0.46+sin(p.z*0.74))*cos(p.z*0.28+p.x*0.34);
+            float blades = sin(p.x*36.0+p.z*19.0)*cos(p.z*43.0-p.x*11.0);
+            col = mix(float3(0.096,0.17,0.044),float3(0.27,0.32,0.096),0.49+broad*0.26+fade*(grit*0.34-0.17+blades*0.12));
+        }
+        if (abs(paint.r-65.0)<0.5 && abs(paint.b-114.0)<0.5) {
+            float wave = sin(uv.x*9.0+uv.y*15.0+sin(uv.y*17.0))*cos(uv.y*21.0-uv.x*3.0);
+            float fresnel=pow(1.0-abs(viewRay.y),3.0);
+            col=mix(float3(0.035,0.093,0.092),float3(0.33,0.49,0.62),clamp(fresnel+wave*0.13,0.0,1.0));
+        }
+        if (paint.g>paint.r+11.0 && paint.g>paint.b+24.0 && paint.g<140.0) {
+            float dapple = sin(uv.x*8.6+sin(uv.y*13.0))*cos(uv.y*11.8+uv.x*7.0);
+            float leaves = fract(sin(dot(floor(uv*13.0),float2(23.79,37.22)))*3547.1);
+            col *= 0.84+0.23*dapple+(leaves-0.5)*0.68;
+        }
+        if (normal.y < 0.15 && abs(paint.r-182.0)<0.5 && abs(paint.b-147.0)<0.5) {
+            float2 block=uv/float2(0.47,0.22);
+            block.x+=0.5*floor(block.y);
+            float patina=fract(sin(dot(floor(block),float2(73.3,39.7)))*1437.8);
+            col*=0.91+0.19*patina-0.15*(1.0-smoothstep(0.0,0.055,min(fract(block.x),fract(block.y))));
+        }
         if (normal.y < 0.15 && windowPane) {
             float3 ray = reflect(viewRay,wNormal);
             float horizon = smoothstep(0.06,0.31,ray.y);
@@ -179,6 +200,7 @@ final class World {
         let sky=SCNNode(); sky.light=SCNLight(); sky.light!.type = .ambient
         sky.light!.color=color(0xdce9ff); sky.light!.intensity=500; root.addChildNode(sky)
         terrain()
+        watercourses()
         // Approximate central paved envelope pending measured kerb lines.
         ribbon(P(-146,-132),P(85,99),53,0.012,0xb7afa4)
         for road in town.roads {
@@ -216,6 +238,7 @@ final class World {
         tiles.removeAll()
     }
     func wallHeight(_ b:Building)->Double {
+        if b.id==97558663 {return 8}
         if b.name=="Thame Town Hall" {return 8.4}
         let height=survey.roofs[b.id]?.x ?? b.height
         return edges(b.points).contains{retailEdge($0.0,$0.1)} ? max(5.85,height):height
@@ -234,6 +257,7 @@ final class World {
         defer {m.offset=0}
         var sides=edges(pts)
         if sides.reduce(0.0,{$0+$1.0.x*$1.1.y-$1.1.x*$1.0.y})>0 {sides=edges(Array(pts.reversed()))}
+        if b.id==97558663 {church(m);return}
         if b.name=="Thame Town Hall" {townHall(m);return}
         let brick=retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][b.id%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6]
         let roof=[0x554847,0x494850,0x854d3d][b.id%3]

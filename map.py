@@ -8,13 +8,44 @@ def xy(pt):return (round((pt[0]-lon)*69060,2),round((lat-pt[1])*111260,2))
 
 import json
 lines={int(i):list(map(xy,p)) for i,t,p in ways}
+# Traverse the town-facing roundabout arcs and retain the centreline at junctions.
+# Negative IDs mean reverse traversal. Only the southwest needs non-road links.
 boundary=[]
-for key in [-136119914,-136119915,-136119917,-136119916,-98908407,-1547018706,-1547018707,-98945980,-40405009,40405007,-40405010,-8118450,8118451]:
-    pts=lines[abs(key)][::1 if key>0 else -1]
-    if boundary: assert math.dist(boundary[-1],pts[0])<130
-    boundary.extend(pts)
-# Provisional southern edge following the built-up fringe back to Rycote Lane.
-boundary.extend([(390,920),(170,850),(-40,655),(-649,505),(-896,453),(-1415,377),(-1378,190),(-1387,118)])
+perimeter=set()
+def join(points, *, gap=0):
+    if boundary:
+        separation=math.dist(boundary[-1],points[0])
+        if separation>gap: raise ValueError(f"Unconnected perimeter at {points[0]} ({separation:.2f} m)")
+    for p in points:
+        if not boundary or boundary[-1]!=p: boundary.append(p)
+
+def chain(*keys):
+    for key in keys:
+        perimeter.add(abs(key))
+        join(lines[abs(key)][::1 if key>0 else -1])
+
+chain(-136119914,-136119915,-136119917,-136119916,-98908407,
+      -98908705,-1414147076,-1414147075,-1414147072,-98911282,
+      -1547018706,-1547018707,-98945980,
+      -98945978,-1547018718,-1276117535,-1276117533,-98946497,
+      -40405009,40405007,-40405010,-8118450,
+      -1084333844,-1276117529,-1547018712,-1547018713,-1084333842,8118451)
+closureStart=len(boundary)-1
+# Thame Park Road to Jane Morbey Road, then the edge of the green space.
+join(lines[12529333][:6])
+join(lines[39982658][:13])
+join(lines[809926101][3:0:-1],gap=45)
+join(lines[40412766][::-1],gap=23)
+join(lines[40409841][11::-1])
+# Windmill Road end of the track to Phoenix Trail, then west to the pitches.
+join(lines[40467390][67:],gap=16)
+chain(-40467391,-30511116)
+join(lines[331926956][55:51:-1],gap=9)
+join(lines[1168116025][:2],gap=20)
+join(lines[560537097],gap=19)
+closureEnd=len(boundary)-1
+chain(-98947126,-1412712067,-1412712070,-3960438,-98947216)
+assert boundary.pop()==boundary[0]
 def inside(point):
     x,y=point
     return sum((b>y)!=(d>y) and x<a+(c-a)*(y-b)/(d-b) for (a,b),(c,d) in zip(boundary,boundary[1:]+boundary[:1]))%2==1
@@ -23,9 +54,11 @@ roads=[]
 trees=[]
 lots=[]
 bays=[]
+greens=[]
+streams=[]
 for key,t,raw in ways:
     pts=lines[int(key)]
-    if not any(map(inside,pts)):continue
+    if int(key) not in perimeter and not any(map(inside,pts)):continue
     if t.get('building') and len(pts)>=4 and pts[0]==pts[-1]:
         try: h=float(t.get('height','').rstrip(' m'))
         except ValueError:
@@ -36,9 +69,13 @@ for key,t,raw in ways:
         lots.append(pts[:-1])
     if t.get('amenity')=='parking_space' and len(pts)==5 and math.hypot(*pts[0])<80:
         bays.append(pts[:-1])
+    if (t.get('leisure') in ('park','pitch','nature_reserve','playground') or t.get('landuse') in ('grass','cemetery','recreation_ground','meadow')) and len(pts)>3 and pts[0]==pts[-1]:
+        greens.append(pts[:-1])
+    if t.get('waterway') in ('stream','river'):
+        streams.append(pts)
     kind=t.get('highway')
     if kind and kind not in ['construction','proposed','platform']:
-        width={'primary':8,'secondary':7,'tertiary':6.8,'residential':5.4,'unclassified':5.4,'service':3.5,'living_street':4}.get(kind,1.8)
+        width={'trunk':8,'primary':8,'secondary':7,'tertiary':6.8,'residential':5.4,'unclassified':5.4,'service':3.5,'living_street':4}.get(kind,1.8)
         roads.append(dict(name=t.get('name',''),points=pts,width=width))
 for n in r.findall('node'):
     if n.find("tag[@v='tree']") is not None:
@@ -47,4 +84,4 @@ for n in r.findall('node'):
 assert inside((0,0)) and not inside((0,-1000)) and len(buildings)>1000
 print(len(buildings),'footprints',len(roads),'ways',len(trees),'trees')
 with open('town.json','w') as f:
-    json.dump(dict(origin=[lon,lat],boundary=boundary,buildings=buildings,roads=roads,trees=trees,lots=lots,bays=bays,attribution='© OpenStreetMap contributors, ODbL 1.0 https://www.openstreetmap.org/copyright'),f,separators=(',',':'))
+    json.dump(dict(origin=[lon,lat],boundary=boundary,greens=greens,churchyard=lines[40521399][:-1],streams=streams,closure=[closureStart,closureEnd],buildings=buildings,roads=roads,trees=trees,lots=lots,bays=bays,attribution='© OpenStreetMap contributors, ODbL 1.0 https://www.openstreetmap.org/copyright'),f,separators=(',',':'))
