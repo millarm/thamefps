@@ -14,7 +14,8 @@ let viewpoints=[
     Viewpoint("Thame Museum",P(-189.58,-164.08),P(-187.52,-174.47),0.18),
     Viewpoint("Cuttle Brook",P(-483.35,380.25),P(-474.97,362.49),-0.16),
     Viewpoint("Phoenix Trail",P(-648.98,503.91),P(-609.08,507.67),-0.06),
-    Viewpoint("Elms Park",P(316,459),P(330,350))
+    Viewpoint("Elms Park",P(316,459),P(330,350)),
+    Viewpoint("Business Park",P(709.97,826.46),P(673.2,797.1),0.04)
 ]
 
 extension Run {
@@ -118,7 +119,7 @@ extension HUD {
         white.setFill();NSRect(x:barX,y:barY,width:scale*250,height:2).fill()
         text("250 m",barX,barY+6,10,white)
         text("EXPLORE",x,h-103,13,accent)
-        let gap=min(49,(h-280)/6)
+        let gap=min(49,(h-280)/Double(viewpoints.count))
         for (i,stop) in viewpoints.enumerated() {
             let p=point(stop.p), selected=i==selection, y=h-139-Double(i)*gap
             let ink=selected ? accent:white

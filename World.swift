@@ -6,7 +6,7 @@ typealias P = SIMD2<Double>
 typealias V = SIMD3<Double>
 struct Building: Decodable { let id: Int, name: String, points: [P], height: Double }
 struct Road: Decodable { let name: String, points: [P], width: Double }
-struct Town: Decodable { let boundary: [P], closure:[Int], greens:[[P]], churchyard:[P], streams:[[P]], buildings: [Building], roads: [Road], trees: [P], lots:[[P]], bays:[[P]] }
+struct Town: Decodable { let boundary: [P], industrial:[Int], closure:[Int], greens:[[P]], churchyard:[P], streams:[[P]], buildings: [Building], roads: [Road], trees: [P], lots:[[P]], bays:[[P]] }
 func v(_ p:P,_ h:Double)->V { V(p.x,h,p.y) }
 func sc(_ p:V)->SCNVector3 { SCNVector3(p.x,p.y,p.z) }
 func color(_ n:Int)->NSColor {
@@ -123,6 +123,16 @@ final class Batch {
             col = mix(col,float3(0.43,0.34,0.26),detail*0.41*seam);
             col *= 1.0-detail*0.13*smoothstep(0.85,0.96,fract(row));
         }
+        if (all(paint==float3(183,189,190)) || all(paint==float3(156,166,168))) {
+            float along = dot(p.xz,float2(0.9726,0.2325));
+            float across = dot(p.xz,float2(-0.2325,0.9726));
+            float run = normal.y>0.8 ? (abs(wNormal.x)>abs(wNormal.z) ? across:along) : (normal.x>normal.z ? across:along);
+            float rib=abs(fract(run*4.2)-0.5);
+            col*=1.0-0.22*fade*smoothstep(0.29,0.46,rib);
+            if (normal.y>0.8 && normal.y<0.999 && fract(run/7.9)<0.135) {
+                col*=float3(0.43,0.50,0.51);
+            }
+        }
         bool slate = all(paint==float3(81,79,87)) || all(paint==float3(69,68,81)) ||
                      all(paint==float3(85,72,71)) || all(paint==float3(73,72,80));
         bool clay = all(paint==float3(133,77,61));
@@ -158,6 +168,7 @@ final class World {
     let scene=SCNScene()
     let town:Town
     let survey:Survey
+    let roofs:[Int:Roof]
     var tiles=[SIMD2<Int>:Batch]()
     var joinery=[PKey:Batch]()
     var grid=[SIMD2<Int>:[Building]]()
@@ -211,6 +222,7 @@ final class World {
     init(url:URL) throws {
         town=try JSONDecoder().decode(Town.self,from:Data(contentsOf:url))
         survey=try JSONDecoder().decode(Survey.self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("survey.json")))
+        roofs=try JSONDecoder().decode([Int:Roof].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("roofs.json")))
         precondition(survey.elevation.count==311*221)
         let root=scene.rootNode
         scene.background.contents=NSImage(contentsOf:url.deletingLastPathComponent().appendingPathComponent("Daylight.png"))!
@@ -253,6 +265,7 @@ final class World {
         for b in town.buildings+survey.buildings+highStreetInfill() {build(b)}
         vegetation()
         parking()
+        businessPark()
         furniture()
         let light=contactMap(), shade=woodlandLight()
         for m in tiles.values where !m.vert.isEmpty {
@@ -276,11 +289,12 @@ final class World {
         if b.id==1355446716 {return 5.32}
         if b.id==97558663 {return 8}
         if b.name=="Thame Town Hall" {return 8.4}
-        let height=survey.roofs[b.id]?.x ?? b.height
+        let fallback=survey.roofs[b.id]?.x ?? b.height
+        let height=roofs[b.id].flatMap{$0.kind=="estimated" ? nil:$0.base} ?? fallback
         return edges(b.points).contains{retailEdge($0.0,$0.1)} ? max(5.85,height):height
     }
     func build(_ b:Building){
-        let pts=b.points, heights=survey.roofs[b.id]
+        let pts=b.points
         let retail=edges(pts).contains{ retailEdge($0.0,$0.1) }
         let h=wallHeight(b)
         let lo=SIMD2<Int>(floor((pts.reduce(pts[0],simd_min)-1)/20))
@@ -296,15 +310,22 @@ final class World {
         if b.id==1355446716 {museum(b,m);return}
         if b.id==97558663 {church(m);return}
         if b.name=="Thame Town Hall" {townHall(m);return}
-        let brick=retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][b.id%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6]
-        let roof=[0x554847,0x494850,0x854d3d][b.id%3]
+        let factory=warehouse(b)
+        let office=(220455260...220455262).contains(b.id)
+        let flats=[220455263,729714144,729714172].contains(b.id)
+        let brick=(office || flats) ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][b.id%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6]
+        let roof=office ? 0x494850:flats ? 0x494b51:factory ? 0xb7bdbe:[0x554847,0x494850,0x854d3d][b.id%3]
+        if let model=roofs[b.id] {model.draw(m,h,roof,brick)}
+        else {infillRoof(pts,m,h,roof,brick)}
         for (a,c) in sides {
             let len=distance(a,c)
             if len<0.1 {continue}
             let u=(c-a)/len, n=P(-u.y,u.x)
             m.wall(a,c,min(-0.2,min(survey.height(a),survey.height(c))-ground-0.15),h,brick)
-            let ridge=max(h+0.36,heights?.y ?? (h+min(2.5,h*0.32)))
-            m.tri(v(a,h),v(c,h),v(center,ridge),roof)
+            if factory {
+                factoryWall(b,Front(m,(a+c)/2,u),len,h,ground)
+                continue
+            }
             let storefront=retailEdge(a,c)
             if storefront {shop(b,Front(m,(a+c)/2,u),len,h,ground)}
             m.wall(a+n*0.09,c+n*0.09,h-0.19,h+0.05,0x423833)

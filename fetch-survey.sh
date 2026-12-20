@@ -7,5 +7,6 @@ curl -fsSL 'https://environment.data.gov.uk/spatialdata/lidar-composite-digital-
 curl -fsSL 'https://environment.data.gov.uk/spatialdata/lidar-composite-digital-surface-model-first-return-dsm-1m/wcs?service=WCS&version=2.0.1&coverageId=df4e3ec3-315e-48aa-aaaf-b5ae74d7b2bb__Lidar_Composite_Elevation_FZ_DSM_1m&request=GetCoverage&format=image/tiff&subset=E(469000,472300)&subset=N(204700,207100)' -o build/first.tif
 curl -fsSL 'https://api.os.uk/downloads/v1/products/OpenMapLocal/downloads?area=SP&format=ESRI%C2%AE+Shapefile&redirect' -o build/os.zip
 python3 -m venv build/geo
-build/geo/bin/pip install numpy rasterio pyproj shapely pyshp scipy
+build/geo/bin/pip install numpy rasterio pyproj shapely pyshp scipy 'mapbox-earcut==1.0.3'
 build/geo/bin/python survey.py
+build/geo/bin/python roofs.py

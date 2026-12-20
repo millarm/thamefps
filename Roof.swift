@@ -1,0 +1,69 @@
+import Foundation
+import simd
+
+/// Survey vertices use local east/south metres and rise above the eaves.
+/// Shared edges keep the roof watertight even on re-entrant plans.
+struct Roof: Decodable {
+    let kind:String, base:Double, vertices:[V], faces:[Int], edges:[Int]
+    func draw(_ m:Batch,_ eave:Double,_ roof:Int,_ wall:Int) {
+        let peak=vertices.map(\.z).max() ?? 0
+        // Some shop footprints include single-storey annexes. Where the shop
+        // raises the fascia, preserve the measured ridge if space permits.
+        let scale=peak>0 ? max(0.18,min(1,(base+peak-eave)/peak)):0
+        let pts=vertices.map { V($0.x,eave+$0.z*scale,$0.y) }
+        for i in stride(from:0,to:faces.count,by:3) {
+            m.tri(pts[faces[i]],pts[faces[i+2]],pts[faces[i+1]],roof)
+        }
+        for i in stride(from:0,to:edges.count,by:2) {
+            let a=pts[edges[i]], b=pts[edges[i+1]]
+            if a.y<=eave && b.y<=eave {continue}
+            m.quad(V(a.x,eave,a.z),V(b.x,eave,b.z),b,a,wall)
+            let n=normalize(P(b.z-a.z,a.x-b.x))*0.065
+            let lip=v(n,0.015)
+            m.quad(a,b,b+lip,a+lip,roof)
+            m.quad(a+lip,b+lip,b+lip-V(0,0.1,0),a+lip-V(0,0.1,0),0x433a35)
+        }
+    }
+}
+
+extension World {
+    func infillRoof(_ pts:[P],_ m:Batch,_ h:Double,_ roof:Int,_ brick:Int) {
+        let top=h+min(2.6,distance(pts[0],pts[1])*0.22)
+        let left=v((pts[0]+pts[1])/2,top),right=v((pts[2]+pts[3])/2,top)
+        m.quad(v(pts[0],h),left,right,v(pts[3],h),roof)
+        m.quad(left,v(pts[1],h),v(pts[2],h),right,roof)
+        m.tri(v(pts[0],h),v(pts[1],h),left,brick)
+        m.tri(v(pts[2],h),v(pts[3],h),right,brick)
+    }
+}
+
+func checkRoofs() {
+    var count=0, area=0.0
+    var types=[String:Int]()
+    for b in world.town.buildings+world.survey.buildings {
+        if [220669954,97558663,1355446716].contains(b.id) {continue}
+        guard let mesh=world.roofs[b.id] else {preconditionFailure("Missing roof \(b.id)")}
+        precondition(mesh.base.isFinite && mesh.base>0 && mesh.faces.count%3==0 && mesh.edges.count%2==0)
+        precondition(mesh.vertices.allSatisfy{$0.x.isFinite && $0.y.isFinite && $0.z>=0 && $0.z<=6.51})
+        let pts=mesh.vertices.map{P($0.x,$0.y)}
+        func det(_ a:P,_ b:P)->Double {a.x*b.y-a.y*b.x}
+        let footprint=abs(edges(b.points).reduce(0.0){$0+det($1.0,$1.1)})*0.5
+        var projected=0.0
+        for i in stride(from:0,to:mesh.faces.count,by:3) {
+            let a=pts[mesh.faces[i]], d=pts[mesh.faces[i+1]], c=pts[mesh.faces[i+2]]
+            projected+=abs(det(d-a,c-a))*0.5
+        }
+        precondition(abs(projected-footprint)<0.005,"Roof area mismatch \(b.id)")
+        let perimeter=edges(b.points).reduce(0.0){$0+distance($1.0,$1.1)}
+        var rim=0.0
+        for i in stride(from:0,to:mesh.edges.count,by:2) {
+            let length=distance(pts[mesh.edges[i]],pts[mesh.edges[i+1]])
+            precondition(length>0)
+            rim+=length
+        }
+        precondition(abs(perimeter-rim)<0.005,"Roof perimeter mismatch \(b.id)")
+        count+=1;area+=projected;types[mesh.kind,default:0]+=1
+    }
+    precondition(count==world.roofs.count && types.count==5)
+    print("Validated \(count) roof meshes covering \(Int(area)) m² with complete perimeter checks")
+}

@@ -44,6 +44,7 @@ if CommandLine.arguments.contains("--test") {
     Synthesis.validate()
     checkMap()
     checkMuseum()
+    checkRoofs()
     let stems=world.trunks.values.flatMap{$0}
     precondition(stems.count>2000)
     for (p,_) in stems {precondition(!world.clear(p))}
@@ -100,6 +101,13 @@ if CommandLine.arguments.contains("--test") {
         try hud.snapshot(view,"sights")
         equipment.apply(Run())
         gun.isHidden=true; drone.isHidden=true
+        for (name,p,look) in [("roofs",P(-107,60),P(-24,-29)),("terraces",P(215,20),P(320,-62)),("estate",P(738,876),P(877,869)),("business-park",P(722,1010),P(674,870))] {
+            let dir=normalize(look-p)
+            camera.position=sc(world.survey.point(p,75))
+            camera.eulerAngles=sc(V(-0.56,atan2(-dir.x,-dir.y),0));camera.camera!.fieldOfView=51
+            let shot=renderer.snapshot(atTime:0,with:CGSize(width:1280,height:800),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
         for (i,stop) in viewpoints.enumerated() {
             camera.position=sc(world.survey.point(stop.p,1.67))
             camera.eulerAngles=sc(V(stop.pitch,stop.yaw,0)); camera.camera!.fieldOfView=67

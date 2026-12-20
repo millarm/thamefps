@@ -85,4 +85,4 @@ for n in r.findall('node'):
 assert inside((0,0)) and not inside((0,-1000)) and len(buildings)>1000
 print(len(buildings),'footprints',len(roads),'ways',len(trees),'trees')
 with open('town.json','w') as f:
-    json.dump(dict(origin=[lon,lat],boundary=boundary,greens=greens,churchyard=lines[40521399][:-1],streams=streams,closure=[closureStart,closureEnd],buildings=buildings,roads=roads,trees=trees,lots=lots,bays=bays,attribution='© OpenStreetMap contributors, ODbL 1.0 https://www.openstreetmap.org/copyright'),f,separators=(',',':'))
+    json.dump(dict(origin=[lon,lat],boundary=boundary,industrial=[int(i) for i,t,_ in ways if t.get("building")=="industrial" and any(map(inside,lines[int(i)]))],greens=greens,churchyard=lines[40521399][:-1],streams=streams,closure=[closureStart,closureEnd],buildings=buildings,roads=roads,trees=trees,lots=lots,bays=bays,attribution='© OpenStreetMap contributors, ODbL 1.0 https://www.openstreetmap.org/copyright'),f,separators=(',',':'))
