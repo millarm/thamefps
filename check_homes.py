@@ -1,0 +1,45 @@
+"""Audit the packaged frontages using the actual game strip sizes."""
+import json
+import numpy as np
+import shapely as sh
+
+
+town = json.load(open("town.json"))
+survey = json.load(open("survey.json"))
+homes = json.load(open("homes.json"))
+outlines = [sh.Polygon(b['points']).buffer(0) for b in town['buildings'] + survey['buildings']]
+buildings = sh.STRtree(outlines)
+boundary = sh.Polygon(town["boundary"]).buffer(0)
+roads = [r for r in town['roads'] if r['width'] >= 3.5]
+lines = [sh.LineString(r['points']) for r in roads]
+streets = sh.STRtree(lines)
+
+paths = drives = 0
+for key, home in homes.items():
+    a = np.array(home['a'])
+    u = np.array(home['b']) - a
+    length = np.linalg.norm(u)
+    u /= length
+    n = np.array([-u[1], u[0]])
+    limits = [0, *home['splits'], length]
+    assert len(home['drives']) == len(home['runs']) == len(limits) - 1
+    for j, (lo, hi) in enumerate(zip(limits, limits[1:])):
+        run = home['runs'][j]
+        if run <= 1.8:
+            assert not home['drives'][j]
+            continue
+        paths += 1
+        drives += int(home['drives'][j])
+        side = 1 if (int(key) + j) % 2 == 0 else -1
+        door = a + u * (0.5 * (lo + hi) + side * min((hi - lo) * .263, 2.4))
+        end = door + n * run
+        radius = 1.36 if home['drives'][j] else .485
+        strip = sh.LineString([door + n * .018, end]).buffer(radius, cap_style='flat')
+        assert not len(buildings.query(strip, predicate='intersects')), (key, j, 'building')
+        assert boundary.covers(strip), (key, j, 'boundary')
+        # Project forward from the end of the rounded strip. A road centre
+        # line must lie half its nominal width away along that projection.
+        ray = sh.LineString([end, end + 10 * n])
+        assert any(abs(lines[i].intersection(ray).distance(sh.Point(end)) - roads[i]['width'] * .5) < .01
+                   for i in streets.query(ray, predicate='intersects')), (key, j, 'road')
+print(f"Verified {paths} approaches including {drives} driveways")

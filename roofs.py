@@ -101,6 +101,67 @@ def fit(poly,b,data):
     return options[best][0],options[best][1],round(float(base[best]),3),round(float(rise[best]),3)
 
 
+def street_gable(a,b,data,original):
+    """Fit a single street-parallel ridge, allowing low rear extensions.
+
+    Estimate the crest from cross-sections along the street, avoiding clipped
+    garden/road returns. Reserve the same validation pixels as the other fits.
+    """
+    if data is None or original[0]=='estimated':return original
+    xy,z,train=data
+    u=b-a
+    length=np.linalg.norm(u)
+    u/=length
+    n=np.array([u[1],-u[0]])
+    depth=np.einsum("ij,j->i",xy-a,n)
+    along=np.einsum("ij,j->i",xy-a,u)
+    band=train & (along>.6) & (along<length-.6) & (depth>0) & (depth<14)
+    if band.sum()<30:return original
+    # Look for both pitches across at least five occupied depth strips.
+    levels=[]
+    for i in range(14):
+        keep=band & (depth>=i) & (depth<i+1)
+        if keep.sum()>=max(3,length*.24) and np.median(z[keep])>2.1:
+            levels.append([np.median(depth[keep]),np.median(z[keep])])
+    if len(levels)<5:return original
+    d,h=np.array(levels).T
+    peak=h.argmax()
+    if peak<2 or peak>=len(h)-1 or not (5.7<h[peak]<9.7):return original
+    if h[peak]-h[:peak].min()<.68:return original
+    # Where the rear slope runs beyond the mapped outline, require a
+    # distinct front pitch and at least one descending strip behind it.
+    if peak==len(h)-2:
+        if peak<3 or h[peak]-h[-1]<.42 or h[peak]-h[0]<1.7:return original
+    elif h[peak]-h[peak+1:].min()<.68:return original
+    if not 2.5<d[peak]<7.8:return original
+    # Clamp the front grade at the mapped facade, and run any roof
+    # beyond the gable at eaves level. No holes at rear projections.
+    high=h[peak]
+    candidates=[]
+    for centre in np.arange(d[peak]-.75,d[peak]+.76,.25):
+        if centre<2.35:continue
+        slope=np.abs(d-centre)
+        valid=(h>high-3.1) & (slope<5.4)
+        if valid.sum()<5:continue
+        pitch,top=np.polyfit(slope[valid],h[valid],1)
+        if not -.99<pitch<-.235:continue
+        rise=min(-pitch*centre,top-4.54,3.8)
+        if rise<.8:continue
+        base=top-rise
+        half=rise/-pitch
+        one=np.array([0.,0.,1.])
+        plane=np.r_[n,-n@a-centre]/half
+        parts=[np.array([one+plane,one-plane]),np.array([one*0,plane-one]),np.array([one*0,-plane-one])]
+        design=np.clip(1-abs(depth[train]-centre)/half,0,1)
+        cost=np.minimum(abs(base+rise*design-z[train]),1.8).mean()
+        candidates.append((cost,parts,base,rise))
+    if not candidates:return original
+    cost,parts,base,rise=min(candidates,key=lambda x:x[0])
+    old=original[2]+original[3]*shape(xy[train],original[1])
+    if cost+.045>=np.minimum(abs(old-z[train]),1.8).mean():return original
+    return 'gable',parts,round(float(base),3),round(float(rise),3)
+
+
 def clip(points,plane):
     if not points:return []
     out=[]
@@ -190,6 +251,8 @@ if __name__=='__main__':
         grid=top.transform
         surface=top.read(1)-ground.read(1)
     models={}
+    homes=json.load(open("homes.json"))
+    changed=[]
     results=[]
     for b in town['buildings']+survey['buildings']:
         key=b['id']
@@ -197,6 +260,14 @@ if __name__=='__main__':
         poly=sh.Polygon(b['points'])
         data=samples(poly)
         model=fit(poly,b,data)
+        home=homes.get(str(key))
+        if home and home['splits']:
+            updated=street_gable(np.array(home['a']),np.array(home['b']),data,model)
+            if updated is not model:
+                xy,observed,train=data
+                def error(m):return abs(mesh_height(xy[~train],mesh(poly,m))-observed[~train])
+                changed.append(np.column_stack((error(model),error(updated))))
+                model=updated
         models[key]=mesh(poly,model)
         verts=np.array(models[key]['vertices'])
         faces=np.reshape(models[key]['faces'],(-1,3))
@@ -214,6 +285,9 @@ if __name__=='__main__':
         expected=model[2]+model[3]*shape(pts[test],model[1])
         assert np.allclose(after,expected,rtol=0,atol=0.001),key
         results.append(np.column_stack((abs(before-z[test]),abs(after-z[test]))))
+    if changed:
+        e=np.concatenate(changed)
+        print(len(changed),'street gables,',len(e),'reserved pixels, mean errors',e.mean(axis=0),'medians',np.median(e,axis=0))
     errors=np.concatenate(results)
     print(Counter(m['kind'] for m in models.values()))
     print(len(results),'compared roofs',len(errors),'held-out pixels')

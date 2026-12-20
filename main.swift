@@ -53,6 +53,7 @@ if CommandLine.arguments.contains("--test") {
     checkMuseum()
     checkChurch()
     checkRoofs()
+    checkHomes()
     checkContacts()
     checkEquipment()
     world.sunlight.moving.checkMotion()
@@ -107,6 +108,10 @@ if CommandLine.arguments.contains("--test") {
         try hud.snapshot(image,"gameplay")
         hud.mapOpen=true; hud.state=Run(exploring:true)
         try hud.snapshot(image,"map")
+        let smallMap=HUD(frame:NSRect(x:0,y:0,width:800,height:540))
+        smallMap.running=true;smallMap.state=hud.state;smallMap.mapOpen=true
+        smallMap.selection=viewpoints.count-1
+        try smallMap.snapshot(image,"map-compact")
         hud.mapOpen=false
         try renderClearance(renderer,hud)
         try renderMovingLight(renderer)
@@ -160,6 +165,18 @@ if CommandLine.arguments.contains("--test") {
             camera.position=sc(world.survey.point(p,75))
             camera.eulerAngles=sc(V(-0.56,atan2(-dir.x,-dir.y),0));camera.camera!.fieldOfView=51
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1280,height:800),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
+        for (id,name,x,z,target) in [
+            (766732854,"chinnor",1.3,10.6,11.3),(766732758,"chinnor-detail",6.4,6.6,8.5),
+            (804674813,"queens",19.0,7.3,15.4),(9000000464,"lea-park",3.3,12.5,14.4),
+            (9000001350,"windmill",5.5,10.2,8.8),(9000001241,"maple",2.0,11.9,5.3)] {
+            let home=world.homes[id]!,p=home.point(x,z), dir=normalize(home.point(target,0)-p)
+            precondition(world.clear(p),"Obstructed housing view \(name)")
+            camera.position=sc(world.survey.point(p,1.77))
+            camera.eulerAngles=sc(V(0.127,atan2(-dir.x,-dir.y),0))
+            camera.camera!.fieldOfView=53
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
         for (name,p,look,rise,pitch) in [

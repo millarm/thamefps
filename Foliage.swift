@@ -335,6 +335,27 @@ extension World {
         }
         for stream in town.streams {strip(stream,true)}
         for path in town.roads where path.name=="Phoenix Trail" {strip(path.points,false)}
+        // Broken borders below windows, inside the setback and away from
+        // paired front paths. These low shrubs are visual cover only.
+        var gardens=RandomStream(state:81628)
+        for id in homes.keys.sorted() {
+            let home=homes[id]!, limits=home.limits
+            for j in home.runs.indices where home.runs[j]>3.6 {
+                let seed=id+j*37
+                if seed%5==1 {continue}
+                let width=limits[j+1]-limits[j], side=seed%2==0 ? 1.0:-1.0
+                let x=(limits[j]+limits[j+1])/2-side*min(0.224*width,2.52)
+                let size=min(1.46,0.16*width), height=0.36+gardens.next()*0.57
+                for d in stride(from:-size,to:size,by:0.27) {
+                    let p=home.point(x+d,0.62+gardens.next()*0.36)
+                    let h=height*(0.66+gardens.next()*0.5)
+                    let colour=SIMD3<Float>(0.62,0.76,0.49)*Float(0.78+gardens.next()*0.36)
+                    for axis in [home.u,home.n] {
+                        cover[PKey(floor(p/42)),default:Sprays()].add(survey.point(p,h*0.42),v(axis*0.47,0),v(axis*0.09,h*0.66),colour)
+                    }
+                }
+            }
+        }
         for (key,var patch) in cover {
             let origin=v(P(key)*42+21,0)
             sunlight.includeLeaves(patch.vertices)

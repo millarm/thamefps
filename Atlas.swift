@@ -17,7 +17,9 @@ let viewpoints=[
     Viewpoint("Elms Park",Elms.gate(-1.06,7.88),Elms.gate(0,0),0.015),
     Viewpoint("Business Park",P(709.97,826.46),P(673.2,797.1),0.04),
     Viewpoint("Cornmarket",Bank.point(1.3,17.4),Bank.centre,0.213),
-    Viewpoint("Bell Lane",BellLane.point(5.8,14.2),BellLane.point(2.7,0),0.157)
+    Viewpoint("Bell Lane",BellLane.point(5.8,14.2),BellLane.point(2.7,0),0.157),
+    Viewpoint("Chinnor Road",P(730.731,634.651),P(743.524,627.672),0.127),
+    Viewpoint("Lea Park",P(828.208,-137.152),P(829.069,-120.457),0.127)
 ]
 
 extension Run {
@@ -119,7 +121,8 @@ extension HUD {
         white.setFill();NSRect(x:barX,y:barY,width:scale*250,height:2).fill()
         text("250 m",barX,barY+6,10,white)
         text("EXPLORE",x,h-103,13,accent)
-        let gap=min(49,(h-280)/Double(viewpoints.count))
+        let gap=min(49,(h-306)/Double(viewpoints.count-1))
+        let highlight=min(35,gap-1)
         for (i,stop) in viewpoints.enumerated() {
             let anchor=point(stop.p), selected=i==selection, y=h-139-Double(i)*gap
             // Keep the closely spaced High Street stops legible at window scale.
@@ -139,9 +142,9 @@ extension HUD {
             let ink=selected ? accent:white
             if selected {
                 color(0x223843).setFill()
-                NSBezierPath(roundedRect:NSRect(x:x-6,y:y-9,width:248,height:35),xRadius:6,yRadius:6).fill()
+                NSBezierPath(roundedRect:NSRect(x:x-6,y:y+8-highlight/2,width:248,height:highlight),xRadius:6,yRadius:6).fill()
             }
-            text("0\(i+1)",x+6,y,13,ink)
+            text(String(format:"%02d",i+1),x+6,y,13,ink)
             text(stop.name,x+40,y-1,15,ink,true)
             text("\(Int(distance(stop.p,state.position)))m",x+190,y,11,ink)
             let rect=NSRect(x:p.x-10,y:p.y-10,width:20,height:20)

@@ -317,6 +317,8 @@ final class World {
     let town:Town
     let survey:Survey
     let roofs:[Int:Roof]
+    let homes:[Int:Home]
+    var builtHomes=0
     var tiles=[SIMD2<Int>:Batch]()
     var refuges=[Refuge]()
     var streetGrid=[PKey:[([P],Double)]]()
@@ -371,6 +373,7 @@ final class World {
     init(url:URL) throws {
         town=try JSONDecoder().decode(Town.self,from:Data(contentsOf:url))
         survey=try JSONDecoder().decode(Survey.self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("survey.json")))
+        homes=try JSONDecoder().decode([Int:Home].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("homes.json")))
         var fitted=try JSONDecoder().decode([Int:Roof].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("roofs.json")))
         // The survey resolves the rear ranges. Replace the first few metres
         // with the photographed cross-gables and use the same roof for impacts.
@@ -504,8 +507,9 @@ final class World {
         let factory=warehouse(b)
         let office=(220455260...220455262).contains(b.id)
         let flats=[220455263,729714144,729714172].contains(b.id)
-        let brick=(office || flats) ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][b.id%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6]
-        let roof=office ? 0x494850:flats ? 0x494b51:factory ? 0xb7bdbe:[0x554847,0x494850,0x854d3d][b.id%3]
+        let home=homes[b.id]
+        let brick=home?.brick(b.id) ?? ((office || flats) ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][b.id%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6])
+        let roof=home?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? 0xb7bdbe:[0x554847,0x494850,0x854d3d][b.id%3]
         if let model=roofs[b.id] {model.draw(m,h,roof,brick,concealedFront:b.id==Bank.id)}
         else {infillRoof(pts,m,h,roof,brick)}
         if b.id==158796971 {marketRoof(b,h){a,c,d,t in m.tri(a,c,d,t)}}
@@ -532,6 +536,11 @@ final class World {
             let storefront = !factory && retailEdge(a,c)
             let bottom=min(-0.2,min(survey.height(a),survey.height(c))-ground-0.15)
             m.wall(a,c,storefront ? survey.height((a+c)/2)-ground+2.6:bottom,h,brick)
+            if let home, home.a==a && home.b==c {
+                residentialFront(home,b.id,m,h,ground)
+                builtHomes+=home.runs.count
+                continue
+            }
             if factory {
                 factoryWall(b,Front(m,(a+c)/2,u),len,h,ground)
                 continue
@@ -550,7 +559,7 @@ final class World {
                 let mid=a+u*(len*(Double(j)+0.5)/Double(count))
                 for f in 0..<floors {
                     if storefront && f==0 {continue}
-                    let door=f==0 && j==count/2, bottom=door ? 0.06:Double(f)*3+0.84
+                    let door=home==nil && f==0 && j==count/2, bottom=door ? 0.06:Double(f)*3+0.84
                     let top=Double(f)*3+2.42
                     let w=door ? 0.52:0.61
                     func panel(_ width:Double,_ offset:Double,_ low:Double,_ high:Double,_ tint:Int){
