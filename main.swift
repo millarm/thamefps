@@ -94,6 +94,7 @@ if CommandLine.arguments.contains("--test") {
     Greyhound.check(world)
     EastRow.check(world)
     Bazaar.check(world)
+    SettLane.check(world)
     checkBank()
     checkBellLane()
     playtest()
@@ -304,7 +305,7 @@ if CommandLine.arguments.contains("--test") {
         }
         // The 1.6 m overhead view spans 800 pixels vertically. Translate
         // exactly 32 pixels at the nominal surface for registration checks.
-        for (label,origin) in [("road",spawn),("stone",P(-18,-5))] {
+        for (label,origin) in [("road",spawn),("stone",P(-18,-5)),("setts",Bazaar.at(9.4,6.7))] {
             for i in 0...1 {
                 let step=3.2*tan(57*Double.pi/360)*32/800
                 camera.position=sc(world.survey.point(origin+P(Double(i)*step,0),world.streetRise(origin)+1.6))
@@ -367,6 +368,8 @@ if CommandLine.arguments.contains("--test") {
         func beside(_ x:Double,_ z:Double)->P {hatch.p+hatch.u*x+hatch.n*z}
         for (name,p,look,rise,pitch) in [
             ("high-stop",Cooperative.point(3.13,6.12),Cooperative.point(8.64,2.88),1.69,0.028),
+            ("sett-lane",Bazaar.at(-9.8,8.0),Bazaar.at(-2.0,2.1),1.67,-0.12),
+            ("sett-kerb",Bazaar.at(6.7,6.68),Bazaar.at(4.85,4.53),1.67,-0.64),
             ("bazaar-row",Bazaar.at(7.5,12.4),Bazaar.at(7.5,0),1.67,0.231),
             ("bazaar",Bazaar.at(5.42,9.12),Bazaar.at(5.42,0),1.67,0.262),
             ("tim-russ",Bazaar.at(12.94,9.92),Bazaar.at(12.94,0),1.67,0.285),

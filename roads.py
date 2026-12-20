@@ -26,7 +26,7 @@ ways={tuple(nodes[n.get('ref')] for n in w.findall('nd')):tags(w)
 islands={pos(n):int(n.get('id')) for n in root.findall('node') if tags(n).get('highway')=='crossing' and tags(n).get('crossing:island')=='yes'}
 minis={pos(n):int(n.get('id')) for n in root.findall('node') if tags(n).get('highway')=='mini_roundabout'}
 domain=sh.box(-1549,-1099,1549,1139)
-central=sh.union_all([sh.Polygon(t) for key in ('stone','bitumen','road') for t in paving[key]]).buffer(.015)
+central=sh.union_all([sh.Polygon(t) for key in ('stone','bitumen','setts','road') for t in paving[key]]).buffer(.015)
 refuges=[]
 motor=[]; joins=defaultdict(list); walks=[]; surfaces=[]; circles=[]
 for r in town['roads']:

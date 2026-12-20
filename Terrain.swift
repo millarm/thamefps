@@ -102,6 +102,7 @@ extension World {
         }
         if footway || (market && h>=0.145) {planes+=footwayCuts(polygon.reduce(polygon[0],simd_min),polygon.reduce(polygon[0],simd_max))}
         if market {
+            if h==SettLane.bed || h==SettLane.paint {planes+=SettLane.cuts}
             let lo=polygon.reduce(polygon[0],simd_min), hi=polygon.reduce(polygon[0],simd_max)
             if distance_squared(simd_clamp(Crossing.centre,lo,hi),Crossing.centre)<50 {planes+=Crossing.cuts}
         }

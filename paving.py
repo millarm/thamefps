@@ -50,13 +50,29 @@ walk=stone.union(bitumen)
 origin=np.array([23.53,-5.88])
 u=np.array([8.68,6.85])/np.hypot(8.68,6.85)
 axes=np.stack([u,[-u[1],u[0]]])
-outline=[[-6.45,-0.08],[15.1,-0.08],[15.1,3],[5.3,3],[5.3,4],
-         [5.14,4.92],[4.67,5.75],[3.83,6.41],[2.7,6.82],[1.5,6.98],[-6.45,7]]
-apron=Polygon(np.array(outline)@axes+origin)
-bitumen=bitumen.difference(apron)
-stone=walk.difference(bitumen)
+# The photographed kerb separates the raised apron from a band of setts.
+# Model only the stretch covered by the photographs. Its three remaining
+# edges blend back up to the mapped pedestrian area in the game.
+lip=[[-18,3],[-3.4,3],[-3.4,4],[-3.21,5.02],[-2.65,5.88],
+     [-1.76,6.53],[-0.6,6.88],[0.65,6.98],[1.5,6.98],[2.7,6.82],
+     [3.83,6.41],[4.67,5.75],[5.14,4.92],[5.3,4],[5.3,3],[17,3]]
+# Corner cutting on the curved section only. Preserve both square
+# returns and keep the tangents parallel to their short straight edges.
+bend=np.array(lip[1:-1])
+for _ in range(2):
+    a,b=bend[:-1],bend[1:]
+    bend=np.stack([0.75*a+0.25*b,0.25*a+0.75*b],axis=1).reshape(-1,2)
+lip=lip[:2]+bend.tolist()+lip[-2:]
+edgePoints=np.array(lip)@axes+origin
+apron=Polygon(np.array(lip+[[17,-0.08],[-18,-0.08]])@axes+origin)
+setts=Polygon(np.array(lip+[[17,12],[-18,12]])@axes+origin)
+assert walk.contains(setts)
+bitumen=bitumen.difference(apron.union(setts))
+stone=walk.difference(bitumen.union(setts))
 assert stone.intersection(bitumen).area<1e-6
-assert abs(stone.area+bitumen.area-walk.area)<1e-6
+assert abs(stone.area+bitumen.area+setts.area-walk.area)<1e-6
+for x,z in [(-14,4),(-5,5),(0,7.2),(7,3.2),(14,9)]:
+    assert setts.contains(Point(np.array([x,z])@axes+origin))
 for x,z in [(0,4.29),(-0.14,6.24),(6,2),(13,1)]:
     assert stone.contains(Point(np.array([x,z])@axes+origin))
 assert road.intersection(walk).area<0.001
@@ -82,7 +98,7 @@ walls=[]
 for poly in parts(walk):
     p=orient(poly)
     walls.extend([list(r.coords) for r in [p.exterior,*p.interiors]])
-data=dict(source=sorted(ways),stone=triangles(stone),bitumen=triangles(bitumen),road=triangles(road),
+data=dict(setts=triangles(setts),lip=edgePoints.tolist(),source=sorted(ways),stone=triangles(stone),bitumen=triangles(bitumen),road=triangles(road),
           kerbs=kerbs,walls=walls,attribution=town['attribution'])
 print('Mapped areas',len(ways),'raised surface',round(walk.area,1),'road',round(road.area,1),'kerbs',round(sum(LineString(k).length for k in kerbs),1))
 with open('paving.json','w') as f:

@@ -288,6 +288,8 @@ final class Batch {
         }
         bool road=all(paint==float3(80,80,84));
         bool bitumen=all(paint==float3(136,132,126)) || all(paint==float3(121,121,119));
+        bool settLine=all(paint==float3(219,192,109));
+        bool setts=settLine || all(paint==float3(130,125,119));
         bool flags=all(paint==float3(171,161,142));
         bool kerb=all(paint==float3(178,171,160)) || all(paint==float3(151,142,126)) ||
                   all(paint==float3(156,148,134)) || all(paint==float3(140,134,123)) ||
@@ -323,7 +325,7 @@ final class Batch {
                 slope=scan.yz*strength*0.84;
             }
         }
-        if (normal.y>0.95 && (road || bitumen || flags || kerb || channel || stripe)) {
+        if (normal.y>0.95 && (road || bitumen || setts || flags || kerb || channel || stripe)) {
             float distM=length(_surface.position);
             float strength=1.0-smoothstep(18.0,56.0,distM);
             float3 scan=float3(1,0,0);
@@ -344,6 +346,41 @@ final class Batch {
                 float sheen=pow(1.0-abs(viewRay.y),5.0);
                 col=float3(0.107,0.104,0.101)*(1.0+0.12*patch+0.97*grain);
                 col+=float3(0.022,0.03,0.041)*sheen;
+            } else if (setts) {
+                // Courses run across the lane, with irregular stone lengths.
+                // Keep the bevel and granite tint fixed in local metres.
+                float2 along=normalize(float2(8.68,6.85)), across=float2(-along.y,along.x);
+                float2 q=float2(dot(p.xz,along),dot(p.xz,across));
+                q+=0.0026*sin(q.yx*39.0+sin(q.xy*18.0))+0.0016*scan.yz;
+                float course=floor(q.x/0.119);
+                float2 row=patchOffset(float2(course,12.0));
+                float2 size=float2(0.119,0.177+0.086*row.y);
+                float2 grid=q/size+float2(0,row.x);
+                float2 seed=patchOffset(floor(grid));
+                float2 centre=(fract(grid)-0.5)*size;
+                float2 rim=abs(centre)-0.5*size+0.018;
+                float2 corner=max(rim,float2(0));
+                float edge=0.018-length(corner)-min(max(rim.x,rim.y),0.0);
+                float2 outward=sign(centre)*corner/max(0.002,length(corner));
+                float footprint=max(length(dx),length(dy));
+                float detail=1.0-smoothstep(0.032,0.14,footprint);
+                float aa=min(0.009,0.0007+0.42*footprint);
+                float stone=smoothstep(0.004-aa,0.007+aa,edge);
+                float3 granite=mix(float3(0.103,0.114,0.126),float3(0.37,0.32,0.255),seed.x*seed.x);
+                granite+=0.069*(seed.y-0.5);
+                float3 bed=float3(0.054,0.049,0.043);
+                col=mix(float3(0.168,0.162,0.153),mix(bed,granite,stone),detail);
+                // On the old double yellows, recessed joints and small
+                // patches of bare aggregate show through the road paint.
+                if (settLine) {
+                    float wear=patchOffset(floor(p.xz*36.0)).x;
+                    float cover=smoothstep(-0.49,0.08,grain+0.48*(wear-0.5)+0.13*patch);
+                    float opacity=mix(0.58,cover*(0.17+0.68*stone),detail);
+                    col=mix(col,float3(0.68,0.555,0.227),opacity);
+                }
+                col*=1.0+0.54*max(grain,-0.46)+0.104*patch;
+                float bevel=stone*(1.0-smoothstep(0.007,0.018,edge));
+                slope+=detail*((outward.x*along+outward.y*across)*bevel*0.52+(seed-0.5)*0.14);
             } else if (stripe) {
                 float chip=1.0-smoothstep(-0.88,-0.39,grain);
                 col=_surface.diffuse.rgb*(0.89+0.18*grain-0.58*chip);
@@ -355,7 +392,7 @@ final class Batch {
                 col*=1.0+(channel ? 0.87:0.53)*grain;
             }
         }
-        if (normal.y > 0.95 && !turf && !stripe && !bitumen && !road && !kerb && !flags && col.r > 0.4 && col.g > 0.32) {
+        if (normal.y > 0.95 && !turf && !stripe && !bitumen && !setts && !road && !kerb && !flags && col.r > 0.4 && col.g > 0.32) {
             float2 pavingUV = float2(uv.x+uv.y,uv.x-uv.y)*0.707107 / float2(0.75,0.48);
             pavingUV.x+=0.5*fmod(floor(pavingUV.y),2.0);
             float2 paving = fract(pavingUV);

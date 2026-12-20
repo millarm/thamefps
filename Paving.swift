@@ -2,12 +2,43 @@ import Foundation
 import simd
 
 struct Paving:Decodable {
-    let stone,bitumen,road,kerbs,walls:[[P]]
+    let lip:[P]
+    let stone,setts,bitumen,road,kerbs,walls:[[P]]
+}
+
+enum SettLane {
+    static let bed=0.086, paint=bed+0.004
+    // The survey mesh is continuous beneath the street. End the drop with
+    // three shallow ramps at the limits of the photographic coverage.
+    static func lift(_ p:P)->Double {
+        let q=p-Bazaar.left
+        let x=dot(q,Bazaar.u),z=dot(q,Bazaar.n)
+        return 0.075*min(1,max(0,-17-x,x-16,z-11))
+    }
+    static func check(_ world:World) {
+        let samples=[(-12.0,2.9,0.161),(-12,3.3,bed),(9,2.85,0.161),(9,3.4,bed),
+                     (1,6.86,0.161),(1,7.15,bed),(-17.5,8,0.1235),(16.5,8,0.1235),
+                     (8,11.5,0.1235),(16.75,11.5,0.14225),(-17.25,11.75,0.14225)]
+        for (x,z,h) in samples {
+            let p=Bazaar.at(x,z),g=world.survey.height(p)
+            precondition(abs(world.streetRise(p)-h)<0.00001,"Sett height at \(x), \(z)")
+            let hit=world.contact(v(p,g+0.33),v(p,g-0.1))!
+            precondition(abs(hit.point.y-g-h)<0.0003,"Sett impact at \(x), \(z)")
+        }
+        print("Validated High Street kerb, stone setts, ramp joins and ground contact")
+    }
+    static let cuts:[(P,Double)] = {
+        let u=Bazaar.u,n=Bazaar.n
+        return [(u,-17.0),(u,16.0),(n,11.0),(n+u,-6.0),(n-u,-5.0)].map {
+            ($0.0,dot($0.0,Bazaar.left)+$0.1)
+        }
+    }()
 }
 
 extension World {
     func marketRise(_ p:P,_ h:Double)->Double {
-        h<0.145 ? h:footwayRise(p,Crossing.rise(p,h))
+        if h==SettLane.bed || h==SettLane.paint {return h+SettLane.lift(p)}
+        return h<0.145 ? h:footwayRise(p,Crossing.rise(p,h))
     }
     func streetRise(_ p:P)->Double {
         if distance_squared(p,Greyhound.entry)<2450 && (inside(p,Greyhound.floorPlan) ||
@@ -23,7 +54,7 @@ extension World {
         return 0.05
     }
     func marketSurfaces(_ paving:Paving) {
-        for (triangles,rise,tint) in [(paving.stone,0.161,0xaba18e),(paving.bitumen,0.161,0x797977),(paving.road,0.066,0x505054)] {
+        for (triangles,rise,tint) in [(paving.setts,SettLane.bed,0x827d77),(paving.stone,0.161,0xaba18e),(paving.bitumen,0.161,0x797977),(paving.road,0.066,0x505054)] {
             for tri in triangles {
                 let lo=PKey(floor(tri.reduce(tri[0],simd_min)/8))
                 let hi=PKey(floor(tri.reduce(tri[0],simd_max)/8))
@@ -38,15 +69,30 @@ extension World {
                 let x=dot(a,axis), y=dot(b,axis)
                 for k in stride(from:floor(min(x,y)/10)*10+10,to:max(x,y),by:10) {cuts.append((k-x)/(y-x))}
             }
-            for (axis,cut) in Crossing.cuts+footwayCuts(simd_min(a,b),simd_max(a,b)) {
+            for (axis,cut) in SettLane.cuts+Crossing.cuts+footwayCuts(simd_min(a,b),simd_max(a,b)) {
                 let x=dot(a,axis),y=dot(b,axis)
                 if (x-cut)*(y-cut)<0 {cuts.append((cut-x)/(y-x))}
             }
             cuts.sort()
             for (s,t) in zip(cuts,cuts.dropFirst()) {
                 let p=a+(b-a)*s,q=a+(b-a)*t
-                tile(p).quad(survey.point(p,bottom),survey.point(q,bottom),survey.point(q,marketRise(q,top)),survey.point(p,marketRise(p,top)),paint)
+                tile(p).quad(survey.point(p,marketRise(p,bottom)),survey.point(q,marketRise(q,bottom)),survey.point(q,marketRise(q,top)),survey.point(p,marketRise(p,top)),paint)
             }
+        }
+        let lip=paving.lip
+        let sides=zip(lip,lip.dropFirst()).map { a,b in normalize(P(a.y-b.y,b.x-a.x)) }
+        let joins=lip.indices.map { i -> P in
+            let a=sides[max(i-1,0)],b=sides[min(i,sides.count-1)]
+            return (a+b)/(1+dot(a,b))
+        }
+        for i in sides.indices {
+            let a=lip[i], b=lip[i+1]
+            face(a,b,SettLane.bed,0.161,0x62584f)
+            func band(_ lo:Double,_ hi:Double,_ height:Double,_ color:Int) {
+                surface([a+joins[i]*lo,a+joins[i]*hi,b+joins[i+1]*hi,b+joins[i+1]*lo],height,color,market:true)
+            }
+            band(-0.141,0,0.165,0x948e84)
+            for d in [0.105,0.224] {band(d,d+0.065,SettLane.paint,0xdbc06d)}
         }
         for ring in paving.walls {
             for (a,b) in zip(ring,ring.dropFirst()) {face(a,b,0,0.161,0x665c4d)}
