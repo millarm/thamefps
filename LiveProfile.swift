@@ -45,6 +45,8 @@ final class LiveProfile {
     // Exercise the same travel, simulation, sunlight and presentation paths as
     // normal play. Include the first frame after each long-distance jump.
     private let controller=CommandLine.arguments.contains("--controller-replay") ? ControllerReplay():nil
+    private let tapOnly=CommandLine.arguments.contains("--tap-replay")
+    private let taps=CombatTaps()
     let mapTour=CommandLine.arguments.contains("--map-tour")
     var mapFrame:Int {frames.count}
     private let tour=CommandLine.arguments.contains("--tour")
@@ -65,7 +67,13 @@ final class LiveProfile {
                 run=Run.challenge(courseID)
                 print("Live course",run.course.name)
             }
-            if let controller {return controller.input(run)}
+            if let controller {
+                if tapOnly {
+                    taps.bind(controller.pad)
+                    taps.apply(Controls.gamepad(controller.pad),to:&run)
+                }
+                return controller.input(run,tapOnly:tapOnly)
+            }
             return replayInput(&run)
         }
         if site<0 || run.elapsed>=sweep {
@@ -128,6 +136,8 @@ final class LiveProfile {
         self.hud=hud
         if CommandLine.arguments.contains("--event-probe") {startProbe()}
         precondition(!mapTour || !tour)
+        precondition(!tapOnly || (controller != nil && !tour && !mapTour),
+                     "Use --tap-replay with --controller-replay on a combat course")
         precondition(!(resizeTest && resizeSweep) && (!(resizeTest || resizeSweep) || (targetSize==nil && !tour && !mapTour)),
                      "Choose one resize test with a native-resolution course")
         precondition(!verifyOverlay || mapTour,"Overlay capture requires --map-tour")
@@ -324,6 +334,10 @@ final class LiveProfile {
             summary("Probe to display",total)
         }
         if let activity {ProcessInfo.processInfo.endActivity(activity)}
+        if tapOnly,let controller {
+            print("Between-poll trigger taps",controller.sentTaps,"shots",run.shots)
+            precondition(controller.sentTaps==run.shots && run.shots>0)
+        }
         let completed=mapTour ? (frames.count==48*(viewpoints.count+1) && run.exploring && !hud.mapOpen) : tour ? (siteStarts.count==sites.count && run.exploring):(run.result == .clear && run.index==run.course.anchors.count && run.shots==run.course.minimumShots)
         exit(completed && delivered.count>100 && errors==0 && hud.paints>100 && pending==0 && (!verifyFrame || pixels != nil) ? 0:2)
     }

@@ -41,6 +41,8 @@ The result shows time, shots and accuracy. The game stores the fastest successfu
 
 The game uses the first connected controller with an extended gamepad profile. Menu actions respond once per press. Pause takes precedence over a simultaneous resume press. Holding D-pad up while opening the map leaves the selection where it was.
 
+During combat, a quick right-trigger or X press can start and finish between two input polls. The game listens for these presses and carries one tap per action to the next physics step. Holding the trigger still gives continuous fire. Multiple taps of the same button within one poll interval merge. A shot denied by cover, cooldown or recharge expires on that step. Pausing discards pending combat actions and detaches the handlers. The map and menus retain their normal button polling.
+
 ## First-person animation and cover
 
 The support glove moves from the foregrip to the power cell during a 1.1-second recharge. The cell pulls free and reseats in time with the latch sounds. Sprinting lowers the weapon, and aiming returns the optic to the centre of the view. The camera carries a scaled copy of the equipment to limit clipping against walls. The hands, fingers, cuffs and sleeves are original geometry. The support fingers uncurl, spread and close around the cell, then reverse the motion to regain the foregrip. The thumb pivots separately and the cuff tracks the rotating wrist. The trigger hand keeps a fixed grip. Contact is animated by hand, so the glove surfaces can overlap the equipment slightly.
@@ -97,6 +99,20 @@ The game uses an AppKit display link to acquire each Metal drawable before polli
 
 Run `bash check_courses.sh` after building to exercise all five courses consecutively with the controller driver. It saves each course’s log and CSV separately. Run `python3 check_frames.py` after profiling both combat and the tour. It checks the raw timestamps against the recorded intervals and detects skipped, failed or out-of-order presentations. Pass specific CSV paths to compare saved runs. Both combat drivers write `build/live.csv`, so preserve that file before switching drivers.
 
+### Short controller presses
+
+The built-in tests use a writable Apple extended gamepad snapshot. They check a shot across two half steps, an early reload, a held trigger with delayed callbacks, a blocked muzzle and detaching the handlers with callbacks still queued. To test the complete input path from a snapshot through the simulation and live renderer, run the following commands.
+
+```sh
+app=build/Thame.app/Contents/MacOS/Thame
+"$app" --live-profile --full-hd --controller-replay --tap-replay --course 5 --event-probe
+python3 -B check_events.py
+```
+
+With `--tap-replay`, the test driver presses and releases the trigger after reading the controls. Every poll must see a released trigger. Only the GameController callback can carry a shot to the next poll. The run checks the number of taps against the number of shots and requires a clear with the minimum shot count. The probe messages measure main-queue responsiveness separately from these taps.
+
+The M4 tap tests at 1920 × 1080 cleared High Street in six taps and six shots with 60 shield remaining, and Business Park in 20 taps and 20 shots with 40 shield remaining. The renderer presented all 880 and 1,506 frames at 52.35 and 52.46 fps respectively. Six and seven intervals exceeded 25 ms. These are software snapshots. Wireless delivery, physical trigger sensitivity and display response remain untested.
+
 ### Input delivery during drawable waits
 
 [Game.swift](Game.swift) requests a drawable on a serial queue. When the display server still owns both textures, AppKit can process mouse movement, buttons and keys during the wait. There is at most one outstanding request. Additional display ticks during that request are counted in live profiles. A resize that changes the backing dimensions discards the old request, and shutdown suppresses late rendering. The main thread still samples controls, advances play, encodes the frame and presents it with the HUD.
@@ -129,6 +145,14 @@ Of the messages sent during drawable setup lasting at least 5 ms, all 779 missed
 A separate High Street repeat with the probe hit a 220.63 ms GPU stall at 10.46 s and skipped two presentations. The frame audit rejected it. Forcing a Core Animation flush after painting the HUD in an experimental build also skipped two presentations during a 211.89 ms GPU stall. That change was discarded. These stalls remain unresolved.
 
 With the probe off, the 1080p controller replays before the native resize fix cleared 41 drones in 72 shots and presented all 7,081 submitted frames at 52.31–52.64 fps. Across the five courses, median sampling to presentation was 36.70 ms. There were 21 intervals over 25 ms with a 56.92 ms maximum. The 16-stop tour presented 2,020 frames at 52.39 fps, including six arrivals over 25 ms. All eleven map confirmations took 18.97 ms from the preceding presentation. These tests used a simulated gamepad on one M4 Mac.
+
+### Frames awaiting presentation
+
+The frame audit counts earlier recorded frames whose presentation timestamps are still in the future at each input poll. It excludes polls before the first measured presentation, since warm-up submissions are outside the trace. This counts images awaiting display, including any held by the compositor. It does not measure the number of Metal textures or GPU jobs.
+
+On the M4, two 1080p Business Park replays both took a median 8.48 ms from input sampling to GPU completion. In the first replay, two earlier images were still awaiting presentation at 1,467 of 1,473 eligible polls. The median time from GPU completion to presentation was 46.89 ms. In the repeat, one earlier image was pending at 1,478 of 1,479 polls and the median was 27.87 ms. The difference was close to one display interval. These observations locate the variation after GPU completion but do not identify its cause.
+
+An experimental build waited for presentation callbacks before allowing more than two outstanding submissions. Three High Street trials achieved 51.68–52.22 fps and a median of 36.50–36.72 ms from sampling to presentation. Two uncapped trials achieved 52.16–52.40 fps and 36.67–36.68 ms. Neither control reproduced the longer queue. A one-submission limit dropped to 26.23 fps. The packaged game keeps the original scheduling policy.
 
 ### Recovery from sustained half-rate presentation
 

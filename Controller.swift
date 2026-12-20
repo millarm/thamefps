@@ -12,12 +12,118 @@ extension Controls {
     }
 }
 
+/// The default GameController handler queue and the game's polls both run
+/// on main. Keep one edge per action until a poll, even if release has
+/// already reached the device. A polled hold can precede its callback.
+final class CombatButton {
+    private weak var button:GCControllerButtonInput?
+    private var polledDown=false, pending=false
+    private(set) var changes=0
+
+    init(_ input:GCControllerButtonInput) {
+        button=input
+        input.pressedChangedHandler={ [weak self] _,_,down in
+            guard let self else {return}
+            self.changes+=1
+            if !down {self.polledDown=false}
+            else if !self.polledDown {self.pending=true}
+        }
+    }
+    deinit {button?.pressedChangedHandler=nil}
+
+    func take(held:Bool)->Bool {
+        if held {polledDown=true}
+        defer {pending=false}
+        return pending && !held
+    }
+}
+
+/// A new controller or a break in play ends the lifetime of both handlers.
+/// Old queued callbacks hold only weak references to the retired buttons.
+final class CombatTaps {
+    private weak var pad:GCExtendedGamepad?
+    private var trigger:CombatButton?, reload:CombatButton?
+
+    func bind(_ next:GCExtendedGamepad?) {
+        guard next !== pad || (next==nil && trigger != nil) else {return}
+        trigger=nil
+        reload=nil
+        pad=next
+        if let next {
+            trigger=CombatButton(next.rightTrigger)
+            reload=CombatButton(next.buttonX)
+        }
+    }
+    func apply(_ input:Controls,to run:inout Run) {
+        if trigger?.take(held:input.fire)==true {run.pendingFire=true}
+        if reload?.take(held:input.reload)==true {run.pendingReload=true}
+    }
+
+    static func check() {
+        let device=GCController.withExtendedGamepad(), taps=CombatTaps()
+        let pad=device.extendedGamepad!
+        var game=Run()
+        taps.bind(pad)
+        func drain(_ count:Int) {
+            let end=Date().addingTimeInterval(0.5)
+            while taps.trigger!.changes+taps.reload!.changes<count && Date()<end {
+                _=RunLoop.main.run(mode:.default,before:Date().addingTimeInterval(0.002))
+            }
+            precondition(taps.trigger!.changes+taps.reload!.changes==count)
+        }
+        func poll(_ dt:Double)->[Cue] {
+            let controls=Controls.gamepad(pad)
+            taps.apply(controls,to:&game)
+            return game.advance(dt,controls)
+        }
+        // Both edges occur between polls. A fractional tick must not
+        // discard the shot or turn the tap into a sustained burst.
+        pad.rightTrigger.setValue(1);pad.rightTrigger.setValue(0)
+        drain(2)
+        precondition(!pad.rightTrigger.isPressed && poll(Run.step/2).isEmpty)
+        precondition(poll(Run.step/2).contains(.pulse))
+        _=poll(0.2)
+        precondition(game.shots==1 && game.ammo==11)
+        pad.buttonX.setValue(1);pad.buttonX.setValue(0)
+        drain(4)
+        precondition(!pad.buttonX.isPressed && poll(Run.step).contains(.reload))
+        // Poll a hold before its asynchronous edge callback. A late
+        // release must not create another shot after the cooldown.
+        game=Run()
+        pad.rightTrigger.setValue(1)
+        precondition(poll(0.2).filter{$0 == .pulse}.count==2)
+        pad.rightTrigger.setValue(0)
+        drain(6)
+        _=poll(0.2)
+        precondition(game.shots==2)
+        // A tap denied at a corner expires on the next physics step.
+        game=coverApproach(Bank.east-0.164,0.45)
+        pad.rightTrigger.setValue(1);pad.rightTrigger.setValue(0)
+        drain(8)
+        _=poll(Run.step)
+        precondition(game.barrelBlocked && game.shots==0 && !game.pendingFire)
+        // Drop queued callbacks across pause and reattachment.
+        pad.rightTrigger.setValue(1);pad.rightTrigger.setValue(0)
+        taps.bind(nil)
+        precondition(pad.rightTrigger.pressedChangedHandler==nil && pad.buttonX.pressedChangedHandler==nil)
+        taps.bind(pad)
+        pad.buttonX.setValue(1);pad.buttonX.setValue(0)
+        drain(2)
+        game=Run()
+        _=poll(Run.step)
+        precondition(game.shots==0)
+        taps.bind(nil)
+        print("Validated gamepad taps between polls, held trigger, corner denial and handler lifetime")
+    }
+}
+
 /// A test driver with access only to the gamepad. It cannot change the run,
 /// snap the camera to a target, or move faster than the mapped stick limits.
 final class ControllerReplay {
     private let controller=GCController.withExtendedGamepad()
     var pad:GCExtendedGamepad {controller.extendedGamepad!}
-    func input(_ run:Run)->Controls {
+    private(set) var sentTaps=0
+    func input(_ run:Run,tapOnly:Bool=false)->Controls {
         let delta=run.target-run.eye,flat=P(delta.x,delta.z)
         let yaw=atan2(dot(flat,run.right),dot(flat,run.forward))
         let pitch=atan2(delta.y,length(flat))-run.pitch
@@ -32,12 +138,26 @@ final class ControllerReplay {
         pad.leftThumbstick.setValueForXAxis(0,yAxis:close || abs(yaw)>0.42 ? 0:1)
         pad.leftThumbstickButton?.setValue(close ? 0:1)
         pad.leftTrigger.setValue(close ? 1:0)
-        pad.rightTrigger.setValue(close && run.zoom>0.8 && error<0.028 ? 1:0)
+        let aligned=close && run.zoom>0.8 && error<0.028
+        if tapOnly {
+            let input=Controls.gamepad(pad)
+            precondition(!input.fire)
+            if aligned && run.cooldown<=0 && run.ammo>0 && run.reload<=0 && !run.pendingFire {
+                // Both edges occur after this poll, before the next one.
+                // Only the asynchronous handler can carry the shot over.
+                pad.rightTrigger.setValue(1)
+                pad.rightTrigger.setValue(0)
+                sentTaps+=1
+            }
+            return input
+        }
+        pad.rightTrigger.setValue(aligned ? 1:0)
         return Controls.gamepad(pad)
     }
 }
 
 func checkController() {
+    CombatTaps.check()
     let driver=ControllerReplay(),pad=driver.pad
     pad.leftThumbstick.setValueForXAxis(0.06,yAxis:0.03)
     pad.rightThumbstick.setValueForXAxis(-0.02,yAxis:0.11)

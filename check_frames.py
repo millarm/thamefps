@@ -1,4 +1,6 @@
 """Audit native live profiles using the drawable's presentation clock."""
+from bisect import bisect_right
+from collections import Counter
 import csv
 import math
 import statistics
@@ -46,6 +48,23 @@ def travel_timing(path, rows):
               f" longest gap at frame {worst} (ms) = sample interval {cadence:.2f}"
               f" + change to GPU end {gpu-old_gpu:+.2f}"
               f" + change to display {display-old_display:+.2f}")
+
+
+def presentation_depth(rows):
+    """Count previous submissions still unseen at the instant of each poll.
+
+    Use the presentation clock, independent of when callbacks were delivered.
+    Exclude the opening frames until at least one measured image has appeared,
+    since warm-up submissions are outside the trace.
+    """
+    shown = [float(row["presented_s"]) for row in rows]
+    counts = Counter()
+    for i, row in enumerate(rows):
+        poll = float(row["draw_s"]) + float(row["acquire_ms"])/1000
+        visible = bisect_right(shown, poll, 0, i)
+        if visible:
+            counts[i-visible] += 1
+    return counts
 
 
 def check_motion(path, rows):
@@ -206,6 +225,9 @@ def audit(path):
         n = len(values)
         print(f"  {name} (ms): median {values[n//2]:.2f}, p95 {values[95*n//100]:.2f}, max {values[-1]:.2f}")
 
+    depth = presentation_depth(rows)
+    print("  earlier frames awaiting presentation at poll (frames: polls): " +
+          ", ".join(f"{n}: {depth[n]}" for n in sorted(depth)))
     audit_tiles(path, rows)
     check_motion(path, rows)
 

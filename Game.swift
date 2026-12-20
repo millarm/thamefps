@@ -59,6 +59,7 @@ final class Game: MTKView {
     private var picker=CoursePicker()
     private var captured=false, firing=false, aiming=false, running=false
     private var navigation=PadNavigation()
+    private let taps=CombatTaps()
     private var last=CACurrentMediaTime(), streetUpdate=0.0
     private let hud=HUD()
     private let sounds=Soundscape()
@@ -100,7 +101,7 @@ final class Game: MTKView {
     func lostFocus() {
         if profile == nil && running {pause()}
     }
-    func shutdown() {closed=true; clock.invalidate(); capture(false)}
+    func shutdown() {taps.bind(nil);closed=true; clock.invalidate(); capture(false)}
 
     private var renderSize:CGSize {
         if let fixed=profile?.targetSize {return fixed}
@@ -277,6 +278,8 @@ final class Game: MTKView {
         hud.needsDisplay=true
     }
     func pause(){
+        taps.bind(nil)
+        run.pendingFire=false;run.pendingReload=false
         if picker.preview != nil {
             picker.cancel()
             hud.browsing=false
@@ -373,7 +376,9 @@ final class Game: MTKView {
         }
         guard running && !hud.mapOpen else {return}
         func key(_ n:UInt16)->Double {keys.contains(n) ? 1:0}
+        taps.bind(run.exploring ? nil:pad)
         var input=Controls.gamepad(pad)
+        taps.apply(input,to:&run)
         input.move+=P(key(2)-key(0),key(13)-key(1))
         input.sprint=input.sprint || NSEvent.modifierFlags.contains(.shift)
         input.aim=input.aim || aiming
