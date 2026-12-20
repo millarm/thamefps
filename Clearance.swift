@@ -73,8 +73,8 @@ func checkClearance() {
         precondition(!run.barrelBlocked && run.zoom>0.99 && run.obstruction<0.001)
     }
     var booth=Run()
-    booth.position=P(-9.94,-13.57)
-    booth.yaw = -Double.pi/2
+    booth.position=Kiosk.point(0,1.14)
+    booth.yaw=atan2(Kiosk.n.x,Kiosk.n.y)
     _=booth.advance(Run.step,Controls(fire:true))
     precondition(world.clear(booth.position) && booth.barrelBlocked && booth.shots==0)
     var free=Run(exploring:true)

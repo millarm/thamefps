@@ -80,21 +80,6 @@ struct Front {
             box(x+s,z-0.28,0.06,0.05,0,0.94,0x242828)
         }
     }
-    func telephone(){
-        let red=0xb22021
-        box(0,0,0.92,0.92,0,2.38,red)
-        box(0,0,1.0,1.0,2.36,2.45,0x941b21)
-        box(0,0,0.87,0.87,2.45,2.53,red)
-        for dir in [u,n,-u,-n] {
-            let f=Front(m,origin,dir)
-            f.panel(0,0.467,0.77,2.04,2.28,0xefe8d6)
-            f.sign("TELEPHONE",0.72,0.13,0.48,2.16,0x291e1a)
-            for j in 0..<8 {
-                let h=0.21+Double(j)*0.22
-                for x in [-0.27,0.0,0.27] {f.panel(x,0.47,0.234,h,h+0.183,0x384653)}
-            }
-        }
-    }
 }
 
 extension World {
@@ -120,8 +105,7 @@ extension World {
             let back=Front(f.m,sign,-Hall.across)
             back.circle(0,0.047,2.56,0.362,0x797875)
         }
-        addCover(P(-8.76,-13.57),0.50,2.44+streetRise(P(-8.76,-13.57)),material:.metal)
-        place(P(-8.76,-13.57),P(-0.7,0.71),0.61){$0.telephone()}
+        townHallKiosk()
         place(P(-14.29,-16.38),P(-0.7,0.71),0.45){$0.bench(0,0)}
         marketSeats()
         for p in [P(-3.78,6.63),P(-12.63,-17.63)] {

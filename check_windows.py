@@ -32,6 +32,37 @@ def height(p, elevation):
     return (x+y-1)*d + (1-x)*c + (1-y)*b
 
 
+def check_kiosk(elevation):
+    # Project the door bars from the straight-on camera and the ground
+    # height at each end. No fit to the output image.
+    along = np.array([16.06, 15.66])
+    along /= np.linalg.norm(along)
+    centre = [-1.99, -1.94] + 2.26*along[::-1]*[1, -1] - 12.17*along
+    eye = height(centre-3.75*along, elevation) + 1.67
+    above = eye - height(centre, elevation) - .161
+    r, g, b = read('build/kiosk-door.png')
+    assert r.shape == (800, 1200)
+    red = (r > 93) & (r > g*1.65) & (r > b*1.55)
+    strength = red[:, 560:640].mean(axis=1)
+    focal = 400 / np.tan(np.deg2rad(49/2))
+    angle = np.arctan((.222 + .218*np.arange(9) - above)/(3.75-.454))
+    expected = 400 - focal*np.tan(angle+.058)
+    # Use the narrow red rails, excluding the broader top and bottom trim.
+    bands = expected[1:8].round().astype(int)
+    scores = strength[bands]
+    assert scores.min() > .85, scores
+    centres = ((expected[1:]+expected[:-1])/2).round().astype(int)
+    # Check the two margin bars, then the open middle light. The lower
+    # glass can reflect the red floor, so use the upper four lights here.
+    for y in centres[-4:]:
+        assert red[y, 544:553].sum() >= 3 and red[y, 647:656].sum() >= 3
+        assert red[y, 560:640].mean() < .25
+    r, g, b = read('build/kiosk-glass.png')
+    cabinet = (g > r*1.1) & (g > b*1.06) & (g > 50)
+    assert cabinet[120:375, 460:735].sum() > 8000
+    print('K6 rail coverage', scores, 'and visible cabinet pixels', cabinet[120:375, 460:735].sum())
+
+
 def check_displays():
     # Compare both meshes with the same empty shelving behind the glass.
     full, flat, empty = [read(f'build/stock-{name}.png') for name in ('full', 'flat', 'empty')]
@@ -72,14 +103,15 @@ def check():
     # A probe between two walls previously returned a near-uniform grey
     # square (4.5 levels RMS contrast). Read one row of frontages at a time.
     contrast = []
-    for row in range(18):
+    for row in range(19):
         strip = rasterio.windows.Window(0, row*256, 3072, 256)
         grey = read('Reflections.jpg', strip).mean(axis=0)
         contrast.extend(grey.reshape(256, 12, 256).std(axis=(0, 2)))
-    # The two shops facing Greyhound Walk fill the final pair of cells.
-    assert len(contrast) == 216
+    # 75 probes occupy 18 complete rows and three of the last four slots.
+    assert len(contrast) == 228 and max(contrast[-3:]) < 1
+    contrast = contrast[:-3]
     assert min(contrast) > 15, f'Check enclosed shop capture {np.argmin(contrast)}'
-    print(f'{len(contrast)} shop and shelter views, minimum contrast {min(contrast):.1f}')
+    print(f'{len(contrast)} shop, kiosk and shelter views, minimum contrast {min(contrast):.1f}')
 
     survey = load('survey')
     homes = load('homes')
@@ -115,6 +147,7 @@ def check():
                         assert min(contrast) > 22, (key, contrast)
     print('Checked 765 town-centre and 24 office captures in three directions each')
     elevation = np.array(survey['elevation']).reshape(-1, 311)/100
+    check_kiosk(elevation)
     key = '766732854'
     j = atlas.index(key)
     strip = rasterio.windows.Window(j % 24 * 288, j // 24 * 96, 288, 96)

@@ -109,7 +109,7 @@ if CommandLine.arguments.contains("--test") {
     checkCars()
     checkOffices()
     precondition(world.town.bays.count==6 && world.town.lots.count>=1)
-    precondition(!world.clear(P(-8.76,-13.57)) && !world.clear(P(-12.63,-17.63)))
+    precondition(!world.clear(Kiosk.centre) && !world.clear(P(-12.63,-17.63)))
     precondition(!world.clear(world.town.bays[0].reduce(P.zero,+)/4))
     for b in world.highStreetInfill() {precondition(!world.clear(b.points.reduce(P.zero,+)/4))}
 
@@ -451,6 +451,9 @@ if CommandLine.arguments.contains("--test") {
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
         for (name,anchor,axis,x,z,aim,pitch,fov) in [
+            ("kiosk-door",Kiosk.centre,Kiosk.u,0,3.75,0,-0.058,49.0),
+            ("kiosk-side",Kiosk.centre,Kiosk.u,2.42,2.69,0,-0.069,51.0),
+            ("kiosk-glass",Kiosk.centre,Kiosk.u,-0.24,1.53,0,-0.265,51.0),
             ("hall-dormer",Hall.point(-4.85,-8.95),Hall.along,-2.8,11.7,0,0.585,21.0),
             ("hall-stack",Hall.point(-Hall.stackFace,Hall.stackZ),Hall.along,3.8,13.2,0,0.554,21.0),
             ("croft",P(-145.15,-149.8),P(9,2.4),5.9,11.8,4.42,0.158,42.0),

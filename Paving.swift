@@ -139,7 +139,7 @@ extension World {
 
 func checkMarket() {
     for p in [spawn]+route {precondition(world.streetRise(p)==0.066)}
-    for p in [P(-14.29,-16.38),P(-8.76,-13.57),P(-5.15,7.75),P(-24,4)] {
+    for p in [P(-14.29,-16.38),Kiosk.centre,P(-5.15,7.75),P(-24,4)] {
         precondition(world.streetRise(p)==0.161,"Missing raised paving at \(p)")
     }
     let p=P(-18,-5)

@@ -180,10 +180,7 @@ func checkContacts() {
     let point=roof.faces.prefix(3).reduce(V.zero){$0+points[$1]}/3
     let hit=world.contact(point+V(0,10,0),point-V(0,20,0))!
     precondition(distance(hit.point,point)<0.001 && hit.normal.y>0)
-    let p=P(-8.76,-13.57)
-    let west=world.survey.point(p-P(1,0),1.2), east=west+V(2,0,0)
-    let booth=world.contact(west,east)!
-    precondition(booth.material == .metal && abs(distance(west,booth.point)-0.5)<0.005 && booth.normal.x < -0.99)
+    checkKiosk()
     let bay=world.town.bays[0].reduce(P.zero,+)/4
     precondition(!world.unobstructed(world.survey.point(bay,2.1),world.survey.point(bay,0.6)))
     var run=Run()
