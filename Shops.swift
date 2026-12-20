@@ -59,7 +59,7 @@ extension World {
     func shop(_ b:Building,_ f:Front,_ width:Double,_ h:Double,_ ground:Double) {
         let name=shopName(b,f.origin)
         let palette=[0x213d39,0x42343b,0x32424f,0x4d5650,0x773932,0x272d38]
-        let tint:[String:Int]=["Costa":0x76263b,"Superdrug":0x26202b,"Specsavers":0x21583e,"Oxfam":0x40752a]
+        let tint:[String:Int]=["Costa":0x76263b,"Superdrug":0x26202b,"Specsavers":0x16706a,"Robert Dyas":0x15455a,"Oxfam":0x40752a]
         let paint=tint[name] ?? palette[b.id%palette.count]
         let half=width/2
         let base=survey.height(f.origin)-ground
@@ -69,7 +69,14 @@ extension World {
         f.box(0,0.07,width,0.16,lintel-0.09,top,paint)
         f.box(0,0.23,width+0.05,0.42,top-0.09,top+0.05,0x343233)
         f.box(0,0.19,width,0.24,lintel-0.06,lintel+0.045,cream)
-        if !name.isEmpty {f.sign(name.uppercased(),width*0.82,0.335,0.21,top-0.34,cream)}
+        if EastRow.ids.contains(b.id) {
+            let hardware=b.id==EastRow.hardware
+            f.sign(name,width*0.61,hardware ? 0.327:0.363,0.21,top-0.34,hardware ? 0xa9d269:cream)
+            if b.id==EastRow.optician {
+                f.sign("Audiologists",1.14,0.126,0.21,top-0.341,cream,-2.14)
+                f.sign("Opticians",1.04,0.126,0.21,top-0.341,cream,2.14)
+            }
+        } else if !name.isEmpty {f.sign(name.uppercased(),width*0.82,0.335,0.21,top-0.34,cream)}
         let bays=max(2,Int((width-0.35)/1.62))
         let step=(width-0.38)/Double(bays)
         let shopSeed=b.id%31
@@ -119,7 +126,11 @@ extension World {
             }
             f.box(x,0.205,step-0.07,0.15,sill-0.09,sill+0.02,cream)
             if depth<0.24 {continue}
-            if apparel || (name.isEmpty && (b.id+j)%3==0) {
+            if b.id==EastRow.optician {
+                f.spectacles(x,w,low,rear)
+            } else if b.id==EastRow.hardware {
+                f.hardwareDisplay(x,w,low,rear,j)
+            } else if apparel || (name.isEmpty && (b.id+j)%3==0) {
                 f.box(x,rear*0.5,w,0.037,low+1.55,low+1.59,0xb69e76)
                 for k in -1...1 {
                     let cx=x+Double(k)*w*0.28
@@ -204,6 +215,7 @@ extension World {
                 f.panel((x+right)/2,1.26,right-x,lintel-0.53,lintel-0.36,cloth)
             }
         }
+        if EastRow.ids.contains(b.id) {return}
         if width>4.5 {
             let x=half-0.68
             f.box(x,-1.03,0.61,0.83,h-0.2,h+2.01,0x8c4c35)

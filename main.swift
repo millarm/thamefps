@@ -92,6 +92,7 @@ if CommandLine.arguments.contains("--test") {
     checkRetail()
     Cooperative.check(world)
     Greyhound.check(world)
+    EastRow.check(world)
     checkBank()
     checkBellLane()
     playtest()
@@ -365,6 +366,10 @@ if CommandLine.arguments.contains("--test") {
         func beside(_ x:Double,_ z:Double)->P {hatch.p+hatch.u*x+hatch.n*z}
         for (name,p,look,rise,pitch) in [
             ("high-stop",Cooperative.point(3.13,6.12),Cooperative.point(8.64,2.88),1.69,0.028),
+            ("east-row",EastRow.at(12.51,12.82),EastRow.at(12.51,0),1.67,0.219),
+            ("east-hardware",EastRow.at(14.25,10.05),EastRow.at(14.25,0),1.67,0.298),
+            ("east-chemist",EastRow.at(4.84,10),EastRow.at(4.84,0),1.67,0.289),
+            ("east-corner",EastRow.at(26.65,7.04),EastRow.at(19.2,0),1.67,0.269),
             ("greyhound",Greyhound.entry-Greyhound.u*4.76+Greyhound.n*11.52,Greyhound.entry-Greyhound.u*4.76,1.67,0.248),
             ("greyhound-court",P(11.13,-40.64),P(4.32,-42.57),1.67,0.171),
             ("walk-in",Greyhound.at(-4.3),Greyhound.at(4),1.67,0.125),
@@ -423,9 +428,10 @@ if CommandLine.arguments.contains("--test") {
             ("upper-high",P(121.91,132.55),P(89,105),1.67,-0.083),
             ("refuge",P(171.5,165.96),P(166.63,167.79),1.67,-0.235),
             ("southern-road",P(-135,173),P(-144.71,157.56),1.67,-0.12)] {
+            if name.hasPrefix("east-") {precondition(world.clear(p))}
             let dir=normalize(look-p)
             camera.position=sc(v(p,world.walkingHeight(p)+rise))
-            camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0));camera.camera!.fieldOfView=name=="play-castle" ? 49:(rise>5 ? 54:57)
+            camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0));camera.camera!.fieldOfView=name=="east-row" ? 72:(name=="play-castle" ? 49:(rise>5 ? 54:57))
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }

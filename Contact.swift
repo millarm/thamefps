@@ -73,6 +73,9 @@ extension World {
                 for b in grid[key] ?? [] where seen.insert(b.id).inserted {
                     let centre=b.points.reduce(P.zero,+)/Double(b.points.count)
                     let eave=wallHeight(b), base=survey.height(centre)+eave
+                    if b.id==EastRow.hardware && max(from.y,to.y)>base {
+                        for (a,c,d) in eastStacks {cast(a,c,d)}
+                    }
                     if b.id==Greyhound.id {
                         for (a,c,d) in greyhoundShell {cast(a,c,d)}
                         continue

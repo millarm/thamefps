@@ -90,10 +90,11 @@ def check():
     assert len(set(atlas)) == len(atlas)
     assert sum(key.startswith('bell/') for key in atlas) == 9
     assert sum(key.startswith('street/') for key in atlas) == 738
+    assert {key for key in atlas if key.startswith('east/')} == {'east/107', 'east/108', 'east/109'}
     assert {key for key in atlas if key.startswith('greyhound/')} == {'greyhound/upper', 'greyhound/court'}
     assert sum(key.startswith('high/') for key in atlas) == 8
     assert sum(key.startswith('office/') for key in atlas) == 24
-    assert len(atlas) == len(names)+757+24
+    assert len(atlas) == len(names)+760+24
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():
@@ -110,7 +111,7 @@ def check():
                     assert contrast[1] > 8 and max(contrast) > 18, (key, contrast)
                     if key.startswith('bell/'):
                         assert min(contrast) > 22, (key, contrast)
-    print('Checked 757 town-centre and 24 office captures in three directions each')
+    print('Checked 760 town-centre and 24 office captures in three directions each')
     elevation = np.array(survey['elevation']).reshape(-1, 311)/100
     key = '766732854'
     j = atlas.index(key)

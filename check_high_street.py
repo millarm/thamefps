@@ -1,4 +1,4 @@
-"""Compare the nine front roof ranges hit in --test --render with the 2022 survey."""
+"""Compare the twelve front roof ranges hit in --test --render with the 2022 survey."""
 import json
 from pathlib import Path
 
@@ -56,3 +56,11 @@ depth += 1.74
 s = (along-depth*0.055)/np.hypot(1, 0.055)
 d = (depth+along*0.055)/np.hypot(1, 0.055)
 check('build/parade-roofs.csv', ['No. 6', 'No. 7', 'No. 8', 'No. 9'], s, d, [0.22, 0.50, 0.18, 0.45])
+
+# North-east side opposite Town Hall. The three front edges agree to
+# within 1 cm on this common 25.25 m baseline. Reproject the DSM window
+# into metres along and behind it, independent of the Swift roof mesh.
+scale = np.hypot(19.81, 15.65)
+s = ((u-3.72)*19.81 + (v+21.53)*15.65) / scale
+d = ((u-3.72)*15.65 - (v+21.53)*19.81) / scale
+check('build/east-roofs.csv', ['No. 107', 'No. 108', 'No. 109'], s, d, [0.25, 0.15, 0.15])
