@@ -82,7 +82,17 @@ outer=outer.union(bell.buffer(.16,quad_segs=2))
 walk=outer.difference(road).difference(central)
 # Keep service entrances, parking and hand-built market paving open.
 parking=sh.union_all([sh.Polygon(p).buffer(0) for p in town['lots']+town['bays']])
-walk=walk.difference(parking)
+# The High Street lay-by's long edge runs about 40 cm short of the
+# estimated road surface. Bridge that strip without a kerb across the entry.
+layby=root.find("way[@id='1038782281']")
+a,b=[nodes[n.get('ref')] for n in layby.findall('nd')[2:4]]
+assert tags(layby).get('amenity')=='parking' and 31<np.linalg.norm(np.subtract(a,b))<32
+apron=sh.LineString([a,b]).buffer(.85,single_sided=True)
+if apron.intersection(road).is_empty:
+    apron=sh.LineString([b,a]).buffer(.85,single_sided=True)
+assert apron.intersection(road).area>9 and apron.intersection(parking).area<.001
+walk=walk.difference(parking.union(apron))
+apron=apron.difference(road)
 def polys(g):
     if g.geom_type=='Polygon':
         if not g.is_empty and g.area>.00001:yield g
@@ -164,7 +174,7 @@ paint=[np.round(a,4).tolist() for a in paint if valid.contains(sh.LineString(a))
 bars=[np.round(a,4).tolist() for a in bars if valid.contains(sh.LineString(a))]
 print('Ways',len(motor),'minis',len(minis),'roundabout ways',len(circles),'road m²',round(road.area),'walk m²',round(walk.area))
 print('Centre dashes',len(paint),'entry bars',len(bars),'edge metres',round(walk.length))
-data=dict(road=mesh(road),walk=mesh(walk),walls=walls,kerbs=kerbs,paint=paint,bars=bars,
+data=dict(road=mesh(road)+mesh(apron),walk=mesh(walk),walls=walls,kerbs=kerbs,paint=paint,bars=bars,
           refuges=refuges,minis=list(minis),source=list(minis.values()),attribution=town['attribution'])
 print('Road triangles',len(data['road']),'walk triangles',len(data['walk']),'wall points',sum(map(len,walls)))
 with open('streets.json','w') as f:json.dump(data,f,separators=(',',':'))

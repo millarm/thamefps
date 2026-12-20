@@ -111,9 +111,9 @@ if CommandLine.arguments.contains("--test") {
     precondition(streetName(spawn)=="CORNMARKET" && streetName(route.last!)=="HIGH STREET")
     checkCars()
     checkOffices()
-    precondition(world.town.bays.count==6 && world.town.lots.count>=1)
+    precondition(!world.town.lots.isEmpty)
+    checkParking()
     precondition(!world.clear(Kiosk.centre) && !world.clear(P(-12.63,-17.63)))
-    precondition(!world.clear(world.town.bays[0].reduce(P.zero,+)/4))
     for b in world.highStreetInfill() {precondition(!world.clear(b.points.reduce(P.zero,+)/4))}
 
     precondition(world.clear(spawn))
@@ -452,6 +452,11 @@ if CommandLine.arguments.contains("--test") {
             ("lawn",lea.point(10.2,6.65),lea.point(13,1.4),1.67,-0.58),
             ("hall-bay",HallStop.bay(-8.2,3.2),HallStop.bay(0,2.15),1.67,-0.162),
             ("hall-stop",HallStop.point(3.2,6.4),HallStop.point(0,0),1.67,-0.065),
+            ("bays-west",P(-75.63,-68.58),P(-86.35,-86.34),1.68,-0.063),
+            ("bays-east",P(-98.1,-86.44),P(-84.6,-85.7),1.67,-0.085),
+            ("bays-charge",P(-89.65,76.4),P(-79.87,65.12),1.67,-0.079),
+            ("bays-post",P(-81.81,65.69),P(-79.64,65.96),1.37,-0.215),
+            ("bays-plan",P(-79.5,65.99),P(-79.50,65.98),22.0,-Double.pi/2),
             ("cycle-row",Hall.point(11.13,13.43),Hall.point(5.96,5.08),1.65,-0.064),
             ("cycle-side",Hall.point(8.42,5.47),Hall.point(5.95,4.0),1.46,-0.245),
             ("cycle-front",Hall.point(13.45,4),Hall.point(5.85,4),1.67,-0.093),
@@ -481,7 +486,7 @@ if CommandLine.arguments.contains("--test") {
             ("upper-high",P(121.91,132.55),P(89,105),1.67,-0.083),
             ("refuge",P(171.5,165.96),P(166.63,167.79),1.67,-0.235),
             ("southern-road",P(-135,173),P(-144.71,157.56),1.67,-0.12)] {
-            if name.hasPrefix("cycle-") || name.hasPrefix("east-") || ["buttermarket-turn","iron-seats","baskets","seat-detail"].contains(name) {precondition(world.clear(p))}
+            if (name.hasPrefix("bays-") && rise<5) || name.hasPrefix("cycle-") || name.hasPrefix("east-") || ["buttermarket-turn","iron-seats","baskets","seat-detail"].contains(name) {precondition(world.clear(p))}
             let dir=normalize(look-p)
             camera.position=sc(v(p,world.walkingHeight(p)+rise))
             camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0));camera.camera!.fieldOfView=name=="east-row" ? 76.3:(name=="play-castle" ? 49:(rise>5 ? 54:57))

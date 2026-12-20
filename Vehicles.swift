@@ -412,7 +412,7 @@ final class Vehicles {
 
 func checkCars() {
     let cars=world.vehicles.cars
-    precondition(cars.count==78)
+    precondition(cars.count==90)
     for car in cars {
         func point(_ x:Double,_ y:Double,_ z:Double)->V {car.world(V(x,y,z))}
         precondition(length(car.grade)<0.06)

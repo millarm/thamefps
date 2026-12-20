@@ -197,7 +197,7 @@ func checkContacts() {
     let hit=world.contact(point+V(0,10,0),point-V(0,20,0))!
     precondition(distance(hit.point,point)<0.001 && hit.normal.y>0)
     checkKiosk()
-    let bay=world.town.bays[0].reduce(P.zero,+)/4
+    let bay=world.vehicles.cars[0].p
     precondition(!world.unobstructed(world.survey.point(bay,2.1),world.survey.point(bay,0.6)))
     var run=Run()
     run.pitch = -0.65
