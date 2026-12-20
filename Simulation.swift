@@ -36,7 +36,7 @@ struct Run {
     var forward:P {P(-sin(yaw),-cos(yaw))}
     var right:P {P(cos(yaw),-sin(yaw))}
     var floorOffset=0.016
-    var eye:V {world.survey.point(position,1.67+floorOffset+sin(bob*2)*0.023*min(1,length(velocity)/4))}
+    var eye:V {v(position,world.walkingHeight(position)+1.67+floorOffset+sin(bob*2)*0.023*min(1,length(velocity)/4))}
     var direction:V {v(forward*cos(pitch),sin(pitch))}
     var target:V {
         let base=route[min(index,route.count-1)]

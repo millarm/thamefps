@@ -13,7 +13,7 @@ let viewpoints=[
     Viewpoint("St Mary’s Church",P(-261.69,-347.24),P(-236.8,-391.9),0.16),
     Viewpoint("Thame Museum",P(-189.58,-164.08),P(-187.52,-174.47),0.18),
     Viewpoint("Cuttle Brook",P(-483.35,380.25),P(-474.97,362.49),-0.16),
-    Viewpoint("Phoenix Trail",P(-648.98,503.91),P(-609.08,507.67),-0.06),
+    Viewpoint("Phoenix Trail",Rail.point(6.6,-19.8),Rail.point(6.73,-5),0.012),
     Viewpoint("Elms Park",Elms.gate(-1.06,7.88),Elms.gate(0,0),0.015),
     Viewpoint("Business Park",P(709.97,826.46),P(673.2,797.1),0.04),
     Viewpoint("Cornmarket",Bank.point(1.3,17.4),Bank.centre,0.213),

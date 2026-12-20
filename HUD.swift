@@ -81,7 +81,7 @@ final class HUD:NSView {
             fill(25,h-73,245,48,dark,0.76)
             fill(25,h-73,3,48,accent)
             label(street,40,h-49,14,white,true)
-            let elevation=world.survey.height(r.position)+Double(world.survey.elevation[110*311+155])/100
+            let elevation=world.walkingHeight(r.position)+world.survey.datum
             label("\(heading(r.yaw))    \(Int(elevation.rounded())) m ODN",40,h-65,11,accent)
             if r.exploring {
                 let edge=world.edgeDistance(r.position)

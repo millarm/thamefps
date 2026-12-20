@@ -7,7 +7,25 @@ struct Survey: Decodable {
         Double(elevation[j*311+i]-elevation[110*311+155])/100
     }
     // Same diagonal as the rendered ground triangles.
+    private static let fine:[Int] = {
+        let url=Bundle.main.url(forResource:"trail",withExtension:"json")!
+        let samples=try! JSONDecoder().decode([Int].self,from:Data(contentsOf:url))
+        precondition(samples.count==101*121)
+        return samples
+    }()
+    var datum:Double {Double(elevation[110*311+155])/100}
     func height(_ p:P)->Double {
+        if p.x >= -680 && p.x < -630 && p.y>=470 && p.y<530 {
+            let q=(p-P(-680,470))*2
+            let i=Int(q.x), j=Int(q.y), k=j*101+i
+            let x=q.x-Double(i), y=q.y-Double(j)
+            let h=Self.fine
+            if x+y<=1 {return ((1-x-y)*Double(h[k])+x*Double(h[k+1])+y*Double(h[k+101]))/2000-datum}
+            return ((x+y-1)*Double(h[k+102])+(1-x)*Double(h[k+101])+(1-y)*Double(h[k+1]))/2000-datum
+        }
+        return coarseHeight(p)
+    }
+    func coarseHeight(_ p:P)->Double {
         let q=simd_clamp(p/10+P(155,110),.zero,P(310,224))
         let i=min(Int(q.x),309), j=min(Int(q.y),223)
         let x=q.x-Double(i), z=q.y-Double(j)
@@ -23,6 +41,17 @@ extension World {
             for i in 0..<310 {
                 let p=P(Double(i-155)*10,Double(j-110)*10)
                 let m=tile(p)
+                if p.x >= -680 && p.x < -630 && p.y>=470 && p.y<530 {
+                    m.pavement=true
+                    for k in 0..<20 {for l in 0..<20 {
+                        let q=p+P(Double(k),Double(l))*0.5
+                        let a=survey.point(q,0), b=survey.point(q+P(0,0.5),0)
+                        let c=survey.point(q+P(0.5,0),0),d=survey.point(q+0.5,0)
+                        m.tri(a,b,c,0x89935a);m.tri(c,b,d,0x89935a)
+                    }}
+                    m.pavement=false
+                    continue
+                }
                 let a=survey.point(p,0), b=survey.point(p+P(0,10),0)
                 let c=survey.point(p+P(10,0),0), d=survey.point(p+P(10,10),0)
                 m.pavement=true
@@ -44,6 +73,14 @@ extension World {
         for axis in [P(1,0),P(0,1),P(1,1)] {
             let proj=polygon.map{dot($0,axis)}
             for cut in stride(from:floor(proj.min()!/10)*10+10,to:proj.max()!,by:10) {planes.append((axis,cut))}
+        }
+        let lower=polygon.reduce(polygon[0],simd_min), upper=polygon.reduce(polygon[0],simd_max)
+        if upper.x > -680 && lower.x < -630 && upper.y>470 && lower.y<530 {
+            for axis in [P(1,0),P(0,1),P(1,1)] {
+                let lo=max(dot(lower,axis),dot(P(-680,470),axis))
+                let hi=min(dot(upper,axis),dot(P(-630,530),axis))
+                for k in stride(from:floor(lo*2)+1,to:hi*2,by:1) where Int(k)%20 != 0 {planes.append((axis,k/2))}
+            }
         }
         if footway || (market && h>=0.145) {planes+=footwayCuts(polygon.reduce(polygon[0],simd_min),polygon.reduce(polygon[0],simd_max))}
         if market {
@@ -85,6 +122,7 @@ extension World {
             for (a,b) in zip(stream,stream.dropFirst()) where distance(a,b)>0.05 {
                 guard abs(a.x)<1550 && a.y > -1100 && a.y<1140 else {continue}
                 let u=normalize(b-a)
+                if a==P(-660.65,510.08) {continue}
                 ribbon(a-u*0.74,b+u*0.74,5.6,0.006,0x475f36)
                 ribbon(a-u*0.48,b+u*0.48,3.8,0.011,0x416872)
             }

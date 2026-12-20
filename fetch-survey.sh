@@ -9,4 +9,5 @@ curl -fsSL 'https://api.os.uk/downloads/v1/products/OpenMapLocal/downloads?area=
 python3 -m venv build/geo
 build/geo/bin/pip install numpy rasterio pyproj shapely pyshp scipy 'mapbox-earcut==1.0.3'
 build/geo/bin/python survey.py
+build/geo/bin/python trail.py
 build/geo/bin/python roofs.py

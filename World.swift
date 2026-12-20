@@ -316,6 +316,7 @@ final class World {
     }
     func clear(_ p:P)->Bool {
         if !inside(p,town.boundary) {return false}
+        if Rail.near(p) && Rail.inChannel(p) {return false}
         for edge in parkEdges[PKey(floor(p/20))] ?? [] where edge.blocks(p) {return false}
         for (c,r) in churchCover[PKey(floor(p/20))] ?? [] where distance_squared(p,c)<r*r {return false}
         for (c,r) in trunks[PKey(floor(p/20))] ?? [] where distance_squared(p,c)<r*r {return false}
@@ -377,10 +378,12 @@ final class World {
         sky.light!.color=color(0xdce9ff); sky.light!.intensity=500; root.addChildNode(sky)
         terrain()
         watercourses()
+        phoenixBridge()
         // Approximate central paved envelope pending measured kerb lines.
         ribbon(P(-146,-132),P(85,99),53,0.012,0xb7afa4)
         for road in town.roads where road.width<3.5 {
             for (a,b) in zip(road.points,road.points.dropFirst()) where distance(a,b)>0.05 {
+                if a==Rail.west && (b==Rail.east || b==Rail.foot) {continue}
                 if road.width<2 && length(a)<110 && abs(a.x-a.y)<46 {continue}
                 let u=normalize(b-a)
                 ribbon(a-u*0.4,b+u*0.4,road.width,0.04,road.width>2 ? 0x515459:0x9b9589)

@@ -128,6 +128,10 @@ extension World {
             var near=Sprays(), far=Sprays()
             for t in trees {
                 let p=P(t.x,t.y), h=t.z, ground=survey.height(p)
+                if Rail.near(p) {
+                    let q=Rail.local(p)
+                    if Rail.keepOpen(p) || (q.y < 0 && q.y > -21 && abs(q.x-Rail.stair(q.y))<1.18+1.5*t.w) {continue}
+                }
                 if inside(p,town.boundary) && !clear(p) {continue}
                 let m=tile(p)
                 // Pollarded trees flank the diagonal churchyard path in design-code figure 55.
@@ -219,6 +223,7 @@ extension World {
                         let density=0.62+0.22*sin(d*0.68+a.x)+0.13*cos(p.y*0.78)
                         let shift=(bank ? 1.83:1.75)+rng.next()*1.25
                         let q=p+n*shift*s+u*(rng.next()-0.5)*0.45
+                        if Rail.near(q) && Rail.keepOpen(q) {continue}
                         if bank && paths.contains(where:{ a,b,w in
                             let v=b-a, t=min(1,max(0,dot(q-a,v)/dot(v,v)))
                             return distance_squared(q,a+t*v)<(w+0.34)*(w+0.34)
@@ -243,6 +248,62 @@ extension World {
                     }
                 }
             }
+        }
+        // Broken cover on the steep railway cutting and low, arching
+        // branches over the channel, based on the reserve-side photograph.
+        var brook=RandomStream(state:81953)
+        func sprayAt(_ p:P,_ centre:V,_ size:Double,_ h:Double) {
+            let a=brook.next()*6.28, axis=P(cos(a),sin(a))
+            let tint=SIMD3<Float>(0.53,0.64,0.56)*Float(0.71+0.52*brook.next())
+            for d in [axis,P(-axis.y,axis.x)] {
+                cover[PKey(floor(p/42)),default:Sprays()].add(centre,v(d*size,0),v(axis*size*0.19,h),tint)
+            }
+        }
+        for _ in 0..<2900 {
+            let z = -4.58-brook.next()*18, x = -6+brook.next()*28
+            let p=Rail.point(x,z), gap=abs(x-Rail.stair(z)), bank=abs(x-Rail.centre(z))
+            if gap<1.17 || bank<2.77 || survey.height(p)+survey.datum<62.65 {continue}
+            let h=(0.21+brook.next()*0.57)*(0.81+0.3*cos(x*1.6+z*0.43))
+            sprayAt(p,survey.point(p,h*0.35),min(gap-0.98,0.32+h*0.48),h*0.77)
+        }
+        let root=Rail.point(15.74,-13.6)
+        let bark=tile(root)
+        func limb(_ a:V,_ b:V,_ width:Double,_ depth:Int) {
+            let d=normalize(b-a), side=normalize(cross(d,abs(d.y)>0.98 ? V(1,0,0):V(0,1,0))), up=cross(d,side)
+            func ring(_ j:Int)->V {
+                let t=Double(j)*Double.pi*0.4
+                return (side*cos(t)+up*sin(t))*width
+            }
+            for j in 0..<5 {
+                let p=ring(j), q=ring(j+1)
+                bark.quad(a+p,a+q,b+q*0.66,b+p*0.66,0x44392f)
+            }
+            if depth<3 {
+                sprayAt(root,b,0.24+brook.next()*0.33,0.18+brook.next()*0.23)
+            }
+            if depth==0 {return}
+            for sign in [-1.0,1.0] {
+                let direction=d+side*sign*(0.23+brook.next()*0.48)+up*(brook.next()-0.45)
+                var tip=b+direction*distance(a,b)*0.68
+                tip.y=max(tip.y,66.78-survey.datum)
+                limb(b,tip,width*0.65,depth-1)
+            }
+        }
+        let fork=v(root,66.87-survey.datum)
+        limb(survey.point(root,-0.23),fork,0.24,0)
+        registerTrunk(root,0.24)
+        for i in 0..<6 {
+            let p=Rail.point(13.87+brook.next(),-16.5+Double(i)*1.12)
+            limb(fork,v(p,67.42+brook.next()*1.34-survey.datum),0.109,5)
+        }
+        // Fallen leaves on the gravel approach, concentrated at the edges.
+        for j in 0..<640 {
+            let z = -13.6-brook.next()*7.8
+            let x=Rail.stair(z)+(j%2==0 ? 1.0:-1.0)*sqrt(brook.next())*1.18
+            let p=Rail.point(x,z), a=brook.next()*6.28, d=P(cos(a),sin(a))
+            let side=P(-d.y,d.x)*0.021, axis=d*(0.02+0.052*brook.next())
+            let c=survey.point(p,0.057+0.009*brook.next())
+            bark.quad(c-v(axis,0),c-v(side,0),c+v(axis,0.015),c+v(side,0.008),[0x967243,0x675342,0xaca17b,0x544731][j%4])
         }
         var hedge=RandomStream(state:4197)
         // Dense planting along the Park Street entrance in the council's

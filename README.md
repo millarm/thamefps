@@ -92,7 +92,7 @@ The [Historic England listing](https://historicengland.org.uk/listing/the-list/l
 
 ## Elevation and building coverage
 
-[survey.json](survey.json) and [roofs.json](roofs.json) are packaged alongside town.json. Run `bash fetch-survey.sh` to refresh it using Python 3 and the public source services. A normal build needs no Python packages or network. Source editions can change, so the checked-in JSON is the reproducible game input.
+[survey.json](survey.json), [trail.json](trail.json) and [roofs.json](roofs.json) are packaged alongside town.json. Run `bash fetch-survey.sh` to refresh them using Python 3 and the public source services. A normal build needs no Python packages or network. Source editions can change, so the checked-in JSON is the reproducible game input.
 
 - The [Environment Agency ground model](https://www.data.gov.uk/dataset/01b3ee39-da3f-47b6-83da-dc98e73a461f/lidar-composite-dtm-2022-1m) and [surface model](https://www.data.gov.uk/dataset/cf3f1137-c12b-44a1-a835-e80fe4a60b92/lidar-composite-dsm-2022-1m) are 2022 one-metre composites. © Environment Agency copyright and/or database right 2022. All rights reserved.
 - [OS OpenMap Local](https://api.os.uk/downloads/v1/products/OpenMapLocal) grid SP, October 2026 edition. Contains Ordnance Survey data © Crown copyright and database right 2026. See the [Open Government Licence](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
@@ -120,7 +120,13 @@ The [Environment Agency first-return surface](https://environment.data.gov.uk/da
 
 Run `build/geo/bin/python check-canopy.py` after fetching the survey rasters. It compares disks representing the inferred crowns with likely vegetation above 3 m in four 101 × 101 m samples clipped to the player boundary. This checks fit to the source survey. It cannot establish the exact silhouettes, species, seasonal appearance or accuracy of individual tree positions.
 
-[Figure 27 of the submission neighbourhood plan](https://www.southoxon.gov.uk/wp-content/uploads/sites/2/2024/05/TNP2_SubmissionVersion_LR-1.pdf#page=108) shows the wooded corridor near the Phoenix Trail. The bank reeds and verge shrubs are illustrative. The arch and steps in the photo have yet to be reconstructed. Phoenix Trail uses the mapped asphalt surface and an estimated width of 2.8 m. The bridge and trail screenshots show different positions along the corridor from the photograph.
+### Cuttle Brook railway bridge
+
+Select **05 Phoenix Trail** in Explore to approach the brick arch from the reserve. Climb the stairs to join the trail. The playable boundary still runs down the trail centreline, so only the town-facing side of the deck is accessible. The stream under the bridge is out of bounds for walking.
+
+[Figure 27 of the submission neighbourhood plan](https://www.southoxon.gov.uk/wp-content/uploads/sites/2/2024/05/TNP2_SubmissionVersion_LR-1.pdf#page=108) provides the view used for `build/rail-arch.png`. The [bridge](https://www.openstreetmap.org/way/40467391), [stairway](https://www.openstreetmap.org/way/39990306) and [brook](https://www.openstreetmap.org/way/143917471) supply the alignment. The estimate of 18 risers uses the photograph and the change in grade. Arch dimensions, ironwork, vegetation, water level and the 2.8 m asphalt width are approximate.
+
+[trail.py](trail.py) resamples the one-metre ground model at half-metre intervals across a 50 × 60 m patch. It blends the edges into the town mesh, cuts the channel through the interpolated embankment and fits the approach grades. The bridge deck is about 4.5 m above the water. A continuous incline smooths camera travel over the visible treads. The shot tests distinguish the arch soffit, open channel and deck. Movement tests traverse the stairs and deck in both directions.
 
 ### Elms Park
 

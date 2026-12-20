@@ -46,6 +46,7 @@ if CommandLine.arguments.contains("--test") {
     checkMap()
     checkElms()
     checkPlayground()
+    checkRail()
     world.sunlight.checkRegistration()
     checkMuseum()
     checkChurch()
@@ -158,6 +159,11 @@ if CommandLine.arguments.contains("--test") {
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
         for (name,p,look,rise,pitch) in [
+            ("rail-arch",Rail.point(6.6,-19.8),Rail.point(6.73,-5),1.53,0.012),
+            ("rail-steps",Rail.point(4.78,-14.5),Rail.point(1.0,-2.5),1.65,0.114),
+            ("rail-deck",Rail.point(13.71,-0.83),Rail.point(0,-0.61),1.67,-0.095),
+            ("rail-brook",Rail.point(8.27,-11.65),Rail.point(9.07,-4),1.86,-0.082),
+            ("rail-overview",Rail.point(4,-21),Rail.point(6,-6),22.0,-0.88),
             ("play-wide",PlayArea.at(25.65,-10.7),PlayArea.at(25.65,13.8),31.1,-0.914),
             ("play-castle",PlayArea.at(20.37,4.91),PlayArea.at(24.39,13.8),1.4,0.075),
             ("play-hop",PlayArea.at(27.32,2.1),PlayArea.at(27.32,4.4),1.62,-0.609),
@@ -176,7 +182,7 @@ if CommandLine.arguments.contains("--test") {
             ("refuge",P(171.5,165.96),P(166.63,167.79),1.67,-0.235),
             ("southern-road",P(-135,173),P(-144.71,157.56),1.67,-0.12)] {
             let dir=normalize(look-p)
-            camera.position=sc(world.survey.point(p,rise))
+            camera.position=sc(v(p,world.walkingHeight(p)+rise))
             camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0));camera.camera!.fieldOfView=name=="play-castle" ? 49:(rise>5 ? 54:57)
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
@@ -228,7 +234,7 @@ if CommandLine.arguments.contains("--test") {
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
         for (i,stop) in viewpoints.enumerated() {
-            camera.position=sc(world.survey.point(stop.p,1.67))
+            camera.position=sc(v(stop.p,world.walkingHeight(stop.p)+1.67))
             camera.eulerAngles=sc(V(stop.pitch,stop.yaw,0)); camera.camera!.fieldOfView=67
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/stop-\(i+1).png"))
