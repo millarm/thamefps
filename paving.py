@@ -45,6 +45,20 @@ assert terrace.is_valid and road.is_valid
 bitumen=unary_union([Polygon(p) for p,s in ways.values() if s=='asphalt'])
 stone=unary_union([Polygon(p) for p,s in ways.values() if s!='asphalt']+[terrace]).difference(bitumen)
 walk=stone.union(bitumen)
+# Estimated flagstone apron in views of the jeweller and estate agent.
+# Preserve the surveyed walk boundary, including the parking access.
+origin=np.array([23.53,-5.88])
+u=np.array([8.68,6.85])/np.hypot(8.68,6.85)
+axes=np.stack([u,[-u[1],u[0]]])
+outline=[[-6.45,-0.08],[15.1,-0.08],[15.1,3],[5.3,3],[5.3,4],
+         [5.14,4.92],[4.67,5.75],[3.83,6.41],[2.7,6.82],[1.5,6.98],[-6.45,7]]
+apron=Polygon(np.array(outline)@axes+origin)
+bitumen=bitumen.difference(apron)
+stone=walk.difference(bitumen)
+assert stone.intersection(bitumen).area<1e-6
+assert abs(stone.area+bitumen.area-walk.area)<1e-6
+for x,z in [(0,4.29),(-0.14,6.24),(6,2),(13,1)]:
+    assert stone.contains(Point(np.array([x,z])@axes+origin))
 assert road.intersection(walk).area<0.001
 for pt in [(14.09,36.62),(0.76,22.21),(-26.63,-7.39),(-71.16,-55.52)]:
     assert road.contains(Point(pt))

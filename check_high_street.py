@@ -1,4 +1,4 @@
-"""Compare the twelve front roof ranges hit in --test --render with the 2022 survey."""
+"""Compare the front roof ranges hit in --test --render with the 2022 survey."""
 import json
 from pathlib import Path
 
@@ -64,3 +64,27 @@ scale = np.hypot(19.81, 15.65)
 s = ((u-3.72)*19.81 + (v+21.53)*15.65) / scale
 d = ((u-3.72)*15.65 - (v+21.53)*19.81) / scale
 check('build/east-roofs.csv', ['No. 107', 'No. 108', 'No. 109'], s, d, [0.25, 0.15, 0.15])
+
+# The two neighbouring roofs change across their width. Sample the contact
+# surfaces in two dimensions, excluding mixed cells at irregular party walls.
+from scipy.spatial import cKDTree
+from shapely import contains_xy
+from shapely.geometry import Polygon
+
+plans = {b["id"]: b["points"] for b in json.loads(Path("town.json").read_text())["buildings"]}
+surfaces = np.loadtxt("build/bazaar-roofs.csv", delimiter=",", skiprows=1)
+corners = np.array([[23.53, -5.88], [32.21, 0.97], [35.39, 3.48]])
+for i, name in enumerate(["110–111", "112"]):
+    a, b = corners[i:i+2]
+    dx, dy = (b-a)/np.linalg.norm(b-a)
+    along = (u-a[0])*dx + (v-a[1])*dy
+    depth = (u-a[0])*dy - (v-a[1])*dx
+    mask = (along>0.42) & (along<np.linalg.norm(b-a)-0.42) & (depth>0.18) & (depth<5.96)
+    mask &= contains_xy(Polygon(plans[1038739039+i]).buffer(-0.4), u, v)
+    mesh = surfaces[surfaces[:, 0]==i]
+    distance, nearest = cKDTree(mesh[:, 1:3]).query(np.c_[along[mask], depth[mask]])
+    error = np.abs(mesh[nearest, 3]-h[mask])
+    print(f"No. {name}  {len(error)} cells, median error {np.median(error):.3f} m, "
+          f"90th percentile {np.percentile(error,90):.3f} m, maximum {error.max():.3f} m")
+    assert len(error) >= [45, 14][i] and distance.max() < 0.072
+    assert np.median(error) < 0.5 and np.percentile(error,90) < 1.0

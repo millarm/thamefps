@@ -93,6 +93,7 @@ if CommandLine.arguments.contains("--test") {
     Cooperative.check(world)
     Greyhound.check(world)
     EastRow.check(world)
+    Bazaar.check(world)
     checkBank()
     checkBellLane()
     playtest()
@@ -366,6 +367,10 @@ if CommandLine.arguments.contains("--test") {
         func beside(_ x:Double,_ z:Double)->P {hatch.p+hatch.u*x+hatch.n*z}
         for (name,p,look,rise,pitch) in [
             ("high-stop",Cooperative.point(3.13,6.12),Cooperative.point(8.64,2.88),1.69,0.028),
+            ("bazaar-row",Bazaar.at(7.5,12.4),Bazaar.at(7.5,0),1.67,0.231),
+            ("bazaar",Bazaar.at(5.42,9.12),Bazaar.at(5.42,0),1.67,0.262),
+            ("tim-russ",Bazaar.at(12.94,9.92),Bazaar.at(12.94,0),1.67,0.285),
+            ("jewellery",Bazaar.at(2.84,3.54),Bazaar.at(4.57,0),1.67,0.031),
             ("east-row",EastRow.at(12.51,12.82),EastRow.at(12.51,0),1.67,0.219),
             ("east-hardware",EastRow.at(14.25,10.05),EastRow.at(14.25,0),1.67,0.298),
             ("east-chemist",EastRow.at(4.84,10),EastRow.at(4.84,0),1.67,0.289),

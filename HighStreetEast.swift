@@ -34,8 +34,9 @@ enum EastRow {
             let profile=profiles[index]
             func depth(_ p:V)->Double {dot(P(p.x,p.y)-a,back)}
             let source=old.positions(base,0).map{V($0.x,$0.z,$0.y)}
-            var vertices=[V](), faces=[Int](), rim=[Int]()
-            func append(_ p:V)->Int {
+            let mesh=Roof(kind:old.kind,base:base,vertices:source,faces:old.faces,edges:old.edges)
+                .sectioned(profile.dropFirst().map(\.x),axis:depth)
+            let vertices=mesh.vertices.map { p -> V in
                 let t=depth(p)
                 var value=p
                 for (i,pair) in zip(profile,profile.dropFirst()).enumerated() where t<=pair.1.x {
@@ -44,44 +45,9 @@ enum EastRow {
                     value.z=max(0,(pair.0.y+offset)*(1-k)+end*k)
                     break
                 }
-                vertices.append(value)
-                return vertices.count-1
+                return value
             }
-            let cuts=profile.dropFirst().map(\.x)
-            for i in stride(from:0,to:old.faces.count,by:3) {
-                var rest=old.faces[i...i+2].map{source[$0]}
-                func add(_ poly:[V]) {
-                    guard poly.count>=3 else {return}
-                    let indices=poly.map(append)
-                    for j in 2..<indices.count {faces += [indices[0],indices[j-1],indices[j]]}
-                }
-                for d in cuts {
-                    guard var p=rest.last else {break}
-                    var front=[V](), rear=[V]()
-                    for q in rest {
-                        let x=depth(p)-d, y=depth(q)-d
-                        if x*y<0 {
-                            let s=p+(q-p)*(x/(x-y))
-                            front.append(s);rear.append(s)
-                        }
-                        if y<=0 {front.append(q)}
-                        if y>=0 {rear.append(q)}
-                        p=q
-                    }
-                    add(front)
-                    rest=rear
-                }
-                add(rest)
-            }
-            for i in stride(from:0,to:old.edges.count,by:2) {
-                let p=source[old.edges[i]], q=source[old.edges[i+1]]
-                let x=depth(p), y=depth(q)
-                var ts=[0.0,1.0]
-                for d in cuts where (x-d)*(y-d)<0 {ts.append((d-x)/(y-x))}
-                let path=ts.sorted().map{append(p+(q-p)*$0)}
-                for (a,b) in zip(path,path.dropFirst()) {rim += [a,b]}
-            }
-            roofs[id]=Roof(kind:old.kind,base:base,vertices:vertices,faces:faces,edges:rim)
+            roofs[id]=Roof(kind:old.kind,base:base,vertices:vertices,faces:mesh.faces,edges:mesh.edges)
         }
     }
 

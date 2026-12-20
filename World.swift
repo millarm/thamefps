@@ -531,6 +531,7 @@ final class World {
         for b in grid[SIMD2<Int>(floor(p/20))] ?? [] {
             let plan:[P]
             switch b.id {
+            case Bazaar.jewels,Bazaar.agent:plan=bazaarPlans[b.id] ?? b.points
             case Greyhound.id:
                 if greyhoundPlans.contains(where:blocked) {return false}
                 continue
@@ -549,6 +550,8 @@ final class World {
     var churchShell=[(V,V,V)]()
     var hallShell=[(V,V,V)]()
     var jettyPlan=[P](), bayPlan=[P]()
+    var bazaarPlans=[Int:[P]]()
+    var bazaarShell=[Int:[(V,V,V)]]()
     var eastStacks=[(V,V,V)]()
     var greyhoundShell=[(V,V,V)]()
     var greyhoundPlans=[[P]]()
@@ -567,6 +570,7 @@ final class World {
         HighStreet.fit(&mapped,&fitted)
         Cooperative.fit(&mapped,&fitted)
         EastRow.fit(mapped,&fitted,survey)
+        Bazaar.fit(mapped,&fitted,survey)
         town=mapped
         // The survey resolves the rear ranges. Replace the first few metres
         // with the photographed cross-gables and use the same roof for impacts.
@@ -706,6 +710,7 @@ final class World {
         }
     }
     func wallHeight(_ b:Building)->Double {
+        if Bazaar.contains(b.id) {return roofs[b.id]!.base}
         if b.id==EastRow.optician {return roofs[b.id]!.base}
         if Cooperative.contains(b.id) {return b.id==Cooperative.store ? 5.85:b.height}
         if b.id==BellLane.croft {return 4.38}
@@ -753,7 +758,11 @@ final class World {
         let home=homes[b.id]
         let brick=home?.brick(b.id) ?? (office ? 0xe1c296:flats ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][b.id%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6])
         let roof=home?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? 0xb7bdbe:[0x554847,0x494850,0x854d3d][b.id%3]
-        if let model=roofs[b.id] {model.draw(m,h,roof,EastRow.ids.contains(b.id) ? EastRow.brick(b.id):brick,concealedFront:b.id==Bank.id)}
+        if Bazaar.contains(b.id) {
+            let jewels=b.id==Bazaar.jewels
+            roofs[b.id]!.draw(m,h,jewels ? 0x854d3d:0x514f57,jewels ? 0xe9e5d9:0x928678)
+            bazaar(b,m,h)
+        } else if let model=roofs[b.id] {model.draw(m,h,roof,EastRow.ids.contains(b.id) ? EastRow.brick(b.id):brick,concealedFront:b.id==Bank.id)}
         else if HighStreet.shop(b.id) {streetRoof(b,h){a,c,d,t in m.tri(a,c,d,t)}}
         else if !Cooperative.contains(b.id) {infillRoof(pts,m,h,roof,brick)}
         if b.id==158796971 {marketRoof(b,h){a,c,d,t in m.tri(a,c,d,t)}}
@@ -767,6 +776,7 @@ final class World {
                     continue
                 }
             }
+            if Bazaar.isFront(b,a,c) {continue}
             let len=distance(a,c)
             if len<0.1 {continue}
             let u=(c-a)/len, n=P(-u.y,u.x)

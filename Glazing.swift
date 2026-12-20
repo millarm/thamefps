@@ -117,7 +117,7 @@ final class Glazing {
 func checkRetail() {
     let panes=world.glazing
     print("Registered \(panes.probes.count) shop and shelter views with \(panes.paneCount) panes")
-    precondition(panes.probes.count==72 && panes.paneCount==304,"Unexpected frontages \(panes.probes.count), panes \(panes.paneCount)")
+    precondition(panes.probes.count==72 && panes.paneCount==306,"Unexpected frontages \(panes.probes.count), panes \(panes.paneCount)")
     for probe in panes.probes where !probe.name.hasSuffix(" shelter") {
         let p=P(probe.centre.x,probe.centre.z)
         precondition(world.shopApproach(p-probe.normal*0.52,probe.normal),"Enclosed shop view at \(p)")
@@ -151,5 +151,5 @@ func checkRetail() {
     }
     for i in -28...28 {precondition(world.clear(Crossing.point(Double(i)*0.2,0)))}
     HighStreet.check(world)
-    print("Validated 280 shop panes, 24 shelter faces, 60 shop views, both supermarket ridges, dropped kerbs and signal posts")
+    print("Validated 282 shop panes, 24 shelter faces, 60 shop views, both supermarket ridges, dropped kerbs and signal posts")
 }

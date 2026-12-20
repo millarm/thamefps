@@ -73,3 +73,50 @@ func checkRoofs() {
     precondition(count==world.roofs.count && types.count==5)
     print("Validated \(count) roof meshes covering \(Int(area)) m² with complete perimeter checks")
 }
+
+extension Roof {
+    /// Split the mesh and perimeter at parallel planes in plan. Interpolate
+    /// the original rise at each cut before fitting the new roof heights.
+    func sectioned(_ cuts:[Double],axis depth:(V)->Double)->Roof {
+        let source=vertices
+        var output=[V](), indicesOut=[Int](), rim=[Int]()
+        func append(_ p:V)->Int {
+            output.append(p)
+            return output.count-1
+        }
+        for i in stride(from:0,to:faces.count,by:3) {
+            var rest=faces[i...i+2].map{source[$0]}
+            func add(_ poly:[V]) {
+                guard poly.count>=3 else {return}
+                let indices=poly.map(append)
+                for j in 2..<indices.count {indicesOut += [indices[0],indices[j-1],indices[j]]}
+            }
+            for d in cuts {
+                guard var p=rest.last else {break}
+                var front=[V](), rear=[V]()
+                for q in rest {
+                    let x=depth(p)-d, y=depth(q)-d
+                    if x*y<0 {
+                        let s=p+(q-p)*(x/(x-y))
+                        front.append(s);rear.append(s)
+                    }
+                    if y<=0 {front.append(q)}
+                    if y>=0 {rear.append(q)}
+                    p=q
+                }
+                add(front)
+                rest=rear
+            }
+            add(rest)
+        }
+        for i in stride(from:0,to:edges.count,by:2) {
+            let p=source[edges[i]], q=source[edges[i+1]]
+            let x=depth(p), y=depth(q)
+            var ts=[0.0,1.0]
+            for d in cuts where (x-d)*(y-d)<0 {ts.append((d-x)/(y-x))}
+            let path=ts.sorted().map{append(p+(q-p)*$0)}
+            for (a,b) in zip(path,path.dropFirst()) {rim += [a,b]}
+        }
+        return Roof(kind:kind,base:base,vertices:output,faces:indicesOut,edges:rim)
+    }
+}

@@ -73,6 +73,9 @@ extension World {
                 for b in grid[key] ?? [] where seen.insert(b.id).inserted {
                     let centre=b.points.reduce(P.zero,+)/Double(b.points.count)
                     let eave=wallHeight(b), base=survey.height(centre)+eave
+                    if let shell=bazaarShell[b.id] {
+                        for (a,c,d) in shell {cast(a,c,d)}
+                    }
                     if b.id==EastRow.hardware && max(from.y,to.y)>base {
                         for (a,c,d) in eastStacks {cast(a,c,d)}
                     }
@@ -94,6 +97,7 @@ extension World {
                         for (a,c,d) in bankShell {cast(a,c,d)}
                     }
                     for (a,c) in edges(b.points) {
+                        if Bazaar.isFront(b,c,a) {continue}
                         if b.id==Bank.id && a==Bank.left {continue}
                         if b.id==BellLane.jetty && a==BellLane.origin {continue}
                         // Use the physical door and jambs inside the recessed
