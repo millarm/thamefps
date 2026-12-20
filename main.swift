@@ -331,6 +331,11 @@ if CommandLine.arguments.contains("--test") {
         let hatch=world.vehicles.cars[0]
         func beside(_ x:Double,_ z:Double)->P {hatch.p+hatch.u*x+hatch.n*z}
         for (name,p,look,rise,pitch) in [
+            ("oriels",HighStreet.point(3.9,12.4),HighStreet.point(3.9,0),1.67,0.218),
+            ("chemist",HighStreet.point(25.57,15.1),HighStreet.point(25.57,0),1.67,0.244),
+            ("daily",HighStreet.point(13.45,11.6),HighStreet.point(13.45,0),1.67,0.161),
+            ("market-row",HighStreet.point(-6.3,20),HighStreet.point(-6.3,0),1.67,0.164),
+            ("ironwork",HighStreet.point(-5.4,2.1),HighStreet.point(-0.2,0),1.56,0.487),
             ("unit-4",Office.blocks[1].front(7.1,12.6),Office.blocks[1].front(7.1,0),1.66,0.161),
             ("unit-3",Office.blocks[1].front(-21,9.2),Office.blocks[1].front(-5.3,0),1.66,0.104),
             ("unit-6",Office.blocks[0].front(-4.3,8.6),Office.blocks[0].front(-2.2,0),1.66,0.164),

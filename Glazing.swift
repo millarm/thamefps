@@ -22,7 +22,7 @@ final class Glazing {
             let pos=v(f.point(dx,0.174),h+f.m.offset)
             points.append(sc(pos))
             normals.append(sc(v(f.n,0)))
-            uv.append(CGPoint(x:Double(index)*64+32+dx,y:pos.y-probe.centre.y))
+            uv.append(CGPoint(x:Double(index)*64+32+dot(pos-probe.centre,v(f.u,0)),y:pos.y-probe.centre.y))
         }
     }
     func bake(_ scene:SCNScene,_ sunlight:Sunlight,columns:Int=4,size:Int=256,file:String="Reflections.jpg") throws {
@@ -116,7 +116,8 @@ final class Glazing {
 
 func checkRetail() {
     let panes=world.glazing
-    precondition(panes.probes.count==64 && panes.paneCount==286,"Unexpected frontages \(panes.probes.count), panes \(panes.paneCount)")
+    print("Registered \(panes.probes.count) shop and shelter views with \(panes.paneCount) panes")
+    precondition(panes.probes.count==64 && panes.paneCount==290,"Unexpected frontages \(panes.probes.count), panes \(panes.paneCount)")
     for probe in panes.probes where probe.name != "Town Hall shelter" {
         let p=P(probe.centre.x,probe.centre.z)
         precondition(world.shopApproach(p-probe.normal*0.52,probe.normal),"Enclosed shop view at \(p)")
@@ -132,7 +133,7 @@ func checkRetail() {
     let base=world.survey.height(centre)+world.wallHeight(shop)
     for (i,pair) in edges(shop.points).enumerated() where i==6 || i==7 {
         let (a,b)=pair,u=normalize(b-a)
-        let p=(a+b)/2+P(u.y,-u.x)*4.85
+        let p=(a+b)/2+P(u.y,-u.x)*(i==6 ? 3.96:3.67)
         let hit=world.contact(v(p,base+6),v(p,base-1))!
         precondition(abs(hit.point.y-base-(i==6 ? 2.01:2.72))<0.002)
     }
@@ -148,5 +149,6 @@ func checkRetail() {
         precondition(!world.unobstructed(a,b))
     }
     for i in -28...28 {precondition(world.clear(Crossing.point(Double(i)*0.2,0)))}
-    print("Validated 274 shop panes, 12 shelter faces, 58 shopfronts, both supermarket ridges, dropped kerbs and signal posts")
+    HighStreet.check(world)
+    print("Validated 278 shop panes, 12 shelter faces, 58 shop views, both supermarket ridges, dropped kerbs and signal posts")
 }

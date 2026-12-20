@@ -39,9 +39,9 @@ final class Batch {
         case 0x9f4f37,0xa05039,0xad5941,0x964632,0xb57453,0xa45a3d,0xb06548,
              0xb47054,0xab7456,0xb17151,0xc18961,0x98533d,0xa65a3f,0x9f5340,
              0xb97450,0x99553c,0xbd8561,0xa9624b,0xc18765,0x9d5740,
-             0xb97861,0x985a43,0xe1c296: return 2
+             0x947968,0xb97861,0x985a43,0xe1c296: return 2
         // Painted render, including the jettied frontage at No. 24.
-        case 0xe9e5d9,0xe6dac4,0xd6b777,0xe6d9c0,0xe3dac4,0xe8e5da,0xc9c4b4,
+        case 0xf2e9d7,0xbe9f76,0xe9e5d9,0xe6dac4,0xd6b777,0xe6d9c0,0xe3dac4,0xe8e5da,0xc9c4b4,
              0xeedbc0,0xe0d5bc,0xc0ad90,0xeae3d5,0xeddcc0,0xe1c4a4,0xd4b68b: return 3
         default:return 0
         }
@@ -554,6 +554,7 @@ final class World {
         homes=try JSONDecoder().decode([Int:Home].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("homes.json")))
         var fitted=try JSONDecoder().decode([Int:Roof].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("roofs.json")))
         for office in Office.blocks {office.fit(&mapped,&fitted,survey)}
+        HighStreet.fit(&mapped,&fitted)
         town=mapped
         // The survey resolves the rear ranges. Replace the first few metres
         // with the photographed cross-gables and use the same roof for impacts.
@@ -729,6 +730,7 @@ final class World {
         let brick=home?.brick(b.id) ?? (office ? 0xe1c296:flats ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][b.id%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6])
         let roof=home?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? 0xb7bdbe:[0x554847,0x494850,0x854d3d][b.id%3]
         if let model=roofs[b.id] {model.draw(m,h,roof,brick,concealedFront:b.id==Bank.id)}
+        else if HighStreet.shop(b.id) {streetRoof(b,h){a,c,d,t in m.tri(a,c,d,t)}}
         else {infillRoof(pts,m,h,roof,brick)}
         if b.id==158796971 {marketRoof(b,h){a,c,d,t in m.tri(a,c,d,t)}}
         for (a,c) in sides {
@@ -752,8 +754,13 @@ final class World {
                 continue
             }
             let storefront = !factory && retailEdge(a,c) && shopApproach((a+c)/2,n)
+            if HighStreet.shop(b.id) && dot(n,HighStreet.n)>0.99999 {
+                highStreetFront(b,Front(m,(a+c)/2,u),len,h)
+                continue
+            }
             let bottom=min(-0.2,min(survey.height(a),survey.height(c))-ground-0.15)
             m.wall(a,c,storefront ? survey.height((a+c)/2)-ground+2.6:bottom,h,brick)
+            if HighStreet.shop(b.id) && b.id != HighStreet.grocer {continue}
             if let block {officeWall(block,Front(m,(a+c)/2,u),len,h); continue}
             if let home, home.a==a && home.b==c {
                 residentialFront(home,b.id,m,h,ground)
@@ -768,7 +775,6 @@ final class World {
                 let front=Front(m,(a+c)/2,u)
                 if b.id==950078059 {petFront(front,len,h,ground);continue}
                 shop(b,front,len,h,ground)
-                if b.id==158796971 {supermarketFront(front,len,h);continue}
             }
             m.wall(a+n*0.09,c+n*0.09,h-0.19,h+0.05,0x423833)
             if len<2.1 || h<3 {continue}

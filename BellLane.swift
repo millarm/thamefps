@@ -17,7 +17,7 @@ enum BellLane {
     }
 }
 
-private struct Elevation {
+struct Elevation {
     let f:Front
     let world:World
     let probe:Int
@@ -35,7 +35,7 @@ private struct Elevation {
         f.panel(x,z+0.012,w,low,high,pane)
         let view=world.residential.probes[probe]
         let seed=Int(x*137+low*47)+Int(abs(f.origin.x)*13)
-        world.windows.add(view,probe,f,x,w-2*jamb,low+0.018,high-0.044,seed,inset:z+0.021)
+        world.windows.add(view,probe,f,x,w-2*jamb,low+0.018,high-0.044,abs(seed),inset:z+0.021)
         for side in [-1.0,1.0] {
             f.box(x+side*(w-jamb)/2,z+0.042,jamb,0.085,low,high,casing)
         }

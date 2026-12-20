@@ -10,13 +10,13 @@ extension World {
             (-55,-49,23,36,5.45,""),(-49,-43,24,37,5.3,""),
             (-43,-37.4,24,36,5.1,"Majestic"),(-36.6,-32.2,24,37,7.7,"Costa"),
             (-32.2,-28.4,24,39,7.6,"Your Co-op Travel"),
-            (-12.9,-8,26,38,8.48,"Boots"),(-8,-3.4,26.4,40,8.6,"Thame Post Office"),
-            (-3.4,3.8,27,42,6.65,"Morrisons Daily"),(3.8,9.95,27,41,7.8,"")
+            (-12.9,-3.4,26.4,40,9.53,"Boots"),
+            (-3.4,4.4,27,42,6.52,"Morrisons Daily"),(4.4,9.95,27,41,9.03,"Lightfoots")
         ]
         return spans.enumerated().map { i,s in
             let (a,b,d,e,h,name)=s
             func pt(_ t:Double,_ depth:Double)->P {P(t-depth*0.707107,t+depth*0.707107)}
-            return Building(id:9100000000+i,name:name,points:[pt(a,d),pt(a,e),pt(b,e),pt(b,d)],height:h)
+            return Building(id:9100000000+i+(i>=8 ? 1:0),name:name,points:[pt(a,d),pt(a,e),pt(b,e),pt(b,d)],height:h)
         }
     }
 
@@ -62,7 +62,7 @@ extension World {
     func shop(_ b:Building,_ f:Front,_ width:Double,_ h:Double,_ ground:Double) {
         let name=shopName(b,f.origin)
         let palette=[0x213d39,0x42343b,0x32424f,0x4d5650,0x773932,0x272d38]
-        let tint:[String:Int]=["Costa":0x76263b,"Boots":0x1e3e76,"Sainsbury's":0x8e4222,"Superdrug":0x26202b,"Specsavers":0x21583e,"Morrisons Daily":0x153f34,"Oxfam":0x40752a,"Thame Post Office":0x922c27]
+        let tint:[String:Int]=["Costa":0x76263b,"Superdrug":0x26202b,"Specsavers":0x21583e,"Oxfam":0x40752a]
         let paint=tint[name] ?? palette[b.id%palette.count]
         let half=width/2
         let base=survey.height(f.origin)-ground
@@ -72,15 +72,12 @@ extension World {
         f.box(0,0.07,width,0.16,lintel-0.09,top,paint)
         f.box(0,0.23,width+0.05,0.42,top-0.09,top+0.05,0x343233)
         f.box(0,0.19,width,0.24,lintel-0.06,lintel+0.045,cream)
-        if b.id==158796971 {
-            f.box(0,0.242,width-0.013,0.22,lintel,top-0.045,0xefe9dc)
-            f.sign(name,width*0.59,0.51,0.366,top-0.35,0xd66a20)
-        } else if !name.isEmpty {f.sign(name.uppercased(),width*0.82,0.335,0.21,top-0.34,cream)}
+        if !name.isEmpty {f.sign(name.uppercased(),width*0.82,0.335,0.21,top-0.34,cream)}
         let bays=max(2,Int((width-0.35)/1.62))
         let step=(width-0.38)/Double(bays)
         let shopSeed=b.id%31
         let apparel=["Fat Face","White Stuff","Oxfam","Mountain Warehouse","Florence Nightingale"].contains(name)
-        let stationery=["Thame Post Office","Clintons","Oxfam Bookshop"].contains(name)
+        let stationery=["Clintons","Oxfam Bookshop"].contains(name)
         let travel=name.contains("Travel") || ["Tim Russ","Connells","Nationwide"].contains(name)
         let cafe=["Costa","Candelo Lounge","The James Figg","The Birdcage","The Spread Eagle","What's Cooking"].contains(name)
         let pharmacy=["Boots","Superdrug","Bayfields","Specsavers"].contains(name)
@@ -217,57 +214,21 @@ extension World {
     /// The low flat supermarket roof covers a deep plan. Two pitched ranges
     /// above the street edge use the same surfaces in drawing and collision.
     func marketRoof(_ b:Building,_ h:Double,_ emit:(V,V,V,Int)->Void) {
-        let wall=0xe5dccd, slate=0x514f57
+        let wall=0xe5dccd, clay=0x854d3d
         for (i,pair) in edges(b.points).enumerated() where i==6 || i==7 {
             let (a,c)=pair,u=normalize(c-a),back=P(u.y,-u.x)
-            let front=i==6 ? h:h+1.29, apex=i==6 ? h+2.01:h+2.72
+            let front=i==6 ? h:h+1.52, apex=i==6 ? h+2.01:h+2.72
             let l=v(a,front),r=v(c,front)
-            let p=v(a+back*4.85,apex),q=v(c+back*4.85,apex)
-            let s=v(a+back*8.15,h),t=v(c+back*8.15,h)
-            emit(l,r,p,slate);emit(r,q,p,slate)
-            emit(p,q,s,slate);emit(s,q,t,slate)
+            let run=i==6 ? 3.96:3.67
+            let p=v(a+back*run,apex),q=v(c+back*run,apex)
+            let s=v(a+back*6.35,h),t=v(c+back*6.35,h)
+            emit(l,r,p,clay);emit(r,q,p,clay)
+            emit(p,q,s,clay);emit(s,q,t,clay)
             emit(l,p,s,wall);emit(r,q,t,wall)
             if i==7 {
                 emit(l,s,v(a,h),wall);emit(r,t,v(c,h),wall)
                 emit(l,r,v(a,h),wall);emit(r,v(c,h),v(a,h),wall)
             }
-        }
-    }
-
-    func supermarketFront(_ f:Front,_ width:Double,_ h:Double) {
-        let left=f.origin.x>0
-        let wall=0xe5dccd, trim=0xe9e4da, frame=0x635f59, slate=0x514f57
-        let eave=left ? h:h+1.29
-        f.panel(0,0.008,width,2.61,eave,wall)
-        f.box(0,0.058,width+0.12,0.21,eave-0.09,eave+0.065,0x443f3c)
-        f.box(width/2-0.082,0.124,0.087,0.092,0.1,eave,frame)
-        func casement(_ x:Double,_ y:Double,_ depth:Double,_ w:Double,_ ht:Double,_ panes:Int) {
-            f.box(x,depth,w,0.12,y,y+ht,frame)
-            let pitch=(w-0.1)/Double(panes)
-            for i in 0..<panes {
-                let xx=x+(Double(i)-Double(panes-1)/2)*pitch
-                f.panel(xx,depth+0.067,pitch-0.045,y+0.04,y+ht-0.04,trim)
-                f.panel(xx,depth+0.074,pitch-0.119,y+0.094,y+ht-0.088,0x344451)
-            }
-            f.box(x,depth+0.08,w-0.08,0.036,y+ht*0.69,y+ht*0.69+0.04,trim)
-            f.box(x,depth+0.062,w+0.22,0.224,y-0.093,y+0.035,0xb7afa2)
-        }
-        if left {
-            casement(0,3.83,0.122,2.74,1.54,4)
-            for s in [-1.0,1.0] {
-                casement(s*3.54,3.83,0.072,1.08,1.46,2)
-                let x=s*2.35
-                f.box(x,-1.89,1.58,2.34,h+0.22,h+1.64,wall)
-                casement(x,h+0.43,-0.647,1.19,1.04,2)
-                f.box(x,-1.86,1.83,2.61,h+1.61,h+1.74,slate)
-            }
-        } else {
-            for s in [-1.0,1.0] {
-                casement(s*2.39,3.67,0.084,1.77,1.34,3)
-                casement(s*2.39,5.74,0.071,1.5,1.44,2)
-            }
-            f.box(-width/2+0.36,-1.96,0.71,0.86,eave-0.13,eave+1.65,0x9b4832)
-            f.box(-width/2+0.36,-1.96,0.83,1.02,eave+1.59,eave+1.73,0x67483b)
         }
     }
 }

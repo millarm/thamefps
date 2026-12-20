@@ -98,8 +98,16 @@ extension World {
                         if along<0 || along>1 || along>=closest {continue}
                         let across=det(a-origin,ray)/divisor
                         if across>=0 && across<=1 && from.y+delta.y*along<=base {
+                            if b.id==HighStreet.law && a==b.points[3] {
+                                let dx=(across-0.5)*length(edge)-2.56
+                                let y=from.y+delta.y*along-survey.height((a+c)/2)
+                                if abs(dx)<0.91 && y<2.19+0.853*sqrt(1-dx*dx/(0.91*0.91)) {continue}
+                            }
                             accept(along,V(edge.y,0,-edge.x))
                         }
+                    }
+                    if max(from.y,to.y)>=base && b.id != HighStreet.grocer && HighStreet.shop(b.id) {
+                        streetRoof(b,base){a,c,d,_ in cast(a,c,d)}
                     }
                     guard max(from.y,to.y)>=base,let roof=roofs[b.id] else {continue}
                     if b.id==158796971 {marketRoof(b,base){a,c,d,_ in cast(a,c,d)}}
