@@ -63,6 +63,7 @@ if CommandLine.arguments.contains("--test") {
     DrawableCadence.check()
     checkElms()
     checkRecreation()
+    checkSouthernWorks()
     checkPearce()
     checkPlayground()
     checkRail()
@@ -609,6 +610,11 @@ if CommandLine.arguments.contains("--test") {
         let bankImage=renderer.daylightShot(atTime:0,with:CGSize(width:1100,height:778),antialiasingMode:.multisampling4X)
         try NSBitmapImageRep(data:bankImage.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/bank-photo.png"))
         for (name,eye,aim,pitch,fov) in [
+            ("works-air",P(-205.84,208.02),P(-261.84,125.16),-0.11714,42.734),
+            ("works-field",P(-220,174),P(-251,136),-0.042,46.0),
+            ("works-road",P(-210,103),P(-227,117),-0.095,52.0),
+            ("works-hall",P(-256.8,114),P(-261,113),0.065,63.0),
+            ("works-gate",P(-237.4,87),P(-244.6,112),-0.026,49.0),
             ("rec-rail",P(-163.3,201.5),P(-207,192),-0.125,50.0),
             ("rec-north",P(-171.75,235),P(-176,230),-0.155,65.0),
             ("rec-south",P(-185,312),P(-188.3,314.5),-0.21,66.0),
@@ -621,9 +627,11 @@ if CommandLine.arguments.contains("--test") {
         ] {
             let dir=normalize(aim-eye)
             camera.position=sc(world.survey.point(eye,1.67+world.streetRise(eye)))
+            if name=="works-air" {camera.position=sc(v(eye,world.survey.height(P(-273,114))+26.84))}
             camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0))
             camera.camera!.fieldOfView=fov
-            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+            let size=name=="works-air" ? CGSize(width:1500,height:844):CGSize(width:1200,height:800)
+            let shot=renderer.daylightShot(atTime:0,with:size,antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
         for (name,x,z,target,h,fov) in [("bank-stone",4.1,6.72,2.38,7.12,28.0),

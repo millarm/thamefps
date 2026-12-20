@@ -348,6 +348,17 @@ final class Batch {
         bool stripe=all(paint==float3(236,231,215)) || all(paint==float3(225,223,211)) || all(paint==float3(222,197,117));
         float2 slope=0;
         float2 dx=dfdx(p.xz),dy=dfdy(p.xz);
+        if (all(paint==float3(100,77,64)) || all(paint==float3(81,59,48))) {
+            // Composite the rough ground scans at two scales for churned soil.
+            float3 soil=scanGround(leafColor,leafRelief,p.xz/3.3,dx/3.3,dy/3.3,0.247);
+            float3 clod=scanGround(pathColor,pathRelief,p.xz/8.5,dx/8.5,dy/8.5,0.230);
+            float2 q=p.xz-float2(-229,139);
+            float arc=length(q+float2(-8,2));
+            float rut=abs(abs(arc-13.0)-0.82);
+            float tread=(1.0-smoothstep(0.17,0.26,rut))*(0.73+0.23*cos(arc*4.0+q.y*26.0));
+            col*=clamp(0.86+0.71*(soil.x-1.0)+0.87*(clod.x-1.0)-0.29*tread,0.34,1.78);
+            slope=soil.yz*0.64+clod.yz*0.82;
+        }
         if (turf) {
             float2 q=(p.xz+float2(1550,1100))*2.0;
             constexpr sampler field(coord::pixel,filter::linear,address::clamp_to_edge);
@@ -610,7 +621,7 @@ final class World {
         let m=Batch(); m.central = (-1...0).contains(k.x) && (-1...0).contains(k.y); tiles[k]=m; return m
     }
     func clear(_ p:P)->Bool {
-        if !inside(p,town.boundary) {return false}
+        if !inside(p,town.boundary) || SouthernWorks.contains(p) {return false}
         if Rail.near(p) && Rail.inChannel(p) {return false}
         for edge in parkEdges[PKey(floor(p/20))] ?? [] where edge.blocks(p) {return false}
         for (c,r) in churchCover[PKey(floor(p/20))] ?? [] where distance_squared(p,c)<r*r {return false}
@@ -673,6 +684,7 @@ final class World {
         Cooperative.fit(&mapped,&fitted)
         EastRow.fit(mapped,&fitted,survey)
         Bazaar.fit(mapped,&fitted,survey)
+        SouthernWorks.fit(&mapped,&fitted)
         town=mapped
         // The survey resolves the rear ranges. Replace the first few metres
         // with the photographed cross-gables and use the same roof for impacts.
@@ -727,6 +739,7 @@ final class World {
         for b in buildings {build(b)}
         elmsPark()
         recreationGround()
+        southernWorks()
         pearceGarden()
         vegetation()
         parking()
@@ -847,6 +860,7 @@ final class World {
         defer {m.offset=0}
         var sides=edges(pts)
         if sides.reduce(0.0,{$0+$1.0.x*$1.1.y-$1.1.x*$1.0.y})>0 {sides=edges(Array(pts.reversed()))}
+        if b.id==SouthernWorks.scouts {scoutHall(b,m,h);return}
         if let plan=garages[b.id] {garage(plan,b,m,h);return}
         if b.id==Greyhound.id {greyhound(b,m,h);return}
         if b.id==Thatch.id {thatch(b,m);return}

@@ -42,6 +42,7 @@ extension World {
     }
     func streetRise(_ p:P)->Double {streetLayer(p).0}
     func streetLayer(_ p:P)->(Double,SurfaceKind?) {
+        if SouthernWorks.contains(p) {return (0.071,.stone)}
         if let court=museumApproach,distance_squared(p,court.origin)<60,
            let rise=court.rise(p,survey) {return (rise,.stone)}
         if distance_squared(p,Greyhound.entry)<2450 && (inside(p,Greyhound.floorPlan) ||

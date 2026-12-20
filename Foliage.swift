@@ -241,6 +241,7 @@ extension World {
             var near=Sprays(), far=Sprays()
             for t in trees {
                 let crown=P(t.x,t.y), h=t.z
+                if SouthernWorks.contains(crown) {continue}
                 let p=Rec.root(Banks.local.root(crown)), ground=survey.height(p)
                 let lean=v(crown-p,0)
                 if Rail.near(p) {

@@ -249,6 +249,9 @@ extension HUD {
             for road in town.roads {
                 stroke(path(road.points),road.grass==true ? 0x54735c:road.width>=6 ? 0xede2c9:road.width>=3 ? 0xa2b4b8:0x5d7979,max(0.45,road.width*scale))
             }
+            let works=path(SouthernWorks.fence,true)
+            color(0xa86847).setFill();works.fill()
+            stroke(works,0xf5ac72,1.15)
             NSGraphicsContext.restoreGraphicsState()
             stroke(border,0x80cec7,2)
             let closure=path(Array(town.boundary[town.closure[0]...town.closure[1]]))
@@ -265,6 +268,7 @@ extension HUD {
             text("▲  Your position",26,62,11,orange)
             text("━━  Road boundary",162,62,11,accent)
             text("┄┄  Southwest closure",307,62,11,orange)
+            text("■  Works",466,62,11,orange)
             text("Click a pin or use ↑ ↓ to preview",26,26,13,white)
             text("© OpenStreetMap contributors",panel.maxX-174,h-50,10,white)
             for (r,title,fill,ink) in [(travelButton,"Travel  ↵ / A",accent,color(0x10232f)),
