@@ -52,6 +52,24 @@ struct Front {
         text.levelsOfDetail=[lod]
         m.labels.append(node)
     }
+    func pos(_ x:Double,_ z:Double,_ y:Double)->V {v(point(x,z),y)}
+    // Prismatic stock, ropes and round rails in any orientation.
+    func rod(_ a:V,_ b:V,_ r:Double,_ ink:Int,_ sides:Int=7) {
+        let d=normalize(b-a)
+        let axis=normalize(cross(d,abs(d.y)>0.88 ? V(1,0,0):V(0,1,0)))
+        let normal=cross(d,axis)
+        func rim(_ i:Int)->V {
+            let t=Double(i)*2*Double.pi/Double(sides)
+            return (axis*cos(t)+normal*sin(t))*r
+        }
+        var p=rim(0)
+        for i in 1...sides {
+            let q=rim(i)
+            m.quad(a+p,b+p,b+q,a+q,ink)
+            if r>=0.04 {m.tri(a,a+p,a+q,ink);m.tri(b,b+q,b+p,ink)}
+            p=q
+        }
+    }
     func bench(_ x:Double,_ z:Double) {
         for j in 0..<5 {
             box(x,z-0.18+0.09*Double(j),1.85,0.076,0.41,0.48,0x95623c)
@@ -104,10 +122,9 @@ extension World {
         }
         addCover(P(-8.76,-13.57),0.50,2.44+streetRise(P(-8.76,-13.57)))
         place(P(-8.76,-13.57),P(-0.7,0.71),0.61){$0.telephone()}
-        for p in [P(-14.29,-16.38),P(19.56,-1.07)] {
-            place(p,P(-0.7,0.71),0.45){$0.bench(0,0)}
-        }
-        for p in [P(-3.78,6.63),P(-12.63,-17.63),P(20.32,-2.95)] {
+        place(P(-14.29,-16.38),P(-0.7,0.71),0.45){$0.bench(0,0)}
+        marketSeats()
+        for p in [P(-3.78,6.63),P(-12.63,-17.63)] {
             place(p,axis,0.32){f in
                 f.box(0,0,0.56,0.56,0.02,0.99,0x222728)
                 for h in [0.12,0.8,0.95] {f.box(0,0,0.58,0.58,h,h+0.025,0xd3b56c)}

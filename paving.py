@@ -65,7 +65,14 @@ for _ in range(2):
 lip=lip[:2]+bend.tolist()+lip[-2:]
 edgePoints=np.array(lip)@axes+origin
 apron=Polygon(np.array(lip+[[17,-0.08],[-18,-0.08]])@axes+origin)
-setts=Polygon(np.array(lip+[[17,12],[-18,12]])@axes+origin)
+# Buttermarket curves into the one-way pedestrian lane. The far end
+# lies outside the original rectangular strip of photographed setts.
+lane=root.find('way[@id="1038908314"]')
+tags={t.get("k"):t.get("v") for t in lane.findall("tag")}
+assert tags["oneway"]=="yes" and tags["surface"]=="cobblestone"
+centreline=LineString([nodes[k.get("ref")] for k in lane.findall("nd")])
+setts=Polygon(np.array(lip+[[17,14.4],[-4,14.4],[-8,12],[-18,12]])@axes+origin)
+assert setts.contains(centreline)
 assert walk.contains(setts)
 bitumen=bitumen.difference(apron.union(setts))
 stone=walk.difference(bitumen.union(setts))

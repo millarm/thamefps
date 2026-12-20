@@ -14,24 +14,6 @@ enum PlayArea {
 }
 
 private extension Front {
-    func pos(_ x:Double,_ z:Double,_ y:Double)->V {v(point(x,z),y)}
-    // Prismatic stock, ropes and round rails in any orientation.
-    func rod(_ a:V,_ b:V,_ r:Double,_ ink:Int,_ sides:Int=7) {
-        let d=normalize(b-a)
-        let axis=normalize(cross(d,abs(d.y)>0.88 ? V(1,0,0):V(0,1,0)))
-        let normal=cross(d,axis)
-        func rim(_ i:Int)->V {
-            let t=Double(i)*2*Double.pi/Double(sides)
-            return (axis*cos(t)+normal*sin(t))*r
-        }
-        var p=rim(0)
-        for i in 1...sides {
-            let q=rim(i)
-            m.quad(a+p,b+p,b+q,a+q,ink)
-            if r>=0.04 {m.tri(a,a+p,a+q,ink);m.tri(b,b+q,b+p,ink)}
-            p=q
-        }
-    }
     func pole(_ x:Double,_ z:Double,_ h:Double) {
         rod(pos(x,z,-0.22),pos(x,z,0.42),0.049,PlayArea.steel)
         rod(pos(x,z,0.25),pos(x,z,h),0.077,PlayArea.timber,10)
