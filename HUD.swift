@@ -1,4 +1,5 @@
 import Cocoa
+import CoreText
 import simd
 
 final class HUD:NSView {
@@ -6,6 +7,44 @@ final class HUD:NSView {
     var mapOpen=false, selection=0
     var state=Run(), running=false, street="CORNMARKET"
     let white=color(0xf6f5ee), accent=color(0x87e8e2), orange=color(0xff9d60)
+    private struct Key:Hashable {
+        let text:String, font:String, size:CGFloat
+    }
+    private var lines=[Key:CTLine]()
+
+    // Reuse a single immutable layout for measuring and drawing both passes.
+    // Keep colours in the CGContext, including when a glyph needs fallback.
+    func drawLine(_ text:String,_ font:NSFont,_ ink:NSColor,_ x:Double,_ y:Double,
+                  _ alignment:Double,shadow:Bool) {
+        let key=Key(text:text,font:font.fontName,size:font.pointSize)
+        let line:CTLine
+        if let cached=lines[key] {line=cached}
+        else {
+            let attrs=[kCTFontAttributeName:font as CTFont,
+                       kCTForegroundColorFromContextAttributeName:kCFBooleanTrue!] as CFDictionary
+            let string=CFAttributedStringCreate(nil,text as CFString,attrs)!
+            line=CTLineCreateWithAttributedString(string)
+            if lines.count>=512 {lines.removeAll(keepingCapacity:true)}
+            lines[key]=line
+        }
+        let width=alignment==0 ? 0:CTLineGetTypographicBounds(line,nil,nil,nil)
+        let ctx=NSGraphicsContext.current!.cgContext
+        let baseline=y+ceil(-font.descender)
+        let origin=x-width*alignment
+        ctx.saveGState()
+        let old=ctx.textMatrix
+        ctx.textMatrix = .identity
+        if shadow {
+            ctx.setFillColor(red:0,green:0,blue:0,alpha:0.63)
+            ctx.textPosition=CGPoint(x:origin,y:baseline-1)
+            CTLineDraw(line,ctx)
+        }
+        ctx.setFillColor(ink.cgColor)
+        ctx.textPosition=CGPoint(x:origin,y:baseline)
+        CTLineDraw(line,ctx)
+        ctx.textMatrix=old
+        ctx.restoreGState()
+    }
     override func hitTest(_ point:NSPoint)->NSView? {nil}
     func composite(_ background:NSImage)->NSBitmapImageRep {
         let bitmap=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:Int(bounds.width),pixelsHigh:Int(bounds.height),bitsPerSample:8,samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:0,bitsPerPixel:0)!
@@ -36,13 +75,7 @@ final class HUD:NSView {
         }
         func label(_ value:String,_ x:Double,_ y:Double,_ size:Double,_ tint:NSColor,_ bold:Bool=false,_ align:Double=0){
             let font=bold ? NSFont.systemFont(ofSize:size,weight:.bold):NSFont.monospacedSystemFont(ofSize:size,weight:.medium)
-            // Keep measurement independent of drawing effects. CoreText
-            // can fail copying shadow attributes during fallback font runs.
-            let text=value as NSString
-            let width=align==0 ? 0:text.size(withAttributes:[.font:font]).width
-            let point=NSPoint(x:x-width*align,y:y)
-            text.draw(at:NSPoint(x:point.x,y:y-1),withAttributes:[.font:font,.foregroundColor:NSColor.black.withAlphaComponent(0.63)])
-            text.draw(at:point,withAttributes:[.font:font,.foregroundColor:tint])
+            drawLine(value,font,tint,x,y,align,shadow:true)
         }
         let dark=color(0x101b23)
         if !running {

@@ -55,6 +55,7 @@ if CommandLine.arguments.contains("--test") {
     checkRoofs()
     checkContacts()
     checkEquipment()
+    world.sunlight.moving.checkMotion()
     checkClearance()
     let stems=world.trunks.values.flatMap{$0}
     precondition(stems.count>2000)
@@ -108,6 +109,7 @@ if CommandLine.arguments.contains("--test") {
         try hud.snapshot(image,"map")
         hud.mapOpen=false
         try renderClearance(renderer,hud)
+        try renderMovingLight(renderer)
         var sight=Run()
         sight.zoom=1
         let delta=sight.target-sight.eye

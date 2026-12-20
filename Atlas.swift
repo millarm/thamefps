@@ -79,9 +79,7 @@ extension HUD {
         }
         func text(_ s:String,_ x:Double,_ y:Double,_ size:Double,_ ink:NSColor,_ strong:Bool=false,_ centre:Bool=false){
             let font=strong ? NSFont.systemFont(ofSize:size,weight:.semibold):NSFont.monospacedSystemFont(ofSize:size,weight:.medium)
-            let attr:[NSAttributedString.Key:Any]=[.font:font,.foregroundColor:ink]
-            let offset=centre ? (s as NSString).size(withAttributes:attr).width/2:0
-            (s as NSString).draw(at:NSPoint(x:x-offset,y:y),withAttributes:attr)
+            drawLine(s,font,ink,x,y,centre ? 0.5:0,shadow:false)
         }
         func path(_ pts:[P],_ closed:Bool=false)->NSBezierPath {
             let g=NSBezierPath()

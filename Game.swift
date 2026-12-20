@@ -38,7 +38,7 @@ final class Game: MTKView {
         enableSetNeedsDisplay=false
         if profileMode && CommandLine.arguments.contains("--full-hd") {
             autoResizeDrawable=false
-            drawableSize=CGSize(width:1920,height:1080)
+            drawableSize=LiveProfile.fullHD
         }
         let surface=layer as! CAMetalLayer
         surface.presentsWithTransaction=true
@@ -80,7 +80,13 @@ final class Game: MTKView {
     }
     @objc func drawFrame() {
         let now=CACurrentMediaTime()
-        guard let drawable=(layer as? CAMetalLayer)?.nextDrawable() else {profile?.missingDrawable();return}
+        guard let surface=layer as? CAMetalLayer else {profile?.missingDrawable();return}
+        // Window ordering can restore the backing size after setup. Enforce
+        // the benchmark resolution on the layer that supplies the drawable.
+        if let requested=profile?.targetSize, surface.drawableSize != requested {
+            surface.drawableSize=requested
+        }
+        guard let drawable=surface.nextDrawable() else {profile?.missingDrawable();return}
         guard let buffer=queue.makeCommandBuffer() else {profile?.missingDrawable();return}
         let target=drawable.texture
         let pass=renderPass(target)

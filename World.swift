@@ -56,11 +56,13 @@ final class Batch {
         let g=SCNGeometry(sources:sources,elements:[element])
         let m=SCNMaterial(); m.isDoubleSided=true; m.lightingModel = .constant
         sunlight.bind(m)
+        m.setValue(SCNMaterialProperty(contents:sunlight.moving.texture),forKey:"droneSun")
         m.multiply.contents=light
         m.multiply.wrapS = .clamp; m.multiply.wrapT = .clamp
         m.multiply.mipFilter = .linear
         m.shaderModifiers = [.surface: """
         #pragma arguments
+        texture2d<float> droneSun;
         texture2d<float> sunNear;
         texture2d<float> sunFar;
         #pragma declaration
@@ -249,6 +251,23 @@ final class Batch {
                 coord=q.xz+sunRay*q.y;
                 float coarse=thameShade(sunFar,(coord-farOrigin)*8.0+2048.0,q.y+0.083);
                 occlusion=mix(occlusion,coarse,farBlend)*(1.0-smoothstep(165.0,189.0,dist));
+            }
+        }
+        if (cosSun>0.0 && occlusion<1.0) {
+            float4 state=droneSun.read(uint2(0,0));
+            float2 q=projected-state.xy;
+            if (state.w>0.5 && all(abs(q)<1.98)) {
+                constexpr sampler ds(coord::normalized,filter::nearest,address::clamp_to_edge);
+                float2 st=q*0.25+0.5;
+                float2 f=fract(st*256.0-0.5);
+                float4 l=float4(1-f.x,2-f.x,1+f.x,f.x);
+                float4 t=float4(1-f.y,2-f.y,1+f.y,f.y);
+                float4 ref=float4(p.y+0.01);
+                float shadow=dot(step(ref,droneSun.gather(ds,st,int2(-1,-1),component::z)),l.xyyx*t.yyxx)
+                            +dot(step(ref,droneSun.gather(ds,st,int2(1,-1),component::z)),l.zwwz*t.yyxx)
+                            +dot(step(ref,droneSun.gather(ds,st,int2(-1,1),component::z)),l.xyyx*t.wwzz)
+                            +dot(step(ref,droneSun.gather(ds,st,int2(1,1),component::z)),l.zwwz*t.wwzz);
+                occlusion=max(occlusion,shadow*0.0625);
             }
         }
         float ambientBlock=0.0;

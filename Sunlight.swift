@@ -13,6 +13,7 @@ final class Sunlight {
     private var leafTexture:MTLTexture?
     private var foliage=[Casters]()
     let fine,wide:MTLTexture
+    let moving:DroneShadow
     private var centres=[P?](repeating:nil,count:2)
     private struct Casters {
         let vertices:MTLBuffer, count:Int
@@ -22,6 +23,7 @@ final class Sunlight {
     private(set) var updates=0
     init() {
         let gpu=MTLCreateSystemDefaultDevice()!
+        moving=DroneShadow(gpu)
         device=gpu;queue=gpu.makeCommandQueue()!
         let shader="""
         #include <metal_stdlib>
@@ -111,6 +113,10 @@ final class Sunlight {
     func prepare(_ eye:SCNVector3,into live:MTLCommandBuffer?=nil) {
         let xz=P(Double(eye.x),Double(eye.z))
         var work:MTLCommandBuffer?
+        if moving.needsPass {
+            work=live ?? queue.makeCommandBuffer()!
+            moving.encode(work!)
+        }
         for i in 0..<2 {
             let span=i==0 ? 128.0:512.0
             let cell=span/4, centre=floor(xz/cell+0.5)*cell

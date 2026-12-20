@@ -67,6 +67,8 @@ final class LiveProfile {
     }
     private var warmup=0, finished=false
     private var begin=0.0
+    static let fullHD=CGSize(width:1920,height:1080)
+    let targetSize:CGSize?=CommandLine.arguments.contains("--full-hd") ? LiveProfile.fullHD:nil
     private var resolution=CGSize.zero
     private var failures=0
     private var activity:NSObjectProtocol?
@@ -106,7 +108,12 @@ final class LiveProfile {
         let item=FrameSample(start,sampled,run.elapsed+(tour ? Double(site)*sweep:0))
         item.timing(buffer,drawable)
         frames.append(item)
-        resolution=CGSize(width:drawable.texture.width,height:drawable.texture.height)
+        let actual=CGSize(width:drawable.texture.width,height:drawable.texture.height)
+        if let requested=targetSize, actual != requested {
+            print("Wrong Metal drawable size, expected \(requested), received \(actual) at frame \(frames.count)")
+            exit(4)
+        }
+        resolution=actual
         if tour ? (site==sites.count-1 && run.elapsed>=sweep) : run.result != .playing {
             finished=true
             DispatchQueue.main.asyncAfter(deadline:.now()+0.55) {self.report(run)}

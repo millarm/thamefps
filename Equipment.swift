@@ -156,8 +156,13 @@ final class Equipment {
             let chip=box(V(0.021,0.12,0.021),.zero,i%3==0 ? 0xfff0ac:0xff7629,sparks,true)
             chip.eulerAngles=sc(V(sin(Double(i)*3.7),0,Double(i)*2.39996))
         }
+        world.sunlight.moving.capture(drone,[lens]+rotors)
         rigidGroup(weapon,excluding:cells+[hands.left,hands.right,hands.firing,hands.support])
         for node in [drone,battery,slide,muzzle]+rotors {rigidGroup(node)}
+        // Flattened clones expose their batched materials after commit.
+        SCNTransaction.flush()
+        world.sunlight.lightEquipment(weapon)
+        world.sunlight.lightEquipment(drone)
         apply(Run())
     }
     func ray(_ node:SCNNode,_ a:V,_ b:V,_ radius:Double) {
