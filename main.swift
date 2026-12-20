@@ -243,10 +243,24 @@ if CommandLine.arguments.contains("--test") {
         for frame in 0...134 {
             reloadEvents+=animation.advance(Run.step,Controls(reload:frame==0))
             equipment.apply(animation)
-            if [18,34,52,79,103,133].contains(frame) {
+            if [0,8,14,18,24,34,52,79,103,113,121,133].contains(frame) {
                 let shot=renderer.daylightShot(atTime:Double(frame)/120,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)
                 hud.state=animation
                 try hud.snapshot(shot,"charge-\(frame)")
+                // Inspect the grip from below. Keep all hand transforms and
+                // the cell latch in their normal weapon-local coordinates.
+                let side=simd_quatf(angle:-1.48,axis:SIMD3<Float>(0,1,0))
+                let underside=simd_quatf(angle:-0.74,axis:SIMD3<Float>(1,0,0))
+                gun.simdOrientation=underside*side
+                gun.simdPosition=SIMD3<Float>(-0.18,0.085,-0.53)
+                let detail=renderer.daylightShot(atTime:Double(frame)/120,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)
+                if frame==14 || frame==52 {
+                    equipment.hands.checkFingerVisibility(detail) {
+                        renderer.daylightShot(atTime:Double(frame)/120,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)
+                    }
+                }
+                try NSBitmapImageRep(data:detail.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/grip-\(frame).png"))
+                equipment.apply(animation)
             }
         }
         precondition(reloadEvents.filter{$0 == .reload}.count==1 && reloadEvents.filter{$0 == .ready}.count==1 && animation.ammo==12)

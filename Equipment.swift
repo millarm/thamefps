@@ -332,11 +332,31 @@ func checkEquipment() {
     run.ammo=4
     var pulled=0.0, travel=0.0
     var audio=[Cue]()
+    var poses=[Int]()
+    let hands=equipment.hands, weapon=equipment.weapon
+    let unrotate=simd_quatd(angle:-0.17,axis:V(1,0,0))
     for step in 0...135 {
         audio+=run.advance(Run.step,Controls(reload:step==0))
         equipment.apply(run)
         let cell=equipment.battery.position
         let hand=equipment.hands.support.position
+        let wrist=hands.left.convertPosition(SCNVector3Zero,to:hands.support)
+        precondition(distance(V(wrist.x,wrist.y,wrist.z),V(-0.096,-0.053,0.054))<0.0001)
+        let phase=hands.fingerPose
+        if phase.rounded()==phase && poses.last != Int(phase) {poses.append(Int(phase))}
+        for i in 0..<4 {
+            let tip=hands.fingertip(i,weapon)
+            let local=tip-V(cell.x,cell.y,cell.z)
+            // Fingertip centres must stay outside the cell and its lower lip.
+            for (centre,half) in [(V(0,-0.105,-0.106),V(0.0335,0.063,0.039)),
+                                  (V(0,-0.168,-0.119),V(0.037,0.011,0.045))] {
+                let gap=simd_abs(unrotate.act(local-centre))-half
+                precondition(max(gap.x,gap.y,gap.z)>0)
+            }
+            if phase==0 {precondition((0.040...0.051).contains(tip.x))}
+            if phase==1 {precondition(hands.fingertip(i,hands.support).x>0.078)}
+            if cell.y < -0.003 {precondition(phase==2 && (0.038...0.045).contains(tip.x))}
+        }
         pulled=max(pulled,-cell.y)
         travel=max(travel,-hand.y)
         let relative=equipment.muzzle.convertPosition(SCNVector3Zero,to:camera)
@@ -347,6 +367,7 @@ func checkEquipment() {
         }
     }
     precondition(audio.filter{$0 == .reload}.count==1 && audio.filter{$0 == .ready}.count==1)
+    precondition(poses==[0,1,2,1,0])
     precondition(run.ammo==12 && pulled>0.065 && travel>0.19)
     for _ in 0..<90 {_=run.advance(Run.step,Controls(move:P(0,1),sprint:true))}
     precondition(run.sprinting>0.95)
@@ -358,7 +379,7 @@ func checkEquipment() {
     equipment.apply(Run(exploring:true))
     precondition(equipment.weapon.isHidden && equipment.incoming.isHidden && equipment.outgoing.isHidden && equipment.dust.isHidden)
     equipment.apply(Run())
-    print("Validated recharge alignment, sprint recovery, sight centre, muzzle clearance and exploration visibility")
+    print("Validated wrist tracking, finger release and regrip, recharge alignment, sprint recovery, sight centre, muzzle clearance and exploration visibility")
 }
 
 /// Fire from reachable positions and capture the same tick of each burst.

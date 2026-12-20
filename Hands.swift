@@ -32,7 +32,11 @@ private func sweep(_ parent:SCNNode,_ tint:Int,_ knots:[(V,Double,Double)],_ gui
         let k=Int32(i)
         indices += [0,k+1,k,last,last+k,last+k+1]
     }
-    let g=SCNGeometry(sources:[SCNGeometrySource(vertices:points.map(sc)),SCNGeometrySource(normals:normals.map(sc))],
+    // The equipment shadow sampler needs a UV channel on standalone meshes
+    // as well as on sweeps batched with textured primitives.
+    let uv=points.indices.map {CGPoint(x:Double($0%count)/Double(count),y:Double($0/count)/Double(knots.count-1))}
+    let g=SCNGeometry(sources:[SCNGeometrySource(vertices:points.map(sc)),SCNGeometrySource(normals:normals.map(sc)),
+                               SCNGeometrySource(textureCoordinates:uv)],
                       elements:[SCNGeometryElement(indices:indices,primitiveType:.triangles)])
     let node=part(g,.zero,tint,parent)
     let m=g.firstMaterial!
@@ -62,6 +66,77 @@ private func digit(_ root:SCNNode,_ path:[V],_ radius:Double,_ tint:Int=leather)
     sweep(root,tint,sections,V(0,0,1))
 }
 
+/// Articulate each gloved finger about its knuckles. The short overlapping
+/// ends close the seam at a bent joint without scaling any finger segment.
+private final class GripRig {
+    private var fingers=[[SCNNode]]()
+    private let thumb=SCNNode()
+    var fingersForInspection:[SCNNode] {fingers.map{$0[0]}}
+    private(set) var progress = -1.0
+    static let wrist=V(-0.096,-0.053,0.054)
+
+    init(_ root:SCNNode) {
+        for j in 0..<4 {
+            let i=Double(j), z=i*0.023-0.035
+            var joints=[SCNNode]()
+            var anchor=V(-0.016,-0.057,z)
+            let lengths=[0.027,0.026,0.027-0.001*i,0.025-0.001*i]
+            for (k,d) in lengths.enumerated() {
+                let r=(0.012-0.00055*i)*(1-Double(k)*0.042)
+                let piece=sweep(joints.last ?? root,leather,[
+                    (V(-r*0.81,0,0),r*0.52,r*0.5),
+                    (V(-r*0.32,0,0),r*0.96,r*0.94),
+                    (V(0.003,0,0),r,r*0.97),
+                    (V(d*0.68,0,0),r*0.96,r*0.92),
+                    (V(d,0,0),r*0.91,r*0.89),
+                    (V(d+r*0.67,0,0),r*0.56,r*0.52),
+                    (V(d+r*0.86,0,0),r*0.17,r*0.16)],V(0,0,1))
+                piece.position=sc(anchor)
+                anchor=V(d,0,0)
+                joints.append(piece)
+            }
+            fingers.append(joints)
+        }
+        let base=V(-0.082,-0.035,0.045)
+        root.addChildNode(thumb)
+        thumb.position=sc(base)
+        digit(thumb,[V.zero,V(-0.069,-0.002,0.023)-base,V(-0.057,0.014,-0.002)-base,
+                     V(-0.053,0.018,-0.029)-base,V(-0.049,0.015,-0.056)-base],0.017)
+        sweep(thumb,pad,[(V(-0.079,-0.003,0.024)-base,0.009,0.014),
+                         (V(-0.067,0.024,-0.007)-base,0.010,0.014),
+                         (V(-0.063,0.025,-0.031)-base,0.006,0.011)],V(1,0,0))
+    }
+
+    func apply(_ reach:Double) {
+        func ease(_ a:Double,_ b:Double)->Double {
+            let t=min(1,max(0,(reach-a)/(b-a)))
+            return t*t*(3-2*t)
+        }
+        let phase=ease(0.002,0.29)+ease(0.79,0.999)
+        guard phase != progress else {return}
+        progress=phase
+        let open=1-abs(phase-1), cell=max(0,phase-1)
+        let angles=[0.02-0.08*cell,0.43-0.22*cell,1.10+0.07*cell,1.68+0.12*cell]
+        for (j,joints) in fingers.enumerated() {
+            let i=Double(j)
+            let curl=pow(open,1+i*0.12)
+            var last=0.0
+            for (k,node) in joints.enumerated() {
+                let direction=angles[k]*(1-curl)+(-0.19+0.18*Double(k))*curl
+                let spread=k==0 ? (1.5-i)*0.064*open:0
+                node.eulerAngles=sc(V(0,spread,direction-last))
+                last=direction
+            }
+        }
+        thumb.eulerAngles=sc(V(0.14*open-0.21*cell,0.54*open-0.105*cell,0))
+    }
+
+    func fingertip(_ index:Int,_ weapon:SCNNode)->V {
+        let q=fingers[index].last!.convertPosition(sc(V(0.025-Double(index)*0.001,0,0)),to:weapon)
+        return V(q.x,q.y,q.z)
+    }
+}
+
 private func glove(_ support:Bool)->SCNNode {
     let root=SCNNode()
     if support {
@@ -73,17 +148,8 @@ private func glove(_ support:Bool)->SCNNode {
             (V(-0.013,-0.057,0),0.016,0.046)])
         for j in 0..<4 {
             let z=Double(j)*0.023-0.035
-            let d=Double(j)*0.002
-            digit(root,[V(-0.041,-0.054,z),V(-0.015,-0.057,z),
-                        V(0.012,-0.054,z),V(0.035,-0.041,z),
-                        V(0.048,-0.016-d,z),V(0.047,0.009-2*d,z)],0.012-0.00055*Double(j))
             box(V(0.018,0.006,0.016),V(-0.029,-0.074,z),graphite,root)
         }
-        // Thumb rides along the left edge of the shroud, below the sight.
-        digit(root,[V(-0.082,-0.035,0.045),V(-0.069,-0.002,0.023),V(-0.057,0.014,-0.002),
-                    V(-0.053,0.018,-0.029),V(-0.049,0.015,-0.056)],0.017)
-        sweep(root,pad,[(V(-0.079,-0.003,0.024),0.009,0.014),
-                        (V(-0.067,0.024,-0.007),0.010,0.014),(V(-0.063,0.025,-0.031),0.006,0.011)],V(1,0,0))
         for j in 0..<3 {
             box(V(0.008,0.008,0.026),V(-0.085-0.005*Double(j),-0.022-0.009*Double(j),0.051),graphite,root).eulerAngles.y=0.52
         }
@@ -125,15 +191,23 @@ private func sleeve()->SCNNode {
 
 final class Hands {
     let support=glove(true), firing=glove(false), left=sleeve(), right=sleeve()
+    private let rig:GripRig
+    var fingerPose:Double {rig.progress}
+    func fingertip(_ index:Int,_ weapon:SCNNode)->V {rig.fingertip(index,weapon)}
     let grip=V(0,-0.008,-0.248)
     init(_ weapon:SCNNode) {
+        rig=GripRig(support)
         for node in [support,firing,left,right] {weapon.addChildNode(node)}
     }
     func pose(_ weapon:SCNNode,_ reach:Double,_ pull:Double) {
         // Keep the glove on the cell during its release and return stroke.
         let cell=V(0,-0.129-0.066*pull,-0.111-0.011*pull)
         let swing=4*reach*(1-reach)
-        let palm=grip+(cell-grip)*reach+V(-0.068,-0.057,0)*swing
+        rig.apply(reach)
+        // Lower first, then bring the fingertips across underneath the
+        // heel of the cell before closing the grip.
+        let lateral=0.062*swing*swing
+        let palm=grip+(cell-grip)*reach+V(-lateral,-0.115*swing,0)
         support.position=sc(palm)
         support.eulerAngles=sc(V(0.17*reach,-0.15*swing,-0.16*swing))
         func arm(_ node:SCNNode,_ wrist:V,_ elbow:V) {
@@ -142,7 +216,33 @@ final class Hands {
             node.position=sc(wrist)
             node.simdOrientation=simd_quatf(from:SIMD3<Float>(0,0,1),to:normalize(SIMD3<Float>(toward)))
         }
-        arm(left,palm+V(-0.096,-0.053,0.054),V(-0.24,-0.36,-0.24))
+        let wrist=support.convertPosition(sc(GripRig.wrist),to:weapon)
+        arm(left,V(wrist.x,wrist.y,wrist.z),V(-0.24,-0.36,-0.24))
         arm(right,V(0.098,-0.104,0.088),V(0.36,-0.305,-0.13))
+    }
+}
+
+extension Hands {
+    /// Compare matched Metal frames. Joint transforms alone cannot catch a
+    /// mesh rejected by the material pipeline.
+    func checkFingerVisibility(_ image:NSImage, capture:()->NSImage) {
+        let moving=rig.fingersForInspection
+        for node in moving {node.isHidden=true}
+        let control=capture()
+        for node in moving {node.isHidden=false}
+        let a=NSBitmapImageRep(data:image.tiffRepresentation!)!
+        let b=NSBitmapImageRep(data:control.tiffRepresentation!)!
+        precondition(a.bitsPerSample==8 && a.samplesPerPixel==b.samplesPerPixel && !a.isPlanar && !b.isPlanar)
+        let pixels=a.bitmapData!, reference=b.bitmapData!
+        var changed=0
+        for y in 0..<a.pixelsHigh {
+            let p=pixels+y*a.bytesPerRow, q=reference+y*b.bytesPerRow
+            for x in 0..<a.pixelsWide {
+                let i=x*a.samplesPerPixel
+                if abs(Int(p[i+1])-Int(q[i+1]))>10 {changed+=1}
+            }
+        }
+        print("Visible support fingers cover \(changed) changed pixels")
+        precondition(changed>600)
     }
 }
