@@ -219,6 +219,7 @@ final class Game: MTKView {
             }
         }
         profile?.record(now,sampled,run,buffer,drawable)
+        defer {world.sunlight.prefetch()}
         if cadence.direct {
             buffer.present(drawable)
             buffer.commit()

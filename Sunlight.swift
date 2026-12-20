@@ -11,6 +11,19 @@ final class Sunlight {
     private let device:MTLDevice, queue:MTLCommandQueue, pipeline:MTLRenderPipelineState
     private let patch:MTLTexture
     private let reuse = !CommandLine.arguments.contains("--full-sunlight")
+    private struct Key:Hashable {
+        let scale,x,z:Int
+    }
+    private var staging=[MTLTexture]()
+    private var staged=[Key:Int]()
+    private var lastEye:P?
+    private var pending:Key?
+    private var nextSlot=0
+    private var writing:MTLCommandBuffer?
+    private var lastRead=[Int:MTLCommandBuffer]()
+    private var inflight:Key?
+    private(set) var prefetchGPU=0.0, prefetchErrors=0
+    private(set) var prepared=0, hits=0, immediate=0
     private let leafPipeline:MTLRenderPipelineState
     private var leafTexture:MTLTexture?
     private var foliage=[Casters]()
@@ -83,7 +96,18 @@ final class Sunlight {
         tex.usage=[.renderTarget]
         tex.width=Self.side/4;tex.height=Self.side/4
         patch=gpu.makeTexture(descriptor:tex)!
-        for map in [fine,wide,patch] {StaticMesh.register(map)}
+        // Four tiles along either axis and one diagonal corner. Bound the
+        // working set even on a turn, sprint or fast travel between sites.
+        let args=CommandLine.arguments
+        if reuse && !args.contains("--no-sunlight-prefetch") &&
+            (!args.contains("--test") || args.contains("--check-sunlight")) &&
+            !args.contains(where:{$0.hasPrefix("--bake-")}) {
+            for _ in 0..<9 {
+                guard let tile=gpu.makeTexture(descriptor:tex) else {break}
+                staging.append(tile)
+            }
+        }
+        for map in [fine,wide,patch]+staging {StaticMesh.register(map)}
     }
     /// Reuse the colour pass vertices. Group dense meshes by neighbourhood
     /// so a single narrow strip does not submit an entire town-centre tile.
@@ -143,15 +167,15 @@ final class Sunlight {
     // Fixed world squares always rasterise at the same local origin.
     // Reuse a single 4 MiB target, copying each finished square into the
     // wrapped map. This avoids loading both channels of a 64 MiB map.
-    private func render(_ work:MTLCommandBuffer,_ map:MTLTexture,_ x:Int,_ z:Int,_ cell:Double) {
+    private func render(_ work:MTLCommandBuffer,_ target:MTLTexture,_ x:Int,_ z:Int,_ cell:Double) {
         let lo=P(Double(x),Double(z))*cell, hi=lo+cell
         let pass=MTLRenderPassDescriptor()
         let color=pass.colorAttachments[0]!
-        color.texture=patch
+        color.texture=target
         color.loadAction = .clear; color.storeAction = .store
         color.clearColor=MTLClearColorMake(-100,-100,0,1)
         let encoder=work.makeRenderCommandEncoder(descriptor:pass)!
-        encoder.label=map === fine ? "Street sunlight":"Distant sunlight"
+        encoder.label=cell==32 ? "Street sunlight":"Distant sunlight"
         var grid=SIMD4<Float>(Float(lo.x+cell/2),Float(lo.y+cell/2),Float(2/cell),0)
         encoder.setVertexBytes(&grid,length:16,index:1)
         func draw(_ group:[Casters],instances:Int) {
@@ -170,16 +194,83 @@ final class Sunlight {
         encoder.setFragmentTexture(leafTexture,index:0)
         draw(foliage,instances:1)
         encoder.endEncoding()
+    }
+    private func install(_ work:MTLCommandBuffer,_ source:MTLTexture,_ map:MTLTexture,_ x:Int,_ z:Int) {
         let copy=work.makeBlitCommandEncoder()!
         let k=Self.side/4
-        copy.copy(from:patch,sourceSlice:0,sourceLevel:0,sourceOrigin:MTLOrigin(x:0,y:0,z:0),
+        copy.copy(from:source,sourceSlice:0,sourceLevel:0,sourceOrigin:MTLOrigin(x:0,y:0,z:0),
                   sourceSize:MTLSize(width:k,height:k,depth:1),
                   to:map,destinationSlice:0,destinationLevel:0,
                   destinationOrigin:MTLOrigin(x:((x+2)&3)*k,y:((z+2)&3)*k,z:0))
         copy.endEncoding()
     }
+    // Approach a grid edge over many frames. Rasterise at most one
+    // entering tile per frame into separate storage. The active toroidal
+    // maps retain every outgoing tile until the camera crosses the edge.
+    private func anticipate(_ p:P,_ delta:P) {
+        guard !staging.isEmpty, length_squared(delta)>0.00000001 else {return}
+        var wanted=[Key]()
+        for i in 0..<2 {
+            let cell=i==0 ? 32.0:128.0
+            let centre=centres[i]!, base=SIMD2<Int>(centre/cell)
+            let offset=p-centre
+            func incoming(_ axis:Int)->Int? {
+                guard abs(offset[axis])>cell*0.5-4,offset[axis]*delta[axis]>0 else {return nil}
+                return base[axis]+(offset[axis]>0 ? 2:-3)
+            }
+            let x=incoming(0), z=incoming(1)
+            for k in -2...1 {
+                if let x {wanted.append(Key(scale:i,x:x,z:base.y+k))}
+                if let z {wanted.append(Key(scale:i,x:base.x+k,z:z))}
+            }
+            if let x,let z {wanted.append(Key(scale:i,x:x,z:z))}
+        }
+        guard let next=wanted.first(where:{staged[$0]==nil}) else {return}
+        // Rotate through slots in a stable order and protect anything
+        // needed at this edge, including the other side of a corner.
+        for _ in staging.indices {
+            let status=lastRead[nextSlot]?.status
+            if (status==nil || status == .completed || status == .error) &&
+                !wanted.contains(where:{staged[$0]==nextSlot}) {
+                pending=next
+                return
+            }
+            nextSlot=(nextSlot+1)%staging.count
+        }
+    }
+    // Only publish completed work to the display queue. A missed deadline
+    // uses the ordinary redraw path without waiting for the producer.
+    private func collect() {
+        guard let work=writing,let key=inflight else {return}
+        switch work.status {
+        case .completed:
+            staged[key]=nextSlot
+            prefetchGPU+=work.gpuEndTime-work.gpuStartTime
+        case .error: prefetchErrors+=1
+        default: return
+        }
+        nextSlot=(nextSlot+1)%staging.count
+        writing=nil
+        inflight=nil
+    }
+    @discardableResult func prefetch()->MTLCommandBuffer? {
+        guard let next=pending else {return nil}
+        pending=nil
+        guard writing==nil,let work=queue.makeCommandBuffer() else {return nil}
+        work.label="Upcoming sunlight tile"
+        let slot=nextSlot
+        render(work,staging[slot],next.x,next.z,next.scale==0 ? 32:128)
+        work.commit()
+        if let victim=staged.first(where:{$0.value==slot}) {staged.removeValue(forKey:victim.key)}
+        writing=work
+        inflight=next
+        prepared+=1
+        return work
+    }
     func prepare(_ eye:SCNVector3,into live:MTLCommandBuffer?=nil) {
         let xz=P(Double(eye.x),Double(eye.z))
+        collect()
+        let before=updates
         var work:MTLCommandBuffer?
         if moving.needsPass {
             work=live ?? queue.makeCommandBuffer()!
@@ -196,13 +287,25 @@ final class Sunlight {
             for z in base.y-2..<base.y+2 {
                 for x in base.x-2..<base.x+2 {
                     if reuse,let old=previous,x>=old.x-2,x<old.x+2,z>=old.y-2,z<old.y+2 {continue}
-                    render(work!,i==0 ? fine:wide,x,z,cell)
+                    let map=i==0 ? fine:wide
+                    if previous != nil,let slot=staged[Key(scale:i,x:x,z:z)] {
+                        install(work!,staging[slot],map,x,z)
+                        lastRead[slot]=work!
+                        hits+=1
+                    } else {
+                        render(work!,patch,x,z,cell)
+                        install(work!,patch,map,x,z)
+                        immediate+=1
+                    }
                     painted+=1
                 }
             }
             if painted<16 {slides+=1}
             centres[i]=centre;updates+=1
         }
+        pending=nil
+        if writing==nil,live != nil,updates==before,let prior=lastEye {anticipate(xz,xz-prior)}
+        lastEye=live==nil ? nil:xz
         if live==nil,let work {work.commit();work.waitUntilCompleted();precondition(work.status == .completed)}
     }
 }
@@ -261,6 +364,47 @@ extension Sunlight {
                       to:buffer,destinationOffset:0,destinationBytesPerRow:n*4,destinationBytesPerImage:bytes)
             blit.endEncoding();work.commit();work.waitUntilCompleted()
             precondition(work.status == .completed)
+        }
+        // Exercise the same command-buffer path used during live play.
+        // Include reverse travel, corners, eviction, and an abrupt jump.
+        let display=device.makeCommandQueue()!
+        func frame(_ p:P) {
+            let work=display.makeCommandBuffer()!
+            prepare(sc(v(p,2)),into:work)
+            work.commit()
+            if let next=prefetch() {
+                next.waitUntilCompleted()
+                precondition(next.status == .completed)
+            }
+            work.waitUntilCompleted()
+            precondition(work.status == .completed)
+        }
+        if staging.count==9 {
+            for (i,map) in [fine,wide].enumerated() {
+                let half=i==0 ? 16.0:64.0
+                for direction in [P(1,0),P(-1,0),P(0,1),P(0,-1),P(1,-1),P(-1,1)] {
+                    for j in 0...12 {frame(direction*(half-3.5+Double(j)*0.25))}
+                    // The jump to the approach can itself reuse prior tiles.
+                    let count=hits
+                    frame(direction*(half+0.1))
+                    precondition(hits-count==(direction.x*direction.y==0 ? 4:7))
+                    capture(map,actual)
+                    centres[i]=nil
+                    prepare(sc(v(direction*(half+0.1),2)))
+                    capture(map,reference)
+                    precondition(memcmp(actual.contents(),reference.contents(),bytes)==0)
+                }
+                print("Verified six prefetched sunlight crossings at \(2*half) m spacing")
+            }
+            frame(P(722,1010))
+            for (i,map) in [fine,wide].enumerated() {
+                capture(map,actual)
+                centres[i]=nil
+                prepare(sc(v(P(722,1010),2)))
+                capture(map,reference)
+                precondition(memcmp(actual.contents(),reference.contents(),bytes)==0)
+            }
+            staged.removeAll()
         }
         for (i,map) in [fine,wide].enumerated() {
             let cell=i==0 ? 32.0:128.0

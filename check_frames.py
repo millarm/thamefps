@@ -92,6 +92,49 @@ def check_motion(path, rows):
             raise ValueError(f"{path}: camera failed to follow sampled turn, peak {max(camera):.5f}°")
 
 
+def audit_tiles(path, rows):
+    """Distinguish work moved earlier from work eliminated at a crossing."""
+    if 'sunlight_prepared' not in rows[0]:
+        return
+    groups = {'after prefetch': [], 'cached crossing': [], 'fallback crossing': []}
+    totals = [0, 0, 0]
+    for i, row in enumerate(rows):
+        counters = [int(row['sunlight_'+key]) for key in
+                    ('prepared', 'hits', 'immediate', 'updates', 'slides')]
+        if min(counters)<0:
+            raise ValueError(f"{path}: negative sunlight counter at {i}")
+        if i:
+            ahead, hits, immediate, updates, slides = [v-p for v,p in zip(counters, previous)]
+            installed = hits+immediate
+            # A full map installs sixteen tiles. A shifted 4 x 4 square
+            # exposes at least one row and retains at least one tile.
+            full = 16*(updates-slides)
+            if (ahead not in (0, 1) or min(hits, immediate)<0 or
+                    not full+4*slides <= installed <= full+15*slides):
+                raise ValueError(f"{path}: inconsistent sunlight tiles at {i}")
+            if ahead or updates:
+                group = ('fallback crossing' if immediate else 'cached crossing') if updates else 'after prefetch'
+                groups[group].append((float(row['gpu_ms']),float(row['interval_ms'])))
+            totals = [t+v for t,v in zip(totals, (ahead,hits,immediate))]
+        previous = counters
+    print(f"  tiles: {totals[0]} prepared, {totals[1]} copied from cache, {totals[2]} drawn on demand")
+    if 'prefetch_errors' in rows[0]:
+        if any(int(r['prefetch_errors']) for r in rows):
+            raise ValueError(f"{path}: sunlight preparation failed")
+        costs = [float(r['prefetch_gpu_ms']) for r in rows]
+        if not all(math.isfinite(x) and x >= 0 for x in costs) or costs != sorted(costs):
+            raise ValueError(f"{path}: inconsistent sunlight GPU timings")
+        completed = [b-a for a,b in zip(costs,costs[1:]) if b>a]
+        if completed:
+            print(f"  prefetch queue: {len(completed)} timed tiles, median {statistics.median(completed):.2f} ms,"
+                  f" max {max(completed):.2f} ms")
+    for label, values in groups.items():
+        if values:
+            gpu, intervals = zip(*values)
+            print(f"  {label}: {len(values)} frames, GPU median {statistics.median(gpu):.2f} ms,"
+                  f" max {max(gpu):.2f} ms, {sum(x>25 for x in intervals)} intervals over 25 ms")
+
+
 def audit(path):
     with path.open(newline="") as stream:
         rows = list(csv.DictReader(stream))
@@ -154,6 +197,7 @@ def audit(path):
         n = len(values)
         print(f"  {name} (ms): median {values[n//2]:.2f}, p95 {values[95*n//100]:.2f}, max {values[-1]:.2f}")
 
+    audit_tiles(path, rows)
     check_motion(path, rows)
 
 
