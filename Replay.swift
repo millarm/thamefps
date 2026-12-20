@@ -81,3 +81,52 @@ func benchmark(_ renderer:SCNRenderer) throws {
     let count=times.count
     print(String(format:"1080p offline replay with HUD, audio and readback (%d frames): median %.2f ms, p95 %.2f ms, p99 %.2f ms, %d over 16.67 ms, audio peak %.3f",count,times[count/2],times[count*95/100],times[count*99/100],times.filter{$0>1000/60}.count,mixedPeak))
 }
+
+/// Identical poses and input on both sides, sampled at the Mac's measured
+/// refresh rate. Export at half speed for inspection without frame blending.
+func compareMotion(_ pipe:FileHandle) throws {
+    let renderer=SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil)
+    renderer.scene=world.scene;renderer.pointOfView=camera
+    let size=NSSize(width:960,height:960)
+    let labels=HUD(frame:NSRect(origin:.zero,size:size))
+    let heading=NSFont.systemFont(ofSize:24,weight:.bold)
+    let detail=NSFont.monospacedSystemFont(ofSize:18,weight:.medium)
+    let input=Controls(look:P(0.27,0)), rate=52.7
+    let count=132
+    for site in [0,4,8] {
+        var run=Run(exploring:true)
+        run.travel(to:site)
+        run.yaw+=input.look.x*2.9*Double(count)/(2*rate)
+        var previous=[run.yaw,run.yaw]
+        for frame in 1...count {
+            try autoreleasepool {
+                _=run.advance(1/rate,input)
+                let bitmap=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:1920,pixelsHigh:1080,bitsPerSample:8,
+                    samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:7680,bitsPerPixel:32)!
+                NSGraphicsContext.saveGraphicsState()
+                NSGraphicsContext.current=NSGraphicsContext(bitmapImageRep:bitmap)
+                color(0x101b23).setFill();NSRect(x:0,y:0,width:1920,height:1080).fill()
+                for (i,pose) in [run,run.view(input)].enumerated() {
+                    let x=Double(i*960), tint=i==0 ? labels.orange:labels.accent
+                    camera.position=sc(pose.eye)
+                    camera.eulerAngles=sc(V(pose.pitch,pose.yaw,0))
+                    equipment.apply(pose)
+                    let image=renderer.daylightShot(atTime:Double(frame)/rate,with:size,antialiasingMode:.multisampling2X)
+                    image.draw(in:NSRect(x:x,y:52,width:960,height:960))
+                    let angle=(previous[i]-pose.yaw)*180/Double.pi
+                    previous[i]=pose.yaw
+                    let name=i==0 ? "Fixed steps":"Smoothed camera"
+                    labels.drawLine(name,heading,tint,x+28,1032,0,shadow:false)
+                    labels.drawLine(String(format:"%.3f° per frame",angle),detail,labels.white,x+932,1034,1,shadow:false)
+                }
+                color(0x101b23).setFill();NSRect(x:958,y:52,width:4,height:960).fill()
+                labels.drawLine(viewpoints[site].name.uppercased(),detail,labels.accent,28,15,0,shadow:false)
+                labels.drawLine("52.7 Hz    /    0.5× playback",detail,labels.white,960,15,0.5,shadow:false)
+                labels.drawLine("© OpenStreetMap contributors",detail,labels.white,1892,15,1,shadow:false)
+                NSGraphicsContext.restoreGraphicsState()
+                try pipe.write(contentsOf:Data(bytesNoCopy:bitmap.bitmapData!,count:7680*1080,deallocator:.none))
+            }
+        }
+        print("Rendered",count,"paired views at",viewpoints[site].name)
+    }
+}

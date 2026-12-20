@@ -41,6 +41,14 @@ func heading(_ yaw:Double)->String {
     return ["N","NE","E","SE","S","SW","W","NW"][(sector+8)%8]
 }
 
+if let i=CommandLine.arguments.firstIndex(of:"--compare-motion") {
+    guard i+1<CommandLine.arguments.count,
+          let pipe=FileHandle(forWritingAtPath:CommandLine.arguments[i+1]) else {throw CocoaError(.fileWriteUnknown)}
+    try compareMotion(pipe)
+    try pipe.close()
+    exit(0)
+}
+
 if CommandLine.arguments.contains("--test") {
     Synthesis.validate()
     checkMap()
@@ -75,6 +83,7 @@ if CommandLine.arguments.contains("--test") {
     checkBank()
     checkBellLane()
     playtest()
+    checkViewMotion()
     checkController()
     checkCourses()
     checkPadNavigation()

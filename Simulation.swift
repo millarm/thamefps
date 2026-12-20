@@ -58,9 +58,34 @@ struct Run {
         }
         return cues
     }
-    private mutating func update(_ input:Controls,_ cues:inout [Cue]) {
+    // Resolve the fraction between the latest 120 Hz tick and the
+    // display sample. Only the copy moves. It cannot emit footsteps,
+    // fire a shot, deal damage or advance the authoritative clock.
+    func view(_ input:Controls)->Run {
+        guard result == .playing && remainder>1e-10 else {return self}
+        let fraction=min(1,remainder/Self.step)
+        var pose=self
+        _=pose.move(input)
+        let interpolated=position+(pose.position-position)*fraction
+        pose.position=interpolated==position || world.clear(interpolated) ? interpolated:position
+        pose.yaw=yaw+(pose.yaw-yaw)*fraction
+        pose.pitch=pitch+(pose.pitch-pitch)*fraction
+        pose.floorOffset=floorOffset+(pose.floorOffset-floorOffset)*fraction
+        pose.zoom=zoom+(pose.zoom-zoom)*fraction
+        pose.sprinting=sprinting+(pose.sprinting-sprinting)*fraction
+        pose.bob=bob+(pose.bob-bob)*fraction
+        pose.elapsed+=remainder
+        if !exploring {
+            pose.updateClearance()
+            pose.obstruction=obstruction+(pose.obstruction-obstruction)*fraction
+            // A partial pose can warn about a new obstruction. Only
+            // a confirmed physics step can release the safety.
+            pose.barrelBlocked=barrelBlocked || pose.barrelBlocked
+        }
+        return pose
+    }
+    private mutating func move(_ input:Controls)->Double {
         let dt=Self.step
-        elapsed+=dt
         let desiredZoom:Double=input.aim && reload<=0 && !barrelBlocked ? 1:0
         zoom+=(desiredZoom-zoom)*(1-exp(-dt*21))
         turn(input.look*(dt*(2.9-1.6*zoom)))
@@ -80,6 +105,12 @@ struct Run {
         let running=input.sprint && !input.aim && !input.fire && !pendingFire && reload<=0 && cooldown<=0 && metres/dt>4.65
         sprinting+=((running ? 1.0:0.0)-sprinting)*(1-exp(-dt*(running ? 9:25)))
         bob+=metres*1.95
+        return metres
+    }
+    private mutating func update(_ input:Controls,_ cues:inout [Cue]) {
+        let dt=Self.step
+        elapsed+=dt
+        let metres=move(input)
         strideDistance+=metres
         if strideDistance>=1.58 {
             strideDistance-=1.58; leftFoot.toggle()
@@ -186,5 +217,45 @@ func playtest(){
         }
         print("Replay \(rate) Hz: \(run.index) drones, \(run.shots) shots, \(run.shield) shield, \(String(format:"%.2f",run.time)) s")
         precondition(run.result == .clear && run.shots==6 && history.contains(.success) && history.contains(.left) && history.contains(.right))
+    }
+}
+
+func checkViewMotion() {
+    // At incommensurate refresh rates two and three physics steps used to
+    // alternate on successive frames. A steady stick should turn at a
+    // constant angular rate even when a frame contains no complete tick.
+    for rate in [52.7,60,90,120,144,240] {
+        let input=Controls(look:P(0.65,0))
+        var run=Run(exploring:true)
+        let start=run.yaw, dt=1/rate, angle=input.look.x*2.9*dt
+        var shown=start, integer=start, original=0.0, residual=0.0
+        for frame in 1...Int(rate*2) {
+            _=run.advance(dt,input)
+            let pose=run.view(input)
+            original=max(original,abs(integer-run.yaw-angle))
+            residual=max(residual,abs(shown-pose.yaw-angle))
+            precondition(abs(pose.elapsed-Double(frame)*dt)<1e-8)
+            precondition(abs(pose.yaw-(start-angle*Double(frame)))<1e-8)
+            integer=run.yaw;shown=pose.yaw
+        }
+        precondition(residual<1e-8)
+        print(String(format:"%.1f Hz steady pan, peak angular step error %.4f° to %.4f°",rate,original*180/Double.pi,residual*180/Double.pi))
+    }
+    var tap=Run()
+    let half=Run.step*0.5, trigger=Controls(move:P(0,1),aim:true,fire:true)
+    precondition(tap.advance(half,trigger).isEmpty)
+    let preview=tap.view(trigger)
+    precondition(preview.ammo==12 && preview.shots==0 && preview.flash==0 && preview.zoom>0)
+    precondition(tap.elapsed==0 && tap.zoom==0 && tap.position==spawn && tap.pendingFire)
+    let events=tap.advance(half,trigger)
+    precondition(events.filter{$0 == .pulse}.count==1 && tap.shots==1 && tap.ammo==11)
+    precondition(distance(preview.position,(spawn+tap.position)*0.5)<1e-8)
+    var corner=coverApproach(Bank.east-0.164,0.45)
+    _=corner.advance(half,trigger)
+    precondition(corner.view(trigger).barrelBlocked && corner.shots==0)
+    for _ in 0..<90 {
+        _=corner.advance(1/52.7,trigger)
+        let pose=corner.view(trigger)
+        precondition(world.clear(pose.position) && pose.ammo==corner.ammo && pose.shots==corner.shots)
     }
 }

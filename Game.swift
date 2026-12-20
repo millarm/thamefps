@@ -104,7 +104,7 @@ final class Game: MTKView {
             }
         } else {tick(sampled)}
         world.sunlight.prepare(camera.position,into:buffer)
-        renderer.render(atTime:now,viewport:CGRect(origin:.zero,size:size),commandBuffer:buffer,passDescriptor:pass)
+        renderer.render(atTime:sampled,viewport:CGRect(origin:.zero,size:size),commandBuffer:buffer,passDescriptor:pass)
         profile?.record(now,sampled,run,buffer,drawable)
         // Present inside the same Core Animation transaction as the AppKit
         // overlay. Wait only for scheduling, leaving GPU work asynchronous.
@@ -234,9 +234,10 @@ final class Game: MTKView {
         let pan=dot(P(delta.x,delta.z),run.right)/max(1,length(delta))
         let events=run.advance(dt,input)
         sounds.play(events,pan:Float(pan))
-        display(run)
-        if now>=streetUpdate {hud.street=streetName(run.position);streetUpdate=now+0.35}
-        hud.running=true;hud.state=run;hud.needsDisplay=true
+        let pose=run.view(input)
+        display(pose)
+        if now>=streetUpdate {hud.street=streetName(pose.position);streetUpdate=now+0.35}
+        hud.running=true;hud.state=pose;hud.needsDisplay=true
         if run.result != .playing {
             if profile==nil && hud.records.record(run) {
                 hud.records.save()

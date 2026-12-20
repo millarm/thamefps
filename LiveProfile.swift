@@ -10,23 +10,31 @@ private final class FrameSample: @unchecked Sendable {
     private var presented=0.0, gpu=0.0, failure=false, delivered=false
     let sunlightUpdates=world.sunlight.updates
     var encoded=0.0
-    init(_ start:Double,_ sampled:Double,_ simulation:Double) {self.start=start;self.sampled=sampled;self.simulation=simulation}
+    let yaw=Double(camera.eulerAngles.y)
+    let site:Int, fixedYaw:Double
+    private var end=0.0, notified=0.0
+    init(_ start:Double,_ sampled:Double,_ simulation:Double,_ site:Int,_ fixedYaw:Double) {
+        self.start=start;self.sampled=sampled;self.simulation=simulation
+        self.site=site;self.fixedYaw=fixedYaw
+    }
     func timing(_ buffer:MTLCommandBuffer,_ drawable:CAMetalDrawable) {
         buffer.addCompletedHandler { [self] b in
             lock.lock(); defer {lock.unlock()}
+            end=b.gpuEndTime
             gpu=b.gpuEndTime-b.gpuStartTime
             failure=b.status == .error
         }
         drawable.addPresentedHandler { [self] d in
             lock.lock();defer {lock.unlock()}
+            notified=CACurrentMediaTime()
             presented=d.presentedTime
             delivered=true
         }
         encoded=CACurrentMediaTime()-start
     }
-    func read()->(Double,Double,Bool,Bool) {
+    func read()->(Double,Double,Bool,Bool,Double,Double) {
         lock.lock();defer {lock.unlock()}
-        return (presented,gpu,failure,delivered)
+        return (presented,gpu,failure,delivered,end,notified)
     }
 }
 
@@ -112,7 +120,7 @@ final class LiveProfile {
             encoder.endEncoding()
         }
         guard !finished,run.elapsed>0 else {return}
-        let item=FrameSample(start,sampled,run.elapsed+(tour ? Double(site)*sweep:0))
+        let item=FrameSample(start,sampled,run.elapsed+(tour ? Double(site)*sweep:0),site,run.yaw)
         item.timing(buffer,drawable)
         frames.append(item)
         let actual=CGSize(width:drawable.texture.width,height:drawable.texture.height)
@@ -138,10 +146,10 @@ final class LiveProfile {
             catch {print(error);exit(3)}
         }
         let start=frames[0].start
-        var output="frame,simulation_s,draw_s,encode_ms,gpu_ms,presented_s,draw_to_present_ms,interval_ms,callback,error,sunlight_updates,acquire_ms,sample_to_present_ms,sample_interval_ms\n"
+        var output="frame,simulation_s,draw_s,encode_ms,gpu_ms,presented_s,draw_to_present_ms,interval_ms,callback,error,sunlight_updates,acquire_ms,sample_to_present_ms,sample_interval_ms,gpu_end_s,notified_s,site,fixed_yaw_rad,camera_yaw_rad\n"
         var delivered=[Double](), gpu=[Double](), latency=[Double](), response=[Double](), cadence=[Double](), errors=0, skipped=0, pending=0
         for (i,s) in frames.enumerated() {
-            let (time,cost,error,callback)=s.read()
+            let (time,cost,error,callback,end,notified)=s.read()
             let interval=time>0 && !delivered.isEmpty ? (time-delivered.last!)*1000:0
             if error {errors+=1}
             if cost>0 {gpu.append(cost*1000)}
@@ -152,7 +160,7 @@ final class LiveProfile {
             let period=i>0 ? (s.sampled-frames[i-1].sampled)*1000:0
             if time>0 {response.append(sampleTime)}
             if i>0 {cadence.append(period)}
-            output+="\(i),\(s.simulation),\(s.start-start),\(s.encoded*1000),\(cost*1000),\(time>0 ? time-start:0),\(time>0 ? (time-s.start)*1000:0),\(interval),\(callback),\(error),\(s.sunlightUpdates),\(wait),\(sampleTime),\(period)\n"
+            output+="\(i),\(s.simulation),\(s.start-start),\(s.encoded*1000),\(cost*1000),\(time>0 ? time-start:0),\(time>0 ? (time-s.start)*1000:0),\(interval),\(callback),\(error),\(s.sunlightUpdates),\(wait),\(sampleTime),\(period),\(end-start),\(notified-start),\(s.site),\(s.fixedYaw),\(s.yaw)\n"
         }
         let path=tour ? "build/tour.csv":"build/live.csv"
         do {try output.write(toFile:path,atomically:true,encoding:.utf8)}

@@ -6,6 +6,57 @@ import sys
 from pathlib import Path
 
 
+def check_motion(path, rows):
+    """Compare fixed and rendered turns using the same trace and display clock."""
+    if "camera_yaw_rad" not in rows[0]:
+        return  # Historical timing-only traces.
+    to_gpu, to_display, notifications = [], [], []
+    raw, camera, fixed_display, view_display = [], [], [], []
+    sites = set()
+    for i, row in enumerate(rows):
+        gpu = float(row["gpu_end_s"])
+        present = float(row["presented_s"])
+        notified = float(row["notified_s"])
+        sample = float(row["draw_s"]) + float(row["acquire_ms"])/1000
+        if not sample <= gpu <= present <= notified:
+            raise ValueError(f"{path}: inconsistent GPU or callback timestamp at {i}")
+        to_gpu.append(1000*(gpu-sample))
+        to_display.append(1000*(present-gpu))
+        notifications.append(1000*(notified-present))
+        site = int(row["site"])
+        if site < 0:
+            continue
+        sites.add(site)
+        if not i or site != int(rows[i-1]["site"]):
+            continue
+        # The tour holds the same horizontal input for 360° in 2.4 s.
+        # Physics caps catch-up after a stall. Do not mask the stall when
+        # measuring what appeared on the display.
+        goal = 150*min(.25, float(row["sample_interval_ms"])/1000)
+        shown = 150*float(row["interval_ms"])/1000
+        for key, sampled_errors, screen_errors in [
+                ("fixed_yaw_rad", raw, fixed_display), ("camera_yaw_rad", camera, view_display)]:
+            delta = float(rows[i-1][key]) - float(row[key])
+            angle = math.degrees(math.remainder(delta, 2*math.pi))
+            if not math.isfinite(angle):
+                raise ValueError(f"{path}: invalid angle at {i}")
+            sampled_errors.append(abs(angle-goal))
+            screen_errors.append(abs(angle-shown))
+    print("  medians (ms) " + ", ".join(f"{name} {statistics.median(data):.2f}" for name, data in
+          [("sample to GPU end", to_gpu), ("GPU end to presentation", to_display),
+           ("presentation to notification", notifications)]))
+    if sites:
+        if sites != set(range(16)) or len(camera) < 100:
+            raise ValueError(f"{path}: incomplete tour")
+        def rms(errors):
+            return math.sqrt(statistics.mean(x*x for x in errors))
+        print(f"  {len(camera)} steady turn steps, RMS error (degrees) fixed to camera"
+              f" at sampling {rms(raw):.5f} to {rms(camera):.5f},"
+              f" at presentation {rms(fixed_display):.5f} to {rms(view_display):.5f}")
+        if max(camera) > .001:
+            raise ValueError(f"{path}: camera failed to follow sampled turn, peak {max(camera):.5f}°")
+
+
 def audit(path):
     with path.open(newline="") as stream:
         rows = list(csv.DictReader(stream))
@@ -51,6 +102,8 @@ def audit(path):
         values.sort()
         n = len(values)
         print(f"  {name} (ms): median {values[n//2]:.2f}, p95 {values[95*n//100]:.2f}, max {values[-1]:.2f}")
+
+    check_motion(path, rows)
 
 
 if __name__ == "__main__":
