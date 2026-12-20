@@ -12,7 +12,7 @@ from rasterio.windows import Window
 
 from check_frames import audit
 
-STOPS=14
+STOPS=15
 
 
 def timing(path):
@@ -67,7 +67,7 @@ def compare():
     assert np.array_equal(a[:,80:470,30:180],b[:,80:470,30:180])
     assert np.mean(abs(brook-hall))>20
     # New menu previews should match the corresponding full-size arrival.
-    for i in [12,13,14]:
+    for i in range(12,STOPS+1):
         card=read('map-stop-'+str(i),(710,73,290,157))
         arrival=read('stop-'+str(i),(0,0,1024,576))
         score=np.corrcoef(card.ravel(),arrival.ravel())[0,1]
@@ -79,7 +79,8 @@ def compare():
         return (r>218)&(g>90)&(g<182)&(b<130)
     marked=orange('map-marked')
     assert marked[278:288,307:317].sum()>15
-    assert marked[425:436,555:565].sum()>15
+    row=round(223+11*(468-223)/(STOPS-1))
+    assert marked[row-5:row+6,555:565].sum()>15
     assert orange('waypoint')[34:64,416:439].sum()>100
     for name in ['map-compact','map-centre']:
         image=read(name)
@@ -110,7 +111,7 @@ def check_overlay():
     crop=(1345,130,515,240)
     preview,combined=[read(n,crop) for n in ('live-frame','map-composite')]
     agreement=np.corrcoef(preview.ravel(),combined.ravel())[0,1]
-    print('Map overlay and 14 rows verified, preview correlation',agreement)
+    print('Map overlay and',STOPS,'rows verified, preview correlation',agreement)
     assert agreement>.99
 
 

@@ -26,7 +26,8 @@ let viewpoints=[
     Viewpoint("Lea Park",P(828.208,-137.152),P(829.069,-120.457),0.127),
     Viewpoint("Pearce Gardens",Pearce.at(-6.01,5.83),Pearce.centre,0.212),
     Viewpoint("The Thatch",pubPoint(10.9,13.4),pubPoint(14.24,0),0.154),
-    Viewpoint("Greyhound Walk",Greyhound.at(-4.3),Greyhound.at(4),0.125)
+    Viewpoint("Greyhound Walk",Greyhound.at(-4.3),Greyhound.at(4),0.125),
+    Viewpoint("Ireton Court",P(261.45,-460.67),P(278.2,-448.1),-0.058)
 ]
 
 extension Run {

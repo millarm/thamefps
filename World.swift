@@ -580,6 +580,7 @@ final class World {
     let sunlight=Sunlight()
     let turf=Turf()
     let town:Town
+    let garages:[Int:Garage]
     let woodland:[SIMD4<Double>]
     struct GardenReturn: Decodable {
         let x,z,height,radius,gap:Double
@@ -660,6 +661,7 @@ final class World {
     var bankShell=[(V,V,V)]()
     var cover=[PKey:[Cover]]()
     init(url:URL) throws {
+        garages=try JSONDecoder().decode([Int:Garage].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("garages.json")))
         var mapped=try JSONDecoder().decode(Town.self,from:Data(contentsOf:url))
         gardenReturns=try JSONDecoder().decode([GardenReturn].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("gardens.json")))
         woodland=try JSONDecoder().decode([SIMD4<Double>].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("woodland.json")))
@@ -844,6 +846,7 @@ final class World {
         defer {m.offset=0}
         var sides=edges(pts)
         if sides.reduce(0.0,{$0+$1.0.x*$1.1.y-$1.1.x*$1.0.y})>0 {sides=edges(Array(pts.reversed()))}
+        if let plan=garages[b.id] {garage(plan,b,m,h);return}
         if b.id==Greyhound.id {greyhound(b,m,h);return}
         if b.id==Thatch.id {thatch(b,m);return}
         if b.id==1355446716 {museum(b,m);return}

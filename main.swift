@@ -76,6 +76,7 @@ if CommandLine.arguments.contains("--test") {
     checkChurch()
     checkRoofs()
     checkHomes()
+    checkGarages()
     world.turf.check(world)
     checkContacts()
     try checkSurfaces()
@@ -606,6 +607,20 @@ if CommandLine.arguments.contains("--test") {
         camera.camera!.fieldOfView=41.44308133
         let bankImage=renderer.daylightShot(atTime:0,with:CGSize(width:1100,height:778),antialiasingMode:.multisampling4X)
         try NSBitmapImageRep(data:bankImage.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/bank-photo.png"))
+        for (name,eye,aim,pitch,fov) in [
+            ("ireton",P(261.45,-460.67),P(278.2,-448.1),-0.058,63.0),
+            ("ireton-back",P(281.16,-446.82),P(262.85,-459.15),-0.048,60.0),
+            ("ireton-door",P(271.58,-453.21),P(275.41,-455.39),-0.094,48.0),
+            ("maple-garage",P(-784.05,393.66),P(-786,382.9),0.045,38.0),
+            ("brook-lane",P(-302.77,-159.91),P(-297.82,-164.6),0.128,57.0)
+        ] {
+            let dir=normalize(aim-eye)
+            camera.position=sc(world.survey.point(eye,1.67+world.streetRise(eye)))
+            camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0))
+            camera.camera!.fieldOfView=fov
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
         for (name,x,z,target,h,fov) in [("bank-stone",4.1,6.72,2.38,7.12,28.0),
                                        ("bank-crown",0.31,9.5,3.64,9.87,26.0),
                                        ("bank-entry",0.6,6.55,2.45,2.28,38.0)] {
