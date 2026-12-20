@@ -115,6 +115,21 @@ final class Batch {
         texture2d<float> ashlarRelief;
         #pragma declaration
         \(Ground.declarations)
+        // Fraction of a projected pixel inside a band either side of a
+        // physical joint. These are metre distances before the row offset.
+        float2 bandCoverage(float2 edge,float2 span,float radius) {
+            return saturate(0.5+(radius-edge)/span)-saturate(0.5-(radius+edge)/span);
+        }
+        float flagTone(float2 id) {
+            return fract(sin(dot(id,float2(68.3,17.1)))*2357.2);
+        }
+        float rowTone(float x,float row,float span) {
+            float u=x+0.5*row;
+            float2 id=float2(floor(u),row);
+            float offset=fract(u)-0.5;
+            float amount=saturate(0.5-(0.5-abs(offset))/span);
+            return mix(flagTone(id),flagTone(id+float2(sign(offset),0)),amount);
+        }
         // Four bilinear depth tests with a small tent filter. Compare depths
         // before interpolating, so a distant roof cannot bleed over a skylight.
         float thameShade(texture2d<float> tex,float2 texel,float reference) {
@@ -283,21 +298,34 @@ final class Batch {
         }
         bool blocks=all(paint==float3(152,103,90));
         if (normal.y>0.95 && (blocks || all(paint==float3(171,161,142)))) {
-            // Flags laid along the market axis with staggered joints and worn edges.
-            float2 local=float2(dot(p.xz,float2(0.681,0.732)),dot(p.xz,float2(-0.732,0.681)));
-            if (blocks) local=float2(dot(p.xz,float2(0.9733,0.2295)),dot(p.xz,float2(-0.2295,0.9733)));
-            float2 module=local/(blocks ? float2(0.205,0.104):float2(0.762,0.508));
-            module.x+=0.5*floor(module.y);
-            float2 id=floor(module);
-            float stone=fract(sin(dot(id,float2(68.3,17.1)))*2357.2);
-            float2 distToEdge=min(fract(module),1.0-fract(module))*(blocks ? float2(0.205,0.104):float2(0.762,0.508));
-            float joint=min(distToEdge.x,distToEdge.y)+0.003*(grit-0.5);
+            // Project the unbroken screen derivatives onto each paving
+            // axis before staggering the courses. At grazing angles a pixel
+            // can span several joints in depth but still resolve their ends.
+            float2 axis=blocks ? float2(0.9733,0.2295):float2(0.681,0.732);
+            float2 crossAxis=float2(-axis.y,axis.x);
+            float2 local=float2(dot(p.xz,axis),dot(p.xz,crossAxis));
+            float2 size=blocks ? float2(0.205,0.104):float2(0.762,0.508);
+            float2 dxFlag=float2(dot(dpdx.xz,axis),dot(dpdx.xz,crossAxis));
+            float2 dyFlag=float2(dot(dpdy.xz,axis),dot(dpdy.xz,crossAxis));
+            float2 span=sqrt(dxFlag*dxFlag+dyFlag*dyFlag+0.000025);
+            float2 module=local/size, footprint=span/size;
+            float row=floor(module.y), offset=fract(module.y)-0.5;
+            float blend=saturate(0.5-(0.5-abs(offset))/footprint.y);
+            float stone=mix(rowTone(module.x,row,footprint.x),
+                            rowTone(module.x,row+sign(offset),footprint.x),blend);
+            float resolve=1.0-smoothstep(0.45,1.35,max(footprint.x,footprint.y));
+            stone=mix(0.5,stone,resolve);
+            module.x+=0.5*row;
+            float2 edge=(0.5-abs(fract(module)-0.5))*size;
+            edge=max(float2(0),edge+0.003*(grit-0.5)*(1.0-smoothstep(0.004,0.018,span)));
+            float2 lines=bandCoverage(edge,span,0.0055);
+            float2 rim=bandCoverage(edge,span,0.0165)-bandCoverage(edge,span,0.0075);
             float fine=1.0-smoothstep(5.0,22.0,length(_surface.position));
             float variation=sin(local.x*3.1+sin(local.y*9.1))*cos(local.y*5.7+sin(local.x*4.8));
             col=_surface.diffuse.rgb*(0.85+(stone-0.5)*0.27+0.07*variation);
             col+=float3(0.024,0.01,-0.011)*(stone-0.5);
-            col*=1.0-0.57*fine*(1.0-smoothstep(0.002,0.009,joint));
-            col*=1.0+0.14*fine*(1.0-smoothstep(0.002,0.007,abs(joint-0.012)));
+            col*=1.0-0.57*fine*(lines.x+lines.y-lines.x*lines.y);
+            col*=1.0+0.14*fine*max(rim.x,rim.y);
         }
         bool road=all(paint==float3(80,80,84));
         bool bitumen=all(paint==float3(136,132,126)) || all(paint==float3(121,121,119));

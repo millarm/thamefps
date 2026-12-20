@@ -323,6 +323,21 @@ if CommandLine.arguments.contains("--test") {
                 try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/wall-\(label)-\(i).png"))
             }
         }
+        // A grazing view across the island. Compare the same physical
+        // joints at native and triple resolution on both sides of a step.
+        let across=normalize(P(5,-2))
+        for phase in 0...1 {
+            let p=P(-23,-5)+across*(Double(phase)*0.041)
+            camera.position=sc(world.survey.point(p,1.67))
+            camera.eulerAngles=sc(V(-0.39,atan2(-across.x,-across.y),0))
+            camera.camera!.fieldOfView=64
+            for scale in [1,3] {
+                let size=CGSize(width:900*scale,height:600*scale)
+                let shot=renderer.daylightShot(atTime:0,with:size,antialiasingMode:.multisampling2X)
+                let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+                try png.write(to:URL(fileURLWithPath:"build/flags-\(phase)-\(scale).png"))
+            }
+        }
         // The 1.6 m overhead view spans 800 pixels vertically. Translate
         // exactly 32 pixels at the nominal surface for registration checks.
         for (label,origin) in [("road",spawn),("stone",P(-18,-5)),("setts",Bazaar.at(9.4,6.7))] {
