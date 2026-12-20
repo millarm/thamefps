@@ -10,6 +10,33 @@ struct SceneClock {
     func elapsed(_ host:Double)->Double {host-origin}
 }
 
+/// Count separate waits which each span a refresh. One long GPU stall,
+/// however many display callbacks it blocks, is only one observation.
+struct DrawableCadence {
+    private var missed=false, streak=0
+    private(set) var direct=false
+    mutating func busy() {missed=true}
+    mutating func begin()->Bool {
+        guard !direct else {return false}
+        streak=missed ? streak+1:0
+        missed=false
+        if streak<8 {return false}
+        direct=true
+        return true
+    }
+    static func check() {
+        var test=DrawableCadence()
+        for _ in 0..<20 {test.busy()}
+        precondition(!test.begin())
+        for _ in 0..<6 {test.busy();precondition(!test.begin())}
+        precondition(!test.begin())
+        for _ in 0..<7 {test.busy();precondition(!test.begin())}
+        test.busy()
+        precondition(test.begin() && test.direct)
+        for _ in 0..<16 {test.busy();precondition(!test.begin())}
+    }
+}
+
 final class Game: MTKView {
     private let sceneClock=SceneClock(origin:CACurrentMediaTime())
     // Let AppKit continue delivering mouse and keyboard events while the
@@ -17,7 +44,8 @@ final class Game: MTKView {
     // thread. Never queue another wait behind a stalled frame.
     private let acquisition=DispatchQueue(label:"uk.thame.drawable",qos:.userInteractive)
     private var pending=false, closed=false
-    private var inlineWait=false
+    private var inlineWait=false, keepTransaction=false
+    private var cadence=DrawableCadence()
     private var clock:CADisplayLink!
     private var depth:MTLTexture?, multisample:MTLTexture?
     private var renderer:SCNRenderer!
@@ -60,6 +88,7 @@ final class Game: MTKView {
         autoResizeDrawable=false
         let surface=layer as! CAMetalLayer
         surface.presentsWithTransaction=true
+        keepTransaction=profileMode && CommandLine.arguments.contains("--shared-transaction")
         surface.maximumDrawableCount=2
         clock=displayLink(target:self,selector:#selector(drawFrame))
         clock.preferredFrameRateRange=CAFrameRateRange(minimum:30,maximum:60,preferred:60)
@@ -103,11 +132,18 @@ final class Game: MTKView {
     }
     @objc func drawFrame() {
         guard !closed else {return}
-        guard !pending else {profile?.busyTick();return}
+        guard !pending else {cadence.busy();profile?.busyTick();return}
         let now=CACurrentMediaTime()
         guard let surface=layer as? CAMetalLayer else {profile?.missingDrawable();return}
         let size=renderSize
         guard size.width>0 && size.height>0 else {return}
+        // Keep the HUD and game in one transaction unless the compositor
+        // repeatedly holds a drawable past the next refresh. Change the
+        // presentation path only between waits and keep display sync on.
+        if !keepTransaction && cadence.begin() {
+            surface.presentsWithTransaction=false
+            if profile != nil {print("Switched to direct Metal presentation after eight consecutive busy refreshes")}
+        }
         if drawableSize != size {drawableSize=size}
         if surface.drawableSize != size {surface.drawableSize=size}
         if inlineWait {renderFrame(surface.nextDrawable(),now);return}
@@ -150,6 +186,11 @@ final class Game: MTKView {
         let viewport=hud.mapOpen ? hud.previewViewport(size):CGRect(origin:.zero,size:size)
         renderer.render(atTime:sceneClock.elapsed(sampled),viewport:viewport,commandBuffer:buffer,passDescriptor:pass)
         profile?.record(now,sampled,run,buffer,drawable)
+        if cadence.direct {
+            buffer.present(drawable)
+            buffer.commit()
+            return
+        }
         // Present inside the same Core Animation transaction as the AppKit
         // overlay. Wait only for scheduling, leaving GPU work asynchronous.
         buffer.commit()

@@ -60,6 +60,7 @@ if let i=CommandLine.arguments.firstIndex(of:"--compare-motion") {
 if CommandLine.arguments.contains("--test") {
     Synthesis.validate()
     checkMap()
+    DrawableCadence.check()
     checkElms()
     checkPlayground()
     checkRail()

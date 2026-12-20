@@ -118,6 +118,26 @@ A separate High Street repeat with the probe hit a 220.63 ms GPU stall at 10.46 
 
 With the probe off, the 1080p controller replays before the native resize fix cleared 41 drones in 72 shots and presented all 7,081 submitted frames at 52.31–52.64 fps. Across the five courses, median sampling to presentation was 36.70 ms. There were 21 intervals over 25 ms with a 56.92 ms maximum. The 16-stop tour presented 2,020 frames at 52.39 fps, including six arrivals over 25 ms. All eleven map confirmations took 18.97 ms from the preceding presentation. These tests used a simulated gamepad on one M4 Mac.
 
+### Recovery from sustained half-rate presentation
+
+On one M4 display session the nominal refresh interval was 18.97 ms. The two-drawable layer began taking about 20.2 ms to return a texture. With presentation tied to the AppKit transaction, every second display callback found a request outstanding. The 1080p High Street run delivered all 447 frames at 26.35 fps, with 55.62 ms median sampling to presentation. The 16-stop tour and map test both ran at the same half rate. Simply remembering the last missed tick still yielded 26.35 fps twice. Using three textures in a shared transaction raised the rate but skipped presentations on two trials.
+
+[Game.swift](Game.swift) now counts distinct drawable waits that span a display callback. After eight consecutive such waits, it switches to command-buffer presentation for the rest of that session. The layer retains two textures and display synchronisation. One prolonged stall counts once. A timely acquisition resets the streak. The built-in tests cover these cases and the one-way switch. Add `--shared-transaction` to a live profile to disable recovery for comparison. The switch runs between acquisitions. It does not synchronise the AppKit overlay to the same transaction as the Metal image, so the two layers can differ by a frame. The profiler verifies Metal presentation, HUD draw activity and the live preview image. It cannot independently verify the composite on the physical display.
+
+| High Street trial at 1080p | Frames presented / submitted | Presented fps | Median sample to presentation | Intervals over 25 ms |
+|---|---:|---:|---:|---:|
+| Shared transaction, two textures | 447 / 447 | 26.35 | 55.62 ms | 446 |
+| Shared transaction, repeat | 446 / 446 | 26.32 | 55.66 ms | 444 |
+| Direct fallback, three textures | 868 / 868 | 52.10 | 74.58 ms | 6 |
+| Direct fallback, three textures, event probe | 873 / 873 | 52.40 | 74.62 ms | 4 |
+| Direct fallback, two textures, event probe | 869 / 869 | 52.16 | 36.71 ms | 6 |
+| Direct fallback, two textures | 874 / 874 | 52.46 | 36.60 ms | 4 |
+| Direct fallback, two textures, repeat | 871 / 871 | 52.28 | 36.65 ms | 7 |
+
+The two-texture probe sent 4,160 main-queue messages. The median estimated time from sending to the first visible frame was 46.36 ms and the 95th percentile was 55.00 ms. The longest interval between presentations was 94.87 ms. These timings describe one display session. In earlier sessions the same shared transaction path already sustained about 52 fps.
+
+In the packaged build all three fixed-size tests triggered direct presentation. High Street presented 871 of 871 frames at 52.28 fps, with a 36.76 ms median from sample to presentation. The 16-stop tour presented 1,988 of 1,988 at 51.54 fps, including a 151.79 ms interval while turning at the play area. The map test presented all 576 frames at 51.89 fps. All eleven travel confirmations took 18.97 ms and four browse actions took longer than 25 ms.
+
 ### Native rendering during a resize
 
 The game uses a custom render loop. With automatic sizing the 3D image stayed at 1200 × 720 through 18 changes of the window dimensions on this Mac. The view now converts its bounds to backing pixels before acquiring a texture and checks them again when it returns. This also accounts for the display scale factor. The fixed 1080p profiling option still takes precedence.
@@ -125,6 +145,8 @@ The game uses a custom render loop. With automatic sizing the 3D image stayed at
 Run `build/Thame.app/Contents/MacOS/Thame --live-profile --controller-replay --resize-test` to change the test window every 28 measured frames through four sizes. This test checks the actual Metal texture against the view backing on every measured frame and requires 18 changes. Use it separately from the fixed-size profiles. The 1× display test matched all 18 changes and cleared High Street in six shots. Of 859 submitted frames, 25 were skipped during these resizes, all within the last two submissions at the old size. The longest display interval was 113.84 ms. The test verifies resolution and completion. It does not guarantee smooth resizing or verify moving between physical monitors.
 
 The rebuilt app repeated the 1080p map tour and Business Park replay. All eleven travel confirmations took one display interval. Business Park presented all 1,472 frames at 52.35 fps, with eight intervals over 25 ms and a 75.89 ms maximum. Of 7,030 probe messages, 17 missed the next poll and median sampling to display was 36.72 ms.
+
+The direct fallback repeated the resize test. All 18 new dimensions matched the backing and all callbacks arrived. The frame audit failed at zero-based frame 26. The final two old-size drawables before each of the 18 changes had zero presentation times, giving 831 presented out of 867 submitted. The failures were confined to those 36 frames. Smooth presentation during live resizing remains unresolved.
 
 ### Camera motion between simulation ticks
 
@@ -140,7 +162,7 @@ On the M4, all 2,032 frames in the 16-site test presented at 52.70 fps with no i
 
 The five 1080p controller snapshot courses cleared 41 drones in 72 shots. All 7,091 frames presented, with 11 intervals over 25 ms and a 37.95 ms maximum. Per-course rates were 52.58–52.65 fps and median sample-to-presentation times were 55.60–55.61 ms. No physical gamepad was connected.
 
-A High Street trial with direct Metal presentation and display sync disabled reduced median sampling to presentation to 13.58 ms but ran at 47.17 fps with 242 intervals over 25 ms. Waiting 6 ms after acquiring a drawable with direct synchronized presentation gave 48.36 ms and 79 intervals over 25 ms. Deferring acquisition in the shared transaction also caused missing presentations. Those experimental modes were removed. The game retains the synchronized HUD transaction. Input latency remains unresolved.
+A High Street trial with direct Metal presentation and display sync disabled reduced median sampling to presentation to 13.58 ms but ran at 47.17 fps with 242 intervals over 25 ms. Waiting 6 ms after acquiring a drawable with direct synchronized presentation gave 48.36 ms and 79 intervals over 25 ms. Deferring acquisition in the shared transaction also caused missing presentations. Those experimental modes were removed. The game starts with the synchronized HUD transaction and can switch to the fallback described above. Input latency remains variable.
 
 ### Live destination previews
 
