@@ -24,6 +24,7 @@ extension World {
         let origin=P(from.x,from.z), end=P(to.x,to.z), ray=end-origin
         let delta=to-from
         let steps=max(1,Int(ceil(length(ray)*2)))
+        var checkedCars=Set<Int>()
         var seen=Set<Int>(), last=PKey(Int.max,Int.max)
         var closest=1.0000001, normal=V.zero
         func accept(_ t:Double,_ n:V) {
@@ -36,9 +37,12 @@ extension World {
             let u=b-a, w=c-a, p=cross(delta,w), divisor=dot(u,p)
             if abs(divisor)<1e-10 {return}
             let d=from-a, s=dot(d,p)/divisor
-            if s<0 || s>1 {return}
+            // The same wheel spoke or roof edge can be reached from both
+            // adjacent triangles. Allow for roundoff in barycentric space.
+            let tolerance=1e-9
+            if s < -tolerance || s>1+tolerance {return}
             let q=cross(d,u), r=dot(delta,q)/divisor
-            if r<0 || r+s>1 {return}
+            if r < -tolerance || r+s>1+tolerance {return}
             accept(dot(w,q)/divisor,cross(u,w))
         }
         for j in 0...steps {
@@ -47,6 +51,11 @@ extension World {
             if key != last {
                 last=key
                 for (a,b,c) in parkShell[key] ?? [] {cast(a,b,c)}
+                for car in vehicles.index[key] ?? [] where checkedCars.insert(car.id).inserted {
+                    let u=dot(car.p-origin,ray)/max(1e-10,dot(ray,ray))
+                    guard distance_squared(origin+ray*min(1,max(0,u)),car.p)<5.76 else {continue}
+                    for (a,b,c) in car.hull {cast(a,b,c)}
+                }
                 for item in cover[key] ?? [] {
                     let rel=origin-item.centre
                     let a=dot(ray,ray), b=dot(ray,rel)

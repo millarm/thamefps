@@ -469,6 +469,7 @@ final class World {
     let residential=Glazing()
     let windows=HouseWindows()
     let water=Water()
+    let vehicles=Vehicles()
     // Sample road centrelines once. A perpendicular ray to a street is too
     // restrictive at bends and on ranges angled across a market place.
     lazy var centreRoads:[P] = town.roads.filter{!$0.name.isEmpty}.flatMap { road in
@@ -652,6 +653,8 @@ final class World {
         merchandise.removeAll()
         joinery.removeAll()
         tiles.removeAll()
+        triangles+=try vehicles.install(scene,sunlight,url.deletingLastPathComponent().appendingPathComponent("Vehicles.jpg"))
+        if CommandLine.arguments.contains("--bake-cars") {return}
         let waterURL=url.deletingLastPathComponent().appendingPathComponent("Water.jpg")
         if CommandLine.arguments.contains("--bake-water") {
             try water.bake(scene,sunlight)

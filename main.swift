@@ -4,7 +4,7 @@ import GameController
 import simd
 
 let world=try autoreleasepool {try World(url:Bundle.main.url(forResource:"town",withExtension:"json")!)}
-if CommandLine.arguments.contains("--bake-water") || CommandLine.arguments.contains("--bake-glass") || CommandLine.arguments.contains("--bake-homes") {exit(0)}
+if CommandLine.arguments.contains("--bake-cars") || CommandLine.arguments.contains("--bake-water") || CommandLine.arguments.contains("--bake-glass") || CommandLine.arguments.contains("--bake-homes") {exit(0)}
 let spawn=Crossing.centre
 let route=[P(0.76,22.21),P(-9.07,11.59),P(-20.27,-0.52),P(-29.56,-10.56),P(-45.68,-27.99),P(-71.16,-55.52)]
 let camera=SCNNode()
@@ -98,6 +98,7 @@ if CommandLine.arguments.contains("--test") {
     checkPadNavigation()
     precondition(heading(0)=="N" && heading(-Double.pi/2)=="E" && heading(0.78)=="NW")
     precondition(streetName(spawn)=="CORNMARKET" && streetName(route.last!)=="HIGH STREET")
+    checkCars()
     precondition(world.town.bays.count==6 && world.town.lots.count>=1)
     precondition(!world.clear(P(-8.76,-13.57)) && !world.clear(P(-12.63,-17.63)))
     precondition(!world.clear(world.town.bays[0].reduce(P.zero,+)/4))
@@ -326,7 +327,13 @@ if CommandLine.arguments.contains("--test") {
             try NSBitmapImageRep(data:image.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+label+".png"))
         }
         blades.isHidden=false
+        let hatch=world.vehicles.cars[0]
+        func beside(_ x:Double,_ z:Double)->P {hatch.p+hatch.u*x+hatch.n*z}
         for (name,p,look,rise,pitch) in [
+            ("hatch-front",beside(4.5,-3.15),beside(0.35,0),1.22,-0.10),
+            ("hatch-tail",beside(-4.4,-3.22),beside(-0.2,0),1.32,-0.11),
+            ("hatch-side",beside(0,-4.25),beside(0,0),1.22,-0.11),
+            ("alloy",beside(1.59,-1.89),beside(1.31,-0.85),0.49,-0.14),
             ("old-union",P(-489.19,-358.89),P(-482.5,-362.5),1.67,0.27),
             ("wood-path",P(-394.75,363.39),P(-395.5,368.5),1.67,0.19),
             ("wood-bank",P(-372.69,283.71),P(-368.5,281.5),1.67,0.15),

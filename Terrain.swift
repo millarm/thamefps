@@ -14,21 +14,28 @@ struct Survey: Decodable {
         precondition(samples.count==101*121)
         return samples
     }()
-    static let patches=[(P(-680,470),P(-630,530)),(P(-510,340),P(-450,420))]
+    private static let yard:[Int] = {
+        let url=Bundle.main.url(forResource:"yard",withExtension:"json")!
+        let samples=try! JSONDecoder().decode([Int].self,from:Data(contentsOf:url))
+        precondition(samples.count==46*86)
+        return samples
+    }()
+    static let patches=[(P(-680,470),P(-630,530),0.5),(P(-510,340),P(-450,420),0.5),
+                        (P(680,810),P(770,980),2.0)]
     static func patch(_ p:P)->Int? {
         for (i,pair) in patches.enumerated() {
-            let (lo,hi)=pair
+            let (lo,hi,_)=pair
             if p.x>=lo.x && p.x<hi.x && p.y>=lo.y && p.y<hi.y {return i}
         }
         return nil
     }
     func height(_ p:P)->Double {
         if let id=Self.patch(p) {
-            let (lo,hi)=Self.patches[id], width=Int((hi.x-lo.x)*2)+1
-            let q=(p-lo)*2
+            let (lo,hi,step)=Self.patches[id], width=Int((hi.x-lo.x)/step)+1
+            let q=(p-lo)/step
             let i=Int(q.x), j=Int(q.y), k=j*width+i
             let x=q.x-Double(i), y=q.y-Double(j)
-            let h=id==0 ? Self.trail:Banks.local.elevation
+            let h=id==0 ? Self.trail:(id==1 ? Banks.local.elevation:Self.yard)
             if x+y<=1 {return ((1-x-y)*Double(h[k])+x*Double(h[k+1])+y*Double(h[k+width]))/2000-datum}
             return ((x+y-1)*Double(h[k+width+1])+(1-x)*Double(h[k+width])+(1-y)*Double(h[k+1]))/2000-datum
         }
@@ -50,12 +57,13 @@ extension World {
             for i in 0..<310 {
                 let p=P(Double(i-155)*10,Double(j-110)*10)
                 let m=tile(p)
-                if Survey.patch(p) != nil {
+                if let id=Survey.patch(p) {
+                    let step=Survey.patches[id].2, count=Int(10/step)
                     m.pavement=true
-                    for k in 0..<20 {for l in 0..<20 {
-                        let q=p+P(Double(k),Double(l))*0.5
-                        let a=survey.point(q,0), b=survey.point(q+P(0,0.5),0)
-                        let c=survey.point(q+P(0.5,0),0),d=survey.point(q+0.5,0)
+                    for k in 0..<count {for l in 0..<count {
+                        let q=p+P(Double(k),Double(l))*step
+                        let a=survey.point(q,0), b=survey.point(q+P(0,step),0)
+                        let c=survey.point(q+P(step,0),0),d=survey.point(q+step,0)
                         m.tri(a,b,c,0x89935a);m.tri(c,b,d,0x89935a)
                     }}
                     m.pavement=false
@@ -85,11 +93,11 @@ extension World {
             for cut in stride(from:floor(proj.min()!/10)*10+10,to:proj.max()!,by:10) {planes.append((axis,cut))}
         }
         let lower=polygon.reduce(polygon[0],simd_min), upper=polygon.reduce(polygon[0],simd_max)
-        for (start,end) in Survey.patches where upper.x>start.x && lower.x<end.x && upper.y>start.y && lower.y<end.y {
+        for (start,end,step) in Survey.patches where upper.x>start.x && lower.x<end.x && upper.y>start.y && lower.y<end.y {
             for axis in [P(1,0),P(0,1),P(1,1)] {
                 let lo=max(dot(lower,axis),dot(start,axis))
                 let hi=min(dot(upper,axis),dot(end,axis))
-                for k in stride(from:floor(lo*2)+1,to:hi*2,by:1) where Int(k)%20 != 0 {planes.append((axis,k/2))}
+                for k in stride(from:floor(lo/step)+1,to:hi/step,by:1) where Int(k)%Int(10/step) != 0 {planes.append((axis,k*step))}
             }
         }
         if footway || (market && h>=0.145) {planes+=footwayCuts(polygon.reduce(polygon[0],simd_min),polygon.reduce(polygon[0],simd_max))}
