@@ -49,12 +49,13 @@ extension World {
                 }
             }
         }
-        block(0,0,2.5,2.5,11.3,15.3,0x64594e)
-        for h in [12.83,15.18] {block(0,0,2.85,2.85,h,h+0.23,stone)}
+        let turret=pt(0,-9.6)
+        block(0,-9.6,2.5,2.5,11.3,15.3,0x64594e)
+        for h in [12.83,15.18] {block(0,-9.6,2.85,2.85,h,h+0.23,stone)}
         for i in 0..<4 {
             let angle=Double(i)*Double.pi/2
             let normal=across*cos(angle)+along*sin(angle), tangent=P(-normal.y,normal.x)
-            let base=origin+normal*1.26
+            let base=turret+normal*1.26
             let center=v(base,14.12)
             for j in 0..<32 {
                 func clock(_ k:Int)->V {
@@ -65,8 +66,8 @@ extension World {
             }
             m.wall(base+normal*0.02-tangent*0.035,base+normal*0.02+tangent*0.035,14.1,14.86,0x151819)
             m.wall(base+normal*0.03,base+normal*0.03+tangent*0.54,14.07,14.17,0x151819)
-            m.tri(v(origin+normal*1.55+tangent*1.55,15.4),v(origin+normal*1.55-tangent*1.55,15.4),v(origin,19.5),slate)
+            m.tri(v(turret+normal*1.55+tangent*1.55,15.4),v(turret+normal*1.55-tangent*1.55,15.4),v(turret,19.5),slate)
         }
-        block(0,0,0.075,0.075,19.4,20.7,0x292b2e)
+        block(0,-9.6,0.075,0.075,19.4,20.7,0x292b2e)
     }
 }

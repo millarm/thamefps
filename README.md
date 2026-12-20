@@ -18,7 +18,7 @@ Click or press Return to start. Clear six hovering drones in order along Cornmar
 | Start or resume | Click or Return | A |
 | Pause and release cursor | Escape | Use keyboard |
 
-The build runs collision checks at spawn, inside the Town Hall, outside the northern boundary and along every challenge segment. To generate an offscreen Metal view of the opening scene, run `build/Thame.app/Contents/MacOS/Thame --test --render` and inspect `build/street.png`. This omits the AppKit HUD. The tests do not establish controller behavior, hit registration or frame rate.
+The build runs collision checks at spawn, inside the Town Hall, outside the northern boundary and along every challenge segment. To generate an offscreen Metal view of the opening scene, run `build/Thame.app/Contents/MacOS/Thame --test --render` and inspect `build/street.png`. This omits the AppKit HUD. The same checks exercise aimed shots and misses along the route, sightlines through the Town Hall from both directions and a shot into the terrain. Add `--profile` to the render command to time 60 synchronous 1280 × 720 snapshots after 12 warm-up frames. This includes readback and excludes the HUD and interactive event loop. Physical controller behavior and live frame pacing still need playtesting.
 
 ## Geography and provenance
 
@@ -26,8 +26,20 @@ The build runs collision checks at spawn, inside the Town Hall, outside the nort
 
 Local metres run east and south from the mean of the six Town Hall footprint vertices. The player boundary follows selected centreline sections of Western Bypass, Tythrop Way, Howland Road and Wenman Road. Short straight links span roundabouts. There is no continuous bypass in the southwest in this extract. The provisional closure runs along the southern fringe and part of the Phoenix Trail corridor toward Rycote Lane. The player stays inside the polygon. Features with at least one vertex inside may extend beyond it. See the [town design code](https://www.thametowncouncil.gov.uk/wp-content/uploads/2024/05/8c.-Thame-Detailed-Design-Codes-LR-Publication-06032023.pdf#page=34) for street context.
 
-The [Historic England listing](https://historicengland.org.uk/listing/the-list/list-entry/1368763) informed the Town Hall's brickwork, mullions and clock turret. Dimensions above the footprint, the placement of details and the treatment of the rear are approximations. The remaining structures use procedural façades and roofs. Footprint coverage is incomplete. Roads have estimated widths and markings. Ground is flat, the central paving is approximate and only 12 individual mapped trees are present. No aerial textures or photographic assets are bundled.
+The [Historic England listing](https://historicengland.org.uk/listing/the-list/list-entry/1368763) informed the Town Hall's brickwork, mullions and clock turret. Dimensions above the footprint, the placement of details and the treatment of the rear are approximations. The remaining structures use procedural façades and roofs. Footprint coverage is incomplete. Roads have estimated widths and markings. The central paving is approximate. No aerial textures or photographic assets are bundled.
+
+## Elevation and building coverage
+
+[survey.json](survey.json) is packaged alongside town.json. Run `bash fetch-survey.sh` to refresh it using Python 3 and the public source services. A normal build needs no Python packages or network. Source editions can change, so the checked-in JSON is the reproducible game input.
+
+- The [Environment Agency ground model](https://www.data.gov.uk/dataset/01b3ee39-da3f-47b6-83da-dc98e73a461f/lidar-composite-dtm-2022-1m) and [surface model](https://www.data.gov.uk/dataset/cf3f1137-c12b-44a1-a835-e80fe4a60b92/lidar-composite-dsm-2022-1m) are 2022 one-metre composites. © Environment Agency copyright and/or database right 2022. All rights reserved.
+- [OS OpenMap Local](https://api.os.uk/downloads/v1/products/OpenMapLocal) grid SP, October 2026 edition. Contains Ordnance Survey data © Crown copyright and database right 2026. See the [Open Government Licence](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+- The combined database includes © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and is available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
+The processor transforms the game grid to British National Grid, smooths ground samples with a 4 m Gaussian filter and stores centimetres above Ordnance Datum on a 10 m grid. Terrain, streets, player and drones share triangle interpolation. The grid spans 60.72–80.26 m, with an origin at 71.45 m. Projection, filtering and differing survey dates introduce error.
+
+1,378 supplemental footprints passed overlap and roof checks, bringing the scene to 2,594 footprints. OS outlines can represent groups of buildings. The roof estimates use the 20th and 93rd percentiles of interior surface height above ground with limits to reject outliers. 1,013 original footprints have estimates, including the Town Hall which retains custom vertical geometry. The turret was moved to the northwestern end based on the observed high point. The 869 additional tree locations are inferred canopy peaks. Roof clutter and unmapped structures may produce false positives. Only 12 trees are explicitly mapped. Collision covers building footprints and the ground. Tree crowns, trunks and roof details are visual only.
 
 ## Work ahead
 
-Validate the perimeter, fill missing geometry using licensed sources, add terrain and vegetation, and match façades against dated photographs. Improve shadows, road junctions, shopfronts and street furniture. Replace system sounds and the placeholder weapon model. Test input, gameplay and frame pacing on Mac hardware before treating this as a release.
+Validate the perimeter, check roof shapes and canopy positions, and match façades against dated photographs. Improve shadows, road junctions, shopfronts and street furniture. Replace system sounds and the placeholder weapon model. Test input, gameplay and frame pacing on Mac hardware before treating this as a release.

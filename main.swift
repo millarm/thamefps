@@ -11,7 +11,7 @@ camera.camera=SCNCamera()
 camera.camera!.zNear=0.035
 camera.camera!.zFar=400
 camera.camera!.fieldOfView=67
-camera.position=sc(v(spawn,1.67))
+camera.position=sc(world.survey.point(spawn,1.67))
 camera.eulerAngles=SCNVector3(0,0.53,0)
 world.scene.rootNode.addChildNode(camera)
 func box(_ size:V,_ pos:V,_ tint:Int,_ parent:SCNNode){
@@ -38,22 +38,51 @@ for sign in [-1.0,1.0] {
     box(V(0.2,0.05,0.29),V(sign*0.58,0.09,0),0xffb025,drone)
 }
 world.scene.rootNode.addChildNode(drone)
-drone.position=sc(v(route[0],2.2))
+drone.position=sc(world.survey.point(route[0],2.2))
+
+func confirmedHit(_ eye:V,_ aim:V,_ target:V)->Bool {
+    let delta=target-eye
+    guard dot(aim,delta)>0, length(cross(aim,delta))<0.44 else {return false}
+    return world.unobstructed(eye,target)
+}
 
 if CommandLine.arguments.contains("--test") {
     precondition(world.clear(spawn))
     precondition(!world.clear(.zero) && !world.clear(P(0,-1200)))
     for p in route {precondition(world.clear(p),"Blocked target \(p)")}
     for (a,b) in zip([spawn]+route,route) {
+        let eye=world.survey.point(a,1.67), target=world.survey.point(b,2.25)
+        let direction=normalize(target-eye)
+        precondition(confirmedHit(eye,direction,target),"Blocked shot from \(a) to \(b)")
+        precondition(!confirmedHit(eye,-direction,target))
         for j in 0...100 {precondition(world.clear(a+(b-a)*Double(j)/100))}
     }
-    print("Validated spawn, target positions, boundary, Town Hall collision and \(world.triangles) triangles")
+    let west=world.survey.point(P(-15,8),2),east=world.survey.point(P(15,-8),2)
+    precondition(!confirmedHit(west,normalize(east-west),east),"Shot passed through the Town Hall")
+    precondition(!confirmedHit(east,normalize(west-east),west))
+    precondition(!world.unobstructed(world.survey.point(spawn,1.7),world.survey.point(route[0],-1)))
+    print("Validated shots, misses, occlusion, spawn, target positions, boundary, Town Hall collision and \(world.triangles) triangles")
     if CommandLine.arguments.contains("--render") {
         let renderer=SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil)
         renderer.scene=world.scene; renderer.pointOfView=camera
         let image=renderer.snapshot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)
         let png=NSBitmapImageRep(data:image.tiffRepresentation!)!.representation(using:.png,properties:[:])!
         try png.write(to:URL(fileURLWithPath:"build/street.png"))
+        if CommandLine.arguments.contains("--profile") {
+            var times=[Double]()
+            for i in 0..<72 {
+                autoreleasepool {
+                    let p=spawn+(route.last!-spawn)*(Double(i)/72)
+                    camera.position=sc(world.survey.point(p,1.67))
+                    camera.eulerAngles.y=0.78
+                    let start=CACurrentMediaTime()
+                    _=renderer.snapshot(atTime:Double(i+1)/60,with:CGSize(width:1280,height:720),antialiasingMode:.multisampling2X)
+                    if i>=12 {times.append((CACurrentMediaTime()-start)*1000)}
+                }
+            }
+            times.sort()
+            print(String(format:"720p synchronous snapshots including readback (60 samples): median %.2f ms, p95 %.2f ms",times[30],times[56]))
+        }
     }
     exit(0)
 }
@@ -144,21 +173,17 @@ final class Game: SCNView {
         let step=dir/max(1,length(dir))*dt*(zoom ? 2.4:sprint ? 7.3:4.6)
         for offset in [P(step.x,0),P(0,step.y)] where world.clear(player+offset){player+=offset}
         bob+=length(step)*1.95
-        let eye=v(player,1.67+sin(bob*2)*0.025)
+        let eye=world.survey.point(player,1.67+sin(bob*2)*0.025)
         camera.position=sc(eye); camera.eulerAngles=sc(V(pitch,yaw,0))
         camera.camera!.fieldOfView=zoom ? 43:67
         gun.position=sc(V(zoom ? 0:0.17,(zoom ? -0.084:-0.16)-max(0,sin(reload*2.85))*0.24,-0.36+max(0,cooldown)*0.34))
-        let target=v(route[index],2.25+0.38*sin(time*2.1))
+        let target=world.survey.point(route[index],2.25+0.38*sin(time*2.1))
         drone.position=sc(target); drone.eulerAngles.y = -atan2(target.x-eye.x,eye.z-target.z)
-        let delta=target-eye
         let aim=v(forward*cos(pitch),sin(pitch))
         if (firing || pad?.rightTrigger.isPressed==true) && cooldown<=0 && reload<=0 {
             cooldown=0.16; ammo-=1
             NSSound(named:"Tink")?.play()
-            if dot(aim,delta)>0 && length(cross(aim,delta))<0.44 {
-                let blocked=world.scene.rootNode.hitTestWithSegment(from:sc(eye),to:sc(target),options:nil).contains { $0.node.parent === world.scene.rootNode && $0.node !== drone }
-                if !blocked {index+=1; NSSound(named:"Glass")?.play()}
-            }
+            if confirmedHit(eye,aim,target) {index+=1; NSSound(named:"Glass")?.play()}
         }
         if index==route.count || time>=90 {running=false;capture(false);return}
         hud.stringValue="THAME    /    HIGH STREET       \(index) / \(route.count) DRONES       \(Int(ceil(90-time)))s       "+(reload>0 ? "RELOADING":"\(ammo) / 12")
