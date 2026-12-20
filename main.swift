@@ -202,10 +202,17 @@ if CommandLine.arguments.contains("--test") {
         try mapShot(hud,"map")
         hud.selection=3
         try mapShot(hud,"map-brook")
+        for i in 11..<viewpoints.count {
+            hud.selection=i
+            try mapShot(hud,"map-stop-\(i+1)")
+        }
         let smallMap=HUD(frame:NSRect(x:0,y:0,width:800,height:540))
         smallMap.running=true;smallMap.state=hud.state;smallMap.mapOpen=true
         smallMap.selection=viewpoints.count-1
         try mapShot(smallMap,"map-compact")
+        smallMap.state.toggleWaypoint(11)
+        smallMap.selection=11
+        try mapShot(smallMap,"map-marked")
         smallMap.state.travel(to:0)
         smallMap.selection=7
         try mapShot(smallMap,"map-centre")
@@ -213,6 +220,16 @@ if CommandLine.arguments.contains("--test") {
         camera.eulerAngles=SCNVector3(0,0.53,0)
         equipment.apply(Run())
         hud.mapOpen=false
+        let guideHUD=HUD(frame:hud.bounds)
+        guideHUD.state=Run(exploring:true)
+        guideHUD.state.toggleWaypoint(11)
+        guideHUD.running=true
+        camera.position=sc(guideHUD.state.eye)
+        camera.eulerAngles=sc(V(0,guideHUD.state.yaw,0))
+        equipment.apply(guideHUD.state)
+        let guideView=renderer.daylightShot(atTime:0,with:hud.bounds.size,antialiasingMode:.multisampling2X)
+        try guideHUD.snapshot(guideView,"waypoint")
+        equipment.apply(Run())
         try renderSurfaces(renderer,hud)
         try renderClearance(renderer,hud)
         try renderMovingLight(renderer)

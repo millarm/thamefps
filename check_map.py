@@ -12,22 +12,25 @@ from rasterio.windows import Window
 
 from check_frames import audit
 
+STOPS=14
+
 
 def timing(path):
     audit(path)
     with path.open(newline="") as stream:
         rows = list(csv.DictReader(stream))
-    assert len(rows)==48*12
-    for i in range(11):
+    assert len(rows)==48*(STOPS+1)
+    for i in range(STOPS):
         # The preview must have actually updated static lighting. When
         # confirming, frame 28 must already have both projections ready.
         block=rows[i*48:(i+1)*48]
         updates=[int(r['sunlight_updates']) for r in block]
         assert updates[27]>updates[4] and updates[28]==updates[27]
-    for label,indices in [('open',[48*i+5 for i in range(12)]),
-                          ('browse',[48*i+12 for i in range(12)]+[18]),
-                          ('confirm',[48*i+28 for i in range(11)]),
-                          ('cancel',[48*11+28])]:
+    for label,indices in [('open',[48*i+5 for i in range(STOPS+1)]),
+                          ('browse',[48*i+12 for i in range(STOPS+1)]+[18]),
+                          ('confirm',[48*i+28 for i in range(STOPS)]),
+                          ('cancel',[48*STOPS+28]),
+                          ('mark and unmark',[48*STOPS+36,48*STOPS+45])]:
         gaps=np.array([float(rows[i]['interval_ms']) for i in indices])
         print(label,len(indices),'frames, over 25 ms',sum(gaps>25),'maximum',round(gaps.max(),2))
 
@@ -63,6 +66,21 @@ def compare():
     a,b=read('map-brook'),read('map')
     assert np.array_equal(a[:,80:470,30:180],b[:,80:470,30:180])
     assert np.mean(abs(brook-hall))>20
+    # New menu previews should match the corresponding full-size arrival.
+    for i in [12,13,14]:
+        card=read('map-stop-'+str(i),(710,73,290,157))
+        arrival=read('stop-'+str(i),(0,0,1024,576))
+        score=np.corrcoef(card.ravel(),arrival.ravel())[0,1]
+        print('Preview vs arrival',i,round(score,3))
+        assert score>.7
+    # Orange waypoint dots on the pin and list row, plus the walking arrow.
+    def orange(name):
+        r,g,b=read(name)
+        return (r>218)&(g>90)&(g<182)&(b<130)
+    marked=orange('map-marked')
+    assert marked[278:288,307:317].sum()>15
+    assert marked[425:436,555:565].sum()>15
+    assert orange('waypoint')[34:64,416:439].sum()>100
     for name in ['map-compact','map-centre']:
         image=read(name)
         assert image.shape==(3,540,800)
@@ -81,8 +99,8 @@ def check_overlay():
     assert green[120:545,90:720].std()>15
     arrow=(red>220)&(green<185)&(blue<125)
     assert arrow[265:304,340:380].sum()>40
-    for i in range(11):
-        y=288+i*36
+    for i in range(STOPS):
+        y=round(288+i*360/(STOPS-1))
         r,g=rgba[:2,y-10:y+10,835:1065]
         accent=((g-r>40)&(g>180)).sum()
         if i==3:
@@ -92,7 +110,7 @@ def check_overlay():
     crop=(1345,130,515,240)
     preview,combined=[read(n,crop) for n in ('live-frame','map-composite')]
     agreement=np.corrcoef(preview.ravel(),combined.ravel())[0,1]
-    print('Map overlay and 11 rows verified, preview correlation',agreement)
+    print('Map overlay and 14 rows verified, preview correlation',agreement)
     assert agreement>.99
 
 

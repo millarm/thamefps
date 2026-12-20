@@ -212,9 +212,27 @@ final class Game: MTKView {
         if frame==0 {run=Run(exploring:true)}
         let previous=index==0 ? spawn:viewpoints[index-1].p
         if step==5 {toggleMap()}
-        if step==12 {selectStop(1)}
+        if step==12 {
+            if index>0 && index<viewpoints.count {
+                let row=hud.stopRow(index)
+                mapClick(index%2==0 ? hud.mapMarkers()[index]:NSPoint(x:row.midX,y:row.midY))
+                precondition(hud.selection==index)
+            } else {selectStop(1)}
+        }
         if step==18 && index==0 {selectStop(-1)}
-        if step==28 {toggleMap(travel:index<viewpoints.count)}
+        if step==28 {
+            let button=index<viewpoints.count ? hud.travelButton:hud.closeButton
+            mapClick(NSPoint(x:button.midX,y:button.midY))
+            precondition(!hud.mapOpen)
+        }
+        if index==viewpoints.count {
+            if step==32 || step==41 {toggleMap()}
+            if step==36 || step==45 {
+                let button=hud.markButton
+                mapClick(NSPoint(x:button.midX,y:button.midY))
+                precondition(!hud.mapOpen && run.waypoint==(step==36 ? hud.selection:nil))
+            }
+        }
         if hud.mapOpen {
             precondition(run.position==previous && hud.state.position==previous)
             let p=viewpoints[hud.selection].p
@@ -235,6 +253,7 @@ final class Game: MTKView {
         guard running && run.exploring else {return}
         if travel && hud.mapOpen {run.travel(to:hud.selection);streetUpdate=0}
         hud.mapOpen.toggle()
+        if profile==nil {capture(!hud.mapOpen)}
         if hud.mapOpen {showDestination()} else {display(run)}
         keys.removeAll();firing=false;aiming=false;run.velocity = .zero
         hud.state=run;hud.needsDisplay=true
@@ -283,6 +302,7 @@ final class Game: MTKView {
             switch e.keyCode {
             case 126: selectStop(-1)
             case 125: selectStop(1)
+            case 35: if !e.isARepeat {markStop()}
             case 36: toggleMap(travel:true)
             case 53: toggleMap()
             default: break
@@ -307,8 +327,26 @@ final class Game: MTKView {
     }
     override func mouseDragged(with e:NSEvent){mouseMoved(with:e)}
     override func rightMouseDragged(with e:NSEvent){mouseMoved(with:e)}
+    private func markStop() {
+        guard hud.mapOpen else {return}
+        run.toggleWaypoint(hud.selection)
+        toggleMap()
+    }
+    private func mapClick(_ p:NSPoint) {
+        switch hud.mapAction(at:p) {
+        case .mark:markStop()
+        case .preview(let i):selectStop(i-hud.selection)
+        case .travel:toggleMap(travel:true)
+        case .close:toggleMap()
+        case nil:break
+        }
+    }
     override func mouseDown(with e:NSEvent){
         if profile != nil {return}
+        if hud.mapOpen {
+            mapClick(hud.convert(e.locationInWindow,from:nil))
+            return
+        }
         if !captured {start(explore:picker.preview==nil && run.exploring)}
         else if !hud.mapOpen {firing=true;run.pendingFire=true}
     }
@@ -328,6 +366,7 @@ final class Game: MTKView {
         case .courseLeft:browse(-1)
         case .courseRight:browse(1)
         case .travel:toggleMap(travel:true)
+        case .mark:markStop()
         case .previous:selectStop(-1)
         case .next:selectStop(1)
         case nil:break

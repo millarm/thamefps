@@ -210,6 +210,18 @@ final class HUD:NSView {
             let elevation=world.walkingHeight(r.position)+world.survey.datum
             label("\(heading(r.yaw))    \(Int(elevation.rounded())) m ODN",40,h-65,11,accent)
             if r.exploring {
+                if let guide=r.guide {
+                    fill(cx-108,h-73,216,48,dark,0.84)
+                    let d=guide.direction,side=P(d.y,-d.x)
+                    let arrow=NSBezierPath()
+                    for (i,p) in [d*13,-d*10+side*9,-d*5,-d*10-side*9].enumerated() {
+                        let q=NSPoint(x:cx-82+p.x,y:h-49+p.y)
+                        if i==0 {arrow.move(to:q)} else {arrow.line(to:q)}
+                    }
+                    arrow.close();orange.setFill();arrow.fill()
+                    label(guide.stop.name,cx-58,h-49,14,white,true)
+                    label("\(Int(guide.metres.rounded())) m   DIRECT",cx-58,h-65,11,orange)
+                }
                 let edge=world.edgeDistance(r.position)
                 fill(w-232,h-73,207,48,dark,0.76)
                 label(edge<25 ? "Town edge  \(Int(edge)) m":"M / D-pad up  Town map",w-128,h-57,14,edge<25 ? orange:white,true,0.5)

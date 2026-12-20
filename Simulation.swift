@@ -57,6 +57,7 @@ struct Run {
     var barrelBlocked=false
     static let step=1.0/120.0
     var exploring=false
+    var waypoint:Int?
     var courseID=0, damage=0
     var position=spawn, velocity=P.zero
     var yaw=0.53, pitch=0.0, time=0.0, bob=0.0, strideDistance=0.0
@@ -156,7 +157,10 @@ struct Run {
             cues.append(.step(world.footing(foot),footIndex,gain))
             footIndex=(footIndex+1)%6
         }
-        if exploring {return}
+        if exploring {
+            if let waypoint,distance_squared(position,viewpoints[waypoint].p)<9 {self.waypoint=nil}
+            return
+        }
         updateClearance()
         time+=dt
         if time>=90-1e-8 {result = .timeout; cues.append(.failure); return}
