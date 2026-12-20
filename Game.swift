@@ -76,7 +76,7 @@ final class Game: MTKView {
         sampleCount=device.supportsTextureSampleCount(2) ? 2:1
         preferredFramesPerSecond=60
         hud.wantsLayer=true; hud.frame=bounds; hud.autoresizingMask=[.width,.height]; addSubview(hud)
-        hud.drawMap(prepareOnly:true)
+        hud.installMapBackdrop(in:self)
         if profileMode {
             inlineWait=CommandLine.arguments.contains("--inline-wait")
             profile=LiveProfile(hud)

@@ -69,7 +69,37 @@ def compare():
         assert image[:,75:194,530:774].std()>24
 
 
+def check_overlay():
+    # Visit 4 previews Cuttle Brook while the player remains at the museum.
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', NotGeoreferencedWarning)
+        with rasterio.open('build/map-overlay.png') as src:
+            rgba=src.read().astype(float)
+    assert rgba.shape==(4,720,1200)
+    red,green,blue,alpha=rgba
+    assert alpha[:,:809].min()==255 and alpha[85:245,840:1164].max()==0
+    assert green[120:545,90:720].std()>15
+    arrow=(red>220)&(green<185)&(blue<125)
+    assert arrow[265:304,340:380].sum()>40
+    for i in range(11):
+        y=288+i*36
+        r,g=rgba[:2,y-10:y+10,835:1065]
+        accent=((g-r>40)&(g>180)).sum()
+        if i==3:
+            assert accent>100 and green[y,834]>45
+        else:
+            assert accent==0 and (r>200).sum()>100 and green[y,834]<35
+    crop=(1345,130,515,240)
+    preview,combined=[read(n,crop) for n in ('live-frame','map-composite')]
+    agreement=np.corrcoef(preview.ravel(),combined.ravel())[0,1]
+    print('Map overlay and 11 rows verified, preview correlation',agreement)
+    assert agreement>.99
+
+
 if __name__=='__main__':
-    for filename in sys.argv[1:] or ['build/map-tour.csv']:
+    files=[arg for arg in sys.argv[1:] if arg!='--overlay']
+    for filename in files or ['build/map-tour.csv']:
         timing(Path(filename))
     compare()
+    if '--overlay' in sys.argv:
+        check_overlay()

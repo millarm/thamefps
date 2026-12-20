@@ -2,12 +2,42 @@ import Cocoa
 import CoreText
 import simd
 
+private final class MapBackdrop:NSView {
+    override func hitTest(_ point:NSPoint)->NSView? {nil}
+}
+
 final class HUD:NSView {
     private(set) var paints=0
     var records=CourseRecords()
     var newBest=false
     var browsing=false
-    var mapOpen=false, selection=0
+    var mapOpen=false {
+        didSet {mapBackdrop?.isHidden = !mapOpen}
+    }
+    var selection=0
+    private(set) var mapBackdrop:NSView?
+    // AppKit maintains the transparent marker layer. A sibling below it
+    // holds the static map, leaving the Metal preview visible through both.
+    func installMapBackdrop(in host:NSView) {
+        let view=MapBackdrop(frame:bounds)
+        view.autoresizingMask=[.width,.height]
+        let image=CALayer()
+        image.actions=["contents":NSNull(),"bounds":NSNull(),"position":NSNull()]
+        view.layer=image
+        view.wantsLayer=true
+        view.isHidden=true
+        host.addSubview(view,positioned:.below,relativeTo:self)
+        mapBackdrop=view
+        drawMap(prepareOnly:true)
+    }
+    func cacheMap(_ image:NSImage) {
+        mapBase=image
+        guard let layer=mapBackdrop?.layer else {return}
+        var rect=bounds
+        let bitmap=image.cgImage(forProposedRect:&rect,context:nil,hints:nil)!
+        layer.contentsScale=CGFloat(bitmap.width)/bounds.width
+        layer.contents=bitmap
+    }
     var mapBase:NSImage?
     var state=Run(), running=false, street="CORNMARKET"
     let white=color(0xf6f5ee), accent=color(0x87e8e2), orange=color(0xff9d60)

@@ -117,8 +117,10 @@ final class LiveProfile {
     func busyTick() {if !frames.isEmpty && !finished {busy+=1}}
     private var activity:NSObjectProtocol?
     private let hud:HUD
-    let verifyFrame=CommandLine.arguments.contains("--verify-frame")
+    let verifyFrame=CommandLine.arguments.contains("--verify-frame") || CommandLine.arguments.contains("--verify-overlay")
     private var pixels:MTLBuffer?
+    private let verifyOverlay=CommandLine.arguments.contains("--verify-overlay")
+    private var overlay:CGImage?
     private var imageWidth=0,imageHeight=0
     init(_ hud:HUD) {
         self.hud=hud
@@ -126,6 +128,7 @@ final class LiveProfile {
         precondition(!mapTour || !tour)
         precondition(!(resizeTest && resizeSweep) && (!(resizeTest || resizeSweep) || (targetSize==nil && !tour && !mapTour)),
                      "Choose one resize test with a native-resolution course")
+        precondition(!verifyOverlay || mapTour,"Overlay capture requires --map-tour")
         if controller != nil && !tour {print("Using a writable extended gamepad snapshot for combat")}
         activity=ProcessInfo.processInfo.beginActivity(options:[.userInitiated,.latencyCritical],reason:"Thame frame timing")
         DispatchQueue.main.asyncAfter(deadline:.now()+45) {[weak self] in
@@ -142,6 +145,19 @@ final class LiveProfile {
     }
     func record(_ start:Double,_ sampled:Double,_ run:Run,_ buffer:MTLCommandBuffer,_ drawable:CAMetalDrawable) {
         if verifyFrame && (mapTour ? frames.count==3*48+22:warmup==20) {
+            if mapTour && verifyOverlay {
+                // Capture the actual two AppKit layers. Read the Metal preview
+                // separately below. Avoid a PNG encode inside the display tick.
+                let base=hud.mapBackdrop!, front=hud.layer!
+                precondition(hud.mapOpen && !base.isHidden && base.frame==hud.frame)
+                precondition(base.layer!.contents != nil && hud.selection==3)
+                let ctx=CGContext(data:nil,width:Int(hud.bounds.width),height:Int(hud.bounds.height),
+                                  bitsPerComponent:8,bytesPerRow:0,space:CGColorSpace(name:CGColorSpace.sRGB)!,
+                                  bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)!
+                base.layer!.render(in:ctx)
+                front.render(in:ctx)
+                overlay=ctx.makeImage()
+            }
             let t=drawable.texture
             imageWidth=t.width;imageHeight=t.height
             let bytes=t.width*t.height*4
@@ -194,21 +210,38 @@ final class LiveProfile {
         }
         if resizeTest {precondition(resizeCount==18,"Incomplete drawable resize test")}
         print("HUD paint calls including warm-up: \(hud.paints)")
+        if mapTour && verifyOverlay {
+            precondition(hud.mapBackdrop!.isHidden && overlay != nil)
+            do {try NSBitmapImageRep(cgImage:overlay!).representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/map-overlay.png"))}
+            catch {print(error);exit(3)}
+        }
         if let pixels {
             let data=Data(bytes:pixels.contents(),count:pixels.length)
             let info=CGBitmapInfo.byteOrder32Little.union(CGBitmapInfo(rawValue:CGImageAlphaInfo.premultipliedFirst.rawValue))
             let cg=CGImage(width:imageWidth,height:imageHeight,bitsPerComponent:8,bitsPerPixel:32,bytesPerRow:imageWidth*4,
                            space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:info,provider:CGDataProvider(data:data as CFData)!,
                            decode:nil,shouldInterpolate:false,intent:.defaultIntent)!
+            if let overlay {
+                let ctx=CGContext(data:nil,width:imageWidth,height:imageHeight,bitsPerComponent:8,bytesPerRow:0,
+                                  space:CGColorSpace(name:CGColorSpace.sRGB)!,
+                                  bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)!
+                let area=CGRect(x:0,y:0,width:imageWidth,height:imageHeight)
+                ctx.draw(cg,in:area)
+                ctx.draw(overlay,in:area)
+                do {try NSBitmapImageRep(cgImage:ctx.makeImage()!).representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/map-composite.png"))}
+                catch {print(error);exit(3)}
+            }
             do {try NSBitmapImageRep(cgImage:cg).representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/live-frame.png"))}
             catch {print(error);exit(3)}
         }
         let start=frames[0].start
         var output="frame,simulation_s,draw_s,encode_ms,gpu_ms,presented_s,draw_to_present_ms,interval_ms,callback,error,sunlight_updates,acquire_ms,sample_to_present_ms,sample_interval_ms,gpu_end_s,notified_s,site,fixed_yaw_rad,camera_yaw_rad,width_px,height_px,resize_tick\n"
         var delivered=[Double](), gpu=[Double](), latency=[Double](), response=[Double](), cadence=[Double](), errors=0, skipped=0, pending=0
+        var mapIntervals=[Double]()
         for (i,s) in frames.enumerated() {
             let (time,cost,error,callback,end,notified)=s.read()
             let interval=time>0 && !delivered.isEmpty ? (time-delivered.last!)*1000:0
+            if mapTour {mapIntervals.append(interval)}
             if error {errors+=1}
             if cost>0 {gpu.append(cost*1000)}
             if time>0 {delivered.append(time);latency.append(1000*(time-s.start))}
@@ -226,11 +259,14 @@ final class LiveProfile {
         if mapTour {
             for i in 0...viewpoints.count {
                 let base=48*i
-                func interval(_ t:Int)->Double {(frames[base+t].read().0-frames[base+t-1].read().0)*1000}
+                func interval(_ t:Int)->String {
+                    let ms=mapIntervals[base+t]
+                    return ms>0 ? String(format:"%.2f ms",ms):"not presented"
+                }
                 let name=i==viewpoints.count ? "Cancel":viewpoints[i].name
                 let redraws=frames[base+28].sunlightUpdates-frames[base+27].sunlightUpdates
                 if i<viewpoints.count {precondition(redraws==0)}
-                print(String(format:"%@ open %.2f ms, preview %.2f ms, exit %.2f ms, exit redraws %d",name,interval(5),interval(i==0 ? 18:12),interval(28),redraws))
+                print("\(name) open \(interval(5)), preview \(interval(i==0 ? 18:12)), exit \(interval(28)), exit redraws \(redraws)")
             }
         } else if tour {
             print("Live Explore sweep at \(Int(resolution.width)) × \(Int(resolution.height))")

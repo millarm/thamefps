@@ -103,13 +103,20 @@ extension HUD {
         func stroke(_ line:NSBezierPath,_ tint:Int,_ width:Double) {
             color(tint).setStroke(); line.lineWidth=width;line.lineJoinStyle = .round;line.stroke()
         }
-        let town=world.town
-        let border=path(town.boundary,true)
+        let x=preview.minX
         // A selection changes the marker, list and 3D view only. Keep the
         // thousands of static building outlines in a resolution-aware image.
         if mapBase?.size != bounds.size {
             let base=NSImage(size:bounds.size)
             base.lockFocus()
+            let town=world.town
+            let border=path(town.boundary,true)
+            let mask=NSBezierPath(rect:bounds)
+            let opening=NSBezierPath(roundedRect:preview,xRadius:10,yRadius:10)
+            mask.append(opening)
+            mask.windingRule = .evenOdd
+            color(0x0d1a24).setFill();mask.fill()
+            color(0x40585e).setStroke();opening.lineWidth=1;opening.stroke()
             color(0x152631).setFill();NSBezierPath(roundedRect:panel,xRadius:10,yRadius:10).fill()
             NSGraphicsContext.saveGraphicsState()
             border.addClip()
@@ -137,23 +144,21 @@ extension HUD {
             stroke(closure,0xf5ac72,2.4)
             text("THAME",26,h-58,30,white,true)
             text("OXFORDSHIRE   /   TOWN MAP",160,h-50,12,accent)
+            text("N ↑",panel.minX+17,panel.maxY-32,15,white)
+            let barX=panel.minX+19, barY=panel.minY+19
+            white.setFill();NSRect(x:barX,y:barY,width:scale*250,height:2).fill()
+            text("250 m",barX,barY+6,10,white)
+            text("EXPLORE",x,h-52,13,accent)
+            text("▲  Your position",26,62,11,orange)
+            text("━━  Road boundary",162,62,11,accent)
+            text("┄┄  Southwest closure",307,62,11,orange)
+            text("↑ ↓  Select     Return / A  Travel     M / B  Close",26,26,13,white)
+            text("© OpenStreetMap contributors",x,26,10,white)
             base.unlockFocus()
-            mapBase=base
+            cacheMap(base)
         }
         if prepareOnly {return}
-        let mask=NSBezierPath(rect:bounds)
-        let opening=NSBezierPath(roundedRect:preview,xRadius:10,yRadius:10)
-        mask.append(opening)
-        mask.windingRule = .evenOdd
-        color(0x0d1a24).setFill();mask.fill()
-        color(0x40585e).setStroke();opening.lineWidth=1;opening.stroke()
-        mapBase?.draw(in:bounds)
-        text("N ↑",panel.minX+17,panel.maxY-32,15,white)
-        let barX=panel.minX+19, barY=panel.minY+19
-        white.setFill();NSRect(x:barX,y:barY,width:scale*250,height:2).fill()
-        text("250 m",barX,barY+6,10,white)
-        let x=preview.minX
-        text("EXPLORE",x,h-52,13,accent)
+        if mapBackdrop==nil {mapBase?.draw(in:bounds)}
         text(String(format:"%02d / %02d",selection+1,viewpoints.count),preview.maxX-59,h-52,12,white)
         let gap=min(47,(preview.minY-99)/Double(viewpoints.count-1))
         let highlight=min(36,gap-2)
@@ -214,10 +219,5 @@ extension HUD {
             if i==0 {arrow.move(to:q)} else {arrow.line(to:q)}
         }
         arrow.close();stroke(arrow,0x0f1920,3);orange.setFill();arrow.fill()
-        text("▲  Your position",26,62,11,orange)
-        text("━━  Road boundary",162,62,11,accent)
-        text("┄┄  Southwest closure",307,62,11,orange)
-        text("↑ ↓  Select     Return / A  Travel     M / B  Close",26,26,13,white)
-        text("© OpenStreetMap contributors",x,26,10,white)
     }
 }

@@ -196,18 +196,18 @@ A High Street trial with direct Metal presentation and display sync disabled red
 
 ### Live destination previews
 
-The map uses the same camera and renderer as play. Selecting a destination positions a copy of the Explore state there, with the player’s actual position, orientation and elapsed time preserved. Metal renders into the preview rectangle. AppKit draws the map around that opening. The base image caches buildings, greens, streets, water and the playable perimeter at the current window size. The map follows the surveyed Cuttle Brook bends. Labels move away from the player arrow and show a line back to the stop.
+The map uses the same camera and renderer as play. Selecting a destination positions a copy of the Explore state there, with the player’s actual position, orientation and elapsed time preserved. Metal renders into the preview rectangle. AppKit draws the map around that opening. A separate AppKit layer holds buildings, greens, streets, water, the playable perimeter and fixed text at the current window size. Browsing updates the markers, destination list and Metal preview without repainting the base layer. The map follows the surveyed Cuttle Brook bends. Labels move away from the player arrow and show a line back to the stop.
 
 For a map check, run the following commands after building. The last command requires the local terrain tools environment. Compare `build/map.png`, `build/map-brook.png`, `build/map-compact.png` and `build/map-centre.png`. The two compact captures use the minimum 800 × 540 window size.
 
 ```sh
 app=build/Thame.app/Contents/MacOS/Thame
 "$app" --test --render
-"$app" --live-profile --full-hd --map-tour --verify-frame
-build/geo/bin/python -B check_map.py
+"$app" --live-profile --full-hd --map-tour --verify-overlay
+build/geo/bin/python -B check_map.py --overlay
 ```
 
-The test drives the normal map actions directly. It checks the player and camera positions while browsing, on arrival and after cancellation. It records every frame, including the first time the map opens. Each of the 12 visits takes 48 frames. The map opens on frame 5, moves down on frame 12 and confirms or cancels on frame 28. The first visit also moves back up on frame 18. The image check reads the live 1080p Metal attachment, checks the preview bounds and compares the brook with two independently rendered map captures. It does not capture the final desktop composition.
+The test drives the normal map actions directly. It checks the player and camera positions while browsing, on arrival and after cancellation. It records every frame, including the first time the map opens. Each of the 12 visits takes 48 frames. The map opens on frame 5, moves down on frame 12 and confirms or cancels on frame 28. The first visit also moves back up on frame 18. The image check reads the live 1080p Metal attachment, checks the preview bounds and compares the brook with two independently rendered map captures. With `--verify-overlay`, the fourth visit also captures both AppKit layers in `build/map-overlay.png`. The app combines them with the Metal frame in `build/map-composite.png` after profiling. The audit checks the preview opening, the player arrow at the museum, all 11 list rows, the Cuttle Brook highlight and the visible preview. These images show the app’s layers before desktop composition. Use `--verify-frame` and omit `--overlay` from the Python command for timing runs to avoid reading the layers during the tour.
 
 Three fresh 1080p launches per version on the M4 used the same map actions and timing harness with frame capture off. The baseline was `22a20ad` with that harness added. The new build prepares the base image during setup, outside the measured frames. Each version presented all 1,728 submitted frames. The table counts display intervals longer than 25 ms.
 
@@ -220,6 +220,12 @@ Three fresh 1080p launches per version on the M4 used the same map actions and t
 | Whole run | 84 of 1,725 | 14 of 1,725 |
 
 All 33 confirmations reused the preview’s two sunlight maps. Each confirmation frame arrived 18.97 ms after the preceding frame. This measures presentation spacing, not button latency. Selection can still stall. The worst gap increased from 113.84 ms opening the old map to 151.79 ms while previewing Cornmarket and Bell Lane on the first new run. Confirming immediately before a preview renders can still require a full redraw. Direct jumps without a map retain the earlier rendering path.
+
+#### Separate map layer on the M4
+
+In a later 1080p comparison with `--verify-frame`, three launches of `d05ac50` had 25 presentation gaps over 25 ms in 1,725 intervals. The separate layer had 12 in 1,725, then 17 in 1,722 on a repeat. Slow map openings fell from 15 of 36 to 5 of 36 and 4 of 36 respectively. All 72 exits with the separate layer stayed under 25 ms.
+
+The second repeat launch **failed** the strict presentation audit. Frame 348 selected Cornmarket and updated both sunlight maps. Its GPU time was 215 ms. Frames 348–350 were never displayed and the next presentation came 284.61 ms after frame 347. The worst gaps in the baseline and initial comparison were 37.95 and 56.92 ms. Opening the map was smoother in these samples, but a destination change can still interrupt play. The profiler now labels undisplayed actions and measures the next interval from the preceding displayed frame, matching the CSV.
 
 ### Texture memory and fast travel after the town-centre window update
 
