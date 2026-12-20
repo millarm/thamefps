@@ -168,8 +168,8 @@ final class Turf {
         float2 lean=n*(0.39+0.34*seed.y)+float2(0.21,0.095)*(1.0+gust*(0.27+0.74*tall));
         float2 p=root+n*0.019+u*(k-0.5)*(1.0-tip)*(0.011+0.012*outer*smoothstep(2.0,8.0,range))+lean*h*tip;
         _geometry.position.xyz=float3(p.x,y-0.005+h*tip,p.y);
-        float2 shadowUV=(root+float2(1.38,-0.77)*(y+h)-floor(eye.xz/32.0+0.5)*32.0)/128.0+0.5;
-        float inShade=step(y+h+0.045,turfSun.read(uint2(shadowUV*4096.0)).r);
+        float2 shadowUV=(root+float2(1.38,-0.77)*(y+h))/128.0+0.5;
+        float inShade=step(y+h+0.045,turfSun.read(uint2(fract(shadowUV)*4096.0)).r);
         float3 green=mix(float3(0.090,0.165,0.036),float3(0.24,0.31,0.081),seed.y);
         green=mix(green,float3(0.43,0.322,0.103),tall*smoothstep(0.79,1.05,seed.z+patch*0.18));
         green=mix(green,green*float3(0.68,0.43,0.65),woodland);

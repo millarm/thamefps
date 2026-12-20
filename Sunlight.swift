@@ -9,6 +9,8 @@ final class Sunlight {
     static let ray=P(1.38,-0.77)
     static let side=4096
     private let device:MTLDevice, queue:MTLCommandQueue, pipeline:MTLRenderPipelineState
+    private let patch:MTLTexture
+    private let reuse = !CommandLine.arguments.contains("--full-sunlight")
     private let leafPipeline:MTLRenderPipelineState
     private var leafTexture:MTLTexture?
     private var foliage=[Casters]()
@@ -18,11 +20,11 @@ final class Sunlight {
     private var centres=[P?](repeating:nil,count:2)
     private struct Casters {
         let vertices, indices:MTLBuffer
-        let count:Int, type:MTLIndexType, origin:SIMD3<Float>
+        let start,count:Int, type:MTLIndexType, origin:SIMD3<Float>
         let minPt,maxPt:P
     }
     private var cells=[Casters]()
-    private(set) var updates=0
+    private(set) var updates=0, slides=0
     init() {
         let gpu=MTLCreateSystemDefaultDevice()!
         ground=Ground(gpu)
@@ -63,10 +65,10 @@ final class Sunlight {
         """
         let functions=try! gpu.makeLibrary(source:shader,options:nil)
         let desc=MTLRenderPipelineDescriptor()
-        desc.vertexFunction=functions.makeFunction(name:"project")
         desc.fragmentFunction=functions.makeFunction(name:"elevation")
         let attachment=desc.colorAttachments[0]!
         attachment.pixelFormat = .rg16Float
+        desc.vertexFunction=functions.makeFunction(name:"project")
         attachment.isBlendingEnabled=true
         attachment.rgbBlendOperation = .max
         attachment.sourceRGBBlendFactor = .one
@@ -76,36 +78,60 @@ final class Sunlight {
         desc.fragmentFunction=functions.makeFunction(name:"canopy")
         leafPipeline=try! gpu.makeRenderPipelineState(descriptor:desc)
         let tex=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.rg16Float,width:Self.side,height:Self.side,mipmapped:false)
-        tex.usage=[.shaderRead,.renderTarget];tex.storageMode = .private
+        tex.usage=[.shaderRead];tex.storageMode = .private
         fine=gpu.makeTexture(descriptor:tex)!;wide=gpu.makeTexture(descriptor:tex)!
-        StaticMesh.register(fine); StaticMesh.register(wide)
+        tex.usage=[.renderTarget]
+        tex.width=Self.side/4;tex.height=Self.side/4
+        patch=gpu.makeTexture(descriptor:tex)!
+        for map in [fine,wide,patch] {StaticMesh.register(map)}
     }
-    /// Reuse the colour pass buffers for both sunlight projections. Only
-    /// tiles with mixed pavement and solid geometry need a second index list.
+    /// Reuse the colour pass vertices. Group dense meshes by neighbourhood
+    /// so a single narrow strip does not submit an entire town-centre tile.
+    private struct Bucket<I> {
+        var indices=[I]()
+        var lo=P(repeating:1e6),hi=P(repeating:-1e6)
+    }
     func include<I:FixedWidthInteger & UnsignedInteger>(_ source:[Vertex],_ buffer:MTLBuffer,_ indices:MTLBuffer,
                                                        _ type:I.Type,_ offset:V,_ leaves:Bool) {
         let local=SIMD3<Float>(offset)
-        var lo=P(repeating:1e6),hi = -lo
         let raw=indices.contents().assumingMemoryBound(to:I.self)
-        var filtered=[I]()
-        let mixed = !leaves && source.contains{$0.isPaving}
+        let dense=source.count>12288
+        let separate=dense || (!leaves && source.contains{$0.isPaving})
+        var bins=[SIMD2<Int>:Bucket<I>]()
         for i in stride(from:0,to:source.count,by:3) {
             // Ribbons receive light but must never shade the ground.
-            if mixed && source[i].isPaving {continue}
+            if !leaves && source[i].isPaving {continue}
+            var lo=P(repeating:1e6), hi = -lo
             for j in i..<i+3 {
-                if mixed {filtered.append(raw[j])}
                 let v=source[j].pos+local
                 let p=P(Double(v.x),Double(v.z)), q=p+Self.ray*Double(v.y)
                 lo=simd_min(lo,leaves ? q:simd_min(p,q))
                 hi=simd_max(hi,leaves ? q:simd_max(p,q))
             }
+            // Only the bucket assignment uses the midpoint. Keep exact
+            // extents for overhanging roofs, projected shadows and trees.
+            let key=dense ? SIMD2<Int>(floor((lo+hi)/32)):.zero
+            func insert(_ bin:inout Bucket<I>) {
+                bin.lo=simd_min(bin.lo,lo);bin.hi=simd_max(bin.hi,hi)
+                if separate {for j in i..<i+3 {bin.indices.append(raw[j])}}
+            }
+            insert(&bins[key,default:Bucket<I>()])
         }
-        if mixed && filtered.isEmpty {return}
-        let list=mixed ? filtered.withUnsafeBytes {device.makeBuffer(bytes:$0.baseAddress!,length:$0.count,options:.storageModeShared)!}:indices
-        if mixed {StaticMesh.register(list)}
-        let cell=Casters(vertices:buffer,indices:list,count:mixed ? filtered.count:source.count,
-                         type:MemoryLayout<I>.stride==2 ? .uint16:.uint32,origin:local,minPt:lo,maxPt:hi)
-        if leaves {foliage.append(cell)} else {cells.append(cell)}
+        guard !bins.isEmpty else {return}
+        let width=MemoryLayout<I>.stride
+        var packed=[I](), ranges=[(Int,Int,P,P)]()
+        for bin in bins.values {
+            if packed.count*width%4 != 0 {packed.append(0)}
+            ranges.append((packed.count*width,separate ? bin.indices.count:source.count,bin.lo,bin.hi))
+            packed.append(contentsOf:bin.indices)
+        }
+        let list=separate ? packed.withUnsafeBytes {device.makeBuffer(bytes:$0.baseAddress!,length:$0.count,options:.storageModeShared)!}:indices
+        if separate {StaticMesh.register(list)}
+        for (start,count,lo,hi) in ranges {
+            let cell=Casters(vertices:buffer,indices:list,start:start,count:count,
+                             type:width==2 ? .uint16:.uint32,origin:local,minPt:lo,maxPt:hi)
+            if leaves {foliage.append(cell)} else {cells.append(cell)}
+        }
     }
     func setSpray(_ image:CGImage) {
         leafTexture=try! MTKTextureLoader(device:device).newTexture(cgImage:image,options:[.generateMipmaps:true,.SRGB:false])
@@ -113,6 +139,44 @@ final class Sunlight {
     func bind(_ m:SCNMaterial) {
         m.setValue(SCNMaterialProperty(contents:fine),forKey:"sunNear")
         m.setValue(SCNMaterialProperty(contents:wide),forKey:"sunFar")
+    }
+    // Fixed world squares always rasterise at the same local origin.
+    // Reuse a single 4 MiB target, copying each finished square into the
+    // wrapped map. This avoids loading both channels of a 64 MiB map.
+    private func render(_ work:MTLCommandBuffer,_ map:MTLTexture,_ x:Int,_ z:Int,_ cell:Double) {
+        let lo=P(Double(x),Double(z))*cell, hi=lo+cell
+        let pass=MTLRenderPassDescriptor()
+        let color=pass.colorAttachments[0]!
+        color.texture=patch
+        color.loadAction = .clear; color.storeAction = .store
+        color.clearColor=MTLClearColorMake(-100,-100,0,1)
+        let encoder=work.makeRenderCommandEncoder(descriptor:pass)!
+        encoder.label=map === fine ? "Street sunlight":"Distant sunlight"
+        var grid=SIMD4<Float>(Float(lo.x+cell/2),Float(lo.y+cell/2),Float(2/cell),0)
+        encoder.setVertexBytes(&grid,length:16,index:1)
+        func draw(_ group:[Casters],instances:Int) {
+            for tile in group {
+                if tile.minPt.x>hi.x || tile.minPt.y>hi.y || tile.maxPt.x<lo.x || tile.maxPt.y<lo.y {continue}
+                encoder.setVertexBuffer(tile.vertices,offset:0,index:0)
+                var origin=tile.origin
+                encoder.setVertexBytes(&origin,length:16,index:2)
+                encoder.drawIndexedPrimitives(type:.triangle,indexCount:tile.count,indexType:tile.type,
+                                              indexBuffer:tile.indices,indexBufferOffset:tile.start,instanceCount:instances)
+            }
+        }
+        encoder.setRenderPipelineState(pipeline)
+        draw(cells,instances:2)
+        encoder.setRenderPipelineState(leafPipeline)
+        encoder.setFragmentTexture(leafTexture,index:0)
+        draw(foliage,instances:1)
+        encoder.endEncoding()
+        let copy=work.makeBlitCommandEncoder()!
+        let k=Self.side/4
+        copy.copy(from:patch,sourceSlice:0,sourceLevel:0,sourceOrigin:MTLOrigin(x:0,y:0,z:0),
+                  sourceSize:MTLSize(width:k,height:k,depth:1),
+                  to:map,destinationSlice:0,destinationLevel:0,
+                  destinationOrigin:MTLOrigin(x:((x+2)&3)*k,y:((z+2)&3)*k,z:0))
+        copy.endEncoding()
     }
     func prepare(_ eye:SCNVector3,into live:MTLCommandBuffer?=nil) {
         let xz=P(Double(eye.x),Double(eye.z))
@@ -126,32 +190,17 @@ final class Sunlight {
             let cell=span/4, centre=floor(xz/cell+0.5)*cell
             if centres[i]==centre {continue}
             if work==nil {work=live ?? queue.makeCommandBuffer()!}
-            let pass=MTLRenderPassDescriptor()
-            let color=pass.colorAttachments[0]!
-            color.texture=i==0 ? fine:wide
-            color.loadAction = .clear; color.storeAction = .store
-            color.clearColor=MTLClearColorMake(-100,-100,0,1)
-            let encoder=work!.makeRenderCommandEncoder(descriptor:pass)!
-            encoder.label=i==0 ? "Street sunlight":"Distant sunlight"
-            encoder.setRenderPipelineState(pipeline)
-            var grid=SIMD4<Float>(Float(centre.x),Float(centre.y),Float(2/span),0)
-            encoder.setVertexBytes(&grid,length:16,index:1)
-            func draw(_ group:[Casters],instances:Int) {
-              for cell in group {
-                let a=cell.minPt-centre, b=cell.maxPt-centre
-                if max(a.x,a.y)>span/2 || min(b.x,b.y) < -span/2 {continue}
-                encoder.setVertexBuffer(cell.vertices,offset:0,index:0)
-                var origin=cell.origin
-                encoder.setVertexBytes(&origin,length:16,index:2)
-                encoder.drawIndexedPrimitives(type:.triangle,indexCount:cell.count,indexType:cell.type,
-                                               indexBuffer:cell.indices,indexBufferOffset:0,instanceCount:instances)
-              }
+            let previous=centres[i].map {SIMD2<Int>($0/cell)}
+            let base=SIMD2<Int>(centre/cell)
+            var painted=0
+            for z in base.y-2..<base.y+2 {
+                for x in base.x-2..<base.x+2 {
+                    if reuse,let old=previous,x>=old.x-2,x<old.x+2,z>=old.y-2,z<old.y+2 {continue}
+                    render(work!,i==0 ? fine:wide,x,z,cell)
+                    painted+=1
+                }
             }
-            draw(cells,instances:2)
-            encoder.setRenderPipelineState(leafPipeline)
-            encoder.setFragmentTexture(leafTexture,index:0)
-            draw(foliage,instances:1)
-            encoder.endEncoding()
+            if painted<16 {slides+=1}
             centres[i]=centre;updates+=1
         }
         if live==nil,let work {work.commit();work.waitUntilCompleted();precondition(work.status == .completed)}
@@ -169,13 +218,12 @@ extension Sunlight {
     /// Read actual GPU output across both grid boundaries at the Town Hall.
     func checkRegistration() {
         func sample(_ p:P,_ index:Int,_ channel:Int)->Float {
-            let origin=centres[index]!
-            let pixel=floor((p-origin)*(index==0 ? 32.0:8.0))+2048
+            let pixel=floor(p*(index==0 ? 32.0:8.0))+2048
             let buffer=device.makeBuffer(length:256,options:.storageModeShared)!
             let work=queue.makeCommandBuffer()!
             let copy=work.makeBlitCommandEncoder()!
             copy.copy(from:index==0 ? fine:wide,sourceSlice:0,sourceLevel:0,
-                      sourceOrigin:MTLOrigin(x:Int(pixel.x),y:Int(pixel.y),z:0),
+                      sourceOrigin:MTLOrigin(x:Int(pixel.x)&4095,y:Int(pixel.y)&4095,z:0),
                       sourceSize:MTLSize(width:1,height:1,depth:1),to:buffer,
                       destinationOffset:0,destinationBytesPerRow:256,destinationBytesPerImage:256)
             copy.endEncoding();work.commit();work.waitUntilCompleted()
@@ -196,5 +244,41 @@ extension Sunlight {
         let before=updates
         prepare(SCNVector3(64.01,2,0))
         precondition(updates==before+1 && abs(sample(turret,1,0)-distant)<0.05)
+    }
+
+    /// Compare a closed walk to freshly rasterised height fields, including
+    /// the exposed strips, their seams and both projections. Test-only buffers.
+    func checkScroll() {
+        precondition(reuse)
+        let n=Self.side, bytes=n*n*4
+        let actual=device.makeBuffer(length:bytes,options:.storageModeShared)!
+        let reference=device.makeBuffer(length:bytes,options:.storageModeShared)!
+        func capture(_ texture:MTLTexture,_ buffer:MTLBuffer) {
+            let work=queue.makeCommandBuffer()!
+            let blit=work.makeBlitCommandEncoder()!
+            blit.copy(from:texture,sourceSlice:0,sourceLevel:0,
+                      sourceOrigin:MTLOrigin(x:0,y:0,z:0),sourceSize:MTLSize(width:n,height:n,depth:1),
+                      to:buffer,destinationOffset:0,destinationBytesPerRow:n*4,destinationBytesPerImage:bytes)
+            blit.endEncoding();work.commit();work.waitUntilCompleted()
+            precondition(work.status == .completed)
+        }
+        for (i,map) in [fine,wide].enumerated() {
+            let cell=i==0 ? 32.0:128.0
+            centres[i]=nil
+            prepare(SCNVector3Zero)
+            for p in [P(1,0),P(1,-1),P(0,-1),P.zero,P(-1,0),P(-1,1),P(0,1),P.zero] {
+                let eye=sc(v(p*cell,2))
+                let before=slides
+                prepare(eye)
+                precondition(slides==before+1)
+                capture(map,actual)
+                centres[i]=nil
+                prepare(eye)
+                capture(map,reference)
+                precondition(memcmp(actual.contents(),reference.contents(),bytes)==0,
+                             "Incremental sunlight differs from a full redraw at \(p), step \(cell) m")
+            }
+            print("Validated eight bit-identical sunlight updates at \(cell) m spacing")
+        }
     }
 }

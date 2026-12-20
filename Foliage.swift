@@ -152,14 +152,14 @@ extension World {
         float2 coord=p.xz+float2(1.38,-0.77)*p.y;
         float2 delta=abs(coord-camera);
         float dist=max(delta.x,delta.y);
-        constexpr sampler leafSample(coord::normalized,filter::nearest,address::clamp_to_edge);
+        constexpr sampler leafSample(coord::normalized,filter::nearest,address::repeat);
         float shade=0.0;
         if (dist<46.0) {
-            float2 uv=(coord-floor(camera/32.0+0.5)*32.0)/128.0+0.5;
+            float2 uv=coord/128.0+0.5;
             shade=smoothstep(0.12,0.65,sunNear.sample(leafSample,uv).r-p.y);
         }
         if (dist>36.0 && dist<189.0) {
-            float2 uv=(coord-floor(camera/128.0+0.5)*128.0)/512.0+0.5;
+            float2 uv=coord/512.0+0.5;
             float outer=smoothstep(0.36,1.1,sunFar.sample(leafSample,uv).r-p.y);
             shade=mix(shade,outer,smoothstep(36.0,46.0,dist))*(1.0-smoothstep(165.0,189.0,dist));
         }

@@ -168,8 +168,8 @@ final class Water {
     float depth=clamp(4.0/max(abs(dot(reflected.xz,v)),reflected.y*0.73),4.0,16.0);
     float3 hit=p+reflected*depth;
     float3 view=mix(brookView(banks,hit-a,idx,lod),brookView(banks,hit-b,idx+1.0,lod),smoothstep(0.0,1.0,fraction));
-    float2 coords=p.xz+float2(1.38,-0.77)*p.y-floor(eye.xz/32.0+0.5)*32.0;
-    constexpr sampler light(coord::normalized,filter::linear,address::clamp_to_edge);
+    float2 coords=p.xz+float2(1.38,-0.77)*p.y;
+    constexpr sampler light(coord::normalized,filter::linear,address::repeat);
     float2 st=coords/128.0+0.5;
     float2 d=float2(0.00037,0.00014);
     float4 h=float4(brookSun.sample(light,st+d).r,brookSun.sample(light,st-d).r,

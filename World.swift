@@ -115,7 +115,7 @@ final class Batch {
         // Four bilinear depth tests with a small tent filter. Compare depths
         // before interpolating, so a distant roof cannot bleed over a skylight.
         float thameShade(texture2d<float> tex,float2 texel,float reference) {
-            constexpr sampler sm(coord::normalized,filter::nearest,address::clamp_to_edge);
+            constexpr sampler sm(coord::normalized,filter::nearest,address::repeat);
             float2 uv=texel/4096.0;
             float2 f=fract(texel-0.5);
             float4 a=tex.gather(sm,uv,int2(-1,-1));
@@ -129,7 +129,7 @@ final class Batch {
                    +dot(step(z,c),l.xyyx*t.wwzz)+dot(step(z,d),l.zwwz*t.wwzz))*0.0625;
         }
         float thameBlock(texture2d<float> tex,float2 uv,float y,float range) {
-            constexpr sampler sm(coord::normalized,filter::nearest,address::clamp_to_edge);
+            constexpr sampler sm(coord::normalized,filter::nearest,address::repeat);
             float2 dx=float2(range/128.0,0);
             float4 h=float4(tex.sample(sm,uv+dx).g,tex.sample(sm,uv-dx).g,
                             tex.sample(sm,uv+dx.yx).g,tex.sample(sm,uv-dx.yx).g);
@@ -428,8 +428,6 @@ final class Batch {
         }
         float cosSun=saturate(dot(normalize(lightingNormal),L));
         float2 cameraXZ=scn_frame.inverseViewTransform[3].xz;
-        float2 nearOrigin=floor(cameraXZ/32.0+0.5)*32.0;
-        float2 farOrigin=floor(cameraXZ/128.0+0.5)*128.0;
         float2 sunRay=float2(1.38,-0.77);
         float2 projected=p.xz+sunRay*p.y;
         float2 delta=abs(projected-cameraXZ);
@@ -440,12 +438,12 @@ final class Batch {
             float3 q=p+N*0.047;
             float2 coord=q.xz+sunRay*q.y;
             if (dist<46.0) {
-                occlusion=thameShade(sunNear,(coord-nearOrigin)*32.0+2048.0,q.y+0.021);
+                occlusion=thameShade(sunNear,coord*32.0+2048.0,q.y+0.021);
             }
             if (dist>36.0) {
                 q=p+N*0.185;
                 coord=q.xz+sunRay*q.y;
-                float coarse=thameShade(sunFar,(coord-farOrigin)*8.0+2048.0,q.y+0.083);
+                float coarse=thameShade(sunFar,coord*8.0+2048.0,q.y+0.083);
                 occlusion=mix(occlusion,coarse,farBlend)*(1.0-smoothstep(165.0,189.0,dist));
             }
         }
@@ -468,7 +466,7 @@ final class Batch {
         }
         float ambientBlock=0.0;
         if (length(_surface.position)<44.0 && N.y>0.6) {
-            float2 groundUV=(p.xz-nearOrigin)/128.0+0.5;
+            float2 groundUV=p.xz/128.0+0.5;
             ambientBlock=(0.52*thameBlock(sunNear,groundUV,p.y,0.28)
                          +0.31*thameBlock(sunNear,groundUV,p.y,0.94)
                          +0.17*thameBlock(sunNear,groundUV,p.y,2.84))

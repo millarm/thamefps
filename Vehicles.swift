@@ -336,7 +336,7 @@ final class Vehicles {
     texture2d<float> sunFar;
     #pragma declaration
     float carShade(texture2d<float> tex,float2 q,float y,float scale) {
-        constexpr sampler s(coord::normalized,filter::nearest,address::clamp_to_edge);
+        constexpr sampler s(coord::normalized,filter::nearest,address::repeat);
         float4 shadow=tex.gather(s,q,int2(0),component::x);
         return dot(smoothstep(0.02*scale,0.07*scale,shadow-y),float4(0.25));
     }
@@ -361,9 +361,9 @@ final class Vehicles {
     float2 delta=abs(q-eye.xz);
     float dist=max(delta.x,delta.y);
     float visibility=1.0;
-    if(dist<46.0) visibility-=carShade(sunNear,(q-floor(eye.xz/32.0+0.5)*32.0)/128.0+0.5,p.y,1.0);
+    if(dist<46.0) visibility-=carShade(sunNear,q/128.0+0.5,p.y,1.0);
     if(dist>36.0) {
-        float shade=carShade(sunFar,(q-floor(eye.xz/128.0+0.5)*128.0)/512.0+0.5,p.y,4.0);
+        float shade=carShade(sunFar,q/512.0+0.5,p.y,4.0);
         visibility=mix(visibility,1.0-shade*(1.0-smoothstep(165.0,189.0,dist)),smoothstep(36.0,46.0,dist));
     }
     float light=saturate(dot(L,N))*visibility;

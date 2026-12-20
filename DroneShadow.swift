@@ -133,10 +133,10 @@ extension Sunlight {
                 texture2d<float> townSun;
                 #pragma body
                 float3 p=(scn_frame.inverseViewTransform*float4(_surface.position,1)).xyz;
-                float2 origin=floor(scn_frame.inverseViewTransform[3].xz/32.0+0.5)*32.0;
-                float2 uv=(p.xz+float2(1.38,-0.77)*p.y-origin)/128.0+0.5;
-                constexpr sampler sm(coord::normalized,filter::nearest,address::clamp_to_edge);
-                if (all(uv>0.01) && all(uv<0.99)) {
+                float2 eye=scn_frame.inverseViewTransform[3].xz;
+                float2 uv=(p.xz+float2(1.38,-0.77)*p.y)/128.0+0.5;
+                constexpr sampler sm(coord::normalized,filter::nearest,address::repeat);
+                if (all(abs(p.xz+float2(1.38,-0.77)*p.y-eye)<47.0)) {
                     float2 f=fract(uv*4096.0-0.5);
                     float4 w=float4(1-f.x,f.x,f.x,1-f.x)*float4(f.y,f.y,1-f.y,1-f.y);
                     float shadow=dot(w,smoothstep(p.y+0.04,p.y+0.16,townSun.gather(sm,uv)));

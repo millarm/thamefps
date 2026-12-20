@@ -100,6 +100,8 @@ def audit(path):
     response, intervals, cadence = [], [], []
     previous_present = previous_sample = previous_maps = None
     refresh, reuse = [], []
+    previous_slides = None
+    shifted, rebuilt = [], []
     for i, row in enumerate(rows):
         if int(row["frame"]) != i or row["callback"] != "true" or row["error"] != "false":
             raise ValueError(f"{path}: missing or failed callback at {i}")
@@ -112,7 +114,15 @@ def audit(path):
         response.append(delay)
         checks = {"sample_to_present_ms": delay, "draw_to_present_ms": 1000 * (present-draw)}
         maps = int(row["sunlight_updates"])
+        slides = int(row.get("sunlight_slides", 0))
+        if not 0 <= slides <= maps:
+            raise ValueError(f"{path}: impossible sunlight slide count at {i}")
         if i:
+            if not 0 <= slides-previous_slides <= maps-previous_maps:
+                raise ValueError(f"{path}: inconsistent sunlight slides at {i}")
+            if maps > previous_maps:
+                group = shifted if slides-previous_slides == maps-previous_maps else rebuilt
+                group.append(float(row["gpu_ms"]))
             if not 0 <= maps - previous_maps <= 2:
                 raise ValueError(f"{path}: inconsistent sunlight updates at {i}")
             intervals.append(1000 * (present-previous_present))
@@ -127,12 +137,18 @@ def audit(path):
             if not math.isclose(value, float(row[key]), abs_tol=0.001):
                 raise ValueError(f"{path}: inconsistent {key} at {i}")
         previous_present, previous_sample, previous_maps = present, sample, maps
+        previous_slides = slides
     fps = 1000 / statistics.mean(intervals)
     print(f"{path}: {len(rows)} frames, {fps:.2f} fps, {sum(x>25 for x in intervals)} intervals over 25 ms")
     for label, group in [("redraw", refresh), ("reuse", reuse)]:
         if group:
             print(f"  sunlight {label}: {len(group)} intervals, median {statistics.median(group):.2f} ms, "
                   f"max {max(group):.2f} ms, {sum(x>25 for x in group)} over 25 ms")
+    if "sunlight_slides" in rows[0]:
+        for label, group in [("partial only", shifted), ("includes full map", rebuilt)]:
+            if group:
+                print(f"  {label}: {len(group)} frames, whole-frame GPU median {statistics.median(group):.2f} ms, "
+                      f"max {max(group):.2f} ms")
     for name, values in [("sample to present", response), ("sample interval", cadence)]:
         values.sort()
         n = len(values)

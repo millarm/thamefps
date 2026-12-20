@@ -68,6 +68,7 @@ if CommandLine.arguments.contains("--test") {
     checkHall()
     checkHallStop()
     world.sunlight.checkRegistration()
+    if CommandLine.arguments.contains("--check-sunlight") {world.sunlight.checkScroll()}
     checkMuseum()
     checkChurch()
     checkRoofs()
