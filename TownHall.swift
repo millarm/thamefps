@@ -6,8 +6,10 @@ enum Hall {
     static let along=normalize(P(16.06,15.66)), across=P(along.y,-along.x)
     static let origin=P(-1.99,-1.94)
     static func point(_ x:Double,_ z:Double)->P {origin+across*x+along*z}
-    // The pair of intermediate vertices in way 220669954 marks the
-    // change from the high hall to the single-storey rear extension.
+    // The chimney positions use the southeast view in hall_camera.py.
+    static let stackFace=4.75, stackZ=4.36, stackTop=12.10, vent=9.54
+    // Two intermediate vertices in way 220669954 mark the change from
+    // the high hall to the single-storey rear extension.
     static let rear=8.34, end=11.215, parapet=3.12
 }
 
@@ -15,7 +17,7 @@ extension World {
     func townHall(_ m:Batch) {
         // Local x runs across the High Street frontage. Local z follows the ridge.
         let along=Hall.along, across=Hall.across, pt=Hall.point
-        let stone=0xd3c2a7, red=0x9b4832, slate=0x454451, glass=0x465465
+        let stone=0xd3c2a7, red=0x9b4832, slate=0x454451
         func block(_ x:Double,_ z:Double,_ w:Double,_ d:Double,_ y:Double,_ top:Double,_ tint:Int) {
             let p=[pt(x-w/2,z-d/2),pt(x-w/2,z+d/2),pt(x+w/2,z+d/2),pt(x+w/2,z-d/2)]
             for (a,b) in edges(p) {m.wall(a,b,y,top,tint)}
@@ -47,7 +49,11 @@ extension World {
             }
             for x in [-5.05,5.05] {
                 let edge=v(pt(x,z+s*0.05),8.35), ridge=v(pt(0,z+s*0.05),12.7)
-                m.quad(edge,ridge,ridge+V(0,0.27,0),edge+V(0,0.27,0),stone)
+                let rise=V(0,0.27,0), back=v(-along*s*0.185,0)
+                m.quad(edge,ridge,ridge+rise,edge+rise,stone)
+                m.quad(edge+rise,ridge+rise,ridge+rise+back,edge+rise+back,0x998e7e)
+                m.quad(edge,edge+rise,edge+rise+back,edge+back,0xae9e87)
+                m.quad(edge+back,ridge+back,ridge+rise+back,edge+rise+back,0xb6a892)
             }
             for i in 0..<30 {
                 let x=Double(i)*0.326-4.73
@@ -61,29 +67,23 @@ extension World {
                 side.box(x,0.145,0.102,0.114,0.04,8.52,0x29282a)
                 for h in [0.42,3.63,5.14,7.53] {side.box(x,0.153,0.142,0.148,h,h+0.069,0x3e3935)}
             }
-            // Raised gable and circular vent below the chimney stack.
-            let chimney=Front(m,pt(s*4.38,4.36),-along*s)
+            // Keep the large masonry, slate planes and triangular dormer
+            // cheeks in the shot mesh. Thin applied trim is decorative.
+            let chimney=Front(m,pt(s*Hall.stackFace,Hall.stackZ),-along*s)
+            let dormer=Front(m,pt(s*4.85,-8.95),-along*s)
             structure {
-                chimney.box(0,-0.33,2.67,0.68,8.39,9.44,red)
-                chimney.box(0,-0.37,0.76,0.81,9.39,12.13,red)
-                chimney.box(0,-0.37,0.89,0.92,12.12,12.33,0x6a3d32)
-            }
-            for k in [-1.0,1.0] {
-                for j in 0..<10 {
-                    let t=Double(j)/10, w=0.98*(1-sqrt(1-(1-t)*(1-t)))
-                    chimney.box(k*(0.37+w/2),-0.325,w+0.025,0.65,9.43+t*1.04,9.55+t*1.04,red)
+                hallStack(chimney)
+                dormer.box(0,-1.02,3.18,2.24,8.24,9.98,red)
+                m.tri(dormer.pos(-1.65,0.16,9.98),dormer.pos(1.65,0.16,9.98),dormer.pos(0,0.16,11.38),red)
+                for k in [-1.0,1.0] {
+                    m.quad(dormer.pos(k*1.78,0.25,9.96),dormer.pos(k*1.78,-3.65,9.96),
+                           dormer.pos(0,-3.65,11.45),dormer.pos(0,0.25,11.45),slate)
+                    m.quad(chimney.pos(k*1.42,-0.36,8.81),chimney.pos(k*1.42,-2.36,8.81),
+                           chimney.pos(0,-2.36,10.36),chimney.pos(0,-0.36,10.36),slate)
                 }
             }
-            chimney.circle(0,0.032,9.48,0.276,stone)
-            chimney.circle(0,0.039,9.48,0.194,0x272327)
-            let f=Front(m,pt(s*4.85,-8.95),-along*s)
-            f.box(0,-1.02,3.18,2.24,8.24,9.98,red)
-            f.panel(0,0.13,2.56,8.46,9.85,stone)
-            for i in [-0.78,0.0,0.78] {f.panel(i,0.15,0.61,8.57,9.72,glass)}
-            m.tri(v(f.point(-1.65,0.16),9.98),v(f.point(1.65,0.16),9.98),v(f.point(0,0.16),11.38),red)
-            for k in [-1.0,1.0] {
-                m.quad(v(f.point(k*1.78,0.25),9.96),v(f.point(k*1.78,-2.61),9.96),v(f.point(0,-2.61),11.45),v(f.point(0,0.25),11.45),slate)
-            }
+            hallDormer(dormer)
+            hallStackTrim(chimney)
         }
         hallRear(Front(m,pt(0,Hall.rear+0.13),across))
         hallAnnex(Front(m,pt(0,Hall.end),across))
@@ -112,6 +112,7 @@ extension World {
             f.circle(0,0.011,14.12,0.925,0xe2dfcf)
             f.circle(0,0.014,14.12,0.648,0x35312e)
             f.circle(0,0.016,14.12,0.628,0xf5ebd7)
+            hallClockTrim(f)
             let numerals=["XII","I","II","III","IV","V","VI","VII","VIII","IX","X","XI"]
             for j in 0..<12 {
                 let theta=Double(j)*Double.pi/6
@@ -138,16 +139,25 @@ extension World {
                     f.box(q,0.048,0.44,0.074,y,y+0.035,0x77716b)
                 }
             }
-            m.wall(base+normal*0.032-tangent*0.031,base+normal*0.032+tangent*0.031,14.02,14.86,0x151819)
-            m.wall(base+normal*0.039,base+normal*0.039+tangent*0.54,14.08,14.16,0x151819)
+            // Taper the hands towards their tips, with a counterweight
+            // under the minute pinion. The four faces show the same time.
+            f.m.quad(f.pos(-0.035,0.035,13.97),f.pos(0.035,0.035,13.97),
+                     f.pos(0.014,0.035,15.005),f.pos(-0.014,0.035,15.005),0x151819)
+            f.circle(0,0.041,13.965,0.047,0x151819)
+            f.m.quad(f.pos(0.044,0.045,14.076),f.pos(0.044,0.045,14.164),
+                     f.pos(-0.48,0.045,14.144),f.pos(-0.48,0.045,14.096),0x151819)
+            f.m.tri(f.pos(-0.46,0.045,14.063),f.pos(-0.46,0.045,14.177),f.pos(-0.61,0.045,14.12),0x151819)
             f.circle(0,0.055,14.12,0.088,0x24201b)
             f.circle(0,0.061,14.12,0.038,0xc0a363)
             let left=turret+normal*1.62+tangent*1.62, right=turret+normal*1.62-tangent*1.62
             let l=turret+normal*0.49+tangent*0.49, r=turret+normal*0.49-tangent*0.49
             structure {
                 m.quad(v(left,15.4),v(right,15.4),v(r,16.0),v(l,16.0),slate)
-                m.tri(v(l,16),v(r,16),v(turret,19.5),slate)
+                m.tri(v(l,16),v(r,16),v(turret,19.5),0x716f71)
             }
+            f.rod(v(left,15.41),v(l,16.015),0.032,0x37363a)
+            f.rod(v(l,16.015),v(turret,19.51),0.026,0x444349)
+            f.rod(v(l,16.015),v(r,16.015),0.03,0x4b4945)
         }
         block(0,-9.6,0.075,0.075,19.4,20.7,0x292b2e)
         for i in 0..<7 {
@@ -167,6 +177,163 @@ extension World {
 }
 
 extension World {
+    // Raised rim and divided minute track around the four clock faces.
+    // The finer applied metalwork is interpreted from the street views.
+    private func hallClockTrim(_ f:Front) {
+        let iron=0x20232b, brass=0xb29665, trim=0x494647
+        func rim(_ j:Int,_ r:Double,_ z:Double)->V {
+            let a=Double(j)*Double.pi/60
+            return f.pos(sin(a)*r,z,14.12+cos(a)*r)
+        }
+        for j in 0..<120 {
+            f.m.quad(rim(j,1.049,-0.016),rim(j+1,1.049,-0.016),
+                     rim(j+1,1.019,0.062),rim(j,1.019,0.062),trim)
+            f.m.quad(rim(j,1.019,0.062),rim(j+1,1.019,0.062),
+                     rim(j+1,0.954,0.062),rim(j,0.954,0.062),iron)
+            f.m.quad(rim(j,0.954,0.062),rim(j+1,0.954,0.062),
+                     rim(j+1,0.918,0.011),rim(j,0.918,0.011),brass)
+            if j%2==0 {
+                let a=Double(j)*Double.pi/60
+                let d=v(f.u*cos(a),-sin(a))*(j%10==0 ? 0.014:0.007)
+                let p=rim(j,j%10==0 ? 0.862:0.886,0.024), q=rim(j,0.925,0.024)
+                f.m.quad(p-d,p+d,q+d,q-d,iron)
+            }
+        }
+        for s in [-1.0,1.0] {
+            for y in [13.24,15.0] {
+                f.circle(s*0.954,0.028,y,0.029,brass)
+            }
+            f.box(s*1.155,0.048,0.092,0.112,12.99,15.19,iron)
+        }
+        // Shadow line and individual brackets beneath the flared roof.
+        f.box(0,0.134,2.81,0.26,15.26,15.35,iron)
+        for j in -6...6 {
+            f.box(Double(j)*0.207,0.113,0.083,0.224,15.14,15.27,0x423e39)
+        }
+        f.box(0,0.039,2.61,0.136,11.86,11.97,iron)
+        for j in -2...2 {
+            let x=0.595*Double(j)
+            f.box(x,0.045,0.113,0.112,11.93,12.79,0x464344)
+            f.box(x,0.06,0.155,0.146,12.68,12.77,0x81796a)
+        }
+    }
+
+    // The stone sweeps up into the square stack. Use a continuous profile
+    // for the skyline and the shot mesh instead of stepped courses.
+    private func hallStack(_ f:Front) {
+        let red=0x9b4832
+        f.box(0,-0.33,2.67,0.68,8.39,9.34,red)
+        f.box(0,-0.37,0.76,0.81,9.31,Hall.stackTop-0.16,red)
+        f.box(0,-0.37,0.89,0.92,Hall.stackTop-0.18,Hall.stackTop-0.06,0x704638)
+        f.box(0,-0.37,0.94,0.97,Hall.stackTop-0.06,Hall.stackTop,0x655b4e)
+        for k in [-1.0,1.0] {
+            for j in 0..<12 {
+                func p(_ i:Int,_ depth:Double,_ lift:Double=0)->V {
+                    let t=Double(i)*Double.pi/24
+                    return f.pos(k*(1.335-0.965*sin(t)),depth,9.33+1.05*(1-cos(t))+lift)
+                }
+                for z in [0.01,-0.67] {
+                    let a=p(j,z), b=p(j+1,z)
+                    f.m.quad(a,b,V(b.x,9.32,b.z),V(a.x,9.32,a.z),red)
+                }
+                let tint=[0x887d66,0x817863,0x786f5b][j/4]
+                for z in [0.066,-0.72] {
+                    f.m.quad(p(j,z),p(j+1,z),p(j+1,z,0.115),p(j,z,0.115),tint)
+                }
+                f.m.quad(p(j,0.066,0.115),p(j+1,0.066,0.115),
+                         p(j+1,-0.72,0.115),p(j,-0.72,0.115),tint)
+            }
+        }
+    }
+
+    private func hallStackTrim(_ f:Front) {
+        for k in [-1.0,1.0] {
+            f.box(k*1.30,-0.33,0.24,0.83,9.26,9.38,0x837961)
+            f.box(k*0.43,-0.33,0.17,0.84,10.30,10.48,0x8c8066)
+            f.box(k*0.38,0.051,0.068,0.072,10.46,Hall.stackTop-0.18,0x793d2b)
+        }
+        f.circle(0,0.050,Hall.vent,0.331,0x7d5037)
+        f.circle(0,0.057,Hall.vent,0.303,0xc0ad8e)
+        f.circle(0,0.063,Hall.vent,0.227,0x222326)
+        for i in -2...2 {
+            let x=0.066*Double(i), h=sqrt(0.047-x*x)
+            f.panel(x,0.069,0.015,Hall.vent-h,Hall.vent+h,0x52493e)
+        }
+        // Lead soakers cover the junction behind each curved shoulder.
+        for k in [-1.0,1.0] {
+            func flashing(_ t:Double,_ z:Double)->V {
+                f.pos(k*1.42*t,z,10.39-1.55*t)
+            }
+            f.m.quad(flashing(0,-0.76),flashing(1,-0.76),flashing(1,-0.93),flashing(0,-0.93),0x6a6b6d)
+        }
+        f.rod(f.pos(0,-0.72,10.36),f.pos(0,-2.36,10.36),0.073,0x656467)
+    }
+
+    private func hallDormer(_ f:Front) {
+        let buff=0xc6b495, ivory=0xe0d5be, lead=0x605e5c
+        // Three recessed sashes with a common lintel, projecting sill and
+        // stone corbels. The proportions are estimated from street views.
+        f.panel(0,0.129,2.67,8.49,9.89,0x463d36)
+        for i in -1...1 {
+            let x=Double(i)*0.811
+            f.panel(x,0.147,0.69,8.61,9.75,0x374658)
+            f.panel(x,0.151,0.61,9.22,9.68,0x526275)
+            for s in [-1.0,1.0] {f.box(x+s*0.321,0.17,0.046,0.06,8.57,9.76,ivory)}
+            f.panel(x,0.184,0.024,8.62,9.73,ivory)
+            for y in [8.86,9.17,9.45,9.71] {
+                f.box(x,0.184,0.64,0.041,y,y+(y==9.17 ? 0.054:0.025),ivory)
+            }
+        }
+        for i in [-1.5,-0.5,0.5,1.5] {
+            f.box(i*0.811,0.18,0.144,0.16,8.51,9.84,buff)
+            f.box(i*0.811,0.196,0.186,0.17,9.69,9.79,0xb39f81)
+        }
+        f.box(0,0.183,2.69,0.21,9.76,9.91,buff)
+        f.box(0,0.183,2.81,0.25,9.89,9.96,0x826d54)
+        f.box(0,0.202,2.79,0.29,8.50,8.63,buff)
+        f.box(0,0.207,2.87,0.31,8.47,8.52,0x6a5948)
+        for x in [-1.19,0.0,1.19] {
+            f.box(x,0.221,0.205,0.27,8.25,8.48,buff)
+            f.box(x,0.175,0.135,0.2,8.13,8.29,0xa18a6b)
+        }
+        for k in [-1.0,1.0] {
+            func slope(_ t:Double,_ z:Double,_ h:Double)->V {
+                f.pos(k*1.78*t,z,11.45-1.49*t+h)
+            }
+            // Stagger the short slate courses and darken the exposed lips.
+            let tones=[0x686967,0x57595b,0x626264,0x52545a,0x747270,0x5d5c59,0x696767]
+            for j in 0..<10 {
+                let t=Double(j)*0.1
+                for i in 0..<13 {
+                    let z=0.25-Double(i)*0.31+Double(j%2)*0.155
+                    let a=min(z,0.25), b=max(z-0.303,-3.65)
+                    if a<=b {continue}
+                    let ink=tones[(i*3+j*5+i*j)%tones.count]
+                    f.m.quad(slope(t,a,0.009),slope(t,b,0.009),
+                             slope(t+0.098,b,0.032),slope(t+0.098,a,0.032),ink)
+                }
+            }
+            f.m.quad(slope(0,0.28,-0.12),slope(1,0.28,-0.12),
+                     slope(1,0.28,0.052),slope(0,0.28,0.052),0x897c67)
+            f.rod(slope(0,0.274,0.052),slope(1,0.274,0.052),0.041,lead)
+            let x=k*1.64
+            f.box(x,0.166,0.251,0.28,9.84,10.08,0x887a61)
+            f.box(x,0.166,0.295,0.32,10.06,10.13,buff)
+            f.rod(f.pos(x,0.166,10.12),f.pos(x,0.166,10.24),0.058,0x83735b)
+            for j in 0..<8 {
+                func ball(_ i:Int,_ a:Int)->V {
+                    let lat=Double(i-4)*Double.pi/8, lon=Double(a)*Double.pi/6
+                    let r=0.132*cos(lat)
+                    return f.pos(x+r*cos(lon),0.166+r*sin(lon),10.32+0.132*sin(lat))
+                }
+                for a in 0..<12 {
+                    f.m.quad(ball(j,a),ball(j,a+1),ball(j+1,a+1),ball(j+1,a),0x827960)
+                }
+            }
+        }
+        f.rod(f.pos(0,0.31,11.48),f.pos(0,-3.65,11.48),0.071,lead,12)
+    }
+
     /// Northwest gable facing the market. The upper central sash and stone
     /// panels are continuous across the line of the eaves.
     func marketGable(_ f:Front) {
@@ -406,6 +573,19 @@ func checkHall() {
     let point=Hall.point
     let level=world.survey.height(.zero)
     func ray(_ x:Double,_ z:Double,_ y:Double)->V {v(point(x,z),level+y)}
+    for k in [-1.0,1.0] {
+        func facade(_ z:Double,_ h:Double)->V? {
+            world.contact(ray(k*7,z,h),ray(k*3.4,z,h))?.point
+        }
+        precondition(distance(facade(-8.95,9.12)!,ray(k*4.95,-8.95,9.12))<0.015)
+        precondition(distance(facade(-8.95,10.84)!,ray(k*5.01,-8.95,10.84))<0.015)
+        precondition(facade(-7.52,10.84)==nil)
+        let stack=facade(Hall.stackZ,11.86)!
+        precondition(distance(stack,ray(k*(Hall.stackFace+0.035),Hall.stackZ,11.86))<0.015)
+        precondition(facade(Hall.stackZ,Hall.stackTop+0.05)==nil && facade(5.18,11.86)==nil)
+        precondition(facade(5.18,9.48) != nil && facade(5.18,10.24)==nil)
+    }
+    print("Validated both Town Hall dormers, sloping gables and chimney shoulders")
     let top=world.contact(ray(0,10,9),ray(0,10,1))!
     let upper=world.contact(ray(0,16,5.5),ray(0,5,5.5))!
     let lower=world.contact(ray(0,16,1.5),ray(0,5,1.5))!

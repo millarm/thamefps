@@ -451,6 +451,8 @@ if CommandLine.arguments.contains("--test") {
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
         for (name,anchor,axis,x,z,aim,pitch,fov) in [
+            ("hall-dormer",Hall.point(-4.85,-8.95),Hall.along,-2.8,11.7,0,0.585,21.0),
+            ("hall-stack",Hall.point(-Hall.stackFace,Hall.stackZ),Hall.along,3.8,13.2,0,0.554,21.0),
             ("croft",P(-145.15,-149.8),P(9,2.4),5.9,11.8,4.42,0.158,42.0),
             ("croft-detail",P(-145.15,-149.8),P(9,2.4),4.4,5.75,4.5,0.14,49.0),
             ("bell-row",P(-149.89,-126.5),P(-5.93,-3.32),5.8,14.2,2.7,0.157,62.0),

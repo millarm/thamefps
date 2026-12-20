@@ -17,13 +17,21 @@ anchors = np.array([
     [4.85, 11.215, 3.12, 691, 347], [-4.85, 8.34, 4.93, 427, 265],
     [0, 8.5, 6.32, 528, 232], [0, 8.5, 9.65, 528, 137],
 ])
-# Independent of the camera fit. Three arch crowns, the chimney vent and
+# Independent of the camera fit. Three arch crowns, the original vent and
 # cap, two door heads and a window sill. Several edges are partly obscured.
 review = np.array([
     [-4.85, 6.382, 7.68, 376, 178], [-4.85, 2.47, 7.68, 297, 200],
     [-4.85, -1.44, 7.68, 238, 216], [-4.38, 4.36, 9.48, 330, 132],
     [-4.38, 4.36, 12.33, 335, 54], [-3.72, 11.215, 2.30, 561, 371],
     [0, 11.215, 2.30, 638, 366], [-1.86, 11.215, 1.32, 598, 409],
+])
+
+
+# The two chimney clicks subsequently informed this revision. Compare them
+# separately, keeping both the camera and the original residuals reproducible.
+stack = np.array([
+    [-4.75-.063, 4.36, 9.54, 330, 132],
+    [-4.75-.115, 4.36, 12.10, 335, 54],
 ])
 
 
@@ -47,7 +55,7 @@ if __name__ == '__main__':
                         loss='soft_l1', f_scale=4)
     print('Local across, along, height, yaw, pitch and field of view (radians)', fit.x)
     print('Angles in degrees', np.degrees(fit.x[3:]))
-    for name, points in [('fit', anchors), ('review', review)]:
+    for name, points in [('fit', anchors), ('original review', review), ('revised chimney', stack)]:
         diff = residuals(fit.x, points)
         dist = np.linalg.norm(diff, axis=1)
         print(name, 'median and maximum error in pixels', np.median(dist), max(dist))
@@ -87,3 +95,40 @@ if __name__ == '__main__':
     stop = least_squares(stop_error, [3.06, -1.14, 2.47, 8.52],
                          bounds=([2.94, -2.05, 2.25, 8], [5.3, -1.1, 2.67, 11]))
     print('Shelter along kerb, lateral offset, fascia height, sign along kerb', stop.x)
+
+
+def check_stack_render(path):
+    """Measure red masonry edges in the actual southeast render.
+
+    The first five scanlines cross the shaft, the rest its widening
+    shoulders. Omit lower rows where the main gable meets the right edge.
+    These photo measurements were excluded from the geometry adjustment.
+    """
+    import warnings
+    import rasterio
+    from rasterio.errors import NotGeoreferencedWarning
+
+    rows = [65, 75, 85, 95, 105, 110, 115, 120]
+    photo_edges = np.array([[323, 353]]*5 + [[322, 353], [317, 352], [316, 361]])
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', NotGeoreferencedWarning)
+        with rasterio.open(path) as src:
+            assert (src.width, src.height) == (768, 576)
+            r, g, b = src.read([1, 2, 3]).astype(float)
+    brick = (r > b+8) & (r > g+6) & (r > 65)
+    edges = []
+    for y in rows:
+        x = np.flatnonzero(brick[y, 286:380]) + 286
+        assert x.size > 15, f'Missing stack in row {y}'
+        edges.append([x.min(), x.max()])
+    error = np.abs(np.array(edges) - photo_edges)
+    print('Rendered shaft and shoulder edges', np.array(edges).tolist())
+    print('Mean and maximum error in pixels', error.mean(), error.max())
+    return error
+
+
+if __name__ == '__main__':
+    import sys
+    if '--render' in sys.argv:
+        error = check_stack_render('build/hall-photo.png')
+        assert error.mean() < 7 and error.max() <= 19, 'Check the southeast stack registration'
