@@ -2,7 +2,7 @@ import SceneKit
 import simd
 
 struct Survey: Decodable {
-    let elevation:[Int], roofs:[Int:P], buildings:[Building], trees:[V], radii:[Double]
+    let elevation:[Int], roofs:[Int:P], buildings:[Building], trees:[V], radii:[Double], crowns:[[Int]]
     func sample(_ i:Int, _ j:Int)->Double {
         Double(elevation[j*311+i]-elevation[110*311+155])/100
     }

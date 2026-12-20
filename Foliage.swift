@@ -137,6 +137,55 @@ extension World {
         }
     }
 
+    // Eight survey sectors run clockwise from east. Keep a narrow central
+    // leader and the same large boughs in both levels of detail. Only the
+    // smaller sprays disappear when SceneKit switches the patch at distance.
+    private func matureTree(_ profile:[Int],_ m:Batch,_ base:V,_ lean:V,
+                            _ h:Double,_ radius:Double,_ trunk:Double,
+                            _ tint:SIMD3<Float>,_ rng:inout RandomStream,
+                            _ near:inout Sprays,_ far:inout Sprays) {
+        precondition(profile.count==16)
+        let centre=base+lean
+        let tint=tint*SIMD3<Float>(0.81,1.04,1.17)
+        let phase=rng.next()*Double.pi
+        for j in 0..<3 {
+            let a=phase+Double(j)*Double.pi/3
+            let side=V(cos(a),0,sin(a))
+            let axis=side*radius*(0.65+0.13*rng.next())
+            let up=V(-sin(a)*0.12,1,cos(a)*0.12)*h*0.394
+            let at=centre+V(0,h*0.646,0)
+            let tone=tint*Float(0.65+0.21*rng.next())
+            near.add(at,axis,up,tone)
+            far.add(at,axis,up,tone)
+        }
+        for j in 0..<8 {
+            let reach=Double(profile[2*j])*0.01
+            let top=Double(profile[2*j+1])*0.01
+            let a=Double(j)*Double.pi/4+(rng.next()-0.5)*0.18
+            let dir=V(cos(a),0,sin(a)), side=V(-dir.z,0,dir.x)
+            let depth=0.205+0.072*rng.next()
+            let level=max(0.365,top-depth)
+            let at=centre+dir*(reach*0.62)+V(0,h*level,0)
+            let foot=max(0.14,level-0.243)
+            let start=base+lean*min(1,foot/0.64)+V(0,h*foot,0)
+            stem(m,a,3,start,at,trunk*0.46,trunk*0.093)
+            let axis=(side+dir*(rng.next()-0.5))*(reach*(0.56+0.12*rng.next()))
+            let up=V(0,h*depth,0)+dir*(reach*(0.08+0.12*rng.next()))
+            let light=Float(0.69+0.47*(top-0.72)-0.25*dir.x+0.14*dir.z+0.15*rng.next())
+            near.add(at,axis,up,tint*light)
+            far.add(at,axis,up,tint*light)
+            // A second plane along the limb keeps the shoulder rounded
+            // when the first spray is seen edge on, even in the far mesh.
+            let outer=at+dir*reach*0.024-up*0.07
+            let radial=(dir+side*0.18)*reach*0.486
+            let lift=V(0,h*depth*0.936,0)-side*reach*0.078
+            near.add(outer,radial,lift,tint*(light+0.037))
+            far.add(outer,radial,lift,tint*(light+0.037))
+            let small=at+up*(rng.next()-0.5)+dir*reach*0.207
+            near.add(small,axis*0.61,up*0.545,tint*(light+0.13))
+        }
+    }
+
     func vegetation(){
         let leaves=SCNMaterial()
         leaves.lightingModel = .constant;leaves.isDoubleSided=true
@@ -179,7 +228,13 @@ extension World {
         """]
         undergrowth(leaves)
         let copse=Set(woodland)
+        precondition(survey.crowns.count==survey.trees.count)
         let all=canopySamples+woodland
+        var shapes=[SIMD4<Double>:[Int]]()
+        for (tree,profile) in zip(all.dropFirst(town.trees.count),survey.crowns) where !profile.isEmpty {
+            shapes[tree]=profile
+        }
+        var mature=0
         var clumps=0
         let patches=Dictionary(grouping:all){PKey(floor(P($0.x,$0.y)/54))}
         for (key,trees) in patches {
@@ -221,6 +276,11 @@ extension World {
                 }
                 // Keep the measured tree and its crown above the shopping walk.
                 let walk=distance_squared(p,P(12.44,-48.89))<0.01
+                if !walk && !pollard,let profile=shapes[t] {
+                    matureTree(profile,m,base,lean,h,radius,trunkWidth,tint,&rng,&near,&far)
+                    mature+=1
+                    continue
+                }
                 let half=h*(pollard ? 0.22:(walk ? 0.32:(h<7 ? 0.56:0.43)))
                 let centre=base+lean+V(0,h-half*0.91,0)
                 for j in 0..<3 {
@@ -255,6 +315,7 @@ extension World {
             scene.rootNode.addChildNode(node)
             triangles+=near.vertices.count/3
         }
+        print("Rendered \(mature) directionally fitted crowns")
         print("Placed \(clumps) of \(woodland.count) woodland clusters")
     }
 }

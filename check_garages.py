@@ -44,7 +44,7 @@ def geometry():
     print('Garage approaches clear, paved area',round(paving.area,2))
 
 
-def views():
+def views(control=None):
     from check_windows import height
     garages = load('garages')
     elevation = np.asarray(load('survey')['elevation']).reshape(-1,311)/100
@@ -57,8 +57,9 @@ def views():
     ]
     walk = sh.STRtree(sh.polygons(load("streets")["walk"]))
     for (name,eye,target,pitch,fov,*keys),expected in zip(cameras,[15,15,3,2,3]):
-        frame = read('build/'+name+'.png')
+        frame = read(Path('build')/(name+'.png'))
         assert frame.shape == (3,800,1200)
+        plain = read(control/(name+".png")) if control else None
         eye = np.array(eye)
         forward = np.array(target)-eye
         forward /= np.linalg.norm(forward)
@@ -87,9 +88,15 @@ def views():
                     value = frame[:,y-3:y+4,x-3:x+4].mean(0).min()
                     tx,ty = pixel(centre+n*.056,up+.23)
                     above = frame[:,ty-2:ty+3,tx-2:tx+3].mean()
-                    # Require contrast with the shutter directly above the
-                    # projected handle. A blank brick wall fails this check.
-                    if value < 60 and above-value > 15:
+                    # A moving shadow edge can expose a handle to sunlight.
+                    # Require both relative and absolute local contrast.
+                    if plain is not None:
+                        # With hardware omitted, the shutter must become
+                        # brighter inside the projected handle footprint.
+                        patch = np.s_[:,y-3:y+4,x-3:x+4]
+                        contrast = (plain[patch]-frame[patch]).mean(0).max()
+                        assert contrast>15, (name,key,j,contrast)
+                    if value < 0.75*above and above-value > 15:
                         seen += 1
         print(name, 'visible handles', seen)
         assert seen==expected
@@ -99,5 +106,9 @@ def views():
 
 
 if __name__=='__main__':
+    import argparse
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--without-handles',type=Path,
+                        help='Directory of matching captures rendered without lock hardware')
     geometry()
-    views()
+    views(control=parser.parse_args().without_handles)

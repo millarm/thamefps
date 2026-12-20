@@ -4,6 +4,7 @@ import numpy as np
 from scipy.ndimage import gaussian_filter, maximum_filter
 import rasterio, shapefile, shapely as sh
 from pyproj import Transformer
+from crowns import profiles
 
 town=json.load(open('town.json'))
 lon,lat=town['origin']
@@ -124,4 +125,5 @@ with open('survey.json','w') as f:
     json.dump(dict(elevation=np.rint(elev*100).astype(int).flatten().tolist(),roofs=heights,buildings=extra,trees=trees,radii=radii,
         sources=['© Environment Agency copyright and/or database right 2022. All rights reserved.',
                  'Contains Ordnance Survey data © Crown copyright and database right 2026',
-                 '© OpenStreetMap contributors, ODbL 1.0 https://www.openstreetmap.org/copyright']),f,separators=(',',':'))
+                 '© OpenStreetMap contributors, ODbL 1.0 https://www.openstreetmap.org/copyright'],
+        crowns=profiles(trees,radii,pixel,top,penetration)),f,separators=(',',':'))
