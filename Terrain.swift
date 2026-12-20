@@ -2,7 +2,7 @@ import SceneKit
 import simd
 
 struct Survey: Decodable {
-    let elevation:[Int], roofs:[Int:P], buildings:[Building], trees:[V]
+    let elevation:[Int], roofs:[Int:P], buildings:[Building], trees:[V], radii:[Double]
     func sample(_ i:Int, _ j:Int)->Double {
         Double(elevation[j*311+i]-elevation[110*311+155])/100
     }
@@ -25,7 +25,9 @@ extension World {
                 let m=tile(p)
                 let a=survey.point(p,0), b=survey.point(p+P(0,10),0)
                 let c=survey.point(p+P(10,0),0), d=survey.point(p+P(10,10),0)
+                m.pavement=true
                 m.tri(a,b,c,0x89935a); m.tri(c,b,d,0x89935a)
+                m.pavement=false
             }
         }
     }
@@ -70,47 +72,6 @@ extension World {
             m.pavement=false
         }
     }
-    func tree(_ p:P,_ h:Double,_ seed:Int) {
-        let m=tile(p), base=survey.height(p)
-        let r=min(h*0.34,4.7)
-        let palette=[0x495f32,0x657739,0x526c39,0x788647,0x416039]
-        func ring(_ j:Int,_ count:Int,_ radius:Double,_ level:Double)->V {
-            let angle=Double(j%count)*2*Double.pi/Double(count)
-            return v(p+P(cos(angle),sin(angle))*radius,base+level)
-        }
-        for j in 0..<6 {
-            m.quad(ring(j,6,0.19,-0.1),ring(j,6,0.11,h*0.62),ring(j+1,6,0.11,h*0.62),ring(j+1,6,0.19,-0.1),0x554435)
-        }
-        // A crown is made of overlapping irregular lobes along radial boughs.
-        func crown(_ pos:V,_ width:Double,_ rise:Double,_ index:Int) {
-            let count=7
-            func knot(_ j:Int,_ level:Int)->V {
-                let key=Double(j%count)*2*Double.pi/Double(count)+Double(index)*2.399
-                let latitude=Double(level)*Double.pi/4
-                let radius=sin(latitude)*width*(1+0.19*sin(key*4+Double(seed+level)))
-                return pos+V(radius*cos(key),rise*cos(latitude),radius*sin(key))
-            }
-            for j in 0..<count {
-                for k in 0..<4 {
-                    let tint=palette[(index+seed+k/3)%palette.count]
-                    m.quad(knot(j,k),knot(j+1,k),knot(j+1,k+1),knot(j,k+1),tint)
-                }
-            }
-        }
-        crown(v(p,base+h*0.68),r*0.74,h*0.31,0)
-        for i in 1...9 {
-            let a=Double(i)*2.399+Double(seed)
-            let dir=P(cos(a),sin(a))
-            let q=p+dir*r*(0.62+0.13*sin(a*7))
-            let level=base+h*(0.4+Double(i)*0.045)
-            let branch=v(q,level), start=v(p,level-0.19*h)
-            let side=v(P(-dir.y,dir.x),0)*0.105
-            m.tri(start-side,start+side,branch,0x51402c)
-            m.tri(start-V(0,0.12,0),start+V(0,0.12,0),branch,0x493a2e)
-            crown(branch,r*(0.43+0.10*cos(a*3)),h*(0.16+0.04*sin(a)),i)
-        }
-    }
-
     func watercourses(){
         for stream in town.streams {
             for (a,b) in zip(stream,stream.dropFirst()) where distance(a,b)>0.05 {

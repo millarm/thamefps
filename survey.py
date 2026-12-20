@@ -69,21 +69,59 @@ with zipfile.ZipFile('build/os.zip') as archive:
         heights[key]=h
         extra.append(dict(id=key,name='',height=h[0],points=np.round(poly.exterior.coords[:-1],2).tolist()))
 print('Additional OS footprints',len(extra))
-# Isolated elevated peaks outside building masks are canopy candidates.
-mask=sh.STRtree([p.buffer(3.5) for p in original]+[sh.Polygon(b['points']).buffer(3.5) for b in extra])
-canopy=gaussian_filter(height,1.15)
-yy,xx=np.where((canopy==maximum_filter(canopy,size=9)) & (canopy>5.5))
+# First returns see more of the crown than the last returns used for roofs.
+# Require penetration nearby to suppress roofs, then sample in descending
+# height order with a variable spacing so continuous woodland retains cover.
+with rasterio.open('build/first.tif') as first:
+    assert first.transform==dtm.transform and first.crs.to_epsg()==27700
+    top=first.read(1)-ground
+assert -5<top.min() and top.max()<100
+from scipy.ndimage import uniform_filter
+penetration=uniform_filter((top-height>1.0).astype(np.float32),5)
+canopy=gaussian_filter(top,0.82)
+yy,xx=np.where((canopy>2.25) & (penetration>0.17) & (canopy==maximum_filter(canopy,3)))
 tx,ty=local(xx+469000.5,207099.5-yy)
-trees=[]
-for x,y,i,j in zip(tx,ty,yy,xx):
+mask=sh.STRtree([p.buffer(1.35) for p in original]+[sh.Polygon(b['points']).buffer(1.35) for b in extra]
+    +[sh.LineString(r['points']).buffer(r['width']/2+0.65) for r in town['roads']]
+    +[sh.LineString(s).buffer(1.95) for s in town['streams']]
+    +[sh.Point(a).buffer(3.0) for a in town['trees']])
+# Keep a narrow visual fringe across the centreline at the trail and bypass.
+fringe=boundary.buffer(16)
+crowns=[]
+radii=[]
+# Fit the projected crown edge using overlap with the penetrable surface.
+# Limit radius by height so a single peak cannot span an entire copse.
+dy0,dx0=np.mgrid[-9:10,-9:10]
+distances=np.hypot(dx0,dy0)
+cover=(top>2.2)&(penetration>0.14)
+blocked=np.zeros(top.shape,dtype=bool)
+for k in np.argsort(-canopy[yy,xx],kind='stable'):
+    i,j=yy[k],xx[k]
+    if blocked[i,j]:continue
+    x,y=round(tx[k],2),round(ty[k],2)
     p=sh.Point(x,y)
-    if not boundary.contains(p) or mask.query(p,predicate='intersects').size or roads.query(p,predicate='intersects').size:continue
-    if any(p.distance(sh.Point(a))<4 for a in town['trees']):continue
-    if min(i,j)<4 or np.std(height[i-3:i+4,j-3:j+4])<1.25:continue
-    trees.append([round(x,2),round(y,2),round(float(canopy[i,j]),2)])
-print('Canopy candidates',len(trees))
+    if not fringe.contains(p) or mask.query(p,predicate='intersects').size:continue
+    patch=top[i-2:i+3,j-2:j+3]
+    h=float(np.percentile(patch,90))
+    if h<2.6 or h>31:continue
+    radius=np.clip(h*0.36,1.35,6.1)
+    crowns.append([x,y,round(h,2)])
+    samples=cover[i-9:i+10,j-9:j+10]
+    candidates=np.arange(max(1,radius*0.7),min(8.6,radius*1.65)+1e-8,0.25)
+    disks=distances[None,:,:]<=candidates[:,None,None]
+    gain=np.sum(disks & samples,axis=(1,2))-1.4*np.sum(disks & ~samples,axis=(1,2))
+    radii.append(round(float(candidates[np.argmax(gain)]),2))
+    spacing=radius*1.25
+    n=int(np.ceil(spacing))
+    dy,dx=np.ogrid[-n:n+1,-n:n+1]
+    blocked[i-n:i+n+1,j-n:j+n+1]|=dx*dx+dy*dy<spacing**2
+trees=crowns
+print('Canopy candidates',len(trees),'inside',sum(boundary.contains(sh.Point(x,y)) for x,y,_ in trees))
+for cx,cy in [(-483,380),(-649,504),(-262,-347),(0,0)]:
+    group=[h for x,y,h in trees if (cx-x)**2+(cy-y)**2<50**2]
+    print('Within 50 m of',cx,cy,len(group),'crowns, max',max(group,default=0))
 with open('survey.json','w') as f:
-    json.dump(dict(elevation=np.rint(elev*100).astype(int).flatten().tolist(),roofs=heights,buildings=extra,trees=trees,
+    json.dump(dict(elevation=np.rint(elev*100).astype(int).flatten().tolist(),roofs=heights,buildings=extra,trees=trees,radii=radii,
         sources=['© Environment Agency copyright and/or database right 2022. All rights reserved.',
                  'Contains Ordnance Survey data © Crown copyright and database right 2026',
                  '© OpenStreetMap contributors, ODbL 1.0 https://www.openstreetmap.org/copyright']),f,separators=(',',':'))

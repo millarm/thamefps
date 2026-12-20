@@ -43,6 +43,14 @@ func heading(_ yaw:Double)->String {
 if CommandLine.arguments.contains("--test") {
     Synthesis.validate()
     checkMap()
+    let stems=world.trunks.values.flatMap{$0}
+    precondition(stems.count>2000)
+    for (p,_) in stems {precondition(!world.clear(p))}
+    for p in [P(-483,380),P(-649,504),P(-262,-347)] {
+        let group=world.survey.trees.filter{distance(P($0.x,$0.y),p)<50}
+        precondition(group.count>=20 && group.contains{$0.z>=12})
+    }
+    print("Validated tree collisions and canopy coverage at the brook, trail and churchyard")
     playtest()
     precondition(heading(0)=="N" && heading(-Double.pi/2)=="E" && heading(0.78)=="NW")
     precondition(streetName(spawn)=="CORNMARKET" && streetName(route.last!)=="HIGH STREET")

@@ -30,14 +30,15 @@ final class Batch {
     var vert=[Vertex]()
     var labels=[SCNNode]()
     var offset=0.0
-    var pavement=false
+    var pavement=false, central=false
     func tri(_ a:V,_ b:V,_ c:V,_ tint:Int) {
         let n=cross(b-a,c-a)
         if length_squared(n)<1e-10 {return}
         let rgb=SIMD3<Float>(Float(tint>>16),Float((tint>>8)&255),Float(tint&255))/255
         let linear=rgb*rgb
         let normal=SIMD3<Float>(normalize(n))
-        for pt in [a,b,c] {vert.append(Vertex(pos:SIMD3<Float>(pt+V(0,offset,0)),normal:normal,rgb:linear,uv:pavement ? SIMD2<Float>(Float(pt.x/256+0.5),Float(pt.z/256+0.5)):SIMD2<Float>(0.0,0.0)))}
+        let span=central ? P(256,256):P(3200,2304)
+        for pt in [a,b,c] {vert.append(Vertex(pos:SIMD3<Float>(pt+V(0,offset,0)),normal:normal,rgb:linear,uv:pavement ? SIMD2<Float>(Float(pt.x/span.x+0.5),Float(pt.z/span.y+0.5)):SIMD2<Float>(0.0,0.0)))}
     }
     func quad(_ a:V,_ b:V,_ c:V,_ d:V,_ tint:Int){
         tri(a,b,c,tint); tri(c,d,a,tint)
@@ -122,6 +123,10 @@ final class Batch {
             col *= 0.90+0.105*fract(sin(dot(floor(pavingUV),float2(69.23,7.36)))*36129.5);
             col *= 1.0 - fade * 0.28 * (1.0-smoothstep(0.0,0.035,min(paving.x,paving.y)));
         }
+        if (normal.y>0.94 && _surface.multiply.r<0.92) {
+            float fleck = sin(uv.x*15.3+sin(uv.y*23.6))*cos(uv.y*13.4-uv.x*3.1);
+            _surface.multiply.rgb *= 1.0+fade*0.095*fleck;
+        }
         _surface.diffuse.rgb = col;
         """]
          g.materials=[m]
@@ -135,14 +140,16 @@ final class World {
     var tiles=[SIMD2<Int>:Batch]()
     var grid=[SIMD2<Int>:[Building]]()
     var triangles=0
+    var trunks=[PKey:[(P,Double)]]()
     var obstacles=[(P,Double)]()
     func tile(_ p:P)->Batch {
         let k=SIMD2<Int>(floor(p/90))
         if let m=tiles[k] {return m}
-        let m=Batch(); tiles[k]=m; return m
+        let m=Batch(); m.central = (-1...0).contains(k.x) && (-1...0).contains(k.y); tiles[k]=m; return m
     }
     func clear(_ p:P)->Bool {
         if !inside(p,town.boundary) {return false}
+        for (c,r) in trunks[PKey(floor(p/20))] ?? [] where distance_squared(p,c)<r*r {return false}
         for (c,r) in obstacles where r>0 && distance(p,c)<r+0.32 {return false}
         for b in grid[SIMD2<Int>(floor(p/20))] ?? [] {
             if inside(p,b.points) {return false}
@@ -222,18 +229,14 @@ final class World {
             }
         }
         for b in town.buildings+survey.buildings+highStreetInfill() {build(b)}
-        for p in town.trees {tree(p,9,0)}
-        for (i,t) in survey.trees.enumerated() {
-            let p=P(t.x,t.y)
-            if clear(p) {tree(p,t.z,i)}
-        }
+        vegetation()
         parking()
         furniture()
-        let light=contactMap()
+        let light=contactMap(), shade=woodlandLight()
         for m in tiles.values where !m.vert.isEmpty {
             triangles+=m.vert.count/3
             for label in m.labels {root.addChildNode(label)}
-            root.addChildNode(SCNNode(geometry:m.geometry(light)))
+            root.addChildNode(SCNNode(geometry:m.geometry(m.central ? light:shade)))
         }
         tiles.removeAll()
     }

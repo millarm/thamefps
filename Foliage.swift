@@ -1,0 +1,225 @@
+import SceneKit
+import simd
+
+private struct RandomStream {
+    var state:UInt64
+    mutating func next()->Double {
+        state = state &* 6364136223846793005 &+ 1442695040888963407
+        return Double(state >> 32)/4294967296.0
+    }
+}
+
+// One shared leaf spray. Branches break up the silhouette at medium distances,
+// individual leaves form the ragged outer edge at close range.
+private func spray()->CGImage {
+    let c=CGContext(data:nil,width:768,height:768,bitsPerComponent:8,bytesPerRow:0,
+                    space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)!
+    var rng=RandomStream(state:41)
+    c.setLineCap(.round)
+    func branch(_ p:P,_ angle:Double,_ size:Double,_ depth:Int){
+        let dir=P(cos(angle),sin(angle))
+        let end=p+dir*size
+        c.setStrokeColor(red:0.31,green:0.255,blue:0.17,alpha:1)
+        c.setLineWidth(0.7+size*0.044)
+        c.move(to:CGPoint(x:p.x,y:p.y));c.addLine(to:CGPoint(x:end.x,y:end.y));c.strokePath()
+        if depth>0 {
+            for j in -1...1 {
+                branch(end-dir*size*rng.next()*0.32,angle+Double(j)*0.84+0.58*(rng.next()-0.5),size*(0.59+0.22*rng.next()),depth-1)
+            }
+        } else {
+            let tone=0.33+rng.next()*0.32+0.34*end.y/768
+            for _ in 0..<21 {
+                let t=rng.next()*6.283, d=32*sqrt(rng.next())
+                let q=end+P(cos(t),sin(t))*d
+                let l=tone*(0.64+0.52*rng.next())
+                c.saveGState()
+                c.translateBy(x:q.x,y:q.y); c.rotate(by:t+0.9*rng.next())
+                c.setFillColor(red:l*0.66,green:l*0.82,blue:l*0.36,alpha:1)
+                c.fillEllipse(in:CGRect(x:-11,y:-5,width:17+9*rng.next(),height:8+4*rng.next()))
+                c.restoreGState()
+            }
+        }
+    }
+    for i in 0..<18 {
+        branch(P(384,375),Double(i)*2.399,91+33*rng.next(),4)
+    }
+    for _ in 0..<650 {
+        let angle=rng.next()*6.283, r=105*sqrt(rng.next())
+        let l=0.25+0.23*rng.next()
+        c.setFillColor(red:l*0.63,green:l*0.8,blue:l*0.34,alpha:1)
+        c.fillEllipse(in:CGRect(x:370+cos(angle)*r,y:370+sin(angle)*r,width:18,height:13))
+    }
+    return c.makeImage()!
+}
+
+private struct Sprays {
+    var vertices=[Vertex]()
+    mutating func add(_ centre:V,_ axis:V,_ up:V,_ tint:SIMD3<Float>) {
+        let normal=SIMD3<Float>(0,1,0)
+        let a=Vertex(pos:SIMD3<Float>(centre-axis-up),normal:normal,rgb:tint,uv:[0,1])
+        let b=Vertex(pos:SIMD3<Float>(centre+axis-up),normal:normal,rgb:tint,uv:[1,1])
+        let c=Vertex(pos:SIMD3<Float>(centre+axis+up),normal:normal,rgb:tint,uv:[1,0])
+        let d=Vertex(pos:SIMD3<Float>(centre-axis+up),normal:normal,rgb:tint,uv:[0,0])
+        vertices.append(contentsOf:[a,b,c,c,d,a])
+    }
+    mutating func mesh(_ material:SCNMaterial, at origin:V)->SCNGeometry {
+        // SceneKit selects LOD from the node location. Keep every patch local.
+        for i in vertices.indices {
+            let item=vertices[i]
+            vertices[i]=Vertex(pos:item.pos-SIMD3<Float>(origin),normal:item.normal,rgb:item.rgb,uv:item.uv)
+        }
+        let data=vertices.withUnsafeBytes {Data($0)}
+        let sources:[SCNGeometrySource]=[SCNGeometrySource.Semantic.vertex,.normal,.color,.texcoord].enumerated().map {i,kind in
+            SCNGeometrySource(data:data,semantic:kind,vectorCount:vertices.count,usesFloatComponents:true,componentsPerVector:i==3 ? 2:3,bytesPerComponent:4,dataOffset:16*i,dataStride:MemoryLayout<Vertex>.stride)
+        }
+        let element=SCNGeometryElement(data:nil,primitiveType:.triangles,primitiveCount:vertices.count/3,bytesPerIndex:4)
+        let geometry=SCNGeometry(sources:sources,elements:[element])
+        geometry.materials=[material]
+        return geometry
+    }
+}
+
+extension World {
+    var canopySamples:[SIMD4<Double>] {
+        precondition(survey.trees.count==survey.radii.count)
+        return town.trees.map{SIMD4<Double>($0.x,$0.y,9,3.24)} + zip(survey.trees,survey.radii).map{SIMD4<Double>($0.0,$0.1)}
+    }
+    func vegetation(){
+        let leaves=SCNMaterial()
+        leaves.lightingModel = .constant;leaves.isDoubleSided=true
+        leaves.diffuse.contents=spray(); leaves.diffuse.mipFilter = .linear
+        leaves.blendMode = .replace
+        leaves.shaderModifiers=[.fragment:"""
+        #pragma opaque
+        #pragma body
+        if (_output.color.a < 0.43) { discard_fragment(); }
+        _output.color.a = 1.0;
+        """]
+        undergrowth(leaves)
+        let all=canopySamples
+        let patches=Dictionary(grouping:all){PKey(floor(P($0.x,$0.y)/54))}
+        for (key,trees) in patches {
+            var near=Sprays(), far=Sprays()
+            for t in trees {
+                let p=P(t.x,t.y), h=t.z, ground=survey.height(p)
+                if inside(p,town.boundary) && !clear(p) {continue}
+                let m=tile(p)
+                let radius=t.w
+                let trunkWidth=min(0.33,h*0.018)
+                if h>=6 && inside(p,town.boundary) {registerTrunk(p,trunkWidth)}
+                var rng=RandomStream(state:UInt64(abs(Int(t.x*12345+t.y*117))))
+                let tint=SIMD3<Float>(Float(0.61+rng.next()*0.38),Float(0.67+0.29*rng.next()),Float(0.65+0.4*rng.next()))
+                let angle=rng.next()*6.283
+                let base=v(p,ground), head=base+V(0,h*0.64,0)
+                for j in 0..<5 {
+                    let a=angle+Double(j)*2*Double.pi/5
+                    let b=a+2*Double.pi/5
+                    let q=V(cos(a),0,sin(a))*trunkWidth, r=V(cos(b),0,sin(b))*trunkWidth
+                    m.quad(base+q-V(0,0.2,0),head+q*0.44,head+r*0.44,base+r-V(0,0.2,0),j%2==0 ? 0x524638:0x665440)
+                }
+                let half=h*(h<7 ? 0.56:0.43)
+                let centre=base+V(0,h-half*0.91,0)
+                for j in 0..<3 {
+                    let a=angle+Double(j)*Double.pi/3
+                    let axis=V(cos(a),0,sin(a))*radius*1.17
+                    let up=V(-sin(a)*0.19,1,cos(a)*0.19)*half
+                    near.add(centre,axis,up,tint*0.69)
+                    far.add(centre,axis,up,tint)
+                }
+                for j in 0..<10 {
+                    let a=angle+Double(j)*2.399
+                    let dir=V(cos(a),0,sin(a))
+                    let side=V(-dir.z,0,dir.x)
+                    let level=Double(j)*0.128-0.58
+                    let reach=radius*(0.53+0.21*rng.next())*sqrt(1-level*level)
+                    let tip=centre+dir*reach+V(0,level*half,0)
+                    let start=base+V(0,max(h*0.15,tip.y-ground-h*0.23),0)
+                    let w=side*trunkWidth*0.52
+                    m.tri(start-w,start+w,tip,0x4d402c)
+                    let light=Float(0.76+0.51*level-0.28*dir.x+0.1*dir.z)
+                    near.add(tip,side*radius*(0.48+0.22*rng.next()),(dir*0.46+V(0,1,0))*half*0.48,tint*light)
+                }
+            }
+            if near.vertices.isEmpty {continue}
+            let origin=v(P(key)*54+27,0)
+            let g=near.mesh(leaves,at:origin)
+            g.levelsOfDetail=[SCNLevelOfDetail(geometry:far.mesh(leaves,at:origin),worldSpaceDistance:97)]
+            let node=SCNNode(geometry:g)
+            node.position=sc(origin)
+            node.castsShadow=false
+            scene.rootNode.addChildNode(node)
+            triangles+=near.vertices.count/3
+        }
+    }
+}
+
+extension World {
+    // Shared local obstacle index. Duplicate trunks into neighbouring cells
+    // only where the player's radius can reach across the cell boundary.
+    func registerTrunk(_ p:P,_ radius:Double) {
+        let reach=radius+0.32
+        let lo=PKey(floor((p-reach)/20)), hi=PKey(floor((p+reach)/20))
+        for x in lo.x...hi.x {for y in lo.y...hi.y {
+            trunks[PKey(x,y),default:[]].append((p,reach))
+        }}
+    }
+
+    private func undergrowth(_ material:SCNMaterial) {
+        var rng=RandomStream(state:1947)
+        var cover=[PKey:Sprays]()
+        let paths=town.roads.flatMap { road in
+            zip(road.points,road.points.dropFirst()).compactMap { a,b -> (P,P,Double)? in
+                guard min(a.x,b.x)<(-300) && max(a.y,b.y)>0 && distance(a,b)>0.1 else {return nil}
+                return (a,b,road.width/2)
+            }
+        }
+        func strip(_ line:[P],_ bank:Bool) {
+            for (a,b) in zip(line,line.dropFirst()) where distance(a,b)>0.1 {
+                let u=normalize(b-a), n=P(-u.y,u.x)
+                for d in stride(from:0.0,to:distance(a,b),by:0.49) {
+                    let p=a+u*d
+                    guard p.x < -320 && p.x > -1190 && p.y>0 && p.y<630 else {continue}
+                    if bank && !inside(p,town.boundary) {continue}
+                    for s in [-1.0,1.0] {
+                        let density=0.62+0.22*sin(d*0.68+a.x)+0.13*cos(p.y*0.78)
+                        let shift=(bank ? 1.83:1.75)+rng.next()*1.25
+                        let q=p+n*shift*s+u*(rng.next()-0.5)*0.45
+                        if bank && paths.contains(where:{ a,b,w in
+                            let v=b-a, t=min(1,max(0,dot(q-a,v)/dot(v,v)))
+                            return distance_squared(q,a+t*v)<(w+0.34)*(w+0.34)
+                        }) {continue}
+                        let h=(0.44+rng.next()*1.5)*density
+                        let r=0.43+h*0.34
+                        let tint=SIMD3<Float>(0.50+Float(rng.next())*0.32,0.64+Float(rng.next())*0.33,0.58)
+                        let centre=survey.point(q,h*0.37)
+                        let key=PKey(floor(q/42))
+                        for axis in [u,n] {
+                            cover[key,default:Sprays()].add(centre,v(axis*r,0),v(n*s*0.16,h*0.61),tint)
+                        }
+                        if bank && rng.next()<0.52 {
+                            let m=tile(q)
+                            for _ in 0..<10 {
+                                let foot=q-n*s*0.28+P(rng.next()-0.5,rng.next()-0.5)*0.5
+                                let base=survey.point(foot,-0.05)
+                                let tip=base+V(0.35*rng.next()-0.18,h*(0.75+rng.next()),0.35*rng.next()-0.18)
+                                m.tri(base-v(u,0)*0.025,base+v(u,0)*0.025,tip,0x69783d)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for stream in town.streams {strip(stream,true)}
+        for path in town.roads where path.name=="Phoenix Trail" {strip(path.points,false)}
+        for (key,var patch) in cover {
+            let origin=v(P(key)*42+21,0)
+            let g=patch.mesh(material,at:origin)
+            g.levelsOfDetail=[SCNLevelOfDetail(geometry:nil,worldSpaceDistance:116)]
+            let node=SCNNode(geometry:g)
+            node.position=sc(origin)
+            node.castsShadow=false
+            scene.rootNode.addChildNode(node)
+            triangles+=patch.vertices.count/3
+        }
+    }
+}
