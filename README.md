@@ -100,6 +100,27 @@ The five 1080p controller snapshot courses cleared 41 drones in 72 shots. All 7,
 
 A High Street trial with direct Metal presentation and display sync disabled reduced median sampling to presentation to 13.58 ms but ran at 47.17 fps with 242 intervals over 25 ms. Waiting 6 ms after acquiring a drawable with direct synchronized presentation gave 48.36 ms and 79 intervals over 25 ms. Deferring acquisition in the shared transaction also caused missing presentations. Those experimental modes were removed. The game retains the synchronized HUD transaction. Input latency remains unresolved.
 
+### Texture memory and fast travel after the town-centre window update
+
+[Ground.swift](Ground.swift) keeps only the two slope channels that the surface shaders sample. On unified-memory devices the loader requests shared storage for normal maps. When the source is shared RGBA8 or BGRA8, each of the 12 mip levels is copied to RG8. Other formats and devices keep the source texture. On the M4, Metal reported 180,486,144 bytes for the eight original textures and 90,963,968 bytes for their replacements. Each input is released after conversion. The source JPEGs, resolution and colour maps are unchanged.
+
+The build test reads back every packed level and checks both channels against the corresponding source bytes. To compare captures after a renderer change, save the old PNGs before running the new build with `--test --render`. Run `build/geo/bin/python check_mesh_views.py --surfaces path/to/old/captures`. Against commit `4649049`, two pixels changed by one level across 21,233,862 pixels in 27 views. Both were in the bank view.
+
+On supported Macs, the queue's Metal residency set now includes 16 surface textures, both sunlight projections and the residential reflection atlas alongside the static geometry. The M4 reported 12,350 allocations totalling 1,122,140,160 bytes in this set. This figure covers the registered resources only. Peak process footprint on two fresh launches including startup was 2.37 and 2.35 GB.
+
+Three 16-stop, 1080p M4 tours per build gave the following results. Each trip includes a 360° turn. The Cuttle Brook column includes both arrival and the turn. All submitted frames reached the display on these six tours.
+
+| Build | Presented frames | FPS range | Intervals over 25 ms | Arrivals over 25 ms | Longest Cuttle Brook interval per run |
+|---|---:|---:|---:|---:|---|
+| 4649049 | 6,046 | 52.11–52.32 | 36 | 25 of 45 | 132.82, 75.89, 113.84 ms |
+| Packed slopes and expanded residency | 6,057 | 52.26–52.32 | 33 | 25 of 45 | 18.97, 18.97, 75.89 ms |
+
+Travel stalls persist. The largest revised gap was 113.84 ms at Cornmarket. The M4 presentation queue also varied between sessions. These short runs establish memory savings and show the range of stalls, but cannot attribute timing changes to a specific allocation. Trials with private GPU storage and shared heaps each skipped two presentations and were reverted. Preparing the entire scene before play also failed to remove the stalls.
+
+`python3 check_frames.py build/tour.csv` checks the stop sequence, distinguishes the arrival from the subsequent rotation and breaks down the longest gap over 25 ms at each stop. The display interval equals the sample interval plus the change in sample-to-GPU-completion latency plus the change in GPU-completion-to-display latency. A negative change means the current frame spent less time in that phase than the preceding frame. GPU completion includes the wait for submitted work, so it cannot identify a shader or resource as the cause.
+
+The two 1080p live combat replays used simulated gamepad input. High Street cleared six drones in six shots at 52.28 fps. Museum Run cleared eight in 15 shots at 52.53 fps. All 2,380 frames presented, 12 intervals exceeded 25 ms and the longest was 37.95 ms. Median sampling to presentation was 55.62 and 55.63 ms respectively.
+
 ### Static geometry and fast travel before the turf update
 
 [StaticMesh.swift](StaticMesh.swift) stores 7,145,941 vertices for 9,445,809 triangle corners, including alternate tree meshes. The 44-byte vertex keeps all 11 original Float32 components. Adjacent triangles share corners only if position, normal, colour and texture coordinates match. The colour buffers and 16- or 32-bit indices total 334,892,234 bytes. The original source array alone used 604,531,776 bytes. The app releases temporary construction data as each batch finishes. The sunlight passes reuse the geometry, with extra indices to omit paving from shadow casters.

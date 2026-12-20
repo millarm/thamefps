@@ -44,6 +44,7 @@ final class HouseWindows {
         // the street atlas to the first visible pane can stall a frame.
         let loader=MTKTextureLoader(device:MTLCreateSystemDefaultDevice()!)
         let texture=try loader.newTexture(cgImage:image.cgImage!,options:[.generateMipmaps:true,.SRGB:true])
+        StaticMesh.register(texture)
         let atlas=SCNMaterialProperty(contents:texture)
         atlas.mipFilter = .linear
         material.setValue(atlas,forKey:"neighbourhood")

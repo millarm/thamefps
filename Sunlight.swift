@@ -78,6 +78,7 @@ final class Sunlight {
         let tex=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.rg16Float,width:Self.side,height:Self.side,mipmapped:false)
         tex.usage=[.shaderRead,.renderTarget];tex.storageMode = .private
         fine=gpu.makeTexture(descriptor:tex)!;wide=gpu.makeTexture(descriptor:tex)!
+        StaticMesh.register(fine); StaticMesh.register(wide)
     }
     /// Reuse the colour pass buffers for both sunlight projections. Only
     /// tiles with mixed pavement and solid geometry need a second index list.

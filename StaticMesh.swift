@@ -27,21 +27,22 @@ enum StaticMesh {
     private static let gpu=MTLCreateSystemDefaultDevice()!
     private static var input=0, stored=0, bytes=0
     private static let validate=CommandLine.arguments.contains("--test")
-    private static var allocations=[MTLBuffer]()
-    static func register(_ buffer:MTLBuffer) {
-        allocations.append(buffer)
+    private static var allocations=[MTLResource]()
+    static func register(_ resource:MTLResource) {
+        allocations.append(resource)
     }
     static func prepare(_ queue:MTLCommandQueue) {
         defer {allocations.removeAll()}
         guard #available(macOS 15.0,*), gpu.supportsFamily(.apple6) else {return}
         let descriptor=MTLResidencySetDescriptor()
-        descriptor.label="Thame static geometry"
+        descriptor.label="Thame scenery"
         descriptor.initialCapacity=allocations.count
         guard let set=try? queue.device.makeResidencySet(descriptor:descriptor) else {return}
-        for buffer in allocations {set.addAllocation(buffer)}
+        for resource in allocations {set.addAllocation(resource)}
         set.commit()
         queue.addResidencySet(set)
-        print("Static geometry residency: \(set.allocationCount) allocations, \(set.allocatedSize) bytes")
+        set.requestResidency()
+        print("Scenery residency: \(set.allocationCount) allocations, \(set.allocatedSize) bytes")
     }
     static func report() {
         print("Static mesh upload: \(input) source vertices, \(stored) stored, \(bytes) bytes including indices")

@@ -6,6 +6,39 @@ import sys
 from pathlib import Path
 
 
+def travel_timing(path, rows):
+    """Separate arrival from the subsequent rotation at each destination."""
+    sites = [int(row["site"]) for row in rows]
+    arrivals = [0] + [i for i in range(1, len(rows)) if sites[i] != sites[i-1]]
+    if [sites[i] for i in arrivals] != list(range(16)):
+        raise ValueError(f"{path}: missing, reordered or repeated tour stops")
+    intervals = [float(row["interval_ms"]) for row in rows]
+    jumps = [intervals[i] for i in arrivals[1:]]
+    print(f"  {len(jumps)} arrivals, {sum(x>25 for x in jumps)} over 25 ms,"
+          f" maximum {max(jumps):.2f} ms")
+    for start, end in zip(arrivals, arrivals[1:]+[len(rows)]):
+        if end-start < 2:
+            raise ValueError(f"{path}: no turn at stop {sites[start]+1}")
+        worst = max(range(start,end), key=intervals.__getitem__)
+        if intervals[worst] <= 25:
+            continue
+        # A long displayed interval can start before the GPU sees this
+        # frame. Split it at the sample and GPU completion timestamps.
+        # The two signed terms are changes in latency, not elapsed times.
+        def delays(row):
+            sample = float(row["draw_s"]) + float(row["acquire_ms"])/1000
+            gpu = float(row["gpu_end_s"])
+            return 1000*(gpu-sample), 1000*(float(row["presented_s"])-gpu)
+        old_gpu, old_display = delays(rows[worst-1])
+        gpu, display = delays(rows[worst])
+        cadence = float(rows[worst]["sample_interval_ms"])
+        print(f"    stop {sites[start]+1:02d}, arrival {intervals[start]:.2f} ms,"
+              f" worst turn {max(intervals[start+1:end]):.2f} ms,"
+              f" longest gap at frame {worst} (ms) = sample interval {cadence:.2f}"
+              f" + change to GPU end {gpu-old_gpu:+.2f}"
+              f" + change to display {display-old_display:+.2f}")
+
+
 def check_motion(path, rows):
     """Compare fixed and rendered turns using the same trace and display clock."""
     if "camera_yaw_rad" not in rows[0]:
@@ -48,6 +81,8 @@ def check_motion(path, rows):
     if sites:
         if sites != set(range(16)) or len(camera) < 100:
             raise ValueError(f"{path}: incomplete tour")
+        travel_timing(path, rows)
+
         def rms(errors):
             return math.sqrt(statistics.mean(x*x for x in errors))
         print(f"  {len(camera)} steady turn steps, RMS error (degrees) fixed to camera"

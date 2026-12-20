@@ -7,18 +7,69 @@ final class Ground {
     init(_ gpu:MTLDevice) {
         let loader=MTKTextureLoader(device:gpu)
         var textures=[String:MTLTexture]()
+        var original=0, compact=0
         for (prefix,id) in [("road","asphalt_02"),("path","asphalt_04"),("lawn","grass_ground"),("leaf","leafy_grass"),("bark","bark_willow_02"),
                             ("old","red_bricks_04"),("house","brick_wall_09"),("render","white_stucco")] {
             for (suffix,kind) in [("Color","diff"),("Relief","nor_dx")] {
                 let name="\(id)_\(kind)_2k"
                 let url=Bundle.main.url(forResource:name,withExtension:"jpg")!
-                let texture=try! loader.newTexture(URL:url,options:[
-                    .SRGB:kind=="diff",.generateMipmaps:true,.origin:MTKTextureLoader.Origin.topLeft.rawValue])
+                let texture:MTLTexture=autoreleasepool {
+                    var options:[MTKTextureLoader.Option:Any]=[
+                        .SRGB:kind=="diff",.generateMipmaps:true,.origin:MTKTextureLoader.Origin.topLeft.rawValue]
+                    if kind=="nor_dx" && gpu.hasUnifiedMemory {
+                        options[.textureStorageMode]=MTLStorageMode.shared.rawValue
+                    }
+                    let source=try! loader.newTexture(URL:url,options:options)
+                    guard kind=="nor_dx" else {return source}
+                    let result=Self.slopes(source)
+                    original+=source.allocatedSize
+                    compact+=result.allocatedSize
+                    return result
+                }
                 precondition(texture.width==2048 && texture.height==2048 && texture.mipmapLevelCount==12)
                 textures[prefix+suffix]=texture
+                StaticMesh.register(texture)
             }
         }
+        print("Surface normals: \(original) to \(compact) bytes including mipmaps")
         maps=textures
+    }
+    // Every material uses only the red and green slopes. Copy the loader's
+    // mip levels verbatim, including its rounding at the smallest levels.
+    private static func slopes(_ source:MTLTexture)->MTLTexture {
+        let gpu=source.device
+        guard gpu.hasUnifiedMemory, source.storageMode == .shared,
+              source.pixelFormat == .rgba8Unorm || source.pixelFormat == .bgra8Unorm else {return source}
+        let desc=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.rg8Unorm,
+                            width:source.width,height:source.height,mipmapped:true)
+        desc.storageMode = .shared
+        desc.usage = .shaderRead
+        guard let packed=gpu.makeTexture(descriptor:desc) else {return source}
+        let red=source.pixelFormat == .rgba8Unorm ? 0:2
+        let capacity=source.width*source.height*4
+        let bytes=UnsafeMutablePointer<UInt8>.allocate(capacity:capacity)
+        defer {bytes.deallocate()}
+        let test=CommandLine.arguments.contains("--test")
+        let check=test ? UnsafeMutablePointer<UInt8>.allocate(capacity:capacity/2):nil
+        defer {check?.deallocate()}
+        for level in 0..<source.mipmapLevelCount {
+            let w=max(1,source.width>>level), h=max(1,source.height>>level)
+            let region=MTLRegionMake2D(0,0,w,h)
+            source.getBytes(bytes,bytesPerRow:4*w,from:region,mipmapLevel:level)
+            for i in 0..<(w*h) {
+                bytes[2*i]=bytes[4*i+red]
+                bytes[2*i+1]=bytes[4*i+1]
+            }
+            packed.replace(region:region,mipmapLevel:level,withBytes:bytes,bytesPerRow:2*w)
+            if let check {
+                packed.getBytes(check,bytesPerRow:2*w,from:region,mipmapLevel:level)
+                source.getBytes(bytes,bytesPerRow:4*w,from:region,mipmapLevel:level)
+                for i in 0..<(w*h) {
+                    precondition(check[2*i]==bytes[4*i+red] && check[2*i+1]==bytes[4*i+1])
+                }
+            }
+        }
+        return packed
     }
     func bind(_ m:SCNMaterial) {
         for (key,texture) in maps {
