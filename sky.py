@@ -28,6 +28,8 @@ cloudAmount=fade((cloud-0.03)/1.3)*fade(up*9)*0.84
 clouds=blend([255,254,245],[177,197,216],fade((cloud-0.6)/2))
 sky=blend(sky,clouds,cloudAmount)
 sky+=sun[...,None]**12*np.array([56,43,29])
-sky=blend([176,186,165],sky,fade((up+0.09)/0.1))
+# Join the fogged terrain to the environment below the horizon. Keep a
+# low belt of haze for distant ridges and crowns seen from street level.
+sky=blend([200,215,220],sky,fade((up-0.034)/0.11))
 with rasterio.open('Daylight.png','w',driver='PNG',width=w,height=h,count=3,dtype='uint8') as out:
     out.write(np.clip(sky,0,255).astype('uint8').transpose(2,0,1))

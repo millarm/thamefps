@@ -150,6 +150,10 @@ extension World {
         texture2d<float> sunNear;
         texture2d<float> sunFar;
         #pragma body
+        // Cut the silhouette before SceneKit attenuates fog by opacity.
+        // Partial texture coverage must not darken fully obscured trees.
+        if (_surface.diffuse.a < 0.43) { discard_fragment(); }
+        _surface.diffuse.a = 1.0;
         // Translucent foliage retains skylight inside the crown.
         float3 p=(scn_frame.inverseViewTransform*float4(_surface.position,1.0)).xyz;
         float2 camera=scn_frame.inverseViewTransform[3].xz;
@@ -171,7 +175,6 @@ extension World {
         """,.fragment:"""
         #pragma opaque
         #pragma body
-        if (_output.color.a < 0.43) { discard_fragment(); }
         _output.color.a = 1.0;
         """]
         undergrowth(leaves)

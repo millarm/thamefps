@@ -542,6 +542,10 @@ final class Batch {
     }
 }
 final class World {
+    // All capture cameras must see through the full atmospheric fade.
+    static let fogEnd=370.0
+    static let farPlane=fogEnd+30
+
     let scene=SCNScene()
     let glazing=Glazing()
     let residential=Glazing()
@@ -669,7 +673,8 @@ final class World {
         precondition(survey.elevation.count==311*225)
         let root=scene.rootNode
         scene.background.contents=NSImage(contentsOf:url.deletingLastPathComponent().appendingPathComponent("Daylight.png"))!
-        scene.fogColor=color(0xc8d7dc); scene.fogStartDistance=90; scene.fogEndDistance=370
+        scene.fogColor=color(0xc8d7dc); scene.fogStartDistance=90; scene.fogEndDistance=Self.fogEnd
+        scene.fogDensityExponent=2
         let sun=SCNNode(); sun.light=SCNLight(); sun.light!.type = .directional
         let ray=Sunlight.ray
         sun.eulerAngles=sc(V(-atan2(1,length(ray)),atan2(-ray.x,-ray.y),0))

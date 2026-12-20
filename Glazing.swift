@@ -29,7 +29,7 @@ final class Glazing {
         let camera=SCNNode()
         camera.camera=SCNCamera()
         camera.camera!.fieldOfView=90
-        camera.camera!.zNear=0.08; camera.camera!.zFar=320
+        camera.camera!.zNear=0.08; camera.camera!.zFar=World.farPlane
         scene.rootNode.addChildNode(camera)
         defer {camera.removeFromParentNode()}
         let renderer=SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil)
