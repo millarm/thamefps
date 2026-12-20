@@ -5,12 +5,15 @@ import simd
 /// Shared edges keep the roof watertight even on re-entrant plans.
 struct Roof: Decodable {
     let kind:String, base:Double, vertices:[V], faces:[Int], edges:[Int]
-    func draw(_ m:Batch,_ eave:Double,_ roof:Int,_ wall:Int) {
+    func positions(_ eave:Double,_ baseY:Double)->[V] {
         let peak=vertices.map(\.z).max() ?? 0
         // Some shop footprints include single-storey annexes. Where the shop
         // raises the fascia, preserve the measured ridge if space permits.
         let scale=peak>0 ? max(0.18,min(1,(base+peak-eave)/peak)):0
-        let pts=vertices.map { V($0.x,eave+$0.z*scale,$0.y) }
+        return vertices.map { V($0.x,baseY+$0.z*scale,$0.y) }
+    }
+    func draw(_ m:Batch,_ eave:Double,_ roof:Int,_ wall:Int) {
+        let pts=positions(eave,eave)
         for i in stride(from:0,to:faces.count,by:3) {
             m.tri(pts[faces[i]],pts[faces[i+2]],pts[faces[i+1]],roof)
         }

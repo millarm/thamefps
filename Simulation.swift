@@ -12,11 +12,13 @@ struct Controls {
 }
 
 enum Cue: String, CaseIterable {
-    case pulse, hit, reload, ready, left, right, warning, damage, success, failure
+    case pulse, hit, reload, ready, left, right, warning, damage, success, failure, scatter
 }
 enum ResultState { case playing, clear, timeout, depleted }
 
 struct Run {
+    static let recharge=1.1
+    var sprinting=0.0
     static let step=1.0/120.0
     var exploring=false
     var position=spawn, velocity=P.zero
@@ -25,7 +27,9 @@ struct Run {
     var ammo=12, index=0, shield=100, shots=0
     var cooldown=0.0, reload=0.0, elapsed=0.0, lock=0.0, grace=0.0
     var result=ResultState.playing
-    var hitPoint=V.zero
+    var hitPoint=V.zero, beamEnd=V.zero, incomingOrigin=V.zero
+    var surfaceHit:Contact?
+    var scatter=0.0
     var leftFoot=false, pendingFire=false, pendingReload=false
     var remainder=0.0
     var forward:P {P(-sin(yaw),-cos(yaw))}
@@ -75,6 +79,8 @@ struct Run {
             if world.clear(next) {position=next} else {velocity[axis]=0}
         }
         let metres=distance(position,before)
+        let running=input.sprint && !input.aim && !input.fire && !pendingFire && reload<=0 && cooldown<=0 && metres/dt>4.65
+        sprinting+=((running ? 1.0:0.0)-sprinting)*(1-exp(-dt*(running ? 9:25)))
         bob+=metres*1.95
         strideDistance+=metres
         if strideDistance>=1.58 {
@@ -86,6 +92,7 @@ struct Run {
         if time>=90-1e-8 {result = .timeout; cues.append(.failure); return}
         cooldown=max(0,cooldown-dt)
         kick*=exp(-dt*22); flash=max(0,flash-dt)
+        scatter=max(0,scatter-dt)
         impact=max(0,impact-dt); hurt=max(0,hurt-dt)
         grace=max(0,grace-dt)
         if reload>0 {
@@ -93,18 +100,25 @@ struct Run {
             if reload<1e-8 {reload=0; ammo=12; cues.append(.ready)}
         }
         if (input.reload || pendingReload || ammo==0) && ammo<12 && reload==0 {
-            reload=1.1; cues.append(.reload)
+            reload=Self.recharge; cues.append(.reload)
         }
         let dronePosition=target
         if (input.fire || pendingFire) && cooldown<=0 && reload==0 {
             ammo-=1; shots+=1; cooldown=0.158; flash=0.046; kick=1
             cues.append(.pulse)
             if confirmedHit(eye,direction,dronePosition) {
-                hitPoint=dronePosition
+                hitPoint=dronePosition;beamEnd=hitPoint;scatter=0
                 index+=1; impact=0.19; lock=0; grace=0.65
                 cues.append(.hit)
                 if index==route.count {result = .clear; cues.append(.success)}
                 return
+            }
+            beamEnd=eye+direction*150
+            surfaceHit=world.contact(eye,beamEnd)
+            if let strike=surfaceHit {
+                beamEnd=strike.point
+                scatter=0.145
+                if distance(eye,beamEnd)<45 {cues.append(.scatter)}
             }
         }
         if grace>0 {return}
@@ -114,6 +128,7 @@ struct Run {
             lock+=dt
             if previous<1.55 && damageWarning {cues.append(.warning)}
             if lock>=2.45 {
+                incomingOrigin=dronePosition
                 shield=max(0,shield-20); hurt=0.45; lock=0; cues.append(.damage)
                 if shield==0 {result = .depleted; cues.append(.failure)}
             }

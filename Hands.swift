@@ -1,0 +1,148 @@
+import SceneKit
+import simd
+
+private let graphite=0x20272c, leather=0x343b3c, pad=0x485052, cuff=0x171f25
+private let jacket=0x384744, seam=0x59645b, safety=0xdb7836
+
+/// A smoothly tapered, elliptical sweep through section centres. Radii are in
+/// metres. Parallel-transport the section frame to avoid pinching at bends.
+@discardableResult
+private func sweep(_ parent:SCNNode,_ tint:Int,_ knots:[(V,Double,Double)],_ guide:V=V(0,1,0),_ fabric:Bool=false)->SCNNode {
+    let count=16
+    var points=[V](), normals=[V](), indices=[Int32]()
+    var radial=guide
+    for i in knots.indices {
+        let t=normalize(knots[min(knots.count-1,i+1)].0-knots[max(0,i-1)].0)
+        radial=normalize(radial-t*dot(t,radial))
+        let lateral=cross(t,radial)
+        let (p,a,b)=knots[i]
+        for j in 0..<count {
+            let angle=Double(j)*2*Double.pi/Double(count)
+            let v=radial*cos(angle)*a+lateral*sin(angle)*b
+            points.append(p+v)
+            normals.append(normalize(radial*cos(angle)/a+lateral*sin(angle)/b))
+            if i>0 {
+                let x=Int32((i-1)*count+j), y=Int32((i-1)*count+(j+1)%count), d=Int32(count)
+                indices += [x,y,x+d,y,y+d,x+d]
+            }
+        }
+    }
+    let last=Int32(points.count-count)
+    for i in 1..<(count-1) {
+        let k=Int32(i)
+        indices += [0,k+1,k,last,last+k,last+k+1]
+    }
+    let g=SCNGeometry(sources:[SCNGeometrySource(vertices:points.map(sc)),SCNGeometrySource(normals:normals.map(sc))],
+                      elements:[SCNGeometryElement(indices:indices,primitiveType:.triangles)])
+    let node=part(g,.zero,tint,parent)
+    let m=g.firstMaterial!
+    m.specular.contents=color(fabric ? 0x171b1b:0x353c3e)
+    m.shininess=fabric ? 0.1:0.31
+    m.isDoubleSided=true
+    if fabric {
+        m.shaderModifiers=[.surface:"""
+        #pragma body
+        float3 local = (scn_node.inverseModelViewTransform * float4(_surface.position,1)).xyz;
+        float weave = sin(2300.0*(local.x+local.z))*sin(2600.0*(local.y-local.z));
+        _surface.diffuse.rgb *= 1.0+0.12*weave;
+        """]
+    }
+    return node
+}
+
+private func digit(_ root:SCNNode,_ path:[V],_ radius:Double,_ tint:Int=leather) {
+    var sections=[(V,Double,Double)]()
+    for (i,p) in path.enumerated() {
+        let width=radius*(1-0.18*Double(i)/Double(path.count))
+        sections.append((p,width,width*0.94))
+    }
+    let tip=path.last!, dir=normalize(tip-path[path.count-2])
+    sections.append((tip+dir*radius*0.54,radius*0.64,radius*0.63))
+    sections.append((tip+dir*radius*0.84,radius*0.23,radius*0.21))
+    sweep(root,tint,sections,V(0,0,1))
+}
+
+private func glove(_ support:Bool)->SCNNode {
+    let root=SCNNode()
+    if support {
+        sweep(root,leather,[
+            (V(-0.102,-0.054,0.060),0.032,0.035),
+            (V(-0.080,-0.047,0.040),0.035,0.043),
+            (V(-0.058,-0.046,0.019),0.034,0.052),
+            (V(-0.036,-0.052,0.006),0.025,0.053),
+            (V(-0.013,-0.057,0),0.016,0.046)])
+        for j in 0..<4 {
+            let z=Double(j)*0.023-0.035
+            let d=Double(j)*0.002
+            digit(root,[V(-0.041,-0.054,z),V(-0.015,-0.057,z),
+                        V(0.012,-0.054,z),V(0.035,-0.041,z),
+                        V(0.048,-0.016-d,z),V(0.047,0.009-2*d,z)],0.012-0.00055*Double(j))
+            box(V(0.018,0.006,0.016),V(-0.029,-0.074,z),graphite,root)
+        }
+        // Thumb rides along the left edge of the shroud, below the sight.
+        digit(root,[V(-0.082,-0.035,0.045),V(-0.069,-0.002,0.023),V(-0.057,0.014,-0.002),
+                    V(-0.053,0.018,-0.029),V(-0.049,0.015,-0.056)],0.017)
+        sweep(root,pad,[(V(-0.079,-0.003,0.024),0.009,0.014),
+                        (V(-0.067,0.024,-0.007),0.010,0.014),(V(-0.063,0.025,-0.031),0.006,0.011)],V(1,0,0))
+        for j in 0..<3 {
+            box(V(0.008,0.008,0.026),V(-0.085-0.005*Double(j),-0.022-0.009*Double(j),0.051),graphite,root).eulerAngles.y=0.52
+        }
+    } else {
+        sweep(root,leather,[(V(0.105,-0.101,0.095),0.034,0.035),
+                            (V(0.076,-0.095,0.08),0.045,0.038),
+                            (V(0.051,-0.096,0.065),0.052,0.032),
+                            (V(0.032,-0.096,0.049),0.047,0.018)])
+        for i in 0..<3 {
+            let y = -0.084-Double(i)*0.023
+            digit(root,[V(0.044,y,0.042),V(0.033,y,0.009),V(0.011,y,-0.001),V(-0.019,y,0.002),V(-0.032,y,0.023)],0.012)
+        }
+        digit(root,[V(0.068,-0.075,0.088),V(0.024,-0.069,0.106),V(-0.021,-0.066,0.090),V(-0.034,-0.06,0.065)],0.017)
+        digit(root,[V(0.045,-0.063,0.045),V(0.043,-0.055,0.012),V(0.02,-0.055,-0.018),V(0,-0.061,-0.022)],0.012)
+    }
+    rigidGroup(root)
+    return root
+}
+
+private func sleeve()->SCNNode {
+    let root=SCNNode()
+    func ring(_ tint:Int,_ stations:[(Double,Double)],_ cloth:Bool=false) {
+        sweep(root,tint,stations.map{(V(0,0,$0.0),$0.1*0.90,$0.1)},V(0,1,0),cloth)
+    }
+    ring(jacket,[(0.034,0.039),(0.061,0.045),(0.085,0.049),(0.097,0.046),
+                 (0.111,0.055),(0.126,0.05),(0.149,0.058),(0.165,0.053),
+                 (0.213,0.062),(0.246,0.059),(0.266,0.066),(0.313,0.062),(0.38,0.07)],true)
+    ring(cuff,[(-0.021,0.034),(0,0.044),(0.042,0.046),(0.056,0.043)])
+    ring(pad,[(0.007,0.045),(0.014,0.048),(0.035,0.048),(0.043,0.046)])
+    ring(safety,[(0.011,0.048),(0.015,0.0485)])
+    ring(seam,[(0.079,0.048),(0.083,0.05),(0.086,0.048)])
+    box(V(0.048,0.011,0.033),V(0,0.043,0.024),cuff,root)
+    for i in 0..<3 {
+        box(V(0.004,0.002,0.017),V(-0.012+Double(i)*0.01,0.049,0.025),i==0 ? safety:pad,root)
+    }
+    rigidGroup(root)
+    return root
+}
+
+final class Hands {
+    let support=glove(true), firing=glove(false), left=sleeve(), right=sleeve()
+    let grip=V(0,-0.008,-0.248)
+    init(_ weapon:SCNNode) {
+        for node in [support,firing,left,right] {weapon.addChildNode(node)}
+    }
+    func pose(_ weapon:SCNNode,_ reach:Double,_ pull:Double) {
+        // Keep the glove on the cell during its release and return stroke.
+        let cell=V(0,-0.129-0.066*pull,-0.111-0.011*pull)
+        let swing=4*reach*(1-reach)
+        let palm=grip+(cell-grip)*reach+V(-0.068,-0.057,0)*swing
+        support.position=sc(palm)
+        support.eulerAngles=sc(V(0.17*reach,-0.15*swing,-0.16*swing))
+        func arm(_ node:SCNNode,_ wrist:V,_ elbow:V) {
+            let q=weapon.convertPosition(sc(elbow),from:weapon.parent)
+            let toward=V(q.x,q.y,q.z)-wrist
+            node.position=sc(wrist)
+            node.simdOrientation=simd_quatf(from:SIMD3<Float>(0,0,1),to:normalize(SIMD3<Float>(toward)))
+        }
+        arm(left,palm+V(-0.096,-0.053,0.054),V(-0.24,-0.36,-0.24))
+        arm(right,V(0.098,-0.104,0.088),V(0.36,-0.305,-0.13))
+    }
+}

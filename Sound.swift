@@ -42,6 +42,12 @@ enum Synthesis {
                 if t>0.065 {value+=low*0.17*exp(-(t-0.065)*28)}
             case .hit:
                 value=0.27*ring(984,18)+0.20*ring(1476,17,0.036)+0.9*low*exp(-t*18)+0.19*ring(58,14)
+            case .scatter:
+                let age=max(0,t-0.032)
+                if t>0.032 {
+                    value=0.33*(noise-low)*exp(-age*45)+0.13*ring(2140,19,0.038)
+                    value+=0.19*ring(640,43,0.047)+0.15*low*exp(-age*14)
+                }
             case .reload:
                 value=latch(0.03)+latch(0.23)*0.48+latch(0.68)+latch(0.74)*0.54
                 value+=0.12*low*exp(-abs(t-0.38)*12)

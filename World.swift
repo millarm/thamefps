@@ -194,31 +194,7 @@ final class World {
         }
         return true
     }
-    // Test the same solid footprints used for walking, independent of SceneKit's
-    // rendering or picking state. Check crossed grid cells and terrain crests.
-    func unobstructed(_ from:V,_ to:V)->Bool {
-        let start=P(from.x,from.z), end=P(to.x,to.z), ray=end-start
-        let steps=max(1,Int(ceil(length(ray)/0.5)))
-        var seen=Set<Int>()
-        func det(_ a:P,_ b:P)->Double {a.x*b.y-a.y*b.x}
-        for j in 0...steps {
-            let t=Double(j)/Double(steps), p=start+t*ray
-            if from.y+(to.y-from.y)*t<=survey.height(p)+0.05 {return false}
-            for b in grid[PKey(floor(p/20))] ?? [] where seen.insert(b.id).inserted {
-                let centre=b.points.reduce(P.zero,+)/Double(b.points.count)
-                let top=survey.height(centre)+wallHeight(b)
-                for (a,c) in edges(b.points) {
-                    let edge=c-a, divisor=det(ray,edge)
-                    if abs(divisor)<1e-9 {continue}
-                    let along=det(a-start,edge)/divisor
-                    let across=det(a-start,ray)/divisor
-                    if along>=0 && along<=1 && across>=0 && across<=1 &&
-                        from.y+(to.y-from.y)*along<=top {return false}
-                }
-            }
-        }
-        return true
-    }
+    var cover=[PKey:[Cover]]()
     init(url:URL) throws {
         town=try JSONDecoder().decode(Town.self,from:Data(contentsOf:url))
         survey=try JSONDecoder().decode(Survey.self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("survey.json")))

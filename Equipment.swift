@@ -30,18 +30,47 @@ func tube(_ radius:Double,_ depth:Double,_ p:V,_ tint:Int,_ parent:SCNNode,_ lit
 
 final class Equipment {
     let weapon=SCNNode(), drone=SCNNode(), muzzle=SCNNode(), lens=SCNNode()
-    let sparks=SCNNode()
+    let sparks=SCNNode(), battery=SCNNode(), slide=SCNNode()
+    let hands:Hands
+    let viewModel=SCNNode(), dust=SCNNode(), outgoing=SCNNode(), incoming=SCNNode()
     let rotors=[SCNNode(),SCNNode()]
     var cells=[SCNNode]()
     let ink=0x141b24, steel=0x485763, ivory=0xd4cbb5, amber=0xe47c2b, cyan=0x45ddff
     init(_ camera:SCNNode,_ scene:SCNScene) {
-        camera.addChildNode(weapon)
+        hands=Hands(weapon)
+        // Preserve the projection while keeping the first-person model inside
+        // the walk collision radius, even with the muzzle against a wall.
+        camera.addChildNode(viewModel);viewModel.addChildNode(weapon)
+        viewModel.scale=sc(V(repeating:0.257))
+        for (beam,tint) in [(outgoing,0x77ecff),(incoming,0xff6828)] {
+            scene.rootNode.addChildNode(beam)
+            let core=SCNCylinder(radius:1,height:1)
+            core.radialSegmentCount=8
+            part(core,.zero,tint,beam,true)
+            let halo=part(SCNCylinder(radius:2.8,height:1),.zero,tint,beam,true)
+            halo.geometry!.firstMaterial!.transparency=0.19
+            halo.geometry!.firstMaterial!.blendMode = .add
+            halo.geometry!.firstMaterial!.writesToDepthBuffer=false
+        }
+        scene.rootNode.addChildNode(dust)
+        for i in 0..<18 {
+            box(V(0.009,0.048,0.009),.zero,i%3==0 ? 0xf2ffe7:0x65d4ef,dust,true)
+        }
+        weapon.addChildNode(battery);weapon.addChildNode(slide)
         scene.rootNode.addChildNode(drone)
         box(V(0.076,0.081,0.315),V(0,-0.01,-0.015),ink,weapon)
         box(V(0.063,0.052,0.186),V(0,-0.012,0.144),0x303a44,weapon)
         box(V(0.055,0.146,0.082),V(0,-0.101,0.049),ink,weapon).eulerAngles.x = -0.22
-        box(V(0.071,0.138,0.087),V(0,-0.106,-0.106),steel,weapon).eulerAngles.x=0.17
-        box(V(0.074,0.022,0.09),V(0,-0.168,-0.119),ink,weapon).eulerAngles.x=0.17
+        box(V(0.067,0.126,0.078),V(0,-0.105,-0.106),steel,battery).eulerAngles.x=0.17
+        box(V(0.074,0.022,0.09),V(0,-0.168,-0.119),ink,battery).eulerAngles.x=0.17
+        box(V(0.069,0.053,0.076),V(0,-0.073,-0.10),cyan,battery,true).eulerAngles.x=0.17
+        for j in 0..<4 {
+            let y=Double(j)*0.014
+            box(V(0.072,0.006,0.082),V(0,-0.056-y,-0.098-y*0.17),ink,battery).eulerAngles.x=0.17
+        }
+        box(V(0.029,0.011,0.063),V(0,-0.081,-0.027),steel,weapon)
+        box(V(0.03,0.04,0.011),V(0,-0.066,-0.051),steel,weapon)
+        box(V(0.012,0.023,0.009),V(0,-0.06,-0.014),amber,weapon).eulerAngles.x = -0.22
         _=tube(0.034,0.286,V(0,-0.008,-0.289),steel,weapon)
         _=tube(0.036,0.079,V(0,-0.008,-0.425),ink,weapon)
         for j in 0..<4 {
@@ -74,6 +103,27 @@ final class Equipment {
         }
         box(V(0.064,0.009,0.048),V(0,0.104,0.014),ink,weapon)
         box(V(0.036,0.006,0.011),V(0,0.04,0.099),amber,weapon,true)
+        // Rear housing, latch, optical adjustment turrets and recessed rail.
+        box(V(0.071,0.025,0.135),V(0,0.017,0.164),0x212a32,weapon)
+        box(V(0.046,0.006,0.104),V(0,0.031,0.175),ink,weapon)
+        for i in 0..<6 {
+            box(V(0.043,0.004,0.004),V(0,0.035,0.133+Double(i)*0.015),steel,weapon)
+        }
+        for s in [-1.0,1.0] {
+            let knob=tube(0.012,0.014,V(s*0.037,0.067,0.009),ink,weapon)
+            knob.eulerAngles.y = .pi/2
+            let cap=tube(0.008,0.003,V(s*0.045,0.067,0.009),steel,weapon)
+            cap.eulerAngles.y = .pi/2
+            box(V(0.004,0.024,0.105),V(s*0.039,-0.01,0.087),steel,weapon)
+            box(V(0.009,0.014,0.088),V(s*0.04,-0.01,0.082),ink,slide)
+            for i in 0..<4 {
+                box(V(0.004,0.016,0.004),V(s*0.045,-0.009,0.092+Double(i)*0.008),0x65727a,slide)
+            }
+        }
+        box(V(0.064,0.007,0.021),V(0,0.107,0.012),steel,weapon)
+        for x in [-0.019,0.019] {
+            _=tube(0.003,0.004,V(x,0.046,0.062),steel,weapon)
+        }
         weapon.addChildNode(muzzle); muzzle.position=sc(V(0,-0.008,-0.481))
         part(SCNSphere(radius:0.038),.zero,0x93f6ff,muzzle,true).scale=SCNVector3(1,1,2.4)
         for i in 0..<5 {
@@ -106,7 +156,36 @@ final class Equipment {
             let chip=box(V(0.021,0.12,0.021),.zero,i%3==0 ? 0xfff0ac:0xff7629,sparks,true)
             chip.eulerAngles=sc(V(sin(Double(i)*3.7),0,Double(i)*2.39996))
         }
+        rigidGroup(weapon,excluding:cells+[hands.left,hands.right,hands.firing,hands.support])
+        for node in [drone,battery,slide,muzzle]+rotors {rigidGroup(node)}
         apply(Run())
+    }
+    func ray(_ node:SCNNode,_ a:V,_ b:V,_ radius:Double) {
+        let span=b-a
+        node.isHidden=radius<=0 || length_squared(span)<1e-8
+        guard !node.isHidden else {return}
+        node.position=sc((a+b)*0.5)
+        node.simdOrientation=simd_quatf(from:SIMD3<Float>(0,1,0),to:normalize(SIMD3<Float>(span)))
+        node.scale=sc(V(radius,length(span),radius))
+    }
+    func effects(_ run:Run) {
+        let start=muzzle.worldPosition
+        ray(outgoing,V(start.x,start.y,start.z),run.beamEnd,run.exploring ? 0:run.flash*0.065)
+        let shield=run.eye+run.direction*0.55+v(run.right*0.17,-0.16)
+        ray(incoming,run.incomingOrigin,shield,run.exploring ? 0:max(0,run.hurt-0.34)*0.065)
+        dust.isHidden=run.exploring || run.scatter<=0
+        guard !dust.isHidden, let strike=run.surfaceHit else {return}
+        dust.position=sc(strike.point)
+        let n=strike.normal, age=0.145-run.scatter
+        let u=normalize(cross(n,abs(n.y)>0.88 ? V(1,0,0):V(0,1,0))),w=cross(n,u)
+        for (i,spark) in dust.childNodes.enumerated() {
+            let a=Double(i)*2.39996
+            let speed=2.2+Double((i*7)%11)*0.47
+            let dir=normalize(n*(0.39+0.12*Double(i%5))+u*cos(a)+w*sin(a))
+            spark.position=sc(dir*((age+0.007)*speed)-V(0,4.9*age*age,0))
+            spark.simdOrientation=simd_quatf(from:SIMD3<Float>(0,1,0),to:SIMD3<Float>(dir))
+            spark.scale=sc(V(repeating:run.scatter/0.145))
+        }
     }
     func apply(_ run:Run) {
         sparks.isHidden=run.impact<=0 || run.exploring
@@ -122,13 +201,32 @@ final class Equipment {
             }
         }
         let zoom=run.zoom, hip=1-zoom
-        let up=sin(run.bob*2)*0.008*min(1,length(run.velocity)/4)
-        let drop=sin(run.reload/1.1*Double.pi)
+        let movement=min(1,length(run.velocity)/4.6)
+        let up=sin(run.bob*2)*0.007*movement
+        let cycle=1-run.reload/Run.recharge
+        func ramp(_ start:Double,_ end:Double)->Double {
+            let x=min(1,max(0,(cycle-start)/(end-start)))
+            return x*x*(3-2*x)
+        }
+        let reach=ramp(0,0.21)-ramp(0.69,0.985)
+        let pull=ramp(0.21,0.40)-ramp(0.49,0.625)
+        let cant=ramp(0,0.32)-ramp(0.66,1)
+        let sprint=run.sprinting*hip*(1-cant)
+        let breath=sin(run.elapsed*1.72)*0.0016*hip
         weapon.isHidden=run.exploring
-        weapon.position=sc(V(0.157*hip+up*hip,-0.078-0.089*hip+up*hip-drop*0.11,-0.437+run.kick*0.038))
-        weapon.eulerAngles=sc(V(run.kick*0.054+0.026*hip,hip*0.105,drop*0.91-up*2))
+        weapon.position=sc(V(0.157*hip+sin(run.bob)*movement*hip*0.009-0.041*cant-0.043*sprint,
+                             -0.078-0.089*hip+up*hip+breath+0.078*cant-0.033*sprint,
+                             -0.437+run.kick*0.038-0.07*cant))
+        weapon.eulerAngles=sc(V(run.kick*0.054+0.026*hip+0.155*cant-0.117*sprint,
+                                hip*0.105+0.14*cant+0.25*sprint,
+                                -cant*0.89-up*2*hip+0.17*sprint))
+        battery.position=sc(V(0,-0.066*pull,-0.011*pull))
+        slide.position=sc(V(0,0,run.kick*0.036+pull*0.017))
+        hands.pose(weapon,reach,pull)
         muzzle.isHidden=run.flash<=0
-        for (i,node) in cells.enumerated() {node.isHidden=(i%6)*2>=run.ammo}
+        effects(run)
+        let charge=run.reload>0 ? Int(ramp(0.40,0.68)*12):run.ammo
+        for (i,node) in cells.enumerated() {node.isHidden=(i%6)*2>=charge}
         drone.isHidden=run.exploring || run.result == .clear
         let t=run.target, eye=run.eye
         drone.position=sc(t)
@@ -137,4 +235,57 @@ final class Equipment {
         lens.scale=sc(V(repeating:size))
         rotors[0].eulerAngles.y=run.elapsed*48; rotors[1].eulerAngles.y = -run.elapsed*48
     }
+}
+
+/// Combine rigid pieces with identical finishes. Keep pivots, lights and
+/// dynamic parts separate to preserve their local transforms and visibility.
+func rigidGroup(_ root:SCNNode, excluding:[SCNNode]=[]) {
+    let parts=SCNNode()
+    var finishes=[String:SCNMaterial]()
+    for child in root.childNodes {
+        guard !excluding.contains(child),let geometry=child.geometry,
+              let finish=geometry.firstMaterial else {continue}
+        let key=[finish.diffuse.contents,finish.specular.contents,finish.emission.contents].map{String(describing:$0)}.joined(separator:"/") + String(describing:finish.shaderModifiers)
+        if let m=finishes[key] {geometry.materials=[m]} else {finishes[key]=finish}
+        child.removeFromParentNode()
+        parts.addChildNode(child)
+    }
+    guard !parts.childNodes.isEmpty else {return}
+    let merged=parts.flattenedClone()
+    merged.castsShadow=false
+    root.addChildNode(merged)
+}
+
+func checkEquipment() {
+    var run=Run()
+    run.ammo=4
+    var pulled=0.0, travel=0.0
+    var audio=[Cue]()
+    for step in 0...135 {
+        audio+=run.advance(Run.step,Controls(reload:step==0))
+        equipment.apply(run)
+        let cell=equipment.battery.position
+        let hand=equipment.hands.support.position
+        pulled=max(pulled,-cell.y)
+        travel=max(travel,-hand.y)
+        let relative=equipment.muzzle.convertPosition(SCNVector3Zero,to:camera)
+        precondition(length(V(relative.x,relative.y,relative.z))<0.32)
+        if cell.y < -0.003 {
+            precondition(abs(hand.y-cell.y+0.129)<0.001)
+            precondition(abs(hand.z-cell.z+0.111)<0.001)
+        }
+    }
+    precondition(audio.filter{$0 == .reload}.count==1 && audio.filter{$0 == .ready}.count==1)
+    precondition(run.ammo==12 && pulled>0.065 && travel>0.19)
+    for _ in 0..<90 {_=run.advance(Run.step,Controls(move:P(0,1),sprint:true))}
+    precondition(run.sprinting>0.95)
+    for _ in 0..<80 {_=run.advance(Run.step,Controls(aim:true))}
+    precondition(run.zoom>0.99 && run.sprinting<0.001)
+    equipment.apply(run)
+    let sight=equipment.weapon.convertPosition(sc(V(0,0.078,0.014)),to:camera)
+    precondition(abs(sight.x)<0.0001 && abs(sight.y)<0.0001)
+    equipment.apply(Run(exploring:true))
+    precondition(equipment.weapon.isHidden && equipment.incoming.isHidden && equipment.outgoing.isHidden && equipment.dust.isHidden)
+    equipment.apply(Run())
+    print("Validated recharge alignment, sprint recovery, sight centre, muzzle clearance and exploration visibility")
 }

@@ -118,6 +118,7 @@ extension World {
                 for x in [-2.0,2.0] {obstacles.append((f.point(x,0.55),0.08))}
             }
         }
+        addCover(P(-8.76,-13.57),0.50,2.44)
         place(P(-8.76,-13.57),P(-0.7,0.71),0.61){$0.telephone()}
         for p in [P(-14.29,-16.38),P(19.56,-1.07)] {
             place(p,P(-0.7,0.71),0.45){$0.bench(0,0)}

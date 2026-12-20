@@ -45,6 +45,8 @@ if CommandLine.arguments.contains("--test") {
     checkMap()
     checkMuseum()
     checkRoofs()
+    checkContacts()
+    checkEquipment()
     let stems=world.trunks.values.flatMap{$0}
     precondition(stems.count>2000)
     for (p,_) in stems {precondition(!world.clear(p))}
@@ -99,6 +101,39 @@ if CommandLine.arguments.contains("--test") {
         try NSBitmapImageRep(data:view.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/aim.png"))
         hud.state=sight
         try hud.snapshot(view,"sights")
+        var pulse=Run()
+        pulse.pitch = -0.21
+        camera.camera!.fieldOfView=67
+        camera.eulerAngles=sc(V(pulse.pitch,pulse.yaw,0))
+        for frame in 0...12 {
+            _=pulse.advance(Run.step,Controls(fire:frame==0))
+            equipment.apply(pulse)
+            if frame==2 || frame==9 {
+                let shot=renderer.snapshot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)
+                hud.state=pulse
+                try hud.snapshot(shot,"pulse-\(frame)")
+            }
+        }
+        var animation=Run()
+        animation.ammo=3
+        camera.camera!.fieldOfView=67
+        camera.eulerAngles=sc(V(animation.pitch,animation.yaw,0))
+        var reloadEvents=[Cue]()
+        for frame in 0...134 {
+            reloadEvents+=animation.advance(Run.step,Controls(reload:frame==0))
+            equipment.apply(animation)
+            if [18,34,52,79,103,133].contains(frame) {
+                let shot=renderer.snapshot(atTime:Double(frame)/120,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)
+                hud.state=animation
+                try hud.snapshot(shot,"charge-\(frame)")
+            }
+        }
+        precondition(reloadEvents.filter{$0 == .reload}.count==1 && reloadEvents.filter{$0 == .ready}.count==1 && animation.ammo==12)
+        for _ in 0...60 {_=animation.advance(Run.step,Controls(move:P(0,1),sprint:true))}
+        camera.position=sc(animation.eye)
+        equipment.apply(animation)
+        hud.state=animation
+        try hud.snapshot(renderer.snapshot(atTime:1.75,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X),"sprint")
         equipment.apply(Run())
         gun.isHidden=true; drone.isHidden=true
         for (name,p,look) in [("roofs",P(-107,60),P(-24,-29)),("terraces",P(215,20),P(320,-62)),("estate",P(738,876),P(877,869)),("business-park",P(722,1010),P(674,870))] {

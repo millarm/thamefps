@@ -36,6 +36,9 @@ extension World {
         m.offset=survey.height(p)+0.04
         defer {m.offset=0}
         for x in [-1.34,-0.65,0,0.65,1.34] {obstacles.append((p+d*x,0.83))}
+        for x in [-1.34,-0.65,0,0.65,1.34] {
+            addCover(p+d*x,0.83,abs(x)<1 ? 1.48:1.0,0.16)
+        }
         let glass=0x344656, dark=0x161b22
         f.box(0,0,4.05,1.65,0.2,0.59,dark)
         f.box(0,0,4.17,1.74,0.34,0.77,paint)

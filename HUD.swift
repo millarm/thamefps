@@ -103,16 +103,19 @@ final class HUD:NSView {
                 fill(w-201,27,176,53,dark,0.76)
                 if r.reload>0 {
                     label("RECHARGING",w-113,54,13,white,false,0.5)
-                    fill(w-185,40,144*(1-r.reload/1.1),5,accent)
+                    fill(w-185,40,144*(1-r.reload/Run.recharge),5,accent)
                 } else {
                     label("PULSE",w-185,46,13,accent)
                     label(String(format:"%02d",r.ammo),w-41,34,32,white,true,1)
                 }
                 let radius=7+5*r.kick-4*r.zoom
                 for sign in [-1.0,1.0] {
+                    fill(cx+sign*radius-3,cy-1.6,6,3.2,dark,0.74)
+                    fill(cx-1.6,cy+sign*radius-3,3.2,6,dark,0.74)
                     fill(cx+sign*radius-2,cy-0.8,4,1.6,white)
                     fill(cx-0.8,cy+sign*radius-2,1.6,4,white)
                 }
+                fill(cx-1.8,cy-1.8,3.6,3.6,dark,0.82)
                 fill(cx-1,cy-1,2,2,accent)
                 if r.impact>0 {
                     for a in [-1.0,1.0] {for b in [-1.0,1.0] {

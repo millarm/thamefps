@@ -1,0 +1,132 @@
+import Foundation
+import simd
+
+struct Contact {
+    let point:V, normal:V
+}
+
+struct Cover {
+    let centre:P, radius:Double, bottom:Double, top:Double
+}
+
+extension World {
+    func addCover(_ p:P,_ radius:Double,_ h:Double,_ low:Double=0) {
+        let y=survey.height(p)
+        let item=Cover(centre:p,radius:radius,bottom:y+low,top:y+h)
+        let a=PKey(floor((p-radius-0.5)/20)), b=PKey(floor((p+radius+0.5)/20))
+        for x in a.x...b.x {for y in a.y...b.y {cover[PKey(x,y),default:[]].append(item)}}
+    }
+    func unobstructed(_ from:V,_ to:V)->Bool {contact(from,to)==nil}
+
+    /// Nearest surface on a finite segment. The query serves aim, drone
+    /// visibility, and impact effects, independently of render detail.
+    func contact(_ from:V,_ to:V)->Contact? {
+        let origin=P(from.x,from.z), end=P(to.x,to.z), ray=end-origin
+        let delta=to-from
+        let steps=max(1,Int(ceil(length(ray)*2)))
+        var seen=Set<Int>(), last=PKey(Int.max,Int.max)
+        var closest=1.0000001, normal=V.zero
+        func accept(_ t:Double,_ n:V) {
+            guard t>=0 && t<=1 && t<closest && length_squared(n)>1e-14 else {return}
+            closest=t
+            normal=normalize(dot(n,delta)>0 ? -n:n)
+        }
+        func det(_ a:P,_ b:P)->Double {a.x*b.y-a.y*b.x}
+        func cast(_ a:V,_ b:V,_ c:V) {
+            let u=b-a, w=c-a, p=cross(delta,w), divisor=dot(u,p)
+            if abs(divisor)<1e-10 {return}
+            let d=from-a, s=dot(d,p)/divisor
+            if s<0 || s>1 {return}
+            let q=cross(d,u), r=dot(delta,q)/divisor
+            if r<0 || r+s>1 {return}
+            accept(dot(w,q)/divisor,cross(u,w))
+        }
+        for j in 0...steps {
+            let t=Double(j)/Double(steps), p=origin+t*ray
+            let key=PKey(floor(p/20))
+            if key != last {
+                last=key
+                for item in cover[key] ?? [] {
+                    let rel=origin-item.centre
+                    let a=dot(ray,ray), b=dot(ray,rel)
+                    let d=b*b-a*(dot(rel,rel)-item.radius*item.radius)
+                    if d>=0 && a>1e-9 {
+                        let hit=(-b-sqrt(d))/a
+                        let y=from.y+delta.y*hit
+                        if y>=item.bottom && y<=item.top {accept(hit,v(rel+ray*hit,0))}
+                    }
+                    if abs(delta.y)>1e-9 {
+                        let hit=((delta.y<0 ? item.top:item.bottom)-from.y)/delta.y
+                        if length_squared(rel+ray*hit)<=item.radius*item.radius {accept(hit,V(0,1,0))}
+                    }
+                }
+                for b in grid[key] ?? [] where seen.insert(b.id).inserted {
+                    let centre=b.points.reduce(P.zero,+)/Double(b.points.count)
+                    let eave=wallHeight(b), base=survey.height(centre)+eave
+                    for (a,c) in edges(b.points) {
+                        let edge=c-a, divisor=det(ray,edge)
+                        if abs(divisor)<1e-9 {continue}
+                        let along=det(a-origin,edge)/divisor
+                        if along<0 || along>1 || along>=closest {continue}
+                        let across=det(a-origin,ray)/divisor
+                        if across>=0 && across<=1 && from.y+delta.y*along<=base {
+                            accept(along,V(edge.y,0,-edge.x))
+                        }
+                    }
+                    guard max(from.y,to.y)>=base,let roof=roofs[b.id] else {continue}
+                    let pts=roof.positions(eave,base)
+                    for i in stride(from:0,to:roof.faces.count,by:3) {
+                        cast(pts[roof.faces[i]],pts[roof.faces[i+1]],pts[roof.faces[i+2]])
+                    }
+                    for i in stride(from:0,to:roof.edges.count,by:2) {
+                        let a=pts[roof.edges[i]], b=pts[roof.edges[i+1]]
+                        if max(a.y,b.y)<=base {continue}
+                        let u=V(a.x,base,a.z), w=V(b.x,base,b.z)
+                        cast(a,b,u);cast(b,u,w)
+                    }
+                }
+            }
+            if from.y+delta.y*t<=survey.height(p)+0.05 {
+                var low=Double(max(0,j-1))/Double(steps), high=t
+                for _ in 0..<10 {
+                    let mid=(low+high)*0.5
+                    if from.y+delta.y*mid<=survey.height(origin+ray*mid)+0.05 {high=mid}
+                    else {low=mid}
+                }
+                let q=origin+ray*high, h=survey.height(q)
+                accept(high,V(h-survey.height(q+P(0.1,0)),0.1,h-survey.height(q+P(0,0.1))))
+                break
+            }
+            if t>=closest {break}
+        }
+        return closest<=1 ? Contact(point:from+delta*closest,normal:normal):nil
+    }
+}
+
+func checkContacts() {
+    // A downward shot should hit an interior roof plane before reaching
+    // terrain. Compare against a triangle centroid rather than a wall height.
+    let roof=world.roofs[220455259]!
+    let b=world.town.buildings.first{$0.id==220455259}!
+    let centre=b.points.reduce(P.zero,+)/Double(b.points.count)
+    let eave=world.wallHeight(b)
+    let points=roof.positions(eave,eave+world.survey.height(centre))
+    let point=roof.faces.prefix(3).reduce(V.zero){$0+points[$1]}/3
+    let hit=world.contact(point+V(0,10,0),point-V(0,20,0))!
+    precondition(distance(hit.point,point)<0.001 && hit.normal.y>0)
+    let p=P(-8.76,-13.57)
+    let west=world.survey.point(p-P(1,0),1.2), east=west+V(2,0,0)
+    let booth=world.contact(west,east)!
+    precondition(abs(distance(west,booth.point)-0.5)<0.005 && booth.normal.x < -0.99)
+    let bay=world.town.bays[0].reduce(P.zero,+)/4
+    precondition(!world.unobstructed(world.survey.point(bay,2.1),world.survey.point(bay,0.6)))
+    var run=Run()
+    run.pitch = -0.65
+    let events=run.advance(Run.step,Controls(fire:true))
+    precondition(events.contains(.scatter) && !events.contains(.hit) && run.scatter>0)
+    let mark=run.surfaceHit!
+    precondition(mark.normal.y>0.9 && distance(run.eye,mark.point)<4)
+    for _ in 0..<24 {_=run.advance(Run.step,Controls())}
+    precondition(run.scatter==0 && run.index==0)
+    print("Validated first contact on roofs, parked cars, telephone box and terrain, plus effect expiry")
+}

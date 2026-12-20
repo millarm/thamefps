@@ -157,6 +157,7 @@ extension World {
     // Shared local obstacle index. Duplicate trunks into neighbouring cells
     // only where the player's radius can reach across the cell boundary.
     func registerTrunk(_ p:P,_ radius:Double) {
+        addCover(p,radius,3.8)
         let reach=radius+0.32
         let lo=PKey(floor((p-reach)/20)), hi=PKey(floor((p+reach)/20))
         for x in lo.x...hi.x {for y in lo.y...hi.y {
