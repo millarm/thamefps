@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 import numpy as np
-from pyproj import Transformer
+from national_grid import registration
 import rasterio
 import shapely as sh
 
@@ -19,13 +19,14 @@ def compare():
     footprint = sh.Polygon(points)
     assert sh.Polygon(town['boundary']).buffer(0).contains(footprint)
     grid = np.array(json.loads(Path('survey.json').read_text())['elevation']).reshape(-1,311)/100
+    transform = registration()
     with rasterio.open('build/surface.tif') as dsm:
         assert dsm.crs.to_epsg() == 27700
         centre = origin+points.mean(axis=0)/[69060,-111260]
-        i,j = dsm.index(*Transformer.from_crs(4326,27700,always_xy=True).transform(*centre))
+        i,j = dsm.index(*transform.transform(*centre))
         rows,cols = np.mgrid[i-18:i+18,j-18:j+18]
         east,north = dsm.transform*(cols.ravel()+.5,rows.ravel()+.5)
-        geo = Transformer.from_crs(27700,4326,always_xy=True).transform(east,north)
+        geo = transform.transform(east,north,direction="INVERSE")
         samples = (np.column_stack(geo)-origin)*[69060,-111260]
         inside = sh.contains_xy(footprint.buffer(-.8),*samples.T)
         xy = samples[inside]
@@ -77,6 +78,36 @@ def facade(path='build/swan-photo.png'):
     return np.abs(errors)
 
 
+def skyline(path='build/swan-photo.png'):
+    """Compare the complete hotel silhouette in the Fields Commercial pose."""
+    from PIL import Image
+
+    # First roof, chimney or dark trim at 30 px intervals in the 1890 px
+    # photograph. Keep the samples where the narrow stack enters the sky.
+    reference = np.array([32,45,58,69,82,93,104,115,124,135,145,157,169,
+                          180,192,205,218,232,222,212,193,185,175,181,202,222,
+                          242,264,283,291,232,342,357,421,413,410,484,502,512])
+    with Image.open(path) as im:
+        rgb = np.asarray(im.convert('RGB'), dtype=float)
+    scale = rgb.shape[1]/1890
+    red, green, blue = rgb.transpose(2,0,1)
+    solid = (red > blue+9) | ((red+green+blue < 350) & (blue-red < 25))
+    columns = np.rint(np.arange(360,1510,30)*scale).astype(int)
+    edge = np.argmax(solid, axis=0)/scale
+    measured = [round(np.median(edge[x-2:x+3])) for x in columns]
+    error = abs(reference-measured)
+    print('Hotel skyline, mean and maximum absolute offset in source pixels',
+          round(error.mean(),2), error.max())
+    assert error.mean() < 15 and error.max() < 80
+
+    # In the fixed 1200 px game view, the hip used to bury both upper
+    # panes under orange tiles. Require blue glass and the pale mullion.
+    assert rgb.shape == (800,1200,3)
+    left, bar, right = [rgb[301:310,x:x+3].mean(axis=(0,1)) for x in (877,887,894)]
+    for pane in (left,right):
+        assert pane[2]-pane[0] > 15 and bar.mean()-pane.mean() > 35
+
+
 def ironwork():
     from PIL import Image
 
@@ -97,7 +128,8 @@ def ironwork():
 
 if __name__ == '__main__':
     old,new = compare()
-    assert new.mean()<old.mean()
+    assert new.mean()<old.mean() and new.mean()<.42 and np.percentile(new,90)<.90
+    skyline()
     error = facade()
     assert error.mean()<10 and error.max()<20
     ironwork()

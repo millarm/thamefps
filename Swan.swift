@@ -20,14 +20,18 @@ enum Swan {
         return P(-tangent.y,tangent.x)
     }()
     static let rise=0.132
+    static let eaves=6.38
     static func check(_ world:World) {
-        let ridge=Front(Batch(),route[1],P(13.32,13.03)).point(-6,-2.1)
-        let base=world.survey.height(ridge)
-        let peak=world.contact(v(ridge,base+14),v(ridge,base+4))!
-        precondition((9.3...10.2).contains(peak.point.y-base))
         let plan=world.town.buildings.first{$0.id==hotel}!.points
         let ground=world.survey.height(plan.reduce(P.zero,+)/Double(plan.count))
         let front=Front(Batch(),plan[12],plan[11]-plan[0])
+        // Strike all three ridges, the rear return and the dormer from above.
+        for (x,d,y) in [(-6.0,3.0,9.98),(-0.65,4.0,11.30),(5.16,4.0,9.64),
+                        (-7.79,9.3,7.24),(4.62,0.78,8.74)] {
+            let at=front.point(x,-d)
+            let hit=world.contact(v(at,ground+14),v(at,ground+4))!
+            precondition(abs(hit.point.y-ground-y)<0.14,"Swan roof contact at \(x), \(d)")
+        }
         // The enamel board, its open suspension and the clear space below
         // it must remain distinct even at an oblique angle of fire.
         for side in [-1.0,1.0] {
@@ -226,47 +230,69 @@ extension World {
             }
             m.tri(point(0),point(2),point(1),0x554847)
         }
-        let left = -9.93
+        // Fit the left verge to the angle of the party wall. A straight
+        // rectangular gable here left the end of the roof short of the wall.
         func pt(_ x:Double,_ d:Double,_ y:Double)->V {f.pos(x,-d,y)}
-        for (z,y,d,t) in [(-0.2,h,2.1,9.76),(2.1,9.76,5.74,h)] {
-            m.quad(pt(left,z,y),pt(-1.6,z,y),pt(-1.6,d,t),pt(left,d,t),tile)
+        func verge(_ d:Double,_ y:Double)->V {pt(-9.88-0.10*d,d,y)}
+        let clay=0x9b5844
+        for (z,y,d,t) in [(-0.19,h,3.0,9.98),(3.0,9.98,5.98,h)] {
+            m.quad(verge(z,y),pt(-1.6,z,y),pt(-1.6,d,t),verge(d,t),tile)
+            f.rod(verge(z,y),verge(d,t),0.065,0x563832,8)
         }
-        for x in [left,-1.6] {
-            m.tri(pt(x,-0.2,h),pt(x,2.1,9.76),pt(x,5.74,h),0x928678)
-        }
-        func hip(_ l:Double,_ r:Double,_ eave:Double,_ top:Double,_ end:Double) {
-            let mid=(l+r)/2, front=pt(mid,1.52,top), back=pt(mid,end-1.6,top)
-            let a=pt(l,-0.48,eave), b=pt(r,-0.48,eave)
+        m.tri(verge(-0.19,h),verge(3,9.98),verge(5.98,h),0x928678)
+        m.tri(pt(-1.6,-0.19,h),pt(-1.6,3,9.98),pt(-1.6,5.98,h),0x928678)
+        f.rod(verge(3,9.98),pt(-1.6,3,9.98),0.075,clay,10)
+        // The rear wing turns west as it follows the courtyard.
+        let near=pt(-7.23,5.6,7.12), far=pt(-8.24,12.12,7.33)
+        let corners=[pt(-10.36,5.6,h),pt(-5.41,5.6,h),pt(-6.6,13.1,h),pt(-10.9,11.2,h)]
+        m.tri(corners[0],corners[1],near,tile)
+        m.quad(corners[1],corners[2],far,near,tile)
+        m.quad(corners[3],corners[0],near,far,tile)
+        m.tri(corners[2],corners[3],far,tile)
+        f.rod(near,far,0.065,clay,8)
+        func hip(_ l:Double,_ r:Double,_ eave:Double,_ top:Double,_ end:Double,
+                 _ x:Double,_ start:Double,_ finish:Double,_ overhang:Double) {
+            let front=pt(x,start,top), back=pt(x,finish,top)
+            let a=pt(l,overhang,eave), b=pt(r,overhang,eave)
             let c=pt(r,end,eave), d=pt(l,end,eave)
             m.tri(a,b,front,tile)
             m.quad(b,c,back,front,tile)
             m.tri(c,d,back,tile)
             m.quad(d,a,front,back,tile)
+            for (p,q) in [(a,front),(b,front),(front,back),(back,c),(back,d)] {
+                f.rod(p,q,0.072,clay,9)
+            }
             if eave>h {
                 for (u,w) in [(a,d),(d,c),(c,b)] {
                     m.quad(u,w,V(w.x,h,w.z),V(u.x,h,u.z),0x928678)
                 }
             }
         }
-        hip(1.48,8.94,h,9.74,8.36)
-        hip(-3.64,1.88,8.5,10.64,7.36)
+        hip(1.48,8.94,h,9.64,10.12,5.16,2.88,8.21,-0.18)
+        hip(-3.64,1.88,8.5,11.30,8.37,-0.65,2.36,6.82,-0.48)
         f.box(-0.88,0.025,5.28,0.66,3.08,8.48,0x98533d)
         f.box(-2.61,0.025,1.8,0.66,-0.25,3.09,0x98533d)
         f.box(-0.88,0.18,5.48,0.68,8.32,8.5,0x413b35)
         f.box(-0.88,0.372,5.29,0.091,5.93,6.04,0x714338)
-        for x in [2.45,8.43] {
-            f.rod(f.pos(x,-3.61,10.48),f.pos(x,-3.61,11.38),0.157,0x954a34,14)
-            f.rod(f.pos(x,-3.61,11.32),f.pos(x,-3.61,11.41),0.179,0x77412e,14)
-            f.box(x,-3.61,0.88,0.79,h,10.48,red)
-            f.box(x,-3.61,1.03,0.93,10.41,10.58,0x714338)
-        }
-        // Small street-facing dormer on the right range.
-        f.box(4.2,-0.95,1.36,1.54,6.52,8.03,0xece5d8)
-        f.panel(4.2,-0.17,1.09,6.93,7.95,0x344451)
-        f.box(4.2,-0.138,0.05,0.07,6.93,7.95,0xece5d8)
-        m.tri(pt(3.51,0.17,8.03),pt(4.89,0.17,8.03),pt(4.2,0.17,8.69),0xece5d8)
-        for x in [3.42,4.98] {
-            m.quad(pt(x,0.1,8.01),pt(4.2,0.1,8.74),pt(4.2,2.1,8.74),pt(x,2.1,8.01),tile)
+        // The tall, narrow stack is visible above the right of the sign.
+        let stack=3.75
+        f.box(stack,-2.27,0.57,0.63,h,10.39,red)
+        f.box(stack,-2.27,0.73,0.79,10.26,10.41,0x743c30)
+        f.box(stack,-2.27,0.65,0.7,10.41,10.49,0x946454)
+        f.rod(pt(stack,2.27,10.48),pt(stack,2.27,11.76),0.15,0x954a34,14)
+        f.rod(pt(stack,2.27,11.69),pt(stack,2.27,11.8),0.177,0x643a30,14)
+        // A recessed two-light dormer sits in front of the hip.
+        let x=4.62, face=0.56
+        f.box(x,-face-0.77,1.36,1.54,6.52,8.03,0xece5d8)
+        f.panel(x,0.01-face,1.09,6.93,7.95,0x344451)
+        f.box(x,0.042-face,0.05,0.07,6.93,7.95,0xece5d8)
+        f.box(x,0.057-face,1.14,0.082,7.39,7.45,0xece5d8)
+        f.box(x,0.045-face,1.32,0.19,6.86,6.94,0xccc6b8)
+        m.tri(pt(x-0.69,face,8.03),pt(x+0.69,face,8.03),pt(x,face,8.69),0xece5d8)
+        for side in [-1.0,1.0] {
+            f.rod(pt(x+side*0.69,face-0.04,8.03),pt(x,face-0.04,8.69),0.047,0xece5d8)
+            m.quad(pt(x+side*0.78,face-0.08,8.01),pt(x,face-0.08,8.74),
+                   pt(x,2.58,8.74),pt(x+side*0.78,2.58,8.01),tile)
         }
     }
 
@@ -287,6 +313,22 @@ extension World {
             for x in s<0 ? [-9.55,-3.65]:[1.88,8.66] {
                 f.rod(f.pos(x,0.135,-0.1),f.pos(x,0.135,h),0.056,0x302d28)
                 for y in [0.85,3.1,5.67] {f.box(x,0.142,0.171,0.138,y,y+0.071,0x262524)}
+            }
+            if s<0 {
+                // Irregular fired headers among the pale bricks of the west
+                // wing. Half-brick offsets keep the joints staggered.
+                let shades=[0xa05d40,0x914931,0xab7456,0x98533d,0x947968]
+                for row in 0..<67 {
+                    let y=1.05+0.078*Double(row)
+                    for col in 0..<27 {
+                        let x = -9.43+0.225*Double(col)+0.1125*Double(row%2)
+                        let hash=(row*761+col*311+row*col*113)%991
+                        if hash>255 || (y>3.56 && y<3.82) {continue}
+                        if (abs(x+7.87)<0.88 || abs(x+5.22)<0.88) &&
+                            ((y>1.34 && y<3.52) || (y>3.92 && y<5.91)) {continue}
+                        f.panel(x,0.008,hash%3==0 ? 0.202:0.096,y,y+0.065,shades[hash%5])
+                    }
+                }
             }
             // Back-projected jambs and sills on the two almost coplanar wings.
             for x in s<0 ? [-7.87,-5.22]:[3.91,6.45] {

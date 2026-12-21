@@ -1034,6 +1034,8 @@ final class World {
         if Bazaar.contains(b.id) {return roofs[b.id]!.base}
         if b.id==EastRow.optician || SwanRow.shops[b.id] != nil {return roofs[b.id]!.base}
         if Cooperative.contains(b.id) {return b.id==Cooperative.store ? 5.85:b.height}
+        // The survey's single roof base cuts across the Swan's lower wings.
+        if b.id==Swan.hotel {return Swan.eaves}
         if b.id==BellLane.croft {return 4.38}
         if b.id==BellLane.jetty {return 5.21}
         if b.id==BellLane.bay {return 5.64}
