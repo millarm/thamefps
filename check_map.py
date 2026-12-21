@@ -43,6 +43,15 @@ def timing(path):
                           ('mark and unmark',[48*STOPS+36,48*STOPS+45])]:
         gaps=np.array([float(rows[i]['interval_ms']) for i in indices])
         print(label,len(indices),'frames, over 25 ms',sum(gaps>25),'maximum',round(gaps.max(),2))
+        if 'sunlight_hits' in rows[0]:
+            for i,gap in zip(indices,gaps):
+                if gap<=25:
+                    continue
+                cached,drawn=[int(rows[i][k])-int(rows[i-1][k])
+                              for k in ('sunlight_hits','sunlight_immediate')]
+                print(f"  visit {i//48+1}, frame {i}, {gap:.2f} ms,"
+                      f" {cached} cached squares, {drawn} drawn on demand,"
+                      f" GPU {float(rows[i]['gpu_ms']):.2f} ms")
 
 
 def read(name, crop=None):

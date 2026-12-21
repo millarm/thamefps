@@ -27,6 +27,16 @@ def travel_timing(path, rows):
             raise ValueError(f"{path}: invalid arrival timing")
         print(f"  arrival frames (ms), simulation and encoding median {statistics.median(cpu):.2f},"
               f" max {max(cpu):.2f}, GPU median {statistics.median(gpu):.2f}, max {max(gpu):.2f}")
+        # Full jumps exercise all 16 squares of both projections without
+        # cached work. Keep their timings separate from overlapping stops.
+        if "sunlight_immediate" in rows[0]:
+            counts = [int(r["sunlight_immediate"]) for r in rows]
+            full = [j for j, i in enumerate(arrivals[1:]) if counts[i]-counts[i-1] == 32]
+            if full:
+                costs = [gpu[j] for j in full]
+                gaps = [jumps[j] for j in full]
+                print(f"  32-square arrivals: {len(full)}, GPU median {statistics.median(costs):.2f} ms,"
+                      f" {sum(x>25 for x in gaps)} intervals over 25 ms, maximum {max(gaps):.2f} ms")
     for start, end in zip(arrivals, arrivals[1:]+[len(rows)]):
         if end-start < 2:
             raise ValueError(f"{path}: no turn at stop {sites[start]+1}")
