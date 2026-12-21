@@ -30,6 +30,7 @@ final class Sunlight {
     let fine,wide:MTLTexture
     let ground:Ground
     let moving:DroneShadow, debris:DroneShadow
+    let mirror:DroneMirror
     let flags:WindFlags
     private var centres=[P?](repeating:nil,count:2)
     private struct Casters {
@@ -61,6 +62,7 @@ final class Sunlight {
         ground=Ground(gpu)
         moving=DroneShadow(gpu)
         debris=DroneShadow(gpu,extent:16)
+        mirror=DroneMirror(gpu)
         flags=WindFlags(gpu)
         device=gpu;queue=gpu.makeCommandQueue()!
         let shader="""
@@ -387,6 +389,7 @@ final class Sunlight {
         if moving.needsPass {
             if work==nil {work=live ?? queue.makeCommandBuffer()!}
             moving.encode(work!)
+            mirror.encode(work!,V(eye.x,eye.y,eye.z),moving)
         }
         for i in 0..<2 {
             let span=i==0 ? 128.0:512.0

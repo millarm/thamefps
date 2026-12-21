@@ -9,6 +9,20 @@ final class DroneShadow {
     private let pipeline:MTLRenderPipelineState
     let texture:MTLTexture
     private var parts=[(SCNNode,MTLBuffer,Int)]()
+    private var colours=[MTLBuffer]()
+    var mirrorCentre:V? {
+        guard let body,!body.isHidden else {return nil}
+        return V(body.simdWorldPosition)
+    }
+    func drawMirror(_ encoder:MTLRenderCommandEncoder) {
+        for (i,part) in parts.enumerated() {
+            var transform=part.0.simdWorldTransform
+            encoder.setVertexBytes(&transform,length:64,index:0)
+            encoder.setVertexBuffer(part.1,offset:0,index:3)
+            encoder.setVertexBuffer(colours[i],offset:0,index:4)
+            encoder.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:part.2)
+        }
+    }
     private weak var body:SCNNode?
     private var cleared=false
     private(set) var submissions=0
@@ -58,10 +72,15 @@ final class DroneShadow {
         SCNTransaction.flush()
         body=drone
         for pivot in [drone]+moving {
-            var points=[SIMD3<Float>]()
+            var points=[SIMD3<Float>](), tints=[SIMD4<Float>]()
             for child in pivot.childNodes {
                 guard let g=child.geometry, let s=g.sources(for:.vertex).first else {continue}
                 precondition(s.usesFloatComponents && s.bytesPerComponent==4 && s.componentsPerVector>=3)
+                let finish=g.firstMaterial!
+                let rgb=(finish.diffuse.contents as! NSColor).usingColorSpace(.sRGB)!
+                func linear(_ v:CGFloat)->Float {Float(v<=0.04045 ? v/12.92:pow((v+0.055)/1.055,2.4))}
+                let glow=(finish.emission.contents as? NSColor)?.usingColorSpace(.sRGB)?.brightnessComponent ?? 0
+                let tint=SIMD4<Float>(linear(rgb.redComponent),linear(rgb.greenComponent),linear(rgb.blueComponent),glow>0 ? 1:0)
                 let transform=child.simdTransform
                 let vertices:[SIMD3<Float>]=s.data.withUnsafeBytes { bytes in
                     (0..<s.vectorCount).map { i in
@@ -81,7 +100,7 @@ final class DroneShadow {
                             case 2:index=Int(data.loadUnaligned(fromByteOffset:i*2,as:UInt16.self))
                             default:index=Int(data.loadUnaligned(fromByteOffset:i*4,as:UInt32.self))
                             }
-                            points.append(vertices[index])
+                            points.append(vertices[index]);tints.append(tint)
                         }
                     }
                 }
@@ -90,6 +109,10 @@ final class DroneShadow {
             let mesh=points.withUnsafeBytes {texture.device.makeBuffer(bytes:$0.baseAddress!,length:$0.count,options:.storageModeShared)!}
             triangles+=points.count/3
             parts.append((pivot,mesh,points.count))
+            // The larger debris capture is used for shadows only.
+            if extent==4 {
+                colours.append(tints.withUnsafeBytes {texture.device.makeBuffer(bytes:$0.baseAddress!,length:$0.count,options:.storageModeShared)!})
+            }
         }
     }
 

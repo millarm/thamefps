@@ -9,6 +9,7 @@ enum WindowDisplay:Int {case home=0, reception=5, clothes, restaurant, chocolate
 /// Opaque parallax panes keep the same building shell and depth tests as
 /// the coarse glass. The street atlas is indexed in building traversal order.
 final class HouseWindows {
+    weak var mirror:DroneMirror?
     private var cells=[PKey:[Vertex]]()
     private(set) var count=0
     private(set) var triangleCount=0
@@ -18,6 +19,7 @@ final class HouseWindows {
     func add(_ probe:Glazing.Probe,_ index:Int,_ f:Front,_ x:Double,_ w:Double,
              _ low:Double,_ high:Double,_ seed:Int, inset:Double?=nil, office:Bool=false, pub:Bool=false, door:Bool=false, display:WindowDisplay = .home, archRise:Double=0) {
         let centre=f.point(x,inset ?? 0.058)
+        if !door {mirror?.add(v(centre,(low+high)*0.5+f.m.offset),f.n,w,high-low,index+128)}
         let key=PKey(floor(centre/48))
         let origin=v(P(key)*48+24,0)
         let u=v(f.u,0), n=SIMD3<Float>(v(f.n,0))
@@ -59,19 +61,20 @@ final class HouseWindows {
         }
         count+=1
     }
-    static func material(_ texture:MTLTexture)->SCNMaterial {
+    static func material(_ texture:MTLTexture,_ mirror:DroneMirror?=nil)->SCNMaterial {
         let material=SCNMaterial()
         material.lightingModel = .constant
         let atlas=SCNMaterialProperty(contents:texture)
         atlas.mipFilter = .linear
         material.setValue(atlas,forKey:"neighbourhood")
-        material.shaderModifiers=[.surface:Self.shader]
+        if let mirror {material.setValue(SCNMaterialProperty(contents:mirror.texture),forKey:"droneGlass")}
+        material.shaderModifiers=[.surface:Self.shader(mirror)]
         return material
     }
     func install(_ scene:SCNScene,_ url:URL,_ probes:Int) throws {
         let texture=try ReflectionAtlas.load(url)
         precondition(texture.width==72*96 && texture.height==((probes+23)/24)*96)
-        let material=Self.material(texture)
+        let material=Self.material(texture,mirror)
         for (key,vertices) in cells {
             let g=StaticMesh.geometry(vertices)
             g.materials=[material]
@@ -83,9 +86,10 @@ final class HouseWindows {
         }
         cells.removeAll()
     }
-    static let shader="""
+    static func shader(_ mirror:DroneMirror?)->String {"""
     #pragma arguments
     texture2d<float> neighbourhood;
+    \(mirror == nil ? "" : "texture2d<float> droneGlass;")
     #pragma body
     float2 packed=_surface.diffuseTexcoord;
     float index=floor(packed.x/64.0), variant=floor(packed.y/16.0);
@@ -107,6 +111,9 @@ final class HouseWindows {
     float3 street=neighbourhood.sample(filtering,(cell+st)/tiles,level(lod)).rgb;
     street=mix(street,float3(0.30,0.49,0.73),smoothstep(0.88,1.28,screen.y));
     street=mix(street,float3(0.14,0.13,0.12),smoothstep(0.9,1.4,-screen.y));
+    uint mirrorBase=128;
+    float3 mirrorRay=reflected;
+    \(mirror == nil ? "" : DroneMirror.sample)
     // Window space is in metres, with positive depth pointing into the room.
     float width=3.0*_surface.diffuse.b;
     float2 aperture=_surface.diffuse.rg;
@@ -269,5 +276,5 @@ final class HouseWindows {
     if (pub) colour*=float3(0.255,0.245,0.22);
     colour+=float3(0.006,0.012,0.017);
     _surface.diffuse.rgb=colour;
-    """
+    """}
 }

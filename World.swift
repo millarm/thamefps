@@ -923,6 +923,9 @@ final class World {
             fitted[b.id]=Roof(kind:roof.kind,base:roof.base,vertices:vertices,faces:roof.faces,edges:roof.edges)
         }
         roofs=fitted
+        sunlight.mirror.owner=self
+        glazing.mirror=sunlight.mirror
+        windows.mirror=sunlight.mirror
         precondition(survey.elevation.count==311*225)
         let root=scene.rootNode
         scene.background.contents=NSImage(contentsOf:url.deletingLastPathComponent().appendingPathComponent("Daylight.png"))!

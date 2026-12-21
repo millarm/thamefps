@@ -436,6 +436,33 @@ if CommandLine.arguments.contains("--test") {
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
         let centre=row.splits[0]*0.276
+        // A target behind the player can only reach the camera via glass.
+        // Shift its centre along the frontage and compare with an empty pane.
+        for (name,mid,n) in [("home",row.point(centre,0.058),row.n),
+                             ("shop",HighStreet.point(-7.395,0.174),HighStreet.n)] {
+            let axis=P(n.y,-n.x), y=world.survey.height(mid)+1.55
+            let eye=v(mid+n*2.7,y)
+            camera.position=sc(eye)
+            camera.eulerAngles=sc(V(0,atan2(n.x,n.y),0))
+            camera.camera!.fieldOfView=36
+            for (tag,shift) in [("left",-0.65),("right",0.65),("blocked",0.65),("clear",0)] {
+                // Add a temporary collision cylinder behind the eye, on
+                // the segment from the mirror to the right-hand pose.
+                let saved=world.cover
+                defer {world.cover=saved}
+                if tag=="blocked" {world.addCover(mid+n*4.3+axis*0.55,0.5,4)}
+                drone.isHidden=tag=="clear"
+                drone.position=sc(v(mid+n*5.7+axis*shift,y+0.18))
+                drone.eulerAngles=sc(V(0,atan2(-n.x,-n.y),0.11))
+                let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:768),antialiasingMode:.multisampling4X)
+                print("Mirror",name,tag,world.sunlight.mirror.keys)
+                let data=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+                try data.write(to:URL(fileURLWithPath:"build/mirror-\(name)-\(tag).png"))
+            }
+        }
+        equipment.apply(Run())
+        drone.isHidden=true
+        gun.isHidden=true
         for (name,shift) in [("sash-left",-0.65),("sash-centre",0.0),("sash-right",0.65)] {
             let p=row.point(centre+shift,2.4)
             precondition(world.clear(p))

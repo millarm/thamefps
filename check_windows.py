@@ -152,7 +152,35 @@ def check_joins():
         assert black[1].mean() > 95 and np.array_equal(black, magenta), kind
 
 
+def check_moving_glass():
+    # The target sits BEHIND the camera. Project its warning lens from
+    # the virtual eye at -2.7 m using the 36 degree vertical field of view.
+    focal = 384 / np.tan(np.deg2rad(18))
+    distance = 2.7 + 5.7 - 0.33
+    y, x = np.indices((768, 1024))
+    for kind in ('home', 'shop'):
+        stem = f'build/mirror-{kind}-'
+        clear = read(stem + 'clear.png')
+        blocked = read(stem + 'blocked.png')
+        assert np.array_equal(blocked, clear), kind
+        for sign, tag in [(-1, 'left'), (1, 'right')]:
+            delta = read(stem + tag + '.png') - clear
+            cx = 511.5 + sign * focal * .65 / distance
+            cy = 383.5 - focal * .18 / distance
+            lens = (delta[0] - delta[1] > 28) & (np.hypot(x-cx, y-cy) < 32)
+            dx, dy = x[lens].mean() - cx, y[lens].mean() - cy
+            print(kind, tag, 'lens pixels', lens.sum(), 'centre error', round(dx, 2), round(dy, 2))
+            assert lens.sum() > 425 and np.hypot(dx, dy) < 7
+            changed = np.max(np.abs(delta), axis=0) > 9
+            assert changed.sum() > 3800
+            assert np.max(abs(x[changed] - cx)) < 185 and np.max(abs(y[changed] - cy)) < 70
+            # The horizontal timber rail stays in front of the reflected hull.
+            if kind == 'home':
+                assert not changed[345:361].any()
+
+
 def check():
+    check_moving_glass()
     check_joins()
     check_displays()
     # A probe between two walls previously returned a near-uniform grey

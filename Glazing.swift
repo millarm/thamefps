@@ -8,6 +8,7 @@ final class Glazing {
     struct Probe {
         let centre:V, normal:P, name:String
     }
+    weak var mirror:DroneMirror?
     var probes=[Probe]()
     private var points=[SCNVector3](), normals=[SCNVector3](), uv=[CGPoint]()
     var paneCount:Int {points.count/6}
@@ -18,6 +19,7 @@ final class Glazing {
     }
     func pane(_ index:Int,_ f:Front,_ x:Double,_ width:Double,_ low:Double,_ high:Double) {
         let probe=probes[index]
+        mirror?.add(v(f.point(x,0.174),(low+high)*0.5+f.m.offset),f.n,width,high-low,index)
         for (i,h) in [(-1.0,low),(1,low),(1,high),(1,high),(-1,high),(-1,low)] {
             let dx=x+i*width/2
             let pos=v(f.point(dx,0.174),h+f.m.offset)
@@ -64,7 +66,7 @@ final class Glazing {
         try jpeg.write(to:URL(fileURLWithPath:file),options:.atomic)
         print("Baked \(probes.count*3) street views in \(file)")
     }
-    static func material(_ img:MTLTexture)->SCNMaterial {
+    static func material(_ img:MTLTexture,_ mirror:DroneMirror?=nil)->SCNMaterial {
         let material=SCNMaterial()
         material.lightingModel = .constant
         material.blendMode = .alpha
@@ -73,9 +75,11 @@ final class Glazing {
         let atlas=SCNMaterialProperty(contents:img)
         atlas.mipFilter = .linear
         material.setValue(atlas,forKey:"streetMap")
+        if let mirror {material.setValue(SCNMaterialProperty(contents:mirror.texture),forKey:"droneGlass")}
         material.shaderModifiers=[.fragment:"""
         #pragma arguments
         texture2d<float> streetMap;
+        \(mirror == nil ? "" : "texture2d<float> droneGlass;")
         #pragma transparent
         #pragma body
         float2 packedUV = _surface.diffuseTexcoord;
@@ -93,9 +97,14 @@ final class Glazing {
         float2 tileCount=float2(3.0*columns,float(streetMap.get_height())/tileSize);
         float lod=clamp(log2(max(1.0,length(_surface.position)/11.0)),0.0,2.0);
         \(ReflectionAtlas.streetUV)
-        float3 sampleRGB=streetMap.sample(streetSampler,(cell+st)/tileCount,level(lod)).rgb;
+        float3 street=streetMap.sample(streetSampler,(cell+st)/tileCount,level(lod)).rgb;
         float sky=smoothstep(0.88,1.3,screen.y);
-        float3 glass=mix(sampleRGB*float3(0.76,0.9,0.97),float3(0.35,0.53,0.71),sky);
+        float3 tint=float3(0.76,0.9,0.97);
+        street=mix(street,float3(0.35,0.53,0.71)/tint,sky);
+        uint mirrorBase=0;
+        float3 mirrorRay=R;
+        \(mirror == nil ? "" : DroneMirror.sample)
+        float3 glass=street*tint;
         float alpha=0.27+0.59*pow(1.0-abs(dot(eyeRay,N)),3.0);
         _output.color=float4((glass+float3(0.012,0.021,0.029))*alpha,alpha);
         """]
@@ -106,7 +115,7 @@ final class Glazing {
         precondition(img.width==3072 && img.height==((probes.count+3)/4)*256)
         let g=SCNGeometry(sources:[SCNGeometrySource(vertices:points),SCNGeometrySource(normals:normals),SCNGeometrySource(textureCoordinates:uv)],
                           elements:[SCNGeometryElement(data:nil,primitiveType:.triangles,primitiveCount:points.count/3,bytesPerIndex:4)])
-        let material=Self.material(img)
+        let material=Self.material(img,mirror)
         g.materials=[material]
         let node=SCNNode(geometry:g)
         node.castsShadow=false;node.renderingOrder=8
