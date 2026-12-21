@@ -127,6 +127,9 @@ extension World {
                         continue
                     }
                     if let shell=bellShell[b.id] {for (a,c,d) in shell {cast(a,c,d)}}
+                    if b.id==Mend.id {
+                        for (a,c,d,finish) in mendShell {cast(a,c,d,finish)}
+                    }
                     if b.id==950078059 {for (a,c,d) in petShell {cast(a,c,d)}}
                     if b.id==Bank.id {
                         for (a,c,d) in bankShell {cast(a,c,d)}
@@ -146,6 +149,7 @@ extension World {
                     }
                     for (a,c) in edges(homePlans[b.id] ?? b.points) {
                         if Bazaar.isFront(b,c,a) {continue}
+                        if b.id==Mend.id && a==Mend.right {continue}
                         if b.id==Bank.id && a==Bank.left {continue}
                         if b.id==BellLane.jetty && a==BellLane.origin {continue}
                         // Use the physical door and jambs inside the recessed

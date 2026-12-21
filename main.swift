@@ -115,6 +115,7 @@ if CommandLine.arguments.contains("--test") {
     SettLane.check(world)
     MarketSeats.check(world)
     checkBank()
+    Mend.check(world)
     checkBellLane()
     playtest()
     checkIncoming()
@@ -827,6 +828,20 @@ if CommandLine.arguments.contains("--test") {
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             let data=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
             try data.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
+        for (name,x,z,target,pitch,fov) in [
+            ("mend",4.93,12.4,4.93,0.205,45.0),
+            ("mend-shop",6.3,5.95,6.3,0.006,44.0),
+            ("mend-side",2.5,4.45,6.45,0.115,53.0),
+            ("mend-row",0.9,17.2,9.85,0.21,45.0)] {
+            let p=Mend.at(x,z), d=Mend.at(target,0)-p
+            precondition(world.clear(p))
+            camera.position=sc(world.survey.point(p,1.67))
+            camera.eulerAngles=sc(V(pitch,atan2(-d.x,-d.y),0))
+            camera.camera!.fieldOfView=fov
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+            let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+            try png.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
         var walk=Pelican.approach(1), previousTick=0
         for (tick,label) in [(0,"idle"),(1,"wait"),(241,"amber"),(601,"stop"),(721,"walk"),(1441,"dark"),(1501,"flash"),(1921,"reset")] {

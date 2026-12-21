@@ -107,9 +107,8 @@ def check():
         strip = rasterio.windows.Window(0, row*256, 3072, 256)
         grey = read('Reflections.jpg', strip).mean(axis=0)
         contrast.extend(grey.reshape(256, 12, 256).std(axis=(0, 2)))
-    # 75 probes occupy 18 complete rows and three of the last four slots.
-    assert len(contrast) == 228 and max(contrast[-3:]) < 1
-    contrast = contrast[:-3]
+    # 76 probes occupy all 19 rows, with three views per probe.
+    assert len(contrast) == 228
     assert min(contrast) > 15, f'Check enclosed shop capture {np.argmin(contrast)}'
     print(f'{len(contrast)} shop, kiosk and shelter views, minimum contrast {min(contrast):.1f}')
 

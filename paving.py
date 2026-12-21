@@ -40,6 +40,16 @@ axis=LineString([(-77.73,-62.97),(-71.16,-55.52),(-45.68,-27.99),(-29.56,-10.56)
                  (14.09,36.62),(28.04,51.61),(39.12,63.52),(50.5,75.3),(63.03,87.91),(72,95.02)])
 back=list(axis.offset_curve(3.4,join_style='mitre').coords)
 terrace=Polygon(back+list(axis.offset_curve(11.5,join_style='mitre').coords)[::-1])
+# Finish the strip at No. 12's mapped corner. The last offset segment
+# otherwise runs across the display and leaves the carriage gate on gravel.
+mend=next(b['points'] for b in town['buildings'] if b['id']==950078057)
+a,b=np.array(mend[0]),np.array(mend[-1])
+u=(b-a)/np.linalg.norm(b-a)
+n=np.array([-u[1],u[0]])
+assert tuple(a)==(68.8,105.81) and tuple(b)==(60.37,100.7)
+apron12=Polygon([a-n*.17,b-n*.17,b+n*2.0,back[-1],a+n*6.86])
+terrace=terrace.union(apron12)
+assert all(terrace.contains(Point(p+n*.64)) for p in (a+u*.2,(a+b)*.5,b-u*.2))
 road=Polygon(front+back[::-1])
 assert terrace.is_valid and road.is_valid
 bitumen=unary_union([Polygon(p) for p,s in ways.values() if s=='asphalt'])

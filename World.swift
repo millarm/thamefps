@@ -702,6 +702,7 @@ final class World {
             case Greyhound.id:
                 if greyhoundPlans.contains(where:blocked) {return false}
                 continue
+            case Mend.id:plan=Mend.plan(b)
             case Bank.id:plan=bankPlan
             case StMary.id:plan=churchPlan
             case BellLane.jetty:plan=jettyPlan
@@ -728,6 +729,7 @@ final class World {
     var greyhoundPlans=[[P]]()
     var bellShell=[Int:[(V,V,V)]]()
     var bankPlan=[P]()
+    var mendShell=[(V,V,V,SurfaceKind)]()
     var petShell=[(V,V,V)]()
     var bankShell=[(V,V,V)]()
     var cover=[PKey:[Cover]]()
@@ -746,6 +748,10 @@ final class World {
         EastRow.fit(mapped,&fitted,survey)
         SwanRow.fit(mapped,&fitted,survey)
         Bazaar.fit(mapped,&fitted,survey)
+        let mend=mapped.buildings.first{$0.id==Mend.id}!
+        let previous=fitted[Mend.id]!
+        fitted[Mend.id]=previous.fitting(mend.points,Mend.left,Mend.right,previous.base,
+            [P(0,5.84),P(3.55,8.24),P(6.48,5.64),P(8.5,0)],survey)
         SouthernWorks.fit(&mapped,&fitted)
         town=mapped
         perimeter=TownEdge(mapped)
@@ -966,7 +972,9 @@ final class World {
         let rowShop=SwanRow.shops[b.id]
         let brick=rowShop?.paint ?? home?.brick(b.id) ?? (office ? 0xe1c296:flats ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][b.id%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6])
         let roof=home?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? 0xb7bdbe:[0x554847,0x494850,0x854d3d][b.id%3]
-        if Bazaar.contains(b.id) {
+        if b.id==Mend.id {
+            roofs[b.id]!.draw(m,h,0x854d3d,0x9e503d)
+        } else if Bazaar.contains(b.id) {
             let jewels=b.id==Bazaar.jewels
             roofs[b.id]!.draw(m,h,jewels ? 0x854d3d:0x514f57,jewels ? 0xe9e5d9:0x928678)
             bazaar(b,m,h)
@@ -994,6 +1002,10 @@ final class World {
             let len=distance(a,c)
             if len<0.1 {continue}
             let u=(c-a)/len, n=P(-u.y,u.x)
+            if b.id==Mend.id && a==Mend.left && c==Mend.right {
+                mendFront(m,h)
+                continue
+            }
             if b.id==Bank.id && a==Bank.left && c==Bank.right {
                 bankFront(m,b)
                 continue
