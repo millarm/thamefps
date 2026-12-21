@@ -305,7 +305,9 @@ def check():
     assert {k for k in atlas if k.startswith('westgate/')}==westgate
     corbetts={f'corbetts/{i}/{side}-{j}' for i,count in enumerate([3,2,3]) for j in range(count) for side in ('front','back')}
     assert {k for k in atlas if k.startswith('corbetts/')}==corbetts
-    assert len(atlas) == len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
+    terrace={f'wellington/{i}/{side}' for i in range(9) for side in ('garden','street')}
+    assert {k for k in atlas if k.startswith('wellington/')}==terrace
+    assert len(atlas) == len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():

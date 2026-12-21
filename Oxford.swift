@@ -83,7 +83,7 @@ enum Oxford {
 extension World {
     /// Each course follows a contour of the actual roof triangle. Carry
     /// the same gauge around the hips so the lower tile edges line up.
-    func tileCourses(_ m:Batch,_ roof:Roof,_ palette:[Int]) {
+    func tileCourses(_ m:Batch,_ roof:Roof,_ palette:[Int],edge:Int=0x65362d) {
         let pts=roof.positions(roof.base,roof.base)
         for j in stride(from:0,to:roof.faces.count,by:3) {
             let t=roof.faces[j...j+2].map{pts[$0]}.sorted{$0.y<$1.y}
@@ -103,7 +103,7 @@ extension World {
                     if cross(s-p,e-p).y<0 {swap(&p,&s);swap(&e,&f)}
                     let tint=palette[(k*7+j)%palette.count]
                     m.quad(p+lift,s+lift,f+lift*0.25,e+lift*0.25,tint)
-                    if abs(l-y)<0.0001 {m.quad(p,s,s+lift,p+lift,0x65362d)}
+                    if abs(l-y)<0.0001 {m.quad(p,s,s+lift,p+lift,edge)}
                 }
             }
         }

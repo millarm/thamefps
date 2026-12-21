@@ -204,6 +204,15 @@ corner_plot=sh.Polygon([corbetts(x,d) for x,d in
                         [(23,-5.22),(25.35,-1.62),(25.35,9.21),(23,14.18)]])
 assert road.disjoint(corner_plot) and 7<walk.intersection(corner_plot).area<15
 walk=walk.difference(corner_plot)
+# The cottages on Wellington Street abut the flags. Follow the bent
+# frontage rather than leaving a grass strip at one end and paving inside.
+def wellington(x,d):
+    return (171.27824669+.69124225*x-.72262311*d,-38.35394879+.72262311*x+.69124225*d)
+front=sh.LineString([wellington(x,d) for x,d in [(0,6.26),(22.8,6.85),(37.2,5.91)]])
+assert front.distance(road)>1.02
+flags=front.buffer(1.34,single_sided=True)
+assert flags.disjoint(parking)
+walk=walk.union(flags.difference(road)).difference(front.buffer(-1.1,single_sided=True))
 apron=apron.difference(road)
 def polys(g):
     if g.geom_type=='Polygon':
