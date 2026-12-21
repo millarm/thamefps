@@ -15,7 +15,7 @@ VIEWS = ("aggregate", "boots", "business-park", "chinnor", "flags", "gameplay",
 
 SURFACES = ("bank", "chinnor", "gameplay", "hall", "market", "meadow",
             "rail-arch", "row-photo", "sash-left", "terrace",
-            *(f"stop-{i}" for i in range(1,18)),
+            *(f"stop-{i}" for i in range(1,20)),
             *(f"wall-{kind}-{i}" for kind in ("house","old","render") for i in (0,1)))
 
 

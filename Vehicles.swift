@@ -601,6 +601,39 @@ private enum Fleet {
 final class Vehicles {
     var cars=[MotorCar]()
     private(set) var cabins=[SCNNode]()
+    private var panes=[(inside:SCNNode,outside:SCNNode)]()
+    private var lastEye:P?
+    // Fully composite the distant car before tinting it through the nearer
+    // cabin. The two sides of each pane must remain consecutive. All cars
+    // use world-space vertices so node origins cannot break distance ties.
+    func orderGlass(_ eye:P) {
+        guard !panes.isEmpty,eye != lastEye else {return}
+        lastEye=eye
+        let distances=cars.map{distance_squared($0.p,eye)}
+        let order=cars.indices.sorted {a,b in
+            distances[a]==distances[b] ? a<b:distances[a]>distances[b]
+        }
+        for (rank,i) in order.enumerated() {
+            let first=9+2*rank
+            if panes[i].inside.renderingOrder != first {
+                panes[i].inside.renderingOrder=first
+                panes[i].outside.renderingOrder=first+1
+            }
+        }
+    }
+    func checkGlassOrder() {
+        precondition(panes.count==cars.count)
+        for stop in viewpoints + viewpoints.reversed() {
+            orderGlass(stop.p)
+            let ids=cars.indices.sorted{panes[$0].inside.renderingOrder<panes[$1].inside.renderingOrder}
+            for (rank,i) in ids.enumerated() {
+                precondition(panes[i].inside.renderingOrder==9+2*rank)
+                precondition(panes[i].outside.renderingOrder==10+2*rank)
+                if rank>0 {precondition(distance_squared(cars[ids[rank-1]].p,stop.p)>=distance_squared(cars[i].p,stop.p))}
+            }
+        }
+        print("Verified back-to-front glazing for",cars.count,"cars at",viewpoints.count,"stops in both directions")
+    }
     var index=[PKey:[MotorCar]]()
     private let size=128,columns=6
     private var rows:Int {(cars.count+columns-1)/columns}
@@ -652,13 +685,15 @@ final class Vehicles {
                 node.addChildNode(cabin)
                 cabins.append(cabin)
                 let panes=StaticMesh.geometry(glass,sunlight:sun)
-                for (order,material) in [inner,outer].enumerated() {
+                func window(_ material:SCNMaterial,_ order:Int)->SCNNode {
                     let layer=SCNNode(geometry:panes.copy() as? SCNGeometry)
                     layer.geometry!.materials=[material]
                     layer.castsShadow=false
-                    layer.renderingOrder=9+order
+                    layer.renderingOrder=order
                     node.addChildNode(layer)
+                    return layer
                 }
+                self.panes.append((window(inner,9),window(outer,10)))
                 count+=(glass.count+furniture.count)/3
             }
         }
@@ -824,6 +859,7 @@ func checkCars() {
     let cars=world.vehicles.cars
     precondition(cars.count==150+ChurchCorner.cars.count+BertieCourt.occupied.count)
     precondition(world.vehicles.cabins.count==cars.count)
+    world.vehicles.checkGlassOrder()
     let marks=cars.map{Fleet.mark($0.id)}
     precondition(cars.map{$0.id}==Array(cars.indices) && Set(marks).count==cars.count)
     precondition(Set(marks.map{$0.dropFirst(2).prefix(2)}).count==28)

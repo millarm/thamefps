@@ -57,6 +57,9 @@ final class ContactLight {
         z.storeAction=enabled ? (samples>1 ? .multisampleResolve:.store):.dontCare
         z.clearDepth=renderer.usesReverseZ ? 0:1
         if let resolved {z.resolveTexture=resolved;z.depthResolveFilter = .sample0}
+        if let eye=renderer.pointOfView?.position {
+            world.vehicles.orderGlass(P(Double(eye.x),Double(eye.z)))
+        }
         renderer.render(atTime:time,viewport:rect,commandBuffer:buffer,passDescriptor:pass)
         guard enabled,let lens=renderer.pointOfView?.camera else {return}
         let overlay=MTLRenderPassDescriptor()
