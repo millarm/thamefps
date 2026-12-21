@@ -131,6 +131,7 @@ if CommandLine.arguments.contains("--test") {
     checkBellLane()
     playtest()
     checkIncoming()
+    checkWalkingKeys()
     checkViewMotion()
     checkController()
     checkCourses()

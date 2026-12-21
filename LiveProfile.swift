@@ -49,6 +49,9 @@ final class LiveProfile {
     // normal play. Include the first frame after each long-distance jump.
     private let controller=CommandLine.arguments.contains("--controller-replay") ? ControllerReplay():nil
     private let tapOnly=CommandLine.arguments.contains("--tap-replay")
+    let keyReplay=CommandLine.arguments.contains("--key-replay")
+    private var forwardDown=false
+    private var keyChanges=0
     private let flick=CommandLine.arguments.contains("--flick-replay")
     private var presses=0
     private let taps=CombatTaps()
@@ -76,6 +79,26 @@ final class LiveProfile {
     private var site = -1
     private var siteStarts=[Int]()
     private let sweep=2.4
+    // Send events directly to the keyboard reader, never to the desktop.
+    // The opening sidestep begins and ends inside a single physics tick.
+    func driveKeys(_ keys:WalkingKeys,_ input:inout Controls,from start:Double,to end:Double) {
+        func send(_ key:UInt16,_ down:Bool,_ time:Double) {
+            let text=key==2 ? "d":"w"
+            let event=NSEvent.keyEvent(with:down ? .keyDown:.keyUp,location:.zero,
+                modifierFlags:[],timestamp:time,windowNumber:0,context:nil,
+                characters:text,charactersIgnoringModifiers:text,isARepeat:false,keyCode:key)!
+            keys.receive(event)
+            keyChanges+=1
+        }
+        if frames.isEmpty {
+            send(2,true,start+(end-start)*0.25)
+            send(2,false,start+(end-start)*0.75)
+        } else if forwardDown != (input.move.y>0) {
+            forwardDown.toggle()
+            send(13,forwardDown,(start+end)/2)
+        }
+        input.move = .zero
+    }
     func controls(_ run:inout Run)->Controls {
         guard tour else {
             if frames.isEmpty && courseID != 0 {
@@ -167,6 +190,8 @@ final class LiveProfile {
             print("Synthetic acquisition probe active. Exclude this run from normal gameplay measurements.")
         }
         precondition(!mapTour || !tour)
+        precondition(!keyReplay || (controller==nil && !tour && !mapTour),
+                     "Use --key-replay on a mouse combat course")
         precondition(!flick || (controller==nil && !tour && !mapTour),
                      "Use --flick-replay on a mouse combat course")
         precondition(!tapOnly || (controller != nil && !tour && !mapTour),
@@ -231,6 +256,10 @@ final class LiveProfile {
             encoder.endEncoding()
         }
         guard !finished,run.elapsed>0 else {return}
+        if keyReplay && frames.isEmpty {
+            let expected=0.5*7.3*(1-exp(-18*Run.step))
+            precondition(distance(run.velocity,run.right*expected)<0.00001,"Lost opening key tap")
+        }
         let item=FrameSample(start,sampled,run.elapsed+(tour ? Double(site)*sweep:0),site,run.yaw)
         item.timing(buffer,drawable)
         item.simulated=simulatedAt-sampled
@@ -405,6 +434,10 @@ final class LiveProfile {
             summary("Probe to display",total)
         }
         if let activity {ProcessInfo.processInfo.endActivity(activity)}
+        if keyReplay {
+            precondition(keyChanges>2 && run.result == .clear)
+            print("Verified opening half-tick sidestep and",keyChanges,"timed key events")
+        }
         if flick {
             print("Mouse presses followed by off-target drags",presses,"shots",run.shots)
             precondition(presses==run.shots && presses>0)

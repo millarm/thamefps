@@ -76,6 +76,13 @@ struct DrawableCadence {
     }
 }
 
+extension WalkingKeys {
+    func receive(_ event:NSEvent) {
+        guard !event.isARepeat else {return}
+        change(event.keyCode,event.type == .keyDown,at:event.timestamp)
+    }
+}
+
 final class Game: MTKView {
     private let sceneClock=SceneClock(origin:CACurrentMediaTime())
     // Let AppKit continue delivering mouse and keyboard events while the
@@ -94,7 +101,8 @@ final class Game: MTKView {
     private var queue:MTLCommandQueue!
     private var profile:LiveProfile?
     private var testing=false
-    private var keys=Set<UInt16>()
+    private let walking=WalkingKeys()
+    private var reloadHeld=false
     private var run=Run()
     private var picker=CoursePicker()
     private var captured=false, firing=false, aiming=false, running=false
@@ -283,8 +291,11 @@ final class Game: MTKView {
                 if profile.mapTour {
                     exerciseMap(profile.mapFrame,sampled)
                 } else {
-                    let input=profile.controls(&run)
-                    simulate(sampled,sampled-last,input)
+                    var input=profile.controls(&run)
+                    if profile.keyReplay {
+                        profile.driveKeys(walking,&input,from:last,to:sampled)
+                    }
+                    simulate(sampled,sampled-last,input,walking:profile.keyReplay ? walking:nil)
                 }
                 last=sampled
                 profile.simulatedAt=CACurrentMediaTime()
@@ -363,7 +374,16 @@ final class Game: MTKView {
         guard captured != on else {return}
         captured=on
         CGAssociateMouseAndMouseCursorPosition(on ? 0:1)
-        if on {NSCursor.hide()} else {NSCursor.unhide(); keys.removeAll(); firing=false; aiming=false}
+        if on {NSCursor.hide()} else {
+            NSCursor.unhide()
+            clearInput()
+        }
+    }
+    private func clearInput() {
+        walking.clear()
+        reloadHeld=false
+        firing=false
+        aiming=false
     }
     func toggleMap(travel:Bool=false){
         guard running && run.exploring else {return}
@@ -377,7 +397,8 @@ final class Game: MTKView {
         }
         if profile==nil {capture(!hud.mapOpen)}
         if hud.mapOpen {showDestination()} else {display(run)}
-        keys.removeAll();firing=false;aiming=false;run.velocity = .zero
+        clearInput()
+        run.velocity = .zero
         hud.state=run;hud.needsDisplay=true
     }
     private func showDestination() {
@@ -443,11 +464,14 @@ final class Game: MTKView {
         if e.keyCode==36 && !running {start(explore:picker.preview==nil && run.exploring);return}
         if e.keyCode==14 && !running && !e.isARepeat {start(explore:picker.preview != nil || !run.exploring);return}
         if running {
-            keys.insert(e.keyCode)
-            if e.keyCode==15 {run.pendingReload=true}
+            walking.receive(e)
+            if e.keyCode==15 {reloadHeld=true;run.pendingReload=true}
         }
     }
-    override func keyUp(with e:NSEvent){keys.remove(e.keyCode)}
+    override func keyUp(with e:NSEvent){
+        walking.receive(e)
+        if e.keyCode==15 {reloadHeld=false}
+    }
     override func mouseMoved(with e:NSEvent){
         if hud.mapOpen && profile==nil {
             let point=hud.convert(e.locationInWindow,from:nil)
@@ -506,16 +530,14 @@ final class Game: MTKView {
         }
         if !running && picker.preview==nil && run.finishBurst(dt) {display(run)}
         guard running && !hud.mapOpen else {return}
-        func key(_ n:UInt16)->Double {keys.contains(n) ? 1:0}
         taps.bind(pad)
         var input=Controls.gamepad(pad)
         taps.apply(input,to:&run)
-        input.move+=P(key(2)-key(0),key(13)-key(1))
         input.sprint=input.sprint || NSEvent.modifierFlags.contains(.shift)
         input.aim=input.aim || aiming
         input.fire=input.fire || firing
-        input.reload=input.reload || keys.contains(15)
-        simulate(now,dt,input)
+        input.reload=input.reload || reloadHeld
+        simulate(now,dt,input,walking:walking)
     }
     private func display(_ run:Run) {
         SCNTransaction.begin();SCNTransaction.animationDuration=0
@@ -525,12 +547,13 @@ final class Game: MTKView {
         equipment.apply(run)
         SCNTransaction.commit()
     }
-    func simulate(_ now:Double,_ dt:Double,_ input:Controls) {
+    func simulate(_ now:Double,_ dt:Double,_ input:Controls,walking:WalkingKeys?=nil) {
         let delta=run.target-run.eye
         let pan=dot(P(delta.x,delta.z),run.right)/max(1,length(delta))
-        let events=run.advance(dt,input)
+        let events=run.advance(dt,input,walking:walking,until:now)
         sounds.play(events,pan:Float(pan))
-        let pose=run.view(input)
+        let preview=walking?.controls(input,ending:now,duration:run.remainder,consume:false) ?? input
+        let pose=run.view(preview)
         sounds.ambience.listen(pose)
         display(pose)
         if now>=streetUpdate {hud.street=streetName(pose.position);streetUpdate=now+0.35}

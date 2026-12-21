@@ -11,6 +11,60 @@ struct Controls {
     }
 }
 
+/// AppKit timestamps and the render clock are in seconds of system uptime.
+/// Keep edges until a full physics step consumes them. Previewing a partial
+/// step must not move that boundary or consume a short press twice.
+final class WalkingKeys {
+    private struct Edge {
+        let time:Double
+        let movement:P
+    }
+    private var held=Set<UInt16>()
+    private var edges=[Edge]()
+    private var movement=P.zero
+
+    func clear() {
+        held.removeAll()
+        edges.removeAll(keepingCapacity:true)
+        movement = .zero
+    }
+    func change(_ key:UInt16,_ down:Bool,at time:Double) {
+        guard key==0 || key==1 || key==2 || key==13 else {return}
+        guard held.contains(key) != down else {return}
+        if down {held.insert(key)} else {held.remove(key)}
+        func value(_ code:UInt16)->Double {held.contains(code) ? 1:0}
+        let vector=P(value(2)-value(0),value(13)-value(1))
+        edges.append(Edge(time:max(edges.last?.time ?? time,time),movement:vector))
+    }
+    func controls(_ pad:Controls,ending end:Double,duration:Double,consume:Bool)->Controls {
+        var result=pad
+        var state=movement
+        if let first=edges.first,first.time<=end,duration>0 {
+            var cursor=end-duration, total=P.zero, count=0
+            // Normalise each interval separately. A short diagonal must
+            // cover the same distance as a cardinal press of equal length.
+            func direction(_ keys:P)->P {
+                let v=pad.move+keys
+                return v/max(1,length(v))
+            }
+            for edge in edges {
+                if edge.time>end {break}
+                let next=max(cursor,edge.time)
+                total+=direction(state)*(next-cursor)
+                cursor=next
+                state=edge.movement
+                count+=1
+            }
+            result.move=(total+direction(state)*(end-cursor))/duration
+            if consume {
+                movement=state
+                edges.removeFirst(count)
+            }
+        } else {result.move+=state}
+        return result
+    }
+}
+
 enum Cue: Hashable {
     case pulse, hit, reload, ready, warning, damage, success, failure, armour, launch
     case step(SurfaceKind,Int,Float), scatter(SurfaceKind,Float)
@@ -99,7 +153,7 @@ struct Run {
         yaw-=delta.x
         pitch=max(-1.4,min(1.4,pitch+delta.y))
     }
-    mutating func advance(_ dt:Double,_ input:Controls)->[Cue] {
+    mutating func advance(_ dt:Double,_ input:Controls,walking:WalkingKeys?=nil,until now:Double=0)->[Cue] {
         var cues=[Cue]()
         guard result == .playing else {return cues}
         remainder+=max(0,min(dt,0.25))
@@ -107,7 +161,8 @@ struct Run {
         pendingReload = pendingReload || input.reload
         while remainder+1e-10>=Self.step && result == .playing {
             remainder-=Self.step
-            update(input,&cues)
+            let tick=walking?.controls(input,ending:now-remainder,duration:Self.step,consume:true) ?? input
+            update(tick,&cues)
             cancelTaps()
         }
         return cues
@@ -369,6 +424,60 @@ func playtest(){
         print("Replay \(rate) Hz: \(run.index) drones, \(run.shots) shots, \(run.shield) shield, \(String(format:"%.2f",run.time)) s")
         precondition(run.result == .clear && run.shots==6 && history.contains(.success) && history.contains{$0.left==true} && history.contains{$0.left==false})
     }
+}
+
+func checkWalkingKeys() {
+    let keys=WalkingKeys(), step=Run.step, zero=Controls()
+    func sample(_ end:Double,_ length:Double,_ consume:Bool=true)->P {
+        keys.controls(zero,ending:end,duration:length,consume:consume).move
+    }
+    let start=1000.0
+    keys.change(13,true,at:start+step*0.25)
+    keys.change(13,true,at:start+step*0.31)
+    keys.change(13,false,at:start+step*0.75)
+    for _ in 0..<2 {
+        precondition(distance(sample(start+step/2,step/2,false),P(0,0.5))<1e-8)
+    }
+    precondition(distance(sample(start+step,step),P(0,0.5))<1e-8)
+    precondition(sample(start+step*2,step) == .zero)
+    keys.change(13,true,at:start+step*2)
+    keys.change(2,true,at:start+step*2)
+    keys.change(13,false,at:start+step*2.5)
+    keys.change(2,false,at:start+step*2.5)
+    precondition(distance(sample(start+step*3,step),normalize(P(1,1))*0.5)<1e-8)
+    keys.change(0,true,at:start+step*3)
+    let stick=Controls(move:P(1,0))
+    precondition(keys.controls(stick,ending:start+step*4,duration:step,consume:true).move == .zero)
+    keys.change(2,true,at:start+step*5)
+    keys.clear()
+    precondition(sample(start+step*6,step) == .zero)
+    // The W tap fits between polls at 30 Hz. D overlaps it and is
+    // followed by a reversal, all during a single stalled 100 ms frame.
+    let events:[(Double,UInt16,Bool)]=[(0.004,13,true),(0.015,2,true),(0.022,13,false),
+        (0.046,2,false),(0.049,0,true),(0.065,0,false)]
+    var reference:Run?
+    for rate in [10.0,30,52.7,60,120,144,240] {
+        let taps=WalkingKeys()
+        var game=Run(exploring:true), t=0.0, i=0
+        while t<0.2 {
+            let next=min(0.2,t+1/rate)
+            while i<events.count && events[i].0<=next {
+                let (time,key,down)=events[i]
+                taps.change(key,down,at:start+time)
+                i+=1
+            }
+            _=game.advance(next-t,zero,walking:taps,until:start+next)
+            let preview=taps.controls(zero,ending:start+next,duration:game.remainder,consume:false)
+            precondition(world.clear(game.view(preview).position))
+            t=next
+        }
+        precondition(distance(game.position,spawn)>0.03 && game.shots==0)
+        if let reference {
+            precondition(distance(game.position,reference.position)<1e-8)
+            precondition(distance(game.velocity,reference.velocity)<1e-8)
+        } else {reference=game}
+    }
+    print("Validated timed WASD taps, overlaps, release, cancellation and partial steps from 10 to 240 Hz")
 }
 
 func checkViewMotion() {

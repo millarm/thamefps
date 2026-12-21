@@ -151,6 +151,22 @@ Run `bash check_courses.sh` after building to exercise all five courses consecut
 
 Run `build/Thame.app/Contents/MacOS/Thame --test --render` followed by `build/geo/bin/python -B check_tracer.py`. The native test checks the launch point against the SceneKit barrel and verifies both beam ends across 84 moving poses at seven aim levels. The image test uses `build/tracer-left-0.png` and `build/tracer-right-0.png` plus the views two, four and six ticks later. Each shows a road strike followed by a turn through about 18° before the first draw. It checks for a shrinking cyan trace, a separate muzzle flash and a clear gap between them. The previous effect put 505 and 856 bright cyan pixels in those gaps. The new views have zero in both.
 
+### Short keyboard movements
+
+The old keyboard reader used the keys still held at the display poll for every simulation step since the last frame. A tap could disappear completely. [Game.swift](Game.swift) now records each WASD press and release with its AppKit event timestamp. [Simulation.swift](Simulation.swift) averages the requested direction over each 1/120 s interval. It limits diagonals before averaging, so tapping W and D together for half a tick requests half speed. A partial camera update reads the same history without consuming it. Pausing or opening the map clears the history. Shift and gamepad axes are still sampled at the frame poll. The game cannot reconstruct events delivered after their physics interval has already run, and the existing 250 ms catch-up limit still applies.
+
+The native tests repeat a forward tap, diagonal and reversal at 10, 30, 52.7, 60, 120, 144 and 240 Hz. With the old reader the whole sequence disappeared at 10 Hz. The tests now require the same final position and velocity at every rate. They also check opposing stick and key inputs, repeated previews and cancellation before the next step.
+
+```sh
+app=build/Thame.app/Contents/MacOS/Thame
+"$app" --live-profile --full-hd --course 3 --key-replay --flick-replay --event-probe
+python3 -B check_events.py
+```
+
+The live replay sends timestamped AppKit key events directly to the movement reader. The opening D press lasts 4.17 ms and ends before the first poll. The test checks the resulting sidestep velocity before driving the course with W presses and releases. It keeps the simulated mouse and sprint controls. This does not measure a hardware keyboard or the delay through the operating system’s event queue.
+
+On the M4 at 1920 × 1080 with 2× MSAA, High Street registered 14 keyboard transitions, cleared six drones in six shots and presented 876 of 876 frames. Museum Run registered 18 transitions, cleared eight drones in 15 shots and presented 1,521 of 1,521 frames. Both ran at 52.64 fps, with one and two presentation intervals above 25 ms respectively. The same display settings gave about 36 ms median sampling to presentation in these runs and about 55 ms in the previous session. The unmodified input path also measured 36 ms during the comparison, so the change in presentation time cannot be attributed to keyboard handling.
+
 ### Mouse aim between frames
 
 The first press before a physics step captures the current mouse aim. Later drags still turn the camera immediately. At the next 120 Hz step the game casts the shot from the updated eye position, checks the weapon against cover along the saved aim and applies the normal cooldown and reload rules. A denied click expires after that step. Held fire follows the new direction. Pausing discards any waiting press. Explore keeps its crossing-button behaviour.
