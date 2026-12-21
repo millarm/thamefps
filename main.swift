@@ -59,6 +59,7 @@ if let i=CommandLine.arguments.firstIndex(of:"--compare-motion") {
 
 if CommandLine.arguments.contains("--test") {
     Synthesis.validate()
+    checkAmbience()
     checkMap()
     DrawableCadence.check()
     checkElms()
@@ -137,6 +138,7 @@ if CommandLine.arguments.contains("--test") {
     precondition(!world.unobstructed(world.survey.point(spawn,1.7),world.survey.point(route[0],-1)))
     print("Validated shots, misses, occlusion, spawn, target positions, boundary, Town Hall collision and \(world.triangles) triangles")
     if CommandLine.arguments.contains("--render") {
+        try Soundscape.outdoorDemo()
         let renderer=SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil)
         renderer.scene=world.scene; renderer.pointOfView=camera
         let image=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)

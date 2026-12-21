@@ -609,6 +609,7 @@ final class World {
     var joinery=[PKey:Batch]()
     var grid=[SIMD2<Int>:[Building]]()
     var triangles=0
+    var audibleCrowns=[(P,Double)]()
     var trunks=[PKey:[(P,Double)]]()
     var parkEdges=[PKey:[ParkBarrier]]()
     var cycleParts=[CyclePart]()

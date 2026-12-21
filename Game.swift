@@ -254,6 +254,7 @@ final class Game: MTKView {
         guard running && run.exploring else {return}
         if travel && hud.mapOpen {run.travel(to:hud.selection);streetUpdate=0}
         hud.mapOpen.toggle()
+        if hud.mapOpen {sounds.ambience.listen(nil)}
         if profile==nil {capture(!hud.mapOpen)}
         if hud.mapOpen {showDestination()} else {display(run)}
         keys.removeAll();firing=false;aiming=false;run.velocity = .zero
@@ -278,6 +279,7 @@ final class Game: MTKView {
         hud.needsDisplay=true
     }
     func pause(){
+        sounds.ambience.listen(nil)
         taps.bind(nil)
         run.pendingFire=false;run.pendingReload=false
         if picker.preview != nil {
@@ -400,6 +402,7 @@ final class Game: MTKView {
         let events=run.advance(dt,input)
         sounds.play(events,pan:Float(pan))
         let pose=run.view(input)
+        sounds.ambience.listen(pose)
         display(pose)
         if now>=streetUpdate {hud.street=streetName(pose.position);streetUpdate=now+0.35}
         hud.running=true;hud.state=pose;hud.needsDisplay=true

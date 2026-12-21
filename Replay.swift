@@ -33,6 +33,7 @@ func benchmark(_ renderer:SCNRenderer) throws {
             let pan=dot(P(delta.x,delta.z),run.right)/max(1,length(delta))
             let start=CACurrentMediaTime()
             let events=run.advance(1.0/60,input)
+            audio.ambience.listen(run)
             audio.play(events,pan:Float(pan))
             let buffer=try audio.render()
             for channel in 0..<2 {

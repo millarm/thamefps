@@ -118,6 +118,7 @@ enum Synthesis {
 
 final class Soundscape {
     private let engine=AVAudioEngine()
+    let ambience=Ambience()
     private var buffers=[Cue:AVAudioPCMBuffer]()
     private var players=[AVAudioPlayerNode]()
     private var next=0
@@ -142,6 +143,11 @@ final class Soundscape {
             } else {engine.connect(node,to:engine.mainMixerNode,format:format)}
             players.append(node)
         }
+        engine.attach(ambience.node)
+        if #available(macOS 27.0,*) {
+            do {try engine.connectNode(ambience.node,to:engine.mainMixerNode,format:ambience.format)}
+            catch {print("Ambience connection unavailable: \(error)")}
+        } else {engine.connect(ambience.node,to:engine.mainMixerNode,format:ambience.format)}
         engine.mainMixerNode.outputVolume=0.67
         if offline {
             let stereo=AVAudioFormat(standardFormatWithSampleRate:Synthesis.rate,channels:2)!
@@ -215,5 +221,50 @@ extension Soundscape {
         }
         precondition(peak<1 && file.length==Int64(samples.count*24*800))
         print("Stereo surface demo \(samples.count) voices, peak \(peak), \(file.length) frames")
+    }
+}
+
+extension Soundscape {
+    static func outdoorDemo() throws {
+        let sound=Soundscape(offline:true)
+        precondition(sound.active)
+        var settings=sound.engine.manualRenderingFormat.settings
+        settings[AVLinearPCMIsNonInterleaved]=false
+        let file=try AVAudioFile(forWriting:URL(fileURLWithPath:"build/outdoors.wav"),settings:settings)
+        var run=Run(exploring:true)
+        var peak:Float=0
+        for segment in 0..<8 {
+            for i in 0..<240 {
+                switch segment {
+                case 0:run.position=spawn
+                case 1:run.position=Elms.footway[1]
+                case 2,3:
+                    run.position=Watkins.point(0.35,0)
+                    run.yaw=atan2(-Watkins.n.x,-Watkins.n.y)+(segment==2 ? 0:Double.pi)
+                case 4:
+                    run.position=Watkins.point(0.35+(Watkins.span-0.7)*Double(i)/239,0)
+                    run.yaw=atan2(-Watkins.n.x,-Watkins.n.y)
+                case 5:run.position=Rail.point(Rail.centre(0),0)
+                case 6:
+                    run.exploring=false
+                    run.lock=i<60 ? 0:1.55
+                    if i==60 {sound.play([.warning],pan:0)}
+                default:break
+                }
+                sound.ambience.listen(segment==7 ? nil:run)
+                let buffer=try sound.render()
+                for ch in 0..<2 {
+                    let ptr=buffer.floatChannelData![ch]
+                    for j in 0..<800 {
+                        precondition(ptr[j].isFinite)
+                        peak=max(peak,abs(ptr[j]))
+                        if segment==7 && i>60 {precondition(abs(ptr[j])<0.000001)}
+                    }
+                }
+                try file.write(from:buffer)
+            }
+        }
+        print("Outdoor stereo mix peak",peak)
+        precondition(peak>0.04 && peak<1 && file.length==1536000)
     }
 }

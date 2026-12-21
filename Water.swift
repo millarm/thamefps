@@ -8,6 +8,7 @@ import simd
 final class Water {
     private let size=96, columns=12
     private var stations=[V]()
+    private(set) var audioSegments=[(P,P)]()
     private var sections=[PKey:[Vertex]]()
     private(set) var triangles=0
     private(set) var nodes=[SCNNode]()
@@ -15,12 +16,16 @@ final class Water {
     func reach(_ a:V,_ b:V,spacing:Double,guide:((Double)->V)?=nil)->(V,V,V)->Void {
         let start=P(a.x,a.z), delta=P(b.x-a.x,b.z-a.z)
         let count=max(1,Int(ceil(length(delta)/spacing)))
+        var previous=start
         let shared=stations.last==a+V(0,0.19,0)
         let first=stations.count-(shared ? 1:0)
         precondition(count<256)
         for i in (shared ? 1:0)...count {
             let t=Double(i)/Double(count)
             let p=guide?(t) ?? (a+(b-a)*t)
+            let next=P(p.x,p.z)
+            if i>0 {audioSegments.append((previous,next))}
+            previous=next
             stations.append(p+V(0,0.19,0))
         }
         let axis=delta/dot(delta,delta)

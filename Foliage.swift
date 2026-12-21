@@ -250,6 +250,7 @@ extension World {
                 }
                 if inside(p,town.boundary) && !clear(p) {continue}
                 if copse.contains(t) {
+                    audibleCrowns.append((crown,t.w))
                     coppice(t,&near,&far)
                     clumps+=1
                     continue
@@ -260,6 +261,7 @@ extension World {
                 let pollard=h<5 && abs(dot(local,StMary.axis)+dot(local,StMary.south)-37.6)<3.3
                     && (21...53).contains(dot(local,StMary.south))
                 let radius=pollard ? min(1.38,t.w):t.w
+                audibleCrowns.append((crown,radius))
                 let trunkWidth=pollard ? 0.14:min(0.33,h*0.018)
                 if h>=6 && inside(p,town.boundary) {registerTrunk(p,trunkWidth)}
                 var rng=RandomStream(state:UInt64(abs(Int(t.x*12345+t.y*117))))
