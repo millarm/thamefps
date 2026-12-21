@@ -954,6 +954,7 @@ if CommandLine.arguments.contains("--test") {
         }
         for (name,x,z,target,h,fov) in [("bank-stone",4.1,6.72,2.38,7.12,28.0),
                                        ("bank-crown",0.31,9.5,3.64,9.87,26.0),
+                                       ("bank-display",-0.65,3.54,0.19,1.99,37.0),
                                        ("bank-entry",0.6,6.55,2.45,2.28,38.0)] {
             let at=world.survey.point(Bank.point(x,z),1.67)
             let dir=v(Bank.point(target,0),world.survey.height(Bank.centre)+h)-at

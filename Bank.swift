@@ -161,7 +161,7 @@ extension World {
             if !outside {
                 let door=i==3, low=door ? 0.16:1.04
                 f.panel(x,0.06,2*w,low,y,dark)
-                f.panel(x,0.077,w*1.79,low+0.08,y-0.1,door ? 0x362a23:glass)
+                f.panel(x,0.077,w*1.79,low+0.08,y-0.1,door ? 0x161b1c:glass)
                 roundHead(x,y,w,0.061,dark)
                 roundHead(x,y,w-0.1,0.073,glass)
                 f.arch(x,0.09,y,0.286,0.286,0.042,dark)
@@ -171,16 +171,10 @@ extension World {
                     m.quad(a-t,a+t,b+t,b-t,dark)
                 }
                 if door {
-                    for s in [-1.0,1.0] {
-                        for y0 in [0.35,1.46] {
-                            f.panel(x+s*0.306,0.099,0.487,y0,y0+0.97,0x211c1a)
-                            f.panel(x+s*0.306,0.107,0.416,y0+0.04,y0+0.93,0x453126)
-                        }
-                        f.box(x+s*0.119,0.179,0.038,0.071,1.03,1.38,0xc3a372)
-                    }
-                    f.box(x,0.24,1.54,0.48,0.01,0.22,stone)
+                    bankDoors(f,x,probe)
                 } else {
-                    glazing.pane(probe,f,x,1.302,low+0.09,y-0.1)
+                    bankDisplay(f,x,i==2)
+                    bankPane(probe,f,x,1.302,low+0.09,y-0.1)
                     f.box(x,0.122,w*2.08,0.201,low-0.09,low+0.013,stone)
                 }
             }
@@ -190,7 +184,7 @@ extension World {
                     f.panel(cx,0.056,0.824,lo,2.446,dark)
                     roundHead(cx,2.446,0.412,0.065,dark)
                     voussoirs(cx,2.446,0.414,0.158,9,0.081)
-                    if s>0 {glazing.pane(probe,f,cx,0.73,lo+0.065,2.409)}
+                    if s>0 {bankPane(probe,f,cx,0.73,lo+0.065,2.409)}
                 }
             }
             let sx=Bank.sashes[i], sy=6.977
@@ -217,7 +211,7 @@ extension World {
             }
         }
         for (i,x) in Bank.sashes.enumerated() {
-            glazing.pane(probe,f,x,i==2 ? 0.704:1.04,5.384,6.886)
+            bankPane(probe,f,x,i==2 ? 0.704:1.04,5.384,6.886)
         }
         for x in Bank.gables {
             let s:Double=x<0 ? -1:1
@@ -261,10 +255,19 @@ extension World {
             f.box(s*5.96,-3.02,0.562,0.84,8.16,11.73,red)
             f.box(s*5.96,-3.02,0.67,0.96,11.59,11.83,deep)
             for k in [-0.19,0.19] {f.box(s*5.96,-3.02+k,0.218,0.202,11.81,12.19,0x924e39)}
-            f.box(0.19+s*1.09,0.238,0.073,0.098,0.12,5.38,dark)
-            f.box(0.19+s*0.82,0.212,0.077,0.095,5.64,8.14,dark)
-            let a=p(0.19+s*1.09,0.231,5.36),b=p(0.19+s*0.82,0.231,5.66),t=V(0,0.058,0)
-            m.quad(a-t,b-t,b+t,a+t,dark)
+            // The right downpipe runs to the left of the plaque, with
+            // the bend above the fascia. Keep its barrel clear of the sign.
+            let pipe=m.vert.count, x=s>0 ? 1.153:-0.9, upper=0.19+s*0.82
+            let a=p(x,0.248,5.36), b=p(upper,0.248,5.66)
+            f.rod(p(x,0.248,0.126),a,0.046,dark,10)
+            f.rod(a,b,0.046,dark,10)
+            f.rod(b,p(upper,0.248,8.14),0.046,dark,10)
+            for h in [0.46,2.184,4.117,5.325,5.695,7.77] {
+                let cx=h<5.5 ? x:upper
+                f.rod(p(cx,0.248,h-0.034),p(cx,0.248,h+0.034),0.058,0x222226,10)
+                f.box(cx,0.13,0.048,0.206,h-0.019,h+0.019,dark)
+            }
+            bankDetails.append(CornerPart(m,pipe,.metal))
             f.box(s*(span-0.065),0.103,0.111,0.127,0,8.0,dark)
         }
         let ribs=m.vert.count
@@ -346,6 +349,95 @@ extension World {
     }
 
     /// Two short edges make up the slightly bowed front of number 15.
+    // Figure 8 shows a dark transom on the left and a pale suspended
+    // display on the right. Keep all the papers behind the glass plane.
+    private func bankDisplay(_ f:Front,_ x:Double,_ pale:Bool) {
+        let start=f.m.vert.count
+        for s in [-1.0,1.0] {
+            f.box(x+s*0.684,0.135,0.071,0.134,1.055,2.93,0x322c29)
+        }
+        f.box(x,0.142,1.386,0.13,1.056,1.135,0x302a27)
+        f.box(x,0.142,1.386,0.13,2.831,2.928,0x302a27)
+        bankDetails.append(CornerPart(f.m,start,.wood))
+        if !pale {
+            f.panel(x,0.088,1.294,1.14,2.825,0x151d20)
+            f.box(x,0.124,1.29,0.058,2.262,2.335,0x393430)
+            for i in 0..<13 {
+                let h=2.345+Double(i)*0.036
+                f.box(x,0.114,1.276,0.031,h,h+0.026,0x504843)
+            }
+            return
+        }
+        f.panel(x,0.093,1.29,1.139,2.825,0x729056)
+        f.panel(x,0.097,1.23,1.183,2.8,0xc3cf9c)
+        for dx in [-0.547,0.0,0.547] {
+            f.rod(f.pos(x+dx,0.14,1.135),f.pos(x+dx,0.14,2.837),0.008,0x58544b,5)
+        }
+        for i in 0..<4 {
+            let cx=x+(i%2==0 ? -0.272:0.272), h=i<2 ? 1.316:2.022
+            f.box(cx,0.127,0.507,0.015,h,h+0.664,0x7d847d)
+            f.panel(cx,0.137,0.485,h+0.011,h+0.653,0xf5f2e7)
+            f.panel(cx,0.14,0.406,h+0.54,h+0.603,0x2a624c)
+            for j in 0..<(5+i) {
+                let y=h+0.476-Double(j)*0.049
+                let width=0.246+Double((j*7+i)%5)*0.036
+                f.panel(cx-0.197+width/2,0.141,width,y,y+0.013,0x717870)
+            }
+            for s in [-1.0,1.0] {
+                for y in [h+0.038,h+0.626] {
+                    f.box(cx+s*0.255,0.147,0.05,0.016,y,y+0.021,0x474945)
+                }
+            }
+        }
+    }
+
+    private func bankDoors(_ f:Front,_ x:Double,_ probe:Int) {
+        let m=f.m, oak=0x342923, steel=0xadb4af
+        var start=m.vert.count
+        f.box(x,0.141,1.435,0.128,2.276,2.347,oak)
+        f.box(x,0.141,1.435,0.128,2.82,2.933,oak)
+        f.box(x,0.139,0.067,0.137,0.212,2.28,oak)
+        for side in [-1.0,1.0] {
+            let cx=x+side*0.332
+            f.box(x+side*0.665,0.137,0.137,0.143,0.22,2.84,oak)
+            f.box(cx,0.145,0.596,0.113,0.22,0.96,oak)
+            f.panel(cx,0.205,0.492,0.296,0.891,0x211c1a)
+            f.panel(cx,0.208,0.438,0.329,0.858,0x46312a)
+            f.box(cx,0.15,0.589,0.12,0.945,1.029,0x291e1a)
+        }
+        bankDetails.append(CornerPart(m,start,.wood))
+        bankPane(probe,f,x,1.192,2.347,2.82)
+        start=m.vert.count
+        for side in [-1.0,1.0] {
+            let cx=x+side*0.315, pull=x+side*0.67
+            bankPane(probe,f,cx,0.562,1.029,2.276)
+            // Small notices on the inner face of each door light.
+            f.panel(cx,0.156,0.21,1.32,1.615,0xe2dfd1)
+            for j in 0..<5 {
+                let h=1.56-Double(j)*0.039
+                f.panel(cx,0.159,j==0 ? 0.163:0.126,h,h+0.012,0x37534a)
+            }
+            for h in [1.052,1.394] {
+                f.rod(f.pos(pull,0.196,h),f.pos(pull,0.296,h),0.022,steel,9)
+            }
+            f.rod(f.pos(pull,0.29,1.039),f.pos(pull,0.29,1.408),0.019,steel,9)
+        }
+        let plate=x-0.925
+        f.box(plate,0.148,0.262,0.067,1.419,2.044,0x153f34)
+        for j in 0..<6 {
+            let h=1.916-Double(j)*0.066
+            f.panel(plate,0.184,j==0 ? 0.227:0.154,h,h+0.016,0xe1ddc2)
+        }
+        bankDetails.append(CornerPart(m,start,.metal))
+        f.box(x,0.24,1.54,0.48,0.01,0.22,0xb9a68c)
+    }
+
+    private func bankPane(_ probe:Int,_ f:Front,_ x:Double,_ width:Double,_ low:Double,_ high:Double) {
+        glazing.pane(probe,f,x,width,low,high)
+        let a=v(f.point(x-width/2,0.174),f.m.offset+low)
+        bankDetails.append(CornerPart(glassFrom:a,to:a+v(f.u*width,0),height:high-low))
+    }
+
     /// The shop windows follow those edges. The upper render bridges them.
     func petFront(_ f:Front,_ width:Double,_ h:Double,_ ground:Double) {
         let base=survey.height(f.origin)-ground
@@ -411,6 +503,22 @@ extension World {
 func checkBank() {
     precondition(world.bankPlan.count==12 && world.bankShell.count>150)
     precondition(Bank.east+0.324<=Bank.half && Bank.west-Bank.arches[3]>1.4)
+    let level=world.survey.height(Bank.centre), door=Bank.arches[3]
+    func impact(_ x:Double,_ h:Double,_ finish:SurfaceKind,_ depth:Double) {
+        let hit=world.contact(v(Bank.point(x,0.81),level+h),v(Bank.point(x,-0.1),level+h))!
+        let offset=dot(P(hit.point.x,hit.point.z)-Bank.centre,Bank.n)
+        precondition(hit.material==finish && abs(offset-depth)<0.004,"Bank impact at \(x), \(h): \(hit.material), \(offset)")
+    }
+    for x in Bank.sashes {impact(x,5.86,.glass,0.174)}
+    for x in [Bank.arches[0]+0.59,Bank.arches[1],Bank.arches[2],door-0.315,door+0.315] {
+        impact(x,1.72,.glass,0.174)
+    }
+    impact(door,2.61,.glass,0.174)
+    impact(door,1.35,.wood,0.2075)
+    for dx in [-0.124,0,0.124] {impact(door-0.925+dx,1.76,.metal,0.1815)}
+    for x in [-0.9,1.153] {impact(x,1.76,.metal,0.294)}
+    for side in [-1.0,1.0] {impact(door+side*0.67,1.22,.metal,0.309)}
+    print("Validated 11 bank panes, door centre, wall plaque, downpipes and both metal pulls")
     let centre=Bank.archX
     for i in -19...20 {precondition(world.clear(Bank.point(centre,Double(i)*0.215)))}
     precondition(!world.clear(Bank.point(centre,-4.62)))

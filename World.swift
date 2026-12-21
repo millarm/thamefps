@@ -886,6 +886,7 @@ final class World {
     var greyhoundPlans=[[P]]()
     var bellShell=[Int:[(V,V,V)]]()
     var bankPlan=[P]()
+    var bankDetails=[CornerPart]()
     var rowShell=[(V,V,V,SurfaceKind)]()
     var barnParts=[CornerPart](), barnBarriers=[[P]]()
     var cornerParts=[CornerPart](), cornerBarriers=[[P]]()
