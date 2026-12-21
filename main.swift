@@ -321,6 +321,14 @@ if CommandLine.arguments.contains("--test") {
         hud.state=aimedShot
         let recoil=renderer.daylightShot(atTime:0,with:hud.bounds.size,antialiasingMode:.multisampling4X)
         try hud.snapshot(recoil,"sights-recoil")
+        // A common lens image isolates the indication from the moving
+        // drone, spark shower and recoil during an automatic burst.
+        try checkConfirmation { state, name in
+            hud.state=state
+            try hud.snapshot(view,"confirm-"+name)
+            hud.state.bursts.removeAll()
+            try hud.snapshot(view,"plain-"+name)
+        }
         var pulse=Run()
         pulse.pitch = -0.21
         camera.camera!.fieldOfView=67

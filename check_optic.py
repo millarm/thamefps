@@ -48,5 +48,41 @@ def check():
         print('Charge', rounds, 'lit segments', len(starts))
 
 
+def check_confirmation():
+    # Keep the lens, world and weapon fixed. Each pair differs only in
+    # whether the HUD knows about the most recent drone breakup.
+    names = ('armour', 'settled', 'fade', 'clear', 'miss', 'core')
+    shots = {name: read('confirm-' + name) for name in names}
+    delta = {name: abs(image-read('plain-' + name)).max(2)
+             for name, image in shots.items()}
+    y, x = np.mgrid[:576, :1024]
+    radius = np.hypot(x-511.5, y-287.5)
+    for name in names:
+        assert not delta[name][(radius < 6) | (radius > 30)].any(), name
+    for name in ('clear', 'miss'):
+        assert not delta[name].any(), name
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            # Each sampled pixel is on the centreline of a diagonal.
+            d = np.arange(6, 21)
+            ray = (np.where(sy > 0, 288+d, 287-d), np.where(sx > 0, 512+d, 511-d))
+
+            def stroke(name, rgb):
+                return d[np.max(abs(shots[name][ray] - rgb), axis=1) < 14]
+
+            cyan = [135, 232, 226]
+            start = stroke('armour', cyan)
+            settled = stroke('settled', cyan)
+            core = stroke('core', [255, 157, 96])
+            for pair in (start, settled):
+                assert len(pair) >= 4 and np.count_nonzero(np.diff(pair) > 2) == 1, pair
+            assert 2 < start.mean()-settled.mean() < 4
+            assert len(core) >= 7 and np.all(np.diff(core) == 1)
+            mask = (d >= 7) & (d <= 10)
+            assert 0 < delta['fade'][ray][mask].sum() < delta['settled'][ray][mask].sum()
+    print('Four split armour strokes, core strokes, contraction, fade and clean follow-up miss')
+
+
 if __name__ == '__main__':
     check()
+    check_confirmation()

@@ -6,6 +6,18 @@ private final class MapBackdrop:NSView {
     override func hitTest(_ point:NSPoint)->NSView? {nil}
 }
 
+extension Run {
+    /// Keep a clean reticle between automatic pulses, even while fragments
+    /// and sparks from a previous impact are still in the world.
+    var confirmation:(core:Bool,alpha:Double,spread:Double)? {
+        guard !exploring,let burst=bursts.last else {return nil}
+        let age=max(0,effectTime-burst.time)
+        guard age<0.135 else {return nil}
+        let t=max(0,(age-0.065)/0.07)
+        return (burst.layer==0,1-t*t*(3-2*t),3*exp(-age*48))
+    }
+}
+
 final class HUD:NSView {
     /// Project the target centre into the current camera frustum. Behind
     /// the player, use the shorter turn instead of mirroring the projection.
@@ -405,7 +417,7 @@ final class HUD:NSView {
                         fill(cx+sign*radius-2,cy-0.8,4,1.6,white,arms)
                         fill(cx-0.8,cy+sign*radius-2,1.6,4,white,arms)
                     }
-                    if r.zoom>0 && r.impact<=0 {
+                    if r.zoom>0 && r.confirmation==nil {
                         for start in [20.0,110,200,290] {
                             let arc=NSBezierPath()
                             arc.appendArc(withCenter:NSPoint(x:cx,y:cy),radius:radius,startAngle:start,endAngle:start+50)
@@ -420,15 +432,25 @@ final class HUD:NSView {
                     fill(cx-1.8,cy-1.8,3.6,3.6,dark,0.82)
                     fill(cx-1,cy-1,2,2,accent)
                 }
-                if r.impact>0 {
+                if let marker=r.confirmation {
+                    // Single strokes for a destroyed core. Split strokes
+                    // identify armour even without the cyan/orange cue.
+                    let path=NSBezierPath()
                     for a in [-1.0,1.0] {for b in [-1.0,1.0] {
-                        let path=NSBezierPath()
-                        path.move(to:NSPoint(x:cx+a*7,y:cy+b*7))
-                        path.line(to:NSPoint(x:cx+a*14,y:cy+b*14))
-                        path.lineWidth=2
-                        (r.bursts.last?.layer==0 ? orange:accent).setStroke()
-                        path.stroke()
+                        func segment(_ start:Double,_ end:Double) {
+                            let p=start+marker.spread, q=end+marker.spread
+                            path.move(to:NSPoint(x:cx+a*p,y:cy+b*p))
+                            path.line(to:NSPoint(x:cx+a*q,y:cy+b*q))
+                        }
+                        if marker.core {segment(7,15)}
+                        else {segment(7,10);segment(13,16)}
                     }}
+                    path.lineWidth=4
+                    dark.withAlphaComponent(0.82*marker.alpha).setStroke()
+                    path.stroke()
+                    path.lineWidth=2
+                    (marker.core ? orange:accent).withAlphaComponent(marker.alpha).setStroke()
+                    path.stroke()
                 }
             }
         }

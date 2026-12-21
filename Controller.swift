@@ -31,10 +31,10 @@ final class CombatButton {
     }
     deinit {button?.pressedChangedHandler=nil}
 
-    func take(held:Bool)->Bool {
+    func take(held:Bool,releasedOnly:Bool=true)->Bool {
         if held {polledDown=true}
         defer {pending=false}
-        return pending && !held
+        return pending && (!held || !releasedOnly)
     }
 }
 
@@ -60,7 +60,9 @@ final class CombatTaps {
         let tap=trigger?.take(held:input.fire)==true
         if tap || (input.fire && !firing) {run.triggerPress()}
         firing=input.fire
-        if reload?.take(held:input.reload)==true {run.pendingReload=true}
+        // A release and a second X press may both arrive between two
+        // held polls. The callback then supplies the otherwise hidden edge.
+        if reload?.take(held:input.reload,releasedOnly:false)==true {run.pendingReload=true}
     }
 
     static func check() {
@@ -172,6 +174,25 @@ final class CombatTaps {
         _=poll(0.2)
         precondition(game.shots==0 && !game.pendingFire && game.ammo==12)
         taps.bind(nil)
+        // A held X must not recharge a second time when the trigger
+        // fires on the ready tick. Then release and press between polls.
+        game=Run()
+        game.ammo=3
+        taps.bind(pad)
+        pad.buttonX.setValue(1)
+        pad.rightTrigger.setValue(1)
+        drain(2)
+        precondition(poll(Run.step/2).isEmpty)
+        precondition(poll(Run.step/2).contains(.reload))
+        for _ in 0..<6 {_=poll(0.2)}
+        precondition(game.shots==1 && game.ammo==11 && game.reload==0)
+        pad.buttonX.setValue(0);pad.buttonX.setValue(1)
+        drain(4)
+        precondition(poll(Run.step).contains(.reload))
+        pad.buttonX.setValue(0);pad.rightTrigger.setValue(0)
+        drain(6)
+        taps.bind(nil)
+        print("Verified held controller reload, continuous fire and rapid X re-press")
         // An Explore trigger tap operates the local button, with no shot.
         game=Pelican.approach(-1)
         taps.bind(pad)

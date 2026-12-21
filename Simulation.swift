@@ -171,7 +171,7 @@ struct Run {
     // Only a new physical press can reserve the next pulse. Repeated
     // polls of a held button must never schedule a shot after release.
     static let tapWindow=5*step
-    private var reservedPulse=false
+    private var reservedPulse=false, reloadDown=false
     private var inTapWindow:Bool {
         // The last five steps of a real 132-tick recharge include a
         // small subtraction residual. Use the same tolerance as advance.
@@ -211,7 +211,10 @@ struct Run {
         guard result == .playing else {return cues}
         remainder+=max(0,min(dt,0.25))
         pendingFire = pendingFire || input.fire
-        pendingReload = pendingReload || input.reload
+        // A held X is one request, including across a full cell or a
+        // completed recharge. A released callback tap has its own latch.
+        pendingReload = pendingReload || (input.reload && !reloadDown)
+        reloadDown=input.reload
         while remainder+1e-10>=Self.step && result == .playing {
             remainder-=Self.step
             let tick=walking?.controls(input,ending:now-remainder,duration:Self.step,consume:true) ?? input
@@ -337,7 +340,7 @@ struct Run {
             reload=max(0,reload-dt)
             if reload<1e-8 {reload=0; ammo=12; cues.append(.ready)}
         }
-        if (input.reload || pendingReload || ammo==0) && ammo<12 && reload==0 {
+        if (pendingReload || ammo==0) && ammo<12 && reload==0 {
             reload=Self.recharge; cues.append(.reload)
         }
         let dronePosition=target
@@ -609,10 +612,73 @@ private func checkRechargePress() {
     print("Verified fresh taps on manual and empty-cell recharges at 30–240 Hz, first ready tick, aim, cover and pause")
 }
 
+private func checkReloadHold() {
+    for rate in [10.0,30,52.7,60,120,144,240] {
+        for remaining in [0,5,12] {
+            var game=Run(), cues=[Cue]()
+            game.ammo=remaining
+            game.pitch = -0.65
+            let held=Controls(fire:true,reload:true)
+            // A full cell should fire immediately. A partial or empty
+            // one should recharge once, then keep firing through the hold.
+            while game.elapsed < (remaining==12 ? 0.41:1.51) {
+                cues+=game.advance(1/rate,held)
+            }
+            let swaps=remaining==12 ? 0:1
+            precondition(cues.filter{$0 == .reload}.count==swaps && cues.filter{$0 == .ready}.count==swaps)
+            precondition(game.shots>=3 && game.ammo==12-game.shots && game.reload==0)
+            _=game.advance(Run.step/2,Controls())
+            let again=game.advance(Run.step,Controls(reload:true))
+            precondition(again.contains(.reload))
+        }
+    }
+    print("Verified single reload per hold through full, partial and empty cells at 10–240 Hz")
+}
+
+/// Actual automatic-fire cadence on the first two-layer Business Park
+/// target. The same 19th tick can be either a destruction or a clean miss.
+func checkConfirmation(_ capture:((Run,String)throws->Void)?=nil) rethrows {
+    var shot=Run.challenge(4)
+    shot.zoom=1
+    let fire=Controls(aim:true,fire:true)
+    let strike=shot.advance(Run.step,fire)
+    precondition(strike.contains(.armour) && shot.confirmation?.core==false)
+    try capture?(shot,"armour")
+    for tick in 1...16 {
+        _=shot.advance(Run.step,fire)
+        precondition(shot.shots==1 && shot.confirmation != nil)
+        if tick==6 {try capture?(shot,"settled")}
+        if tick==12 {try capture?(shot,"fade")}
+        if tick==16 {
+            // The preview crosses the marker deadline before the next
+            // simulation tick, without advancing shot or effect state.
+            let pose=shot.advance(Run.step*0.5,fire)
+            precondition(pose.isEmpty && shot.view(fire).confirmation==nil && shot.confirmation != nil)
+            _=shot.advance(Run.step*0.5,fire)
+        }
+    }
+    _=shot.advance(Run.step,fire)
+    precondition(shot.confirmation==nil && shot.shots==1 && shot.impact>0)
+    try capture?(shot,"clear")
+    var miss=shot
+    miss.pitch = -0.5
+    let next=miss.advance(Run.step,fire)
+    precondition(next.contains(.pulse) && miss.shots==2 && miss.index==0 && miss.core==1)
+    precondition(miss.impact>0 && miss.confirmation==nil && miss.surfaceHit != nil)
+    try capture?(miss,"miss")
+    _=replayInput(&shot)
+    let kill=shot.advance(Run.step,fire)
+    precondition(kill.contains(.hit) && shot.shots==2 && shot.index==1 && shot.confirmation?.core==true)
+    try capture?(shot,"core")
+    print("Validated armour, fade, clean next-pulse miss and core confirmation at full fire rate")
+}
+
 func playtest(){
+    checkConfirmation()
     checkPulseTrace()
     checkMousePress()
     checkRechargePress()
+    checkReloadHold()
     precondition(Controls.stick(0.06,0.05,curve:1) == .zero)
     precondition(abs(length(Controls.stick(1,1,curve:1.55))-1)<0.0001)
     var quiet=Run(exploring:true)

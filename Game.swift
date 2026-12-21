@@ -102,7 +102,6 @@ final class Game: MTKView {
     private var profile:LiveProfile?
     private var testing=false
     private let walking=WalkingKeys()
-    private var reloadHeld=false
     private var run=Run()
     private var picker=CoursePicker()
     private var captured=false, firing=false, aiming=false, running=false
@@ -413,7 +412,6 @@ final class Game: MTKView {
     }
     private func clearInput() {
         walking.clear()
-        reloadHeld=false
         firing=false
         aiming=false
     }
@@ -502,12 +500,11 @@ final class Game: MTKView {
         if e.keyCode==14 && !running && !e.isARepeat {start(explore:picker.preview != nil || !run.exploring);return}
         if running {
             walking.receive(e)
-            if e.keyCode==15 {reloadHeld=true;run.pendingReload=true}
+            if e.keyCode==15 && !e.isARepeat {run.pendingReload=true}
         }
     }
     override func keyUp(with e:NSEvent){
         walking.receive(e)
-        if e.keyCode==15 {reloadHeld=false}
     }
     override func mouseMoved(with e:NSEvent){
         if hud.mapOpen && profile==nil {
@@ -601,7 +598,6 @@ final class Game: MTKView {
         input.sprint=input.sprint || NSEvent.modifierFlags.contains(.shift)
         input.aim=input.aim || aiming
         input.fire=input.fire || firing
-        input.reload=input.reload || reloadHeld
         simulate(now,dt,input,walking:walking)
     }
     private func display(_ run:Run) {
