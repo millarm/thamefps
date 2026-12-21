@@ -49,7 +49,20 @@ outlines=sh.union_all(blocks)
 assert boundary.covers(outlines) and len(outlines.geoms)==3
 assert sum(len(p.interiors) for p in outlines.geoms)==6
 assert abs(outlines.area-sum(p.area for p in blocks))<.001
-assert abs(outlines.area-2244.87)<.02
+# Reconcile the separated buildings with the original mapped envelope.
+envelope=sh.Polygon(source['southEnvelope'])
+old=outlines.union(envelope)
+recesses=envelope.difference(outlines)
+assert abs(old.area-2244.87)<.02 and abs(recesses.area-134.636)<.002
+assert abs(outlines.area+recesses.area-old.area)<.001
+pairs=[b for b in source['blocks'] if 9200000110<=b['id']<=9200000112]
+links=[b for b in source['blocks'] if 9200000120<=b['id']<=9200000123]
+assert len(pairs)==3 and len(links)==4
+for b in pairs:
+    assert b['height']==5.94 and 13.8<sh.LineString(b['points'][:2]).length<14.2
+    assert sh.Polygon(b['points']).difference(envelope).area<.001
+    assert envelope.boundary.intersection(sh.LineString(b['points'][3:5])).length>13.8
+assert all(b['height']==3.04 for b in links)
 road=sh.MultiLineString([r['points'] for r in routes])
 assert boundary.covers(road.buffer(2.1)) and road.distance(outlines)>2.1
 for d in [town,json.load(open('survey.json'))]:
@@ -69,7 +82,15 @@ print('Mays Field',round(road.length,2),'m, narrowest axis clearance',round(road
       'm, six open courts, built area',round(outlines.area,2),'m²')
 
 pads=sh.union_all(sh.polygons(np.asarray(streets['drives'])))
-assert pads.is_valid and len(pads.geoms)==3 and abs(pads.area-246.4)<.01
+assert pads.is_valid and len(pads.geoms)==3 and abs(pads.area-recesses.area-246.4)<.01
+assert recesses.difference(pads).area<.001
+for start,b in zip([(160.76,402.14),(182.28,398.94),(204.74,393),(223.95,382.03)],links):
+    end=np.mean(b['points'][:2],axis=0)
+    axis=sh.LineString([start,end])
+    walk=sh.LineString([start,axis.interpolate(-.65)])
+    assert walk.distance(outlines)>.6 and axis.difference(pads.union(asphalt).buffer(.002)).length<.001
+    assert sh.LineString(b['points'][:2]).difference(pads.buffer(.002)).length<.001
+print('Three garage pairs, four walkable recessed entrances',round(recesses.area,2),'m²')
 assert boundary.covers(pads) and pads.intersection(outlines).area<.001
 assert pads.intersection(asphalt).area<.001
 for pad in pads.geoms:

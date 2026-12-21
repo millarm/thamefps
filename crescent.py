@@ -61,6 +61,44 @@ for key in ids:
             blocks.append(dict(id=9200000100+len(blocks),name='The Crescent',osBuilding=key,
                                height=height,points=pts.tolist(),faces=faces.tolist()))
     assert sh.union_all(parts).symmetric_difference(poly).area<.01
+# The south OS outline includes the entrance courts. Keep the three inner
+# edges and separate the pairs of coach houses seen in the roof photograph.
+south=blocks.pop(1)
+p=np.array(south['points'])
+assert south['id']==9200000101 and len(p)==23
+front=sh.LineString(p[:7])
+def station(t):
+    return np.array(front.interpolate(t).coords[0]).round(4)
+def block(key,pts,h):
+    pts=np.round(pts,4)
+    shape=sh.Polygon(pts)
+    assert shape.is_valid and not shape.exterior.is_ccw
+    faces=ear.triangulate_float64(pts,np.array([len(pts)],dtype=np.uint32))
+    assert abs(sum(sh.Polygon(pts[t]).area for t in faces.reshape(-1,3))-shape.area)<.001
+    blocks.append(dict(id=key,name='The Crescent',osBuilding=ids[0],
+                       height=h,points=pts.tolist(),faces=faces.tolist()))
+    return pts
+
+pairs=[]
+for i,(l,r,j) in enumerate([(3.95,18.05,19),(26.87,40.93,15),(49.18,63.14,10)]):
+    a,b=station(l),station(r)
+    c,d=p[j-1],p[j]
+    # The green-roofed links meet the sides near the rear wall.
+    pairs.append(block(9200000110+i,[a,b,.1*b+.9*c,c,d,.1*a+.9*d],5.94))
+westPair,middlePair,eastPair=pairs
+links=[[p[22]*.53+p[0]*.47,westPair[5],westPair[4],*p[20:]],
+       [westPair[2],middlePair[5],middlePair[4],p[16],p[17],westPair[3]],
+       [middlePair[2],eastPair[5],eastPair[4],p[11],p[12],p[13],middlePair[3]],
+       [eastPair[2],p[6]*.47+p[7]*.53,p[7],p[8],eastPair[3]]]
+for i,plan in enumerate(links):
+    block(9200000120+i,plan,3.04)
+former=sh.Polygon(p)
+current=sh.union_all([sh.Polygon(b['points']) for b in blocks[-7:]])
+assert current.difference(former).area<.002
+courts=former.difference(current)
+print('Garage recesses and thresholds',round(courts.area,3),'m²')
+assert all(current.covers(sh.LineString([p[j],p[j-1]])) for j in (19,15,10))
+
 # Similarity fit to eight corners in the 960 x 540 park overview (see README).
 # Use the end walls as controls, independent of the grass and path boundaries.
 image=np.array([[142,37],[66,387],[290,121],[232,356],[477,60],[616,94],[282,418],[381,498]])
@@ -104,4 +142,4 @@ pavilion=dict(id=9200000107,name='Crescent pavilion',height=3.36,faces=[0,2,1,0,
               points=np.round([left,right,right+depth,left+depth],3).tolist())
 print('Park routes',[(r['parkWalk'],round(sh.LineString(r['points']).length,2)) for r in paths])
 with open('crescent.json','w') as f:
-    json.dump(dict(roads=roads,blocks=blocks,paths=paths,pavilion=pavilion,attribution='Contains OS data © Crown copyright and database right 2026'),f,indent=2)
+    json.dump(dict(roads=roads,blocks=blocks,paths=paths,pavilion=pavilion,southEnvelope=p.tolist(),attribution='Contains OS data © Crown copyright and database right 2026'),f,indent=2)

@@ -44,6 +44,40 @@ enum Crescent {
         }
     }
 
+    static let pairs=9200000110...9200000112, links=9200000120...9200000123
+
+    static func checkCourts(_ world:World) {
+        let starts=[P(160.76,402.14),P(182.28,398.94),P(204.74,393),P(223.95,382.03)]
+        for (id,start) in zip(links,starts) {
+            let plan=world.town.buildings.first{$0.id==id}!.points
+            let centre=(plan[0]+plan[1])/2, axis=normalize(centre-start)
+            var player=Run(exploring:true)
+            player.position=start
+            player.yaw=atan2(-axis.x,-axis.y)
+            for _ in 0..<900 {
+                if distance(player.position,centre)<0.59 {break}
+                precondition(world.footing(player.position) == .asphalt,"Unpaved recess \(id) at \(player.position)")
+                _=player.advance(Run.step,Controls(move:P(0,1)))
+            }
+            precondition(distance(player.position,centre)<0.60 && !world.clear(centre))
+            for _ in 0..<40 {_=player.advance(Run.step,Controls(move:P(0,1)))}
+            precondition(dot(centre-player.position,axis)>0.31)
+        }
+        for id in pairs {
+            let b=world.town.buildings.first{$0.id==id}!, plan=b.points
+            let mid=(plan[0]+plan[1])/2, u=normalize(plan[1]-plan[0]), n=P(-u.y,u.x)
+            let width=distance(plan[0],plan[1])
+            let ground=world.survey.height(plan.reduce(P.zero,+)/Double(plan.count))
+            for (x,y,expected) in [(-0.25,1.32,SurfaceKind.metal),(0.25,1.32,.metal),
+                                    (-0.375,4.1,.glass),(-0.125,4.1,.glass),(0.125,4.1,.glass),(0.375,4.1,.glass)] {
+                let p=mid+u*(width*x+0.25)
+                let hit=world.contact(v(p+n*1.35,ground+y),v(p-n,ground+y))!
+                precondition(hit.material==expected && distance(P(hit.point.x,hit.point.z),p)<0.16,"Coach house \(id) \(x) \(hit)")
+            }
+        }
+        print("Verified four recessed approaches, six garage doors and twelve upper windows")
+    }
+
     static func checkWalks(_ world:World) {
         let paths=Dictionary(uniqueKeysWithValues:world.town.roads.compactMap { r in
             r.parkWalk.map{($0,r.points)}
@@ -90,6 +124,7 @@ enum Crescent {
 
     static func check(_ world:World) {
         checkWalks(world)
+        checkCourts(world)
         let roads=world.town.roads.filter{$0.name=="Mays Field"}
         precondition(roads.count==3)
         for r in roads {
@@ -116,7 +151,7 @@ enum Crescent {
         for p in [P(180,376),P(231,337),P(131,333),P(175,391)] {
             let hit=world.contact(world.survey.point(p,14),world.survey.point(p,0))!
             let h=hit.point.y-world.survey.height(p)
-            precondition(!world.clear(p) && abs(h-(p.y>390 ? 3.24:9.65))<1)
+            precondition(!world.clear(p) && abs(h-(p.y>390 ? 5.94:9.65))<1)
         }
         print("Walked both Mays Field branches and checked villa and garage roof contacts")
     }
@@ -160,9 +195,100 @@ extension World {
     }
 
 
+    /// Three two-storey pairs seen from Mays Field. The shorter ranges
+    /// close the sides of each courtyard and carry planted roofs.
+    func crescentCourt(_ b:Building,_ m:Batch,_ h:Double) {
+        let pair=Crescent.pairs.contains(b.id)
+        let stone=0xb6a993, metal=0x383b38, frame=0x514f47
+        let ground=m.offset
+        let points=b.points
+        roofs[b.id]!.draw(m,h,pair ? 0xd3c2a3:0x688948,stone)
+        for (i,side) in edges(points).enumerated() {
+            let (a,c)=side, w=distance(a,c)
+            let f=Front(m,(a+c)*0.5,c-a)
+            // Exposed garage sides start above the adjoining entrance roofs.
+            let shared=pair && (i==2 || i==4)
+            m.wall(a,c,shared ? 2.85:-1,h,0xe1c296)
+            f.box(0,0,w+0.02,0.175,h-0.18,h+0.165,stone)
+            f.box(0,0,w+0.035,0.20,h+0.165,h+0.205,metal)
+            if !shared && w>1 {
+                f.box(0,0.022,w,0.062,-0.45,0.21,0x89796a)
+                f.box(0,0.026,w,0.069,h-0.34,h-0.275,0xc3b194)
+            }
+        }
+        let f=Front(m,(points[0]+points[1])*0.5,points[1]-points[0])
+        let w=distance(points[0],points[1])
+        if !pair {
+            let doors=w>5 ? 2:1
+            f.box(0,0.34,w,0.73,h-0.39,h-0.23,frame)
+            for i in 0..<doors {
+                let x=(Double(i)+0.5)*w/Double(doors)-w/2
+                let base=survey.height(f.point(x,0))-ground+0.05
+                f.box(x,0.054,1.56,0.124,base-0.28,2.50,metal)
+                f.box(x,0.145,1.44,0.27,base-0.15,base+0.042,stone)
+                for k in 0..<9 {
+                    f.panel(x-0.46+Double(k)*0.115,0.125,0.109,base+0.05,2.42,0x755846)
+                }
+                f.panel(x+0.536,0.123,0.288,base+0.08,2.425,0x344451)
+                f.box(x+0.358,0.179,0.039,0.061,0.78,1.51,0xb5b3a5)
+                f.box(x-0.99,0.115,0.158,0.18,1.68,1.99,0xe6dcc6)
+            }
+            return
+        }
+
+        let probe=residential.register(f,4.23,"coach/\(b.id)",depth:0.6)
+        for j in 0..<4 {
+            let x=(Double(j)-1.5)*w/4, width=j==0 || j==3 ? 1.57:1.88
+            f.box(x,0.04,width+0.174,0.134,3.16,5.19,frame)
+            f.box(x,0.083,width+0.33,0.265,3.095,3.216,stone)
+            f.box(x,0.023,width+0.32,0.125,5.20,5.36,0xcbb797)
+            windows.add(residential.probes[probe],probe,f,x,width,3.255,5.10,j+b.id,inset:0.131,office:true)
+            f.box(x,0.142,0.068,0.038,3.245,5.12,metal)
+            f.box(x,0.141,width,0.04,4.44,4.508,metal)
+            // The reflective overlay has its own renderer. Give each pane
+            // an impact plane just behind it in the same facade coordinates.
+            parkMesh(f.point(x,0),f.u,material:.glass) { pane in
+                let shift=ground-pane.m.offset
+                pane.panel(0,0.121,width,3.255+shift,5.10+shift,0x344451)
+            }
+            m.offset=ground
+        }
+        for sign in [-1.0,1.0] {
+            let x=sign*w/4, width=w/2-1.48
+            let base=survey.height(f.point(x,0))-ground+0.05
+            f.box(x,0.032,width+0.22,0.10,base-0.33,2.55,metal)
+            f.box(x,0.067,width+0.46,0.176,2.55,2.745,stone)
+            parkMesh(f.point(x,0),f.u,material:.metal) { door in
+                let top=2.455+ground-door.m.offset
+                door.panel(0,0.097,width,-0.32,top,0x353934)
+                for k in 0..<11 {
+                    let y=top-Double(k)*(top+0.28)/11
+                    door.panel(0,0.102,width-0.04,y-(top+0.28)/11+0.014,y,0x5b5c51)
+                }
+            }
+            m.offset=ground
+            f.box(x,0.105,width,0.052,base,base+0.059,0x363834)
+            f.box(sign*(w/2-0.22),0.105,0.14,0.15,1.67,1.94,0x40403d)
+            f.panel(sign*(w/2-0.22),0.182,0.098,1.72,1.89,0xe5dccd)
+        }
+        f.box(0,0.078,0.10,0.152,-0.27,h+0.02,0x5b5750)
+        for y in [0.34,2.34,4.34] {f.box(0,0.095,0.135,0.17,y,y+0.052,metal)}
+        // Four smaller courtyard windows above each rear wall.
+        let rear=Front(m,(points[3]+points[4])/2,points[4]-points[3])
+        for x in [-5.0,-2.05,2.05,5.0] {
+            rear.box(x,0.034,1.21,0.11,3.44,4.88,frame)
+            rear.panel(x,0.095,1.08,3.52,4.8,0x344451)
+            rear.box(x,0.106,0.055,0.04,3.49,4.83,metal)
+        }
+    }
+
     func crescent(_ b:Building,_ m:Batch,_ h:Double) {
+        if Crescent.pairs.contains(b.id) || Crescent.links.contains(b.id) {
+            crescentCourt(b,m,h)
+            return
+        }
         let stone=0xb6a993, trim=0x343338, brick=0xe1c296
-        roofs[b.id]!.draw(m,h,0x514f50,stone)
+        roofs[b.id]!.draw(m,h,b.id==9200000100 ? 0xd3c2a3:0x514f50,stone)
         let villa=h>6
         for (i,pair) in edges(b.points).enumerated() {
             let (a,c)=pair, middle=(a+c)/2, w=distance(a,c)

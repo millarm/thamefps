@@ -141,7 +141,8 @@ road=road.difference(bulb)
 # road and building vertices. Widths are estimates, narrower at the pair
 # of opposing one-way drives to leave a supporting pier between them.
 passages={}
-crescent=json.load(open('crescent.json'))['blocks']
+park=json.load(open('crescent.json'))
+crescent=park['blocks']
 buildings=town['buildings']+json.load(open('survey.json'))['buildings']+crescent
 plans={b['id']:sh.Polygon(b['points']).buffer(0) for b in buildings}
 boundary=sh.Polygon(town['boundary']).buffer(0)
@@ -245,21 +246,22 @@ def mesh(g,precision=5):
 # Retain a separate material, sharing the asphalt height at the join.
 from shapely.ops import nearest_points
 mays=sh.MultiLineString([r['points'] for r in town['roads'] if 'osRoad' in r])
-forecourts=[]
-for block in crescent:
-    if block['height']>4:continue
-    count={9200000101:6,9200000103:3,9200000105:2,9200000106:0}[block['id']]
-    front=block['points'][:count+1]
+# The road-side envelope includes the recessed entrances between pairs.
+south=sh.Polygon(park['southEnvelope'])
+coach=sh.union_all([plans[i] for i in range(9200000110,9200000124) if i in plans])
+forecourts=[south]
+for front in (park['southEnvelope'][:7],list(plans[9200000103].exterior.coords)[:4],
+              list(plans[9200000105].exterior.coords)[:3]):
     for a,b in zip(front,front[1:]):
         c,d=[nearest_points(mays,sh.Point(pt))[0].coords[0] for pt in (b,a)]
         forecourts.append(sh.Polygon([a,b,c,d]))
-drives=sh.union_all(forecourts).difference(road)
+drives=sh.union_all(forecourts).difference(road).difference(coach)
+drives=sh.MultiPolygon([p for p in polys(drives) if p.area>.001])
 assert len(list(polys(drives)))==3 and drives.intersection(walk).area<.001
 assert all(drives.intersection(plans[b['id']]).area<.001 for b in crescent)
 print('Garage forecourt area',round(drives.area,2))
 # Mays Field, pale bound gravel with a narrow darker margin. Keep the two
 # forks flush and clip the approaches exactly where the asphalt takes over.
-park=json.load(open('crescent.json'))
 pavilion=sh.Polygon(park['pavilion']['points'])
 a,b=np.array(park['pavilion']['points'][:2])
 u=(b-a)/np.linalg.norm(b-a)
