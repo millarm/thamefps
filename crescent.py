@@ -61,5 +61,47 @@ for key in ids:
             blocks.append(dict(id=9200000100+len(blocks),name='The Crescent',osBuilding=key,
                                height=height,points=pts.tolist(),faces=faces.tolist()))
     assert sh.union_all(parts).symmetric_difference(poly).area<.01
+# Similarity fit to eight corners in the 960 x 540 park overview (see README).
+# Use the end walls as controls, independent of the grass and path boundaries.
+image=np.array([[142,37],[66,387],[290,121],[232,356],[477,60],[616,94],[282,418],[381,498]])
+corners=[(0,7),(0,1),(0,8),(0,0),(2,2),(2,12),(1,5),(1,0)]
+ground=np.array([plans[ids[i]].exterior.coords[j] for i,j in corners])
+def complex_xy(points):
+    return np.asarray(points)@np.array([1,1j])
+matrix=np.column_stack([complex_xy(image),np.ones(len(image))])
+scale,base=np.linalg.lstsq(matrix,complex_xy(ground),rcond=None)[0]
+residual=np.abs(matrix@[scale,base]-complex_xy(ground))
+print('Park registration, metres per pixel, RMS and worst control error',
+      abs(scale),np.sqrt(np.mean(residual**2)),max(residual))
+assert max(residual)<4.5
+def register(points):
+    coords=complex_xy(points)*scale+base
+    return np.column_stack([coords.real,coords.imag])
+# Mays Field road nodes anchor the two approaches. Interpolate gently
+# curving path sections through the measured stations without corner cuts.
+hub,split=register([[476,286],[658,259]])
+def path(key,start,stations,end,width):
+    points=np.vstack([start,register(stations),end])
+    axis=np.vstack([2*points[0]-points[1],points,2*points[-1]-points[-2]])
+    line=[]
+    for a,b,c,d in zip(axis,axis[1:],axis[2:],axis[3:]):
+        steps=int(np.ceil(np.linalg.norm(c-b)/1.8))
+        for t in np.arange(steps)/steps:
+            line.append(b+0.5*t*((c-a)+t*((2*a-5*b+4*c-d)+t*(3*(b-c)+d-a))))
+    return dict(name='',parkWalk=key,points=np.round(line+[points[-1]],3).tolist(),width=width)
+paths=[
+    path('west',entry[-1],[[186,0],[270,81],[389,200],[446,254]],hub,2.1),
+    path('east',east[2],[[191,418],[300,373],[403,320]],hub,2.1),
+    path('lawn',hub,[[529,273],[570,266],[622,260]],split,2.1),
+    path('north',split,[[694,264],[735,282],[765,309]],register([[797,344]])[0],2.1),
+    path('terrace',split,[[683,246],[721,212]],register([[748,195]])[0],2.3)]
+# Low flat roof by the paved turning head. Rectify the four corners to
+# keep the glass frontage square despite the oblique aerial perspective.
+left,right=register([[754,170],[807,232]])
+u=(right-left)/np.linalg.norm(right-left)
+depth=8.12*np.array([u[1],-u[0]])
+pavilion=dict(id=9200000107,name='Crescent pavilion',height=3.36,faces=[0,2,1,0,3,2],
+              points=np.round([left,right,right+depth,left+depth],3).tolist())
+print('Park routes',[(r['parkWalk'],round(sh.LineString(r['points']).length,2)) for r in paths])
 with open('crescent.json','w') as f:
-    json.dump(dict(roads=roads,blocks=blocks,attribution='Contains OS data © Crown copyright and database right 2026'),f,indent=2)
+    json.dump(dict(roads=roads,blocks=blocks,paths=paths,pavilion=pavilion,attribution='Contains OS data © Crown copyright and database right 2026'),f,indent=2)

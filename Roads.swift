@@ -33,6 +33,8 @@ struct Refuge:Decodable {
 
 struct Streets:Decodable {
     struct Paths:Decodable {let bed,edge,joint:[[P]]}
+    struct Park:Decodable {let gravel,margin:[[P]]}
+    let park:Park
     let paths:Paths
     let passages:[Int:DrivePlan]
     let refuges:[Refuge]
@@ -64,6 +66,15 @@ extension World {
         // terrain cuts and ground mask of the other surfaced strips.
         for (triangles,tint) in [(data.paths.bed,0x88847e),(data.paths.edge,0xb2aba0),(data.paths.joint,0x3e3b39)] {
             for t in triangles {surface([t[0],t[2],t[1]],0.04,tint)}
+        }
+        for (faces,tint) in [(data.park.gravel,0xd3c2a3),(data.park.margin,0x978e7e)] {
+            for t in faces {
+                let lo=PKey(floor(t.reduce(t[0],simd_min)/8)),hi=PKey(floor(t.reduce(t[0],simd_max)/8))
+                for x in lo.x...hi.x {for y in lo.y...hi.y {
+                    streetGrid[PKey(x,y),default:[]].append((t,0.05,.stone))
+                }}
+                surface([t[0],t[2],t[1]],0.05,tint)
+            }
         }
         for t in data.road {surface([t[0],t[2],t[1]],0.05,0x505054,road:true)}
         for t in data.drives {surface([t[0],t[2],t[1]],0.05,0x948778,road:true)}

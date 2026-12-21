@@ -5,7 +5,7 @@ import simd
 typealias P = SIMD2<Double>
 typealias V = SIMD3<Double>
 struct Building: Decodable { let id: Int, name: String, points: [P], height: Double }
-struct Road: Decodable { let name: String, points: [P], width: Double, grass: Bool?, fittedFootway,pavedPath:Int? }
+struct Road: Decodable { let name: String, points: [P], width: Double, grass: Bool?, fittedFootway,pavedPath:Int?, parkWalk:String? }
 struct Town: Decodable { let boundary: [P], rough:[Int], industrial:[Int], closure:[Int], greens:[[P]], churchyard:[P], streams:[[P]]; var buildings: [Building]; let roads: [Road], trees: [P], lots:[[P]], bays:[[P]]; let bayIDs,charging:[Int] }
 func v(_ p:P,_ h:Double)->V { V(p.x,h,p.y) }
 func sc(_ p:V)->SCNVector3 { SCNVector3(p.x,p.y,p.z) }
@@ -509,7 +509,8 @@ final class Batch {
             col*=1.0+0.14*fine*max(rim.x,rim.y);
         }
         bool road=all(paint==float3(80,80,84));
-        bool bitumen=all(paint==float3(136,132,126)) || all(paint==float3(121,121,119));
+        bool gravel=all(paint==float3(211,194,163));
+        bool bitumen=gravel || all(paint==float3(136,132,126)) || all(paint==float3(121,121,119));
         bool settLine=all(paint==float3(219,192,109));
         bool setts=settLine || all(paint==float3(130,125,119));
         bool flags=all(paint==float3(171,161,142));
@@ -653,6 +654,10 @@ final class Batch {
                 }
             } else if (kerb) {
                 col=_surface.diffuse.rgb*(0.92+0.86*grain);
+            } else if (gravel) {
+                float grit=patchOffset(floor(p.xz*112.0)).y-0.5;
+                float detail=1.0-smoothstep(0.003,0.011,max(length(dx),length(dy)));
+                col=_surface.diffuse.rgb*clamp(0.95+0.07*patch+0.63*grain+0.32*grit*detail,0.34,1.68);
             } else if (bitumen) {
                 col=_surface.diffuse.rgb*(0.76+0.088*patch+0.78*grain);
             } else {
@@ -1042,7 +1047,7 @@ final class World {
         chinnorStairs()
         // Approximate central paved envelope pending measured kerb lines.
         ribbon(P(-146,-132),P(85,99),53,0.012,0xb7afa4)
-        for road in town.roads where road.width<3.5 && road.grass != true && road.pavedPath==nil {
+        for road in town.roads where road.width<3.5 && road.grass != true && road.pavedPath==nil && road.parkWalk==nil {
             for (a,b) in zip(road.points,road.points.dropFirst()) where distance(a,b)>0.05 {
                 if a==Chinnor.street && b==Chinnor.turn {
                     ribbon(Chinnor.upper.point(8.7),Chinnor.upper.point(9.75),1.8,0.04,0x9b9589)
@@ -1207,6 +1212,7 @@ final class World {
         defer {m.offset=0}
         var sides=edges(pts)
         if sides.reduce(0.0,{$0+$1.0.x*$1.1.y-$1.1.x*$1.0.y})>0 {sides=edges(Array(pts.reversed()))}
+        if b.id==Crescent.pavilion {gardenRoom(b,m,h);return}
         if b.name=="The Crescent" {crescent(b,m,h);return}
         if b.id==BertieCourt.cabin {entranceCabin(b,m,h);return}
         if b.id==SouthernWorks.scouts {scoutHall(b,m,h);return}

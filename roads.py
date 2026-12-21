@@ -257,6 +257,24 @@ drives=sh.union_all(forecourts).difference(road)
 assert len(list(polys(drives)))==3 and drives.intersection(walk).area<.001
 assert all(drives.intersection(plans[b['id']]).area<.001 for b in crescent)
 print('Garage forecourt area',round(drives.area,2))
+# Mays Field, pale bound gravel with a narrow darker margin. Keep the two
+# forks flush and clip the approaches exactly where the asphalt takes over.
+park=json.load(open('crescent.json'))
+pavilion=sh.Polygon(park['pavilion']['points'])
+a,b=np.array(park['pavilion']['points'][:2])
+u=(b-a)/np.linalg.norm(b-a)
+n=np.array([-u[1],u[0]])
+terrace=sh.LineString([a+u*2.7+n*2.8,b-u*2.7+n*2.8]).buffer(3.65,quad_segs=10)
+links=[sh.LineString(r['points']).buffer(r['width']/2,quad_segs=8) for r in park['paths']]
+garden=sh.union_all([terrace]+links).buffer(1.65,quad_segs=8).buffer(-1.65,quad_segs=8).simplify(.008)
+solid=sh.union_all([pavilion,drives,road,walk])
+margin=garden.difference(garden.buffer(-.095,quad_segs=6)).difference(solid.buffer(.025))
+gravel=garden.difference(solid).difference(margin)
+assert gravel.geom_type=='Polygon' and gravel.is_valid
+assert all(not garden.intersects(p) for p in plans.values())
+parkMesh=dict(gravel=mesh(gravel,7),margin=mesh(margin,7))
+print('Park paths and terrace',round(gravel.area+margin.area,2),'m²')
+
 # Join ordinary footways before offsetting the edging. This keeps junctions
 # open and the edging continuous around turns. Keep the centre and bespoke
 # bridge approaches separate. Surface tags are sparse outside the centre.
@@ -316,7 +334,7 @@ paint=[np.round(a,4).tolist() for a in paint if valid.contains(sh.LineString(a))
 bars=[np.round(a,4).tolist() for a in bars if valid.contains(sh.LineString(a))]
 print('Ways',len(motor),'minis',len(minis),'roundabout ways',len(circles),'road m²',round(road.area),'walk m²',round(walk.area))
 print('Centre dashes',len(paint),'entry bars',len(bars),'edge metres',round(walk.length))
-data=dict(paths=paths,drives=mesh(drives),passages=passages,road=mesh(road)+mesh(apron),walk=mesh(walk),walls=walls,kerbs=kerbs,paint=paint,bars=bars,
+data=dict(paths=paths,park=parkMesh,drives=mesh(drives),passages=passages,road=mesh(road)+mesh(apron),walk=mesh(walk),walls=walls,kerbs=kerbs,paint=paint,bars=bars,
           refuges=refuges,minis=list(minis),source=list(minis.values()),attribution=town['attribution'])
 print('Road triangles',len(data['road']),'walk triangles',len(data['walk']),'wall points',sum(map(len,walls)))
 with open('streets.json','w') as f:json.dump(data,f,separators=(',',':'))

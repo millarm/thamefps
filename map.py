@@ -137,6 +137,7 @@ for n in r.findall('node'):
 # The development postdates the OSM road extract.
 crescent=json.load(open("crescent.json"))
 roads.extend(crescent["roads"])
+roads.extend(crescent["paths"])
 assert inside((0,0)) and not inside((0,-1000)) and len(buildings)>1000
 print(len(buildings),'footprints',len(roads),'ways',len(trees),'trees')
 with open('town.json','w') as f:

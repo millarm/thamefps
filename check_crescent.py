@@ -76,3 +76,32 @@ for pad in pads.geoms:
     assert pad.boundary.intersection(outlines.buffer(.001)).length>12
     assert pad.boundary.intersection(asphalt.buffer(.001)).length>12
 print('Three paved garage approaches',round(pads.area,2),'m²')
+
+# Compare the actual triangle union to the paths used by the game and map.
+routes=[r for r in town['roads'] if 'parkWalk' in r]
+assert routes==source['paths']
+graph={r['parkWalk']:sh.LineString(r['points']) for r in routes}
+assert len(graph)==5
+for name in ['west','east']:
+    assert road.distance(sh.Point(graph[name].coords[0]))<.001
+    assert graph[name].coords[-1]==graph['lawn'].coords[0]
+assert graph['north'].coords[0]==graph['terrace'].coords[0]==graph['lawn'].coords[-1]
+room=sh.Polygon(source['pavilion']['points'])
+assert boundary.covers(room) and not room.intersects(outlines)
+tiles=np.concatenate([np.asarray(streets['park'][key]) for key in ('gravel','margin')])
+pieces=sh.polygons(tiles)
+park=sh.union_all(pieces)
+assert abs(park.area-sh.area(pieces).sum())<.001
+assert park.buffer(.001).geom_type=='Polygon' and boundary.covers(park)
+assert park.intersection(sh.union_all([room,pads,asphalt,outlines])).area<.001
+trees=sh.multipoints(np.array(json.load(open('survey.json'))['trees'])[:,:2])
+assert park.distance(trees)>2 and room.distance(trees)>2
+assert room.boundary.intersection(park.buffer(.002)).length>8
+walkable=park.union(asphalt).buffer(.002)
+axes=sh.union_all(list(graph.values()))
+assert walkable.covers(axes.buffer(.95))
+for b in town['buildings']+json.load(open('survey.json'))['buildings']:
+    plan=sh.Polygon(b['points']).buffer(0)
+    assert not plan.intersects(park) and not plan.intersects(room)
+print('Continuous park routes',round(axes.length,2),'m, paved',round(park.area,2),
+      'm², nearest surveyed tree centre',round(park.distance(trees),2),'m')

@@ -45,7 +45,8 @@ for i, (a, b) in enumerate(zip(ring, ring[1:] + ring[:1])):
         joins[i] = (a, b)
 assert joins == expected, joins
 survey = json.loads(Path("survey.json").read_text())
-buildings = town["buildings"] + survey["buildings"] + json.loads(Path("crescent.json").read_text())["blocks"]
+crescent = json.loads(Path("crescent.json").read_text())
+buildings = town["buildings"] + survey["buildings"] + crescent["blocks"] + [crescent["pavilion"]]
 for building in buildings:
     assert area.covers(Polygon(building["points"]).buffer(0)), building["id"]
 print(f"{area.area:,.0f} m², {area.length:,.1f} m perimeter, {len(buildings)} footprints inside")

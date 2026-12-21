@@ -21,11 +21,13 @@ enum Crescent {
     struct RangePlan:Decodable {
         let id:Int, name:String, points:[P], height:Double, faces:[Int]
     }
-    struct Plans:Decodable {let blocks:[RangePlan]}
+    static let pavilion=9200000107
+    struct Plans:Decodable {let blocks:[RangePlan], pavilion:RangePlan}
     static func fit(_ url:URL,_ town:inout Town,_ roofs:inout [Int:Roof],_ survey:inout Survey)throws {
         let file=url.deletingLastPathComponent().appendingPathComponent("crescent.json")
         let plans=try JSONDecoder().decode(Plans.self,from:Data(contentsOf:file))
-        for b in plans.blocks {
+        let ranges=plans.blocks+[plans.pavilion]
+        for b in ranges {
             let plan=Building(id:b.id,name:b.name,points:b.points,height:b.height)
             town.buildings.append(plan)
             roofs[b.id]=Roof(kind:"flat",base:b.height,vertices:b.points.map{V($0.x,$0.y,0)},faces:b.faces,
@@ -34,7 +36,7 @@ enum Crescent {
         // A 2022 crown is now inside the southern garage range.
         for i in survey.trees.indices.reversed() {
             let t=survey.trees[i], p=P(t.x,t.y)
-            if distance_squared(p,centre)<6400 && plans.blocks.contains(where:{inside(p,$0.points)}) {
+            if distance_squared(p,centre)<6400 && ranges.contains(where:{inside(p,$0.points)}) {
                 survey.trees.remove(at:i)
                 survey.radii.remove(at:i)
                 survey.crowns.remove(at:i)
@@ -42,7 +44,52 @@ enum Crescent {
         }
     }
 
+    static func checkWalks(_ world:World) {
+        let paths=Dictionary(uniqueKeysWithValues:world.town.roads.compactMap { r in
+            r.parkWalk.map{($0,r.points)}
+        })
+        precondition(paths.count==5)
+        for (name,axis) in paths {
+            for (a,b) in zip(axis,axis.dropFirst()) {
+                let d=normalize(b-a), n=P(-d.y,d.x)
+                for side in [-0.62,0,0.62] {
+                    let p=(a+b)*0.5+n*side
+                    precondition(world.clear(p) && !world.turf.vegetated(p),"Park clearance \(name) \(p)")
+                    if distance(p,axis[0])<3 {continue}
+                    precondition(world.footing(p) == .stone,"Park finish \(name) \(p)")
+                    let top=world.survey.point(p,0.55), ground=world.survey.point(p,0)
+                    let hit=world.contact(top,ground)!
+                    precondition(abs(hit.point.y-ground.y-0.05)<0.001 && hit.material == .stone)
+                }
+            }
+        }
+        // Traverse each junction with continuous velocity and no position resets.
+        let west=paths["west"]!, east=paths["east"]!, lawn=paths["lawn"]!
+        for route in [west+east.reversed().dropFirst(),east+lawn.dropFirst()+paths["north"]!.dropFirst(),
+                      west+lawn.dropFirst()+paths["terrace"]!.dropFirst()] {
+            var player=Run(exploring:true)
+            player.position=route[0]
+            for destination in route.dropFirst() {
+                for _ in 0..<240 {
+                    let delta=destination-player.position
+                    if length(delta)<0.12 {break}
+                    player.yaw=atan2(-delta.x,-delta.y)
+                    _=player.advance(Run.step,Controls(move:P(0,1)))
+                }
+                precondition(distance(player.position,destination)<0.12,"Park walk stopped at \(player.position)")
+            }
+        }
+        let room=world.town.buildings.first{$0.id==pavilion}!
+        let mid=(room.points[0]+room.points[1])/2, u=normalize(room.points[1]-room.points[0])
+        let n=P(-u.y,u.x), centre=mid-n*4.06
+        precondition(!world.clear(centre) && world.clear(mid+n*2.6))
+        let hit=world.contact(world.survey.point(centre,7),world.survey.point(centre,0))!
+        precondition(abs(hit.point.y-world.survey.height(centre)-room.height)<0.01)
+        print("Verified five park paths, three continuous walks, stone impacts and pavilion roof")
+    }
+
     static func check(_ world:World) {
+        checkWalks(world)
         let roads=world.town.roads.filter{$0.name=="Mays Field"}
         precondition(roads.count==3)
         for r in roads {
@@ -76,6 +123,43 @@ enum Crescent {
 }
 
 extension World {
+    // Low garden room facing the rounded end of the park path.
+    func gardenRoom(_ b:Building,_ m:Batch,_ h:Double) {
+        let dark=0x323838, stone=0xb6a993
+        roofs[b.id]!.draw(m,h,0x53585a,stone)
+        for (i,pair) in edges(b.points).enumerated() {
+            let (a,c)=pair, w=distance(a,c)
+            let f=Front(m,(a+c)/2,c-a)
+            m.wall(a,c,-0.75,h,stone)
+            f.box(0,0.08,w+0.22,0.32,h-0.20,h+0.038,dark)
+            f.box(0,0.03,w+0.07,0.105,-0.48,0.14,0x746e64)
+            if i==0 {
+                let span=(w-1.10)/8
+                let probe=residential.register(f,1.52,"park/pavilion",depth:1.55)
+                f.box(0,0.55,w+0.15,1.19,2.88,3.16,0x484b49)
+                f.box(0,0.068,w-0.89,0.16,0.07,2.92,dark)
+                for j in 0..<8 {
+                    let x=(Double(j)-3.5)*span
+                    windows.add(residential.probes[probe],probe,f,x,span-0.093,0.15,2.76,122+j,inset:0.16,office:true)
+                    f.box(x-span/2,0.165,0.085,0.11,0.105,2.83,dark)
+                    if j==3 || j==4 {
+                        f.box(j==3 ? -0.158:0.158,0.235,0.035,0.07,0.78,1.56,0xb5b3a5)
+                    }
+                }
+                for side in [-1.0,1.0] {
+                    f.box(side*(w/2-0.24),0.45,0.51,0.94,-0.31,2.91,stone)
+                }
+            } else {
+                let slats=Int(w/0.145)
+                for j in 0..<slats {
+                    let x=w*((Double(j)+0.5)/Double(slats)-0.5)
+                    f.box(x,0.043,0.129,0.085,0.15,h-0.22,j%3==1 ? 0x796351:0x826b57)
+                }
+            }
+        }
+    }
+
+
     func crescent(_ b:Building,_ m:Batch,_ h:Double) {
         let stone=0xb6a993, trim=0x343338, brick=0xe1c296
         roofs[b.id]!.draw(m,h,0x514f50,stone)

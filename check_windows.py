@@ -258,7 +258,8 @@ def check():
             if length > 3.5:
                 crescent.add(f"crescent/{block['id']}/{i}")
     assert len(crescent)==28 and {key for key in atlas if key.startswith('crescent/')} == crescent
-    assert len(atlas) == len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
+    assert {key for key in atlas if key.startswith("park/")} == {"park/pavilion"}
+    assert len(atlas) == 1+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():
