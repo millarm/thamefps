@@ -97,6 +97,59 @@ if __name__ == '__main__':
     print('Shelter along kerb, lateral offset, fascia height, sign along kerb', stop.x)
 
 
+def upper_rails(path):
+    """Trace the exposed bay above the bus stop in the fixed 768 × 576 view."""
+    from scipy.signal import find_peaks
+    from check_windows import read
+
+    image = read(path)
+    assert image.shape == (3, 576, 768)
+    # Follow the course slope across the three lights. Averaging avoids
+    # taking a vertical glazing bar or a reflection for a horizontal rail.
+    y = np.arange(205, 263)
+    rows = [np.interp(y-(x-376)*.207, np.arange(576), image[:, :, x].mean(axis=0))
+            for x in range(354, 395)]
+    peaks = find_peaks(np.mean(rows, axis=0), prominence=5, distance=10)[0]
+    return y[peaks]
+
+
+def check_sashes():
+    from scipy.ndimage import find_objects, label
+    from check_windows import read
+
+    # Measured with upper_rails on the source photograph. The same bay
+    # informed the heights, so this tests registration, not a held-out fit.
+    rows = upper_rails('build/hall-photo.png')
+    assert len(rows) == 3, rows
+    error = abs(rows - [218, 237, 253])
+    print('Upper rails', rows, 'mean and maximum row error', error.mean(), error.max())
+    assert error.max() <= 3
+
+    # Condition survey photograph 16, right lower sash. At 1800 px page
+    # height in a crop starting at (115,625), rail centres at x=900 are
+    # approximately 60, 135, 209, 291. Compare relative spacing because
+    # the survey camera is oblique and the game camera faces the wall.
+    sash = read('build/hall-sash.png')
+    assert sash.shape == (3, 800, 1200)
+    for x in [282, 529, 779]:
+        column = sash[:, 300:716, x:x+32].mean(axis=(0, 2))
+        spans = [s[0] for s in find_objects(label(column > 175)[0])]
+        assert len(spans) == 4, (x, spans)
+        centres = np.array([(s.start+s.stop-1)/2 for s in spans])
+        fractions = (centres[1:3]-centres[0])/(centres[3]-centres[0])
+        assert np.allclose(fractions, [75/231, 149/231], atol=.05), fractions
+        print('Lower sash', x, 'bar positions as fraction of height', fractions.round(3))
+    # Vertical blinds run behind the two clear rows. The obscured bottom
+    # row should lose that repeated pattern and retain fine stippling.
+    clear = sash[:, 483:552, 515:580].mean(axis=0)
+    obscured = sash[:, 601:670, 515:580].mean(axis=0)
+    from scipy.signal import find_peaks
+    seams = find_peaks(-clear.mean(axis=0), prominence=9, distance=15)[0]
+    assert len(seams) == 2 and 21 <= seams[1]-seams[0] <= 30, seams
+    assert not len(find_peaks(-obscured.mean(axis=0), prominence=9)[0])
+    assert np.std(np.diff(obscured, axis=0)) > 3
+
+
 def check_stack_render(path):
     """Measure red masonry edges in the actual southeast render.
 
@@ -130,5 +183,6 @@ def check_stack_render(path):
 if __name__ == '__main__':
     import sys
     if '--render' in sys.argv:
+        check_sashes()
         error = check_stack_render('build/hall-photo.png')
         assert error.mean() < 7 and error.max() <= 19, 'Check the southeast stack registration'

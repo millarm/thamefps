@@ -132,6 +132,10 @@ extension World {
                     }
                     if b.id==Hall.id {
                         for (a,c,d) in hallShell {cast(a,c,d)}
+                        let lo=simd_min(from,to), hi=simd_max(from,to)
+                        for part in hallDetails where part.intersects(lo,hi) {
+                            for (a,c,d,kind) in part.faces {cast(a,c,d,kind)}
+                        }
                         continue
                     }
                     if b.id==StMary.id {

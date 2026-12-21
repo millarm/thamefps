@@ -143,7 +143,9 @@ def check():
     assert {key for key in atlas if key.startswith('upper/')} == {
         f'upper/{n}' for n in (5, 6, 7, 8, 10, 12, 13)}
     assert {key for key in atlas if key.startswith('horse/')} == {'horse/front','horse/lane'}
-    assert len(atlas) == len(names)+786+24+len(backs)
+    hall = {f'hall/{side}/{bay}' for side in ('cornmarket', 'buttermarket') for bay in range(5)}
+    assert {key for key in atlas if key.startswith('hall/')} == hall
+    assert len(atlas) == len(names)+786+24+len(backs)+len(hall)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():

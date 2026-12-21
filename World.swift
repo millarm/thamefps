@@ -815,6 +815,7 @@ final class World {
     var museumApproach:MuseumApproach?
     var thatchShell=[(V,V,V,SurfaceKind)]()
     var museumShell=[(V,V,V,SurfaceKind)]()
+    var hallDetails=[CornerPart]()
     var hallShell=[(V,V,V)]()
     var jettyPlan=[P](), bayPlan=[P]()
     var bazaarPlans=[Int:[P]]()
@@ -1024,7 +1025,7 @@ final class World {
             let names=try JSONDecoder().decode([String].self,from:manifest)
             precondition(names==residential.probes.map(\.name),"Rebuild the housing atlas with bash build.sh --bake-homes")
             try windows.install(scene,atlas,residential.probes.count)
-            triangles+=windows.count*2
+            triangles+=windows.triangleCount
             StaticMesh.report()
         }
     }

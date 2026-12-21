@@ -4,18 +4,19 @@ import simd
 
 // Ground-floor shop displays use their own 128-slot ranges above the
 // existing door glass range. The low seven bits retain the opening height.
-enum WindowDisplay:Int {case home=0, reception=5, clothes, restaurant, chocolate}
+enum WindowDisplay:Int {case home=0, reception=5, clothes, restaurant, chocolate, hall}
 
 /// Opaque parallax panes keep the same building shell and depth tests as
 /// the coarse glass. The street atlas is indexed in building traversal order.
 final class HouseWindows {
     private var cells=[PKey:[Vertex]]()
     private(set) var count=0
+    private(set) var triangleCount=0
     private(set) var historicCount=0
     private(set) var officeCount=0
     private(set) var doorCount=0
     func add(_ probe:Glazing.Probe,_ index:Int,_ f:Front,_ x:Double,_ w:Double,
-             _ low:Double,_ high:Double,_ seed:Int, inset:Double?=nil, office:Bool=false, pub:Bool=false, door:Bool=false, display:WindowDisplay = .home) {
+             _ low:Double,_ high:Double,_ seed:Int, inset:Double?=nil, office:Bool=false, pub:Bool=false, door:Bool=false, display:WindowDisplay = .home, archRise:Double=0) {
         let centre=f.point(x,inset ?? 0.058)
         let key=PKey(floor(centre/48))
         let origin=v(P(key)*48+24,0)
@@ -32,7 +33,7 @@ final class HouseWindows {
             variant+=113*((high-low)*20).rounded()
         }
         precondition(w>0 && w<3 && high>low)
-        for (s,t) in [(0.0,0.0),(1,0),(1,1),(1,1),(0,1),(0,0)] {
+        func vertex(_ s:Double,_ t:Double) {
             let p=v(centre,low+t*(high-low)+f.m.offset)+u*((s-0.5)*w)
             let delta=p-probe.centre
             let dx=dot(delta,u)
@@ -42,6 +43,19 @@ final class HouseWindows {
             let uv=P(Double(index)*64+32+dx,variant*16+8+delta.y)
             let aperture=SIMD3<Float>(Float(s),Float(t),Float(w/3))
             cells[key,default:[]].append(Vertex(pos:SIMD3<Float>(p-origin),normal:n,rgb:aperture,uv:SIMD2<Float>(uv)))
+        }
+        precondition(archRise>=0 && archRise<high-low)
+        triangleCount+=2
+        let spring=1-archRise/(high-low)
+        vertex(0,0); vertex(1,0); vertex(1,spring)
+        vertex(1,spring); vertex(0,spring); vertex(0,0)
+        if archRise>0 {
+            triangleCount+=32
+            func head(_ i:Int) {
+                let a=Double(i)*Double.pi/32
+                vertex(0.5+0.5*cos(a),spring+(1-spring)*sin(a))
+            }
+            for i in 0..<32 {vertex(0.5,spring); head(i); head(i+1)}
         }
         count+=1
     }
@@ -153,7 +167,15 @@ final class HouseWindows {
     float detail=1.0-smoothstep(13.0,39.0,dist);
     float wave=0.72+detail*(0.19*sin(fold)+0.07*cos(2.0*fold));
     float3 fabric=mix(float3(0.076,0.094,0.101),float3(0.355,0.31,0.235),warm);
-    if (shopType>0.0) {
+    if (shopType==9.0) {
+        // Town Hall vertical blinds sit behind the sash. Fade their seams
+        // before the projected spacing drops below two pixels.
+        float slat=(point.x+0.21*slope.x)*11.5;
+        float visibility=1.0-smoothstep(0.2,0.52,fwidth(slat));
+        float seam=1.0-smoothstep(0.015,0.083,abs(fract(slat)-0.5));
+        float3 cloth=heightSlot<48.0 ? float3(0.105,0.097,0.081):float3(0.052,0.068,0.082);
+        room=cloth*(0.94+visibility*(0.18*fract(slat)-0.51*seam));
+    } else if (shopType>0.0) {
         // Counter, display and backdrop sit at different depths behind
         // the glass. Use the same view ray as the wall and street image.
         float2 counter=point+slope*1.65;
@@ -223,6 +245,14 @@ final class HouseWindows {
     if (heightSlot>0.0) {
         float shade=0.89-0.27*smoothstep(0.15,0.62,ray.y);
         colour*=shade*(0.66+0.34*smoothstep(0.0,0.073,min(edge.x,edge.y)));
+    }
+    if (shopType==9.0 && heightSlot<48.0 && aperture.y<0.17) {
+        float2 grain=point*258.0;
+        float fade=1.0-smoothstep(0.55,1.8,length(fwidth(grain)));
+        float speck=fract(sin(dot(floor(grain),float2(31.3,17.1)))*4531.2);
+        float3 blur=neighbourhood.sample(filtering,(cell+st)/tiles,level(2.0)).rgb;
+        colour=mix(float3(0.115,0.124,0.12),blur,0.16)*(1.0+fade*(speck-0.5)*0.68);
+        colour*=0.69+0.31*smoothstep(0.0,0.04,min(edge.x,edge.y));
     }
     if (doorGlass) {
         // Patterned privacy glass keeps a soft image of the road. Fade

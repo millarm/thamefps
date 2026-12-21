@@ -573,43 +573,140 @@ extension World {
         f.box(x,0.14,radius*2+0.43,0.32,bottom-0.132,bottom+0.016,buff)
     }
 
+    // Council condition survey, photographs 15–16. Group the two storeys
+    // around one outward capture per bay, with separate physical surfaces.
+    private func hallSash(_ f:Front,_ probe:Int,_ upper:Bool) {
+        let r=upper ? 1.13:1.16, low=upper ? 5.08:1.07
+        let spring=upper ? 6.96:2.95, rise=upper ? 0.63:0.35
+        let rail=upper ? 6.47:2.20
+        let sash=0xe6e5de, stone=0xc8b69d, glass=0x465465, m=f.m
+        var start=m.vert.count
+        func collect(_ kind:SurfaceKind) {
+            hallDetails.append(CornerPart(m,start,kind))
+            start=m.vert.count
+        }
+        func arch(_ a:Double,_ d:Double,_ z:Double)->V {
+            f.pos((r+d)*cos(a),z,spring+(rise+d)*sin(a))
+        }
+        f.panel(0,0.043,2*r,low,spring,glass)
+        for i in 0..<32 {
+            let a=Double(i)*Double.pi/32, b=Double(i+1)*Double.pi/32
+            m.tri(f.pos(0,0.043,spring),arch(b,0,0.043),arch(a,0,0.043),glass)
+        }
+        collect(.glass)
+        windows.add(residential.probes[probe],probe,f,0,2*r,low,spring+rise,23,
+                    inset:0.045,display:.hall,archRise:rise)
+
+        // The narrow white rails sit behind chamfered sandstone mullions.
+        let pitch=2*r/3
+        for i in -1...1 {
+            let x=Double(i)*pitch
+            let head=spring+rise*sqrt(1-(x/r)*(x/r))
+            f.box(x,0.061,0.024,0.029,low,head,sash)
+            for s in [-1.0,1.0] {
+                let t=x+s*(pitch/2-(Double(i)*s>0 ? 0.02:0.069))
+                f.box(t,0.06,0.038,0.034,low,spring+rise*sqrt(1-(t/r)*(t/r)),sash)
+            }
+        }
+        f.box(0,0.071,2*r,0.041,low,low+0.052,sash)
+        f.box(0,0.073,2*r,0.045,rail-0.034,rail+0.034,sash)
+        if !upper {
+            for y in [low+(rail-low)/3,low+2*(rail-low)/3,(rail+spring)/2,spring] {
+                f.box(0,0.059,2*r,0.024,y-0.012,y+0.012,sash)
+            }
+        } else {
+            // The two fine rails are visible below the broad meeting rail
+            // in the unobstructed southeast bay of the Komoot view.
+            for y in [5.43,5.92] {
+                f.box(0,0.061,2*r,0.024,y-0.011,y+0.011,sash)
+            }
+            for i in [-5,-3,-1,1,3,5] {
+                let x=Double(i)*r/6
+                f.box(x,0.061,0.018,0.02,rail,spring+rise*sqrt(1-(x/r)*(x/r)),sash)
+            }
+        }
+        f.arch(0,0.077,spring,r-0.041,rise-0.041,0.046,sash)
+        collect(.wood)
+        for s in [-1.0,1.0] {
+            f.box(s*(r+0.057),0.087,0.12,0.174,low-0.04,spring,stone)
+            let x=s*r/3, h=spring+rise*sqrt(8.0/9)
+            f.box(x,0.083,0.107,0.127,low,h,stone)
+            f.box(x,0.146,0.084,0.037,low,h,0xd7c8b1)
+            f.box(s*(r+0.168),0.082,0.29,0.172,spring-0.068,spring+0.067,stone)
+        }
+        // Recessed brick voussoirs, lime joints, projecting key and drip.
+        f.arch(0,0.157,spring,r,rise,0.079,stone)
+        f.arch(0,0.121,spring,r+0.079,rise+0.079,0.207,0xbaa48a)
+        f.arch(0,0.143,spring,r+0.264,rise+0.264,0.04,stone)
+        for i in 0..<43 {
+            let a=(Double(i)+0.047)*Double.pi/43, b=(Double(i)+0.953)*Double.pi/43
+            let face=[0x94452f,0x9b4832,0xa54e37,0x91452f][i%4]
+            m.quad(arch(a,0.079,0.124),arch(b,0.079,0.124),
+                   arch(b,0.265,0.124),arch(a,0.265,0.124),face)
+        }
+        for i in 0..<32 {
+            let a=Double(i)*Double.pi/32, b=Double(i+1)*Double.pi/32
+            m.quad(arch(a,0,0.037),arch(b,0,0.037),arch(b,0,0.157),arch(a,0,0.157),stone)
+        }
+        f.box(0,0.11,0.151,0.158,spring+rise+0.057,spring+rise+0.322,stone)
+        f.box(0,0.12,2*r+0.39,0.283,low-0.122,low-0.036,0xaa9881)
+        f.box(0,0.119,2*r+0.42,0.304,low-0.059,low+0.007,stone)
+        collect(.stone)
+    }
+
     func hallSide(_ f:Front) {
         let buff=0xccb698, red=0x9b4832
+        let street=dot(f.u,Hall.along)>0 ? "cornmarket":"buttermarket"
         for i in -2...2 {
-            let x=Double(i)*3.91
-            hallWindow(f,x,1.07,2.95,0.35,1.16,false)
-            hallWindow(f,x,5.08,7.02,0.66,1.13,true)
-            for s in [-1.0,1.0] {
-                f.box(x+s*1.35,0.09,0.32,0.15,6.92,7.043,buff)
-                f.box(x+s*1.32,0.09,0.23,0.15,2.87,2.963,buff)
-            }
+            let bay=Front(f.m,f.point(Double(i)*3.91,0),f.u)
+            let probe=residential.register(bay,4.12,"hall/\(street)/\(i+2)")
+            hallSash(bay,probe,false)
+            hallSash(bay,probe,true)
         }
         for i in 1...4 {
             let x=(Double(i)-2.5)*3.91
-            f.box(x,0.103,0.46,0.26,-0.05,4.2,red)
-            f.box(x,0.127,0.58,0.32,3.98,4.24,buff)
-            f.box(x,0.124,0.51,0.29,0.64,0.75,buff)
+            let start=f.m.vert.count
+            f.box(x,0.103,0.65,0.26,-0.05,4.89,red)
+            f.box(x,0.139,0.776,0.321,-0.075,0.496,0x964633)
+            f.box(x,0.134,0.716,0.285,0.496,0.58,0x9e503d)
+            f.box(x,0.14,0.735,0.331,3.8,3.95,buff)
+            f.box(x,0.151,0.837,0.348,3.935,4.003,0xa79276)
+            f.box(x,0.129,0.711,0.321,4.79,4.92,buff)
+            f.box(x,0.145,0.826,0.361,4.906,4.988,0xa79276)
+            hallDetails.append(CornerPart(f.m,start,.stone))
             if i==1 || i==4 {hallLamp(f,x,4.29)}
         }
         f.box(0,0.088,19.65,0.18,4.93,5.04,buff)
-        f.box(0,0.062,19.64,0.123,6.96,7.03,buff)
+        // The string course stops at each reveal.
+        for i in -2...2 {
+            for s in [-1.0,1.0] {
+                f.box(Double(i)*3.91+s*1.55,0.062,0.81,0.123,6.96,7.03,buff)
+            }
+        }
         f.box(0,0.21,19.97,0.17,8.39,8.56,0x353330)
         for i in -42...42 {
             f.box(Double(i)*0.229,0.113,0.11,0.13,8.17,8.32,buff)
         }
     }
 
-    private func hallLamp(_ f:Front,_ x:Double,_ h:Double) {
-        let iron=0x26272b
-        f.box(x,0.128,0.13,0.38,h-0.1,h+0.03,iron)
-        f.box(x,0.128,0.13,0.38,h+0.31,h+0.42,iron)
-        f.box(x,0.31,0.112,0.16,h-0.18,h+0.58,iron)
-        f.box(x,0.56,0.066,0.64,h+0.46,h+0.53,iron)
-        f.box(x,0.84,0.24,0.24,h+0.01,h+0.41,iron)
-        f.box(x,0.84,0.265,0.265,h+0.072,h+0.35,0xc3b899)
-        for s in [-0.12,0.12] {f.box(x+s,0.97,0.023,0.028,h+0.05,h+0.39,iron)}
-        f.box(x,0.84,0.335,0.32,h+0.36,h+0.43,iron)
-        f.box(x,0.84,0.064,0.064,h-0.063,h+0.03,iron)
+    private func hallLamp(_ f:Front,_ x:Double,_ h:Double,_ wall:Double=0.233) {
+        let iron=0x26272b, start=f.m.vert.count
+        for y in [h-0.08,h+0.55] {
+            f.box(x,wall,0.147,0.053,y-0.075,y+0.075,iron)
+            f.rod(f.pos(x,wall,y),f.pos(x,0.49,y),0.033,iron)
+        }
+        f.rod(f.pos(x,0.467,h-0.21),f.pos(x,0.467,h+0.773),0.032,iron)
+        for s in [-1.0,1.0] {
+            func curl(_ i:Int)->V {
+                let a=Double(i)*Double.pi/16
+                return f.pos(x+s*0.23*(1-cos(a)),0.467,h+0.62+0.184*sin(a))
+            }
+            for i in 0..<16 {f.rod(curl(i),curl(i+1),0.016,iron,5)}
+        }
+        f.rod(f.pos(x,0.468,h+0.027),f.pos(x-0.29,0.49,h+0.07),0.026,iron)
+        f.box(x-0.324,0.497,0.226,0.14,h+0.015,h+0.163,iron)
+        f.panel(x-0.324,0.57,0.187,h+0.04,h+0.14,0xd2d4d0)
+        hallDetails.append(CornerPart(f.m,start,.metal))
     }
 
     // Southeast elevation facing the crossing. Three separate lights in
@@ -627,7 +724,7 @@ extension World {
             }
             f.box(s*3.48,-0.029,2.88,0.29,8.03,8.16,0x713823)
             for i in 0..<13 {f.box(s*(2.18+0.22*Double(i)),0.089,0.11,0.137,8.13,8.29,buff)}
-            hallLamp(f,s*3.56,4.29)
+            hallLamp(f,s*3.56,4.29,0.0)
         }
         f.arch(0,0.12,8.23,1.64,1.25,0.153,cream)
         f.arch(0,0.097,8.23,1.81,1.42,0.11,0x743c2e)
@@ -710,6 +807,32 @@ func checkHall() {
     let point=Hall.point
     let level=world.survey.height(.zero)
     func ray(_ x:Double,_ z:Double,_ y:Double)->V {v(point(x,z),level+y)}
+    // Fire from just outside each reveal, clear of the shelter and racks.
+    for side in [-1.0,1.0] {
+        func strike(_ along:Double,_ h:Double,_ depth:Double,_ kind:SurfaceKind) {
+            let from=ray(side*5.49,along,h), to=ray(side*4.68,along,h)
+            let hit=world.contact(from,to)
+            guard let hit,hit.material==kind,distance(hit.point,ray(side*(4.85+depth),along,h))<0.005 else {
+                print("Unexpected Hall strike",side,along,h,kind,depth,String(describing:hit))
+                preconditionFailure()
+            }
+        }
+        let mid=(Hall.rear-Hall.end)/2
+        for i in -2...2 {
+            let centre=mid+Double(i)*3.91
+            for y in [1.32,2.38,3.105,5.87,7.19] {strike(centre+0.12,y,0.043,.glass)}
+            strike(centre,1.32,0.0755,.wood)
+            strike(centre+1.16/3,1.71,0.1645,.stone)
+            strike(centre+0.12,2.2,0.0955,.wood)
+        }
+        for i in [-1.5,-0.5,0.5,1.5] {
+            strike(mid+i*3.91,0.31,0.2995,.stone)
+            // The outer centre lines are behind iron lighting brackets.
+            strike(mid+i*3.91-side*0.145,4.36,0.233,.stone)
+        }
+        for i in [-1.5,1.5] {strike(mid+i*3.91,4.39,0.499,.metal)}
+    }
+    print("Validated both Town Hall elevations, including sash bars, glass, mullions, pier feet and lighting brackets")
     for k in [-1.0,1.0] {
         func facade(_ z:Double,_ h:Double)->V? {
             world.contact(ray(k*7,z,h),ray(k*3.4,z,h))?.point
