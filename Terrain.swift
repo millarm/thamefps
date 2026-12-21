@@ -25,7 +25,7 @@ extension World {
     func outskirts(){
         // The unpaired edges of each gabled roof are its outer walls.
         // Keep these scenery-only buildings out of collision and navigation.
-        for (index,roof) in Fringe.local.roofs.enumerated() {
+        for (index,roof) in (Fringe.local.roofs+Wenman.local.roofs).enumerated() {
             let origin=roof[0][0], m=tile(P(origin.x,origin.z))
             let base=V(0,survey.datum,0)
             var outline=[V:Set<V>]()
@@ -42,6 +42,10 @@ extension World {
                     let p=P(a.x,a.z), q=P(b.x,b.z)
                     let floor=min(survey.height(p),survey.height(q))-0.6
                     m.quad(v(p,floor),v(q,floor),b,a,wall)
+                    if p.x>690 && p.x<1070 && p.y>980 && p.y<1310 {
+                        Wenman.local.decorate(self,m,a,b,index)
+                        continue
+                    }
                     let length=distance(p,q)
                     guard length>2.6 else {continue}
                     let u=(q-p)/length, out=P(-u.y,u.x)*0.035
@@ -146,7 +150,7 @@ extension World {
         let u=normalize(b-a), side=P(-u.y,u.x)*width*0.5
         surface([a-side,a+side,b+side,b-side],h,tint)
     }
-    func surface(_ polygon:[P],_ h:Double,_ tint:Int,market:Bool=false,footway:Bool=false,waterFace:((V,V,V)->Void)?=nil) {
+    func surface(_ polygon:[P],_ h:Double,_ tint:Int,market:Bool=false,footway:Bool=false,extended:Bool=false,waterFace:((V,V,V)->Void)?=nil) {
         turf.exclude(polygon)
         var pieces=[polygon]
         var planes=[(P,Double)]()
@@ -191,7 +195,7 @@ extension World {
             }
             pieces=next
         }
-        for poly in pieces where abs(poly[0].x)<1550 && poly[0].y > -1100 && poly[0].y<1140 {
+        for poly in pieces where extended || (abs(poly[0].x)<1550 && poly[0].y > -1100 && poly[0].y<1140) {
             let m=tile(poly[0]), p=poly.map{survey.point($0,market ? marketRise($0,h):(footway ? footwayRise($0,h):h))}
             m.pavement=true
             for j in 2..<p.count {

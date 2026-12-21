@@ -434,6 +434,19 @@ func renderLimits(_ renderer:SCNRenderer) throws {
         let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
         try png.write(to:URL(fileURLWithPath:"build/fringe-"+(stop.p.x<0 ? "west":"south")+".png"))
     }
+    for (label,p,aim) in [("west",P(1196,1073),P(1098,1104)),
+                          ("east",P(1073,1098.2),P(1148,1096)),
+                          ("homes",P(973,1068),P(948,1098))] {
+        precondition(world.clear(p))
+        var view=Run(exploring:true)
+        view.position=p;view.yaw=atan2(p.x-aim.x,p.y-aim.y)
+        camera.position=sc(view.eye);camera.eulerAngles=sc(V(-0.035,view.yaw,0))
+        camera.camera!.fieldOfView=43
+        equipment.apply(view)
+        let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:640),antialiasingMode:.multisampling4X)
+        let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+        try png.write(to:URL(fileURLWithPath:"build/wenman-"+label+".png"))
+    }
     // Approximate views looking back along the left lane at the two
     // Geograph stations. The supplied grid references are off the road.
     let poses:[(String,Int,Double,Double,Double,Double,Double,CGFloat,CGFloat)]=[

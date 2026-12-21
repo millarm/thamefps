@@ -359,6 +359,16 @@ final class Batch {
             col*=clamp(0.86+0.71*(soil.x-1.0)+0.87*(clod.x-1.0)-0.29*tread,0.34,1.78);
             slope=soil.yz*0.64+clod.yz*0.82;
         }
+        if (all(paint==float3(146,124,72))) {
+            // Parallel cultivation marks fade below pixel resolution.
+            float2 plot=float2(p.x*0.992+p.z*0.126,p.z*0.992-p.x*0.126);
+            float band=plot.x+0.12*sin(plot.y*0.14);
+            float broad=sin(band*0.71)*cos(plot.y*0.085)+sin(plot.y*0.174+band*0.21);
+            float row=cos(band*24.0)*(1.0-smoothstep(0.03,0.16,fwidth(band)));
+            float track=1.0-smoothstep(0.14,0.32,abs(abs(fract(band/16.0)*16.0-8.0)-1.0));
+            float3 straw=mix(float3(0.162,0.130,0.052),float3(0.315,0.233,0.107),0.54+0.18*broad);
+            col=straw*(1.0+row*0.10-track*0.12+0.25*fade*(grit-0.5));
+        }
         if (turf) {
             float2 q=(p.xz+float2(1550,1100))*2.0;
             constexpr sampler field(coord::pixel,filter::linear,address::clamp_to_edge);
@@ -754,6 +764,7 @@ final class World {
         refuges=network.refuges
         marketSurfaces(try JSONDecoder().decode(Paving.self,from:Data(contentsOf:pavingURL)))
         streets(network)
+        Wenman.local.draw(self)
         // The entire street must be indexed before choosing shop windows.
         // Inferred gap buildings appear after the surveyed walls in the list.
         for b in buildings {indexFootprint(b)}

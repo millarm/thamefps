@@ -138,6 +138,7 @@ extension World {
 }
 
 func checkStreets() {
+    Wenman.local.check(world)
     precondition(world.refuges.count==8)
     for r in world.refuges {
         precondition(world.clear(r.centre))
@@ -270,5 +271,134 @@ enum WesternBypass {
             rounded.append(points[last])
             return rounded
         }
+    }
+}
+
+struct Wenman:Decodable {
+    let roads,paths:[[P]], doors:[SIMD4<Double>]
+    let field:[[P]], fence:[P], lamps:[SIMD4<Double>], roofs:[[[V]]], supported:[Bool]
+    static let local:Wenman = {
+        let url=Bundle.main.url(forResource:"wenman",withExtension:"json")!
+        return try! JSONDecoder().decode(Wenman.self,from:Data(contentsOf:url))
+    }()
+
+    func decorate(_ world:World,_ m:Batch,_ a:V,_ b:V,_ seed:Int) {
+        let p=P(a.x,a.z),q=P(b.x,b.z), span=distance(p,q)
+        guard span>1.3 else {return}
+        let f=Front(m,p,q-p)
+        let footing=world.survey.height((p+q)*0.5)
+        let trim=0xe1dfd0
+        let peak=min(a.y,b.y)
+        let out=v(f.n*0.095,0)
+        m.quad(a,b,b+out,a+out,0x423e38)
+        m.quad(a+out,b+out,b+out-V(0,0.15,0),a+out-V(0,0.15,0),0x433d38)
+        f.panel(0.18,0.041,0.085,footing-0.18,a.y-0.16,0x463d38)
+        guard span>2.65 else {return}
+        let door=doors.contains{distance_squared(P($0.x,$0.y),(p+q)*0.5)<0.001}
+        let count=max(1,Int((span/3.35).rounded()))
+        for i in 0..<count {
+            let x=(Double(i)+0.5)*span/Double(count)
+            let base=world.survey.height(f.point(x,0))
+            for storey in 0..<3 {
+                let y=base+0.89+Double(storey)*2.71
+                if y+1.31>peak-0.23 {break}
+                if storey==0 && door && abs(x-span*0.5)<1.56 {continue}
+                let width=storey==0 ? 1.53:1.26
+                f.panel(x,0.028,width+0.18,y-0.1,y+1.27,0x504438)
+                f.panel(x,0.047,width+0.1,y-0.05,y+1.23,trim)
+                f.panel(x,0.067,width-0.06,y+0.03,y+1.15,0x344551)
+                f.panel(x,0.077,width-0.08,y+0.87,y+1.14,0x6a8089)
+                f.panel(x,0.088,0.068,y,y+1.19,trim)
+                f.panel(x,0.088,width,y+0.81,y+0.87,trim)
+                f.panel(x,0.12,width+0.24,y-0.105,y-0.01,0xcac2ad)
+            }
+        }
+        if door {
+            let x=span*0.5, low=footing+0.10
+            f.panel(x,0.065,1.20,footing,low+2.17,trim)
+            f.panel(x,0.09,1.02,low,low+2.08,[0x314146,0x4c5d53,0x593b3a][seed%3])
+            f.panel(x,0.102,0.64,low+1.16,low+1.91,0x80969b)
+            f.panel(x,0.115,0.29,low+0.81,low+0.89,0xc2a15d)
+            f.box(x,0.29,1.36,0.6,footing-0.1,low,0x94897d)
+            f.box(x,0.41,1.67,0.87,low+2.19,low+2.33,0x484145)
+            for s in [-1.0,1.0] {f.box(x+s*0.72,0.66,0.085,0.085,footing,low+2.2,trim)}
+        }
+    }
+
+    func draw(_ world:World) {
+        for t in roads {world.surface(t,0.049,0x505054,extended:true)}
+        for t in paths {world.surface(t,0.054,0x928e84,extended:true)}
+        for triangle in field {
+            world.surface(triangle,0.026,0x927c48,extended:true)
+        }
+        var rng=RandomStream(state:952215)
+        var posts=[V]()
+        for (i,p) in fence.enumerated() {
+            let axis=normalize(fence[min(i+1,fence.count-1)]-fence[max(i-1,0)])
+            let f=Front(world.tile(p),p,axis)
+            let root=world.survey.point(p,-0.09)
+            let lean=v(axis*(rng.next()-0.5)*0.14,0)
+            let top=root+lean+V(0,1.21+0.12*rng.next(),0)
+            let colour=[0x635240,0x74614a,0x695442,0x897456][i%4]
+            f.rod(root,top,0.067,colour,5)
+            f.rod(top,top+V(0,0.014,0),0.065,0x968470,5)
+            posts.append(top)
+        }
+        for i in 1..<posts.count {
+            let p=fence[i-1], q=fence[i], u=normalize(q-p), n=P(-u.y,u.x)
+            let f=Front(world.tile(p),p,u)
+            for k in 0..<4 {
+                let fall=V(0,0.14+Double(k)*0.248,0)
+                let a=posts[i-1]-fall, b=posts[i]-fall
+                let mid=(a+b)*0.5-V(0,0.035+rng.next()*0.03,0)
+                f.rod(a,mid,0.008,0x635e51,3)
+                f.rod(mid,b,0.008,0x635e51,3)
+            }
+            // Dry stems follow the fence, with varied height and seed heads.
+            for j in 0..<175 {
+                let x=(Double(j)+rng.next())/175
+                let shift=rng.next()-0.5
+                let point=p+(q-p)*x+n*shift*1.35
+                let base=world.survey.point(point,0.01)
+                let h=(0.31+0.44*rng.next())*(1-abs(shift)*1.3)
+                let tip=base+v(u*(rng.next()-0.35)*0.23+n*(rng.next()-0.5)*0.27,h)
+                let side=v(u*(0.006+0.013*rng.next()),0)
+                let straw=[0x948749,0x9a8d52,0xc0ad66,0x757331,0x585f28][j%5]
+                f.m.tri(base-side,base+side,tip,straw)
+                if j%3==0 {
+                    let end=tip+(tip-base)*0.24
+                    f.m.tri(tip-side*0.35,tip+side*0.35,end,0xb4a268)
+                }
+            }
+        }
+        for t in lamps {
+            let p=P(t.x,t.y), n=normalize(P(t.z,t.w))
+            let f=Front(world.tile(p),p,P(n.y,-n.x))
+            let h=world.survey.height(p)
+            let finish=0x797e78
+            func at(_ z:Double,_ y:Double)->V {v(p+n*z,h+y)}
+            f.rod(at(0,0),at(0,1.1),0.106,0x666860)
+            f.rod(at(0,1.1),at(0,7.65),0.065,finish)
+            f.rod(at(0,7.65),at(0.12,7.84),0.062,finish)
+            f.rod(at(0.12,7.84),at(1.09,7.93),0.052,finish)
+            f.box(0,1.23,0.32,0.84,h+7.86,h+8.00,0x484e50)
+            f.box(0,1.27,0.27,0.68,h+7.82,h+7.86,0xd3cbb1)
+            f.box(0,0.071,0.086,0.014,h+1.53,h+1.68,0xd2b650)
+            world.addCover(p,0.082,7.7,material:.metal)
+            if inside(p,world.town.boundary) {world.obstacles.append((p,0.106))}
+        }
+    }
+
+    func check(_ world:World) {
+        precondition(roofs.count==supported.count && !roofs.isEmpty)
+        for t in lamps {
+            let p=P(t.x,t.y), n=normalize(P(t.z,t.w))
+            precondition(!world.clear(p))
+            let hit=world.contact(world.survey.point(p+n,2),world.survey.point(p,2))
+            precondition(hit?.material == .metal)
+            if inside(p,world.town.boundary) {precondition(world.clear(p+n*1.8))}
+        }
+        precondition(fence.allSatisfy{!inside($0,world.town.boundary)})
+        print("Verified Wenman Road lamp contacts, \(fence.count) fence posts and \(roofs.count) additional roofs")
     }
 }

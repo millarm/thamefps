@@ -79,9 +79,13 @@ def silhouette(poly, local, ground, surface):
     eave, median, ridge = np.percentile(heights, [17,50,92])
     if not (1.9 < median-floor < 23 and ridge-median < 6 and eave > floor+1.4):
         return
+    return gable(transform(local, poly), eave, ridge)
+
+
+def gable(plan, eave, ridge):
     # Cut the footprint at the long axis of its minimum rectangle. Interpolate
     # height from eaves to ridge on each half to preserve non-convex plans.
-    shape = transform(local, poly).simplify(.25)
+    shape = plan.simplify(.25)
     rect = np.array(shape.minimum_rotated_rectangle.exterior.coords)
     arms = np.diff(rect, axis=0)
     lengths = np.linalg.norm(arms, axis=1)
