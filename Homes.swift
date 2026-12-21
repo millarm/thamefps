@@ -35,8 +35,139 @@ struct Home:Decodable {
     }
 }
 
+/// Rectangular parts of a residential wall, in metres along its mapped
+/// street edge. Keep these out of the triangle index used by street props.
+struct HomeFace {
+    let x,half,z,low,high:Double
+    let finish:SurfaceKind
+    var diamond=false
+    func covers(_ u:Double,_ h:Double)->Bool {
+        guard h>=low && h<=high && abs(u-x)<=half else {return false}
+        return !diamond || abs(u-x)/half+abs((h-low)/(high-low)*2-1)<=1
+    }
+}
+
 extension World {
-    func residentialFront(_ home:Home,_ id:Int,_ m:Batch,_ height:Double,_ ground:Double) {
+    /// Carve the actual wall rather than placing a dark rectangle over it.
+    /// The front edge runs clockwise like the home's local coordinate system.
+    private func porch(_ home:Home,_ front:Front,_ x:Double,_ y:Double,
+                       _ top:Double,_ finish:Int,_ plan:inout [P]) {
+        let m=front.m
+        let l=x-0.748,r=x+0.748,back = -0.74
+        let a=home.point(l,0),b=home.point(l,back),c=home.point(r,back),d=home.point(r,0)
+        let landing=[a,b,c,d]
+        plan += landing
+        for key in Set(landing.map{PKey(floor($0/8))}) {
+            porchFloors[key,default:[]].append((landing,m.offset+y))
+        }
+        m.wall(a,b,y-0.32,top,finish)
+        m.wall(b,c,y-0.32,top,0x714939)
+        m.wall(c,d,y-0.32,top,finish)
+        m.quad(v(a,top),v(b,top),v(c,top),v(d,top),0xaaa799)
+        m.quad(v(a,y),v(b,y),v(c,y),v(d,y),0x88847b)
+        m.wall(a,d,y-0.23,y,0x676056)
+        front.box(x,0.041,1.52,0.119,top,top+0.119,0xd1c9b9)
+        front.box(x,-0.032,1.47,0.097,y-0.03,y+0.008,0xb5ab9a)
+        // The landing is in the ground index. Close the soffit for shots.
+        do {
+            let h=top
+            let p=v(a,h+m.offset),q=v(b,h+m.offset),s=v(c,h+m.offset),t=v(d,h+m.offset)
+            let keys=Set([a,b,c,d].map{PKey(floor($0/20))})
+            for key in keys {
+                parkShell[key,default:[]].append(contentsOf:[(p,q,s,.stone),(p,s,t,.stone)])
+            }
+        }
+    }
+
+    private func entrance(_ home:Home,_ id:Int,_ x:Double,_ seed:Int,_ side:Double,
+                          _ front:Front,_ detail:Front,_ sill:Double,_ head:Double,
+                          _ inset:Double,_ paint:Int,_ probe:Int) {
+        let coarse=Front(front.m,home.point(x,-inset),home.u)
+        let f=Front(detail.m,coarse.origin-(front.origin-detail.origin),home.u)
+        let cream=0xe6e1d3, dark=0x202126, cottage=home.style=="cottage"
+        let metal=seed%3==0 ? 0xb9bdbb:0xc39e60
+        let cap=head-0.061, h=cap-sill
+        let pattern=inset>0 ? 0:(cottage ? [1,2,3,4][seed%4]:[2,3,4,0,3][seed%5])
+        let tint=inset>0 ? 0xc3bfb3:cream
+        func surface(_ u:Double,_ width:Double,_ z:Double,_ y:Double,_ high:Double,_ kind:SurfaceKind,_ diamond:Bool=false) {
+            homeFaces[id,default:[]].append(HomeFace(x:x+u,half:width*0.5,z:z-inset,
+                low:y+front.m.offset,high:high+front.m.offset,finish:kind,diamond:diamond))
+        }
+        coarse.panel(0,0.034,1.09,sill-0.06,head,0x463d36)
+        coarse.panel(0,0.048,1.054,sill,head,tint)
+        coarse.panel(0,0.055,0.916,sill,cap,paint)
+        surface(0,1.054,0.055,sill,head,.wood)
+        for k in [-1.0,1.0] {
+            f.box(k*0.489,0.083,0.071,0.084,sill,head,tint)
+            f.panel(k*0.443,0.075,0.014,sill,cap,dark)
+        }
+        f.box(0,0.083,0.916,0.083,cap,head,tint)
+        f.box(0,0.135,1.117,0.29,sill-0.187,sill+0.013,0x91887c)
+        f.panel(0,0.283,1.118,sill-0.012,sill+0.011,0xb5a993)
+        func panel(_ mid:Double,_ w:Double,_ low:Double,_ high:Double,_ glass:Bool) {
+            guard high>low+0.08 else {return}
+            let left=mid-w/2,right=mid+w/2
+            let outer=[f.pos(left,0.079,low),f.pos(right,0.079,low),f.pos(right,0.079,high),f.pos(left,0.079,high)]
+            let inner=[f.pos(left+0.024,0.061,low+0.027),f.pos(right-0.024,0.061,low+0.027),
+                       f.pos(right-0.024,0.061,high-0.027),f.pos(left+0.024,0.061,high-0.027)]
+            let rim=pattern==0 ? tint:paint
+            f.panel(mid,0.057,w+0.017,low-0.008,high+0.008,dark)
+            for i in 0..<4 {
+                let j=(i+1)%4
+                f.m.quad(outer[i],outer[j],inner[j],inner[i],rim)
+            }
+            if glass {
+                coarse.panel(mid,0.062,w-0.047,low+0.026,high-0.026,inset>0 ? 0x21303b:0x384854)
+                surface(mid,w-0.048,0.065,low+0.026,high-0.026,.glass)
+                windows.add(residential.probes[probe],probe,coarse,mid,w-0.048,low+0.027,high-0.027,
+                            seed,inset:0.065,door:true)
+            } else {
+                f.panel(mid,0.062,w-0.047,low+0.026,high-0.026,paint)
+            }
+        }
+        let mail=sill+min(0.905,0.45*h)
+        if pattern==0 {
+            panel(0,0.746,mail+0.122,cap-0.103,true)
+            panel(0,0.746,sill+0.149,mail-0.1,false)
+            f.panel(0,0.082,0.89,mail-0.089,mail+0.111,tint)
+        } else if pattern==1 {
+            let centre=sill+0.737*h
+            func diamond(_ d:Double,_ z:Double,_ color:Int) {
+                f.m.quad(f.pos(-d,z,centre),f.pos(0,z,centre-d),f.pos(d,z,centre),f.pos(0,z,centre+d),color)
+            }
+            diamond(0.198,0.069,dark)
+            diamond(0.171,0.078,0x82919a)
+            f.panel(0,0.082,0.012,centre-0.168,centre+0.168,metal)
+            f.panel(0,0.082,0.333,centre-0.006,centre+0.006,metal)
+            surface(0,0.342,0.078,centre-0.171,centre+0.171,.glass,true)
+        } else {
+            for s in [-1.0,1.0] {
+                panel(s*0.196,0.319,sill+0.134,mail-0.119,false)
+                let split=pattern==3 ? cap-0.434:cap-0.104
+                panel(s*0.196,0.319,mail+0.132,split,pattern==2)
+                if pattern==3 {panel(s*0.196,0.319,cap-0.361,cap-0.104,true)}
+            }
+        }
+        // Raised letter flap and lever on a rectangular backplate.
+        f.box(0,0.097,0.305,0.036,mail-0.047,mail+0.047,dark)
+        f.panel(0,0.117,0.286,mail-0.034,mail+0.038,metal)
+        f.panel(0,0.119,0.261,mail+0.013,mail+0.022,0x554837)
+        surface(0,0.305,0.119,mail-0.047,mail+0.047,.metal)
+        let handle=side*0.399, y=mail+(pattern==0 ? 0.066:0.151)
+        f.box(handle,0.084,0.046,0.052,y-0.094,y+0.041,metal)
+        f.box(handle,0.132,0.027,0.068,y-0.011,y+0.012,metal)
+        f.box(handle-side*0.044,0.162,0.112,0.028,y-0.014,y+0.014,metal)
+        if inset==0 && !cottage && head-sill>1.82 {
+            f.box(0,0.32,1.36,0.67,head+0.101,head+0.209,0x342f2b)
+            f.box(0,0.32,1.39,0.691,head+0.051,head+0.106,cream)
+        }
+    }
+}
+
+extension World {
+    func residentialFront(_ home:Home,_ building:Building,_ m:Batch,_ height:Double,_ ground:Double,_ bottom:Double) {
+        let id=building.id
+        var plan=[P]()
         let limits=home.limits, cottage=home.style=="cottage", lea=home.style=="lea"
         let cream=0xe6e1d3, buff=0xccbb9a, iron=0x342f2b
         let peak=roofs[id]?.vertices.map(\.z).max() ?? 0
@@ -95,8 +226,36 @@ extension World {
             let paint=cottage && seed%3==0 ? [0x9cad9e,0x93aabb,0xd3cdbf][seed%7%3]:[0x304b46,0x243b51,0x702e26,0x3c4748,0x627b75,0x2d303c,0x566976][seed%7]
             let render=cottage && (home.splits.count<3 || id==804674813) && seed%4 != 0
             let finish=render ? [0xe3dac4,0xe8e5da,0xc9c4b4][seed%3]:home.brick(id)
-            front.panel(0,0.009,width,base-0.39,height-0.12,finish)
-            front.panel(0,0.017,width,base-0.26,base+0.215,render ? 0x77736a:0x754632)
+            let centreX=x+door
+            let recess=lea && home.runs.count>=3 && width>=4.18 && upper && home.runs[j]>2 &&
+                [-0.79,0,0.79].allSatisfy{inside(home.point(centreX+$0,-0.83),building.points)}
+            // The pavement often starts partway across a short doorstep.
+            // Sample the toe and both corners as well as the centre line.
+            var pavement = -Double.infinity
+            let depths=recess ? [-0.74,-0.36,0.0,0.065]:[0.04,0.18,0.28]
+            for z in depths {
+                for fraction in [-1.0,-0.5,0.0,0.5,1.0] {
+                    let p=home.point(centreX+fraction*(recess ? 0.748:0.5585),z)
+                    pavement=max(pavement,survey.height(p)-ground+streetRise(p))
+                }
+            }
+            let sill=pavement+0.052
+            let lintel=head+0.055
+            let foot=min(bottom,base-0.39)
+            func face(_ lo:Double,_ hi:Double) {
+                let mid=(lo+hi)/2
+                front.panel(mid,0,hi-lo,foot,height,home.brick(id))
+                front.panel(mid,0.009,hi-lo,base-0.39,height-0.12,finish)
+                front.panel(mid,0.017,hi-lo,base-0.26,base+0.215,render ? 0x77736a:0x754632)
+            }
+            if recess {
+                face(-width/2,door-0.748)
+                face(door+0.748,width/2)
+                front.panel(door,0.009,1.496,lintel,height,finish)
+                porch(home,wall,centreX,sill-0.013,lintel,finish,&plan)
+                homeFaces[id,default:[]].append(HomeFace(x:centreX,half:0.748,z:0.009,
+                    low:ground+lintel,high:ground+height,finish:.stone))
+            } else {face(-width/2,width/2)}
             let boarding=upper && (lea || (home.style=="south" && id%3==0))
             if boarding {
                 let w=lea ? min(width*0.36,2.18):width-0.07
@@ -148,6 +307,8 @@ extension World {
                 windows.add(residential.probes[probe],probe,front,cx,w-0.133,y+0.068,top-0.068,
                             seed+Int((cx+5)*19)+Int((y-base)*7))
                 trim(cx,w,y,top)
+                homeFaces[id,default:[]].append(HomeFace(x:x+cx,half:w/2-0.0665,z:0.058,
+                    low:ground+y+0.068,high:ground+top-0.068,finish:.glass))
                 // Projecting timber beads surround the recessed pane.
                 // Keep the inner returns visible at oblique walking angles.
                 let depth=cottage ? 0.113:0.092
@@ -167,6 +328,8 @@ extension World {
                 let panes=cottage ? 1:(w>1.82 ? 3:2)
                 let split=cottage ? 0.51:0.715
                 let rail=y+(top-y)*split
+                homeFaces[id,default:[]].append(HomeFace(x:x+cx,half:w/2-0.0635,z:0.097,
+                    low:ground+rail-0.028,high:ground+rail+0.031,finish:.wood))
                 f.box(cx,0.078,w-0.127,0.038,rail-0.028,rail+0.031,frame)
                 if cottage && seed%5==1 && w>1.05 {
                     for s in [-1.0,1.0] {
@@ -175,6 +338,8 @@ extension World {
                 }
                 for i in 1..<panes {
                     let p=cx+w*(Double(i)/Double(panes)-0.5)
+                    homeFaces[id,default:[]].append(HomeFace(x:x+p,half:0.0315,z:0.1015,
+                        low:ground+y+0.066,high:ground+top-0.066,finish:.wood))
                     f.box(p,0.081,0.063,0.041,y+0.066,top-0.066,frame)
                 }
                 f.box(cx,0.112,w+0.17,0.165,y-0.08,y-0.001,frame)
@@ -191,25 +356,8 @@ extension World {
                 window(0,1.08,base+1.11,head)
                 if upper {window(0,1.08,base+storey+0.92,min(height-0.29,base+storey+2.13))}
             }
-            let sill=survey.height(home.point(x+door,0.18))-ground+0.095
-            front.panel(door,0.048,1.082,sill-0.1,head,cream)
-            front.panel(door,0.055,0.934,sill,head-0.061,paint)
-            trim(door,1.07,sill,head)
-            f.box(door,0.135,1.117,0.29,sill-0.176,sill+0.016,0x91887c)
-            f.panel(door,0.064,0.761,head-0.392,head-0.13,0x344451)
-            for s in [-1.0,1.0] {
-                for level in 0...1 {
-                    let panelHeight=(head-sill-0.74)*0.5; let y=sill+0.115+Double(level)*(head-sill-0.59)*0.5
-                    f.panel(door+s*0.203,0.064,0.351,y,y+panelHeight,0x202c31)
-                    f.panel(door+s*0.203,0.071,0.296,y+0.033,y+panelHeight-0.036,paint)
-                }
-            }
-            f.box(door,0.089,0.307,0.035,sill+0.81,sill+0.883,0xb39c70)
-            f.box(door+side*0.36,0.11,0.049,0.075,sill+0.941,sill+1.089,buff)
-            if !cottage && room>2.66 {
-                f.box(door,0.32,1.36,0.67,head+0.101,head+0.209,iron)
-                f.box(door,0.32,1.39,0.691,head+0.051,head+0.106,cream)
-            }
+            if !recess {trim(door,1.07,sill,head)}
+            entrance(home,id,centreX,seed,side,front,f,sill,head,recess ? 0.74:0,paint,probe)
             if j%2==0 || j==home.runs.count-1 {
                 f.box(width/2-0.125,0.129,0.089,0.093,base-0.18,height-0.045,iron)
             }
@@ -228,6 +376,13 @@ extension World {
                 m.offset=ground
             }
         }
+        if !plan.isEmpty {
+            var outline=building.points
+            let i=outline.firstIndex(of:home.a)!
+            if outline[(i+1)%outline.count]==home.b {outline.insert(contentsOf:plan,at:i+1)}
+            else {outline.insert(contentsOf:plan.reversed(),at:i)}
+            homePlans[id]=outline
+        }
     }
 }
 
@@ -237,9 +392,9 @@ func checkHomes() {
     precondition(houses.count==world.homes.count && Set(names).count==names.count)
     precondition(names.filter{$0.hasPrefix("bell/")}.count==9)
     precondition(Set(houses)==Set(world.homes.keys.map(String.init)))
-    print("Registered \(world.windows.count - world.windows.historicCount - world.windows.officeCount) residential and \(world.windows.historicCount) town centre windows")
+    print("Registered \(world.windows.count - world.windows.historicCount - world.windows.officeCount - world.windows.doorCount) residential and \(world.windows.historicCount) town centre windows")
     precondition(world.windows.historicCount>100)
-    precondition(world.windows.count - world.windows.historicCount - world.windows.officeCount>4000)
+    precondition(world.windows.count - world.windows.historicCount - world.windows.officeCount - world.windows.doorCount>4000)
     var count=0
     for b in world.town.buildings+world.survey.buildings {
         guard let h=world.homes[b.id] else {continue}
@@ -262,7 +417,64 @@ func checkHomes() {
     let eye=world.survey.point(door+home.n*1.25,1.56)
     precondition(world.clear(door+home.n*1.25) && !world.clear(door-home.n*0.5))
     let hit=world.contact(eye,eye-v(home.n*2,0))!
-    precondition(distance(hit.point,v(door,eye.y))<0.004)
+    precondition(distance(hit.point,v(door+home.n*0.055,eye.y))<0.004 && hit.material == .wood)
+    let inset=world.homeFaces.values.flatMap{$0}.filter{$0.finish == .wood && $0.z<0}
+    let doors=world.homeFaces.values.flatMap{$0}.filter{$0.finish == .metal}
+    print("Residential doors",doors.count,"glazed panels",world.windows.doorCount,"recesses",inset.count,"in",world.homePlans.count,"frontages")
+    precondition(world.windows.doorCount>1500)
+    precondition(doors.count==count && inset.count>100)
+    var lowest=Double.infinity, highest=0.0
+    for (id,faces) in world.homeFaces {
+        let home=world.homes[id]!
+        for face in faces where face.finish == .wood && face.half==0.527 {
+            if face.z<0 {
+                let p=home.point(face.x,-0.28)
+                precondition(world.footing(p) == .stone)
+                precondition(abs(world.survey.height(p)+world.streetRise(p)-(face.low-0.013))<1e-5)
+                continue
+            }
+            for dx in [-0.5585,0.0,0.5585] {
+                let outer=home.point(face.x+dx,0.28)
+                let step=face.low+0.013-world.survey.height(outer)-world.streetRise(outer)
+                lowest=min(lowest,step);highest=max(highest,step)
+            }
+        }
+    }
+    print("Flat entrance threshold range",lowest,highest)
+    precondition(lowest>0.06 && highest<0.4)
+    for (id,plan) in world.homePlans {
+        let home=world.homes[id]!
+        for face in world.homeFaces[id]! where face.finish == .wood && face.z<0 {
+            precondition(!inside(home.point(face.x,-0.28),plan) && inside(home.point(face.x,-0.8),plan))
+        }
+    }
+    let lea=world.homes[9000000464]!, x=lea.splits[0]*0.763
+    let leaf=world.homeFaces[9000000464]!.first{$0.finish == .wood && abs($0.x-x)<0.001}!
+    func shot(_ height:Double,_ shift:Double=0)->Contact {
+        world.contact(v(lea.point(x+shift,1.3),leaf.low+height),v(lea.point(x+shift,-1),leaf.low+height))!
+    }
+    let glass=shot(1.48)
+    precondition(glass.material == .glass && distance(glass.point,v(lea.point(x,-0.675),leaf.low+1.48))<0.003)
+    precondition(shot(0.39).material == .wood && shot(2.46).material == .stone)
+    let middle=lea.point(x,-0.26)
+    let under=v(middle,leaf.low+1.49)
+    let soffit=world.contact(under,under+V(0,1.5,0))!
+    let floor=world.contact(under,under-V(0,1.8,0))!
+    precondition(soffit.material == .stone && abs(soffit.point.y-leaf.high-0.055)<0.001)
+    precondition(floor.material == .stone && abs(floor.point.y-leaf.low+0.013)<0.001)
+    let plate=world.homeFaces[9000000464]!.first{$0.finish == .metal && abs($0.x-x)<0.001}!
+    precondition(shot((plate.low+plate.high)/2-leaf.low).material == .metal)
+    var walk=Run(exploring:true)
+    walk.position=lea.point(x,1.6)
+    walk.yaw=atan2(lea.n.x,lea.n.y)
+    for _ in 0..<90 {_=walk.advance(Run.step,Controls(move:P(0,1)))}
+    let depth=dot(walk.position-lea.a,lea.n)
+    print("Lea Park porch walk",depth)
+    precondition(depth < -0.31 && depth > -0.41 && world.clear(walk.position))
+    precondition(!world.clear(lea.point(x+0.57,-0.19)))
+    let pane=home.point(home.splits[0]*0.276+0.16,0)
+    let start=world.survey.point(pane+home.n,1.23)
+    precondition(world.contact(start,start-v(home.n*2,0))?.material == .glass)
     precondition(count==world.builtHomes && count>2000)
     print("Validated \(world.homes.count) street-facing walls and \(count) property bays")
 }

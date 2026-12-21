@@ -116,7 +116,20 @@ extension World {
                     if b.id==Bank.id {
                         for (a,c,d) in bankShell {cast(a,c,d)}
                     }
-                    for (a,c) in edges(b.points) {
+                    if let faces=homeFaces[b.id],let wall=homes[b.id] {
+                        let n=wall.n, dz=dot(ray,n)
+                        if abs(dz)>1e-9 {
+                            let depth=dot(origin-wall.a,n)
+                            let x=dot(origin-wall.a,wall.u),dx=dot(ray,wall.u)
+                            for face in faces {
+                                let t=(face.z-depth)/dz
+                                if t>=0 && t<=1 && t<closest && face.covers(x+dx*t,from.y+delta.y*t) {
+                                    accept(t,v(n,0),face.finish)
+                                }
+                            }
+                        }
+                    }
+                    for (a,c) in edges(homePlans[b.id] ?? b.points) {
                         if Bazaar.isFront(b,c,a) {continue}
                         if b.id==Bank.id && a==Bank.left {continue}
                         if b.id==BellLane.jetty && a==BellLane.origin {continue}

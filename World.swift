@@ -602,6 +602,9 @@ final class World {
     let roofs:[Int:Roof]
     let homes:[Int:Home]
     var builtHomes=0
+    var porchFloors=[PKey:[([P],Double)]]()
+    var homePlans=[Int:[P]]()
+    var homeFaces=[Int:[HomeFace]]()
     var tiles=[SIMD2<Int>:Batch]()
     var refuges=[Refuge]()
     var streetGrid=[PKey:[([P],Double,SurfaceKind)]]()
@@ -648,7 +651,7 @@ final class World {
             case StMary.id:plan=churchPlan
             case BellLane.jetty:plan=jettyPlan
             case BellLane.bay:plan=bayPlan
-            default:plan=b.points
+            default:plan=homePlans[b.id] ?? b.points
             }
             if blocked(plan) {return false}
         }
@@ -936,14 +939,14 @@ final class World {
                 continue
             }
             let bottom=min(-0.2,min(survey.height(a),survey.height(c))-ground-0.15)
-            m.wall(a,c,storefront ? survey.height((a+c)/2)-ground+2.6:bottom,h,brick)
-            if HighStreet.shop(b.id) && b.id != HighStreet.grocer {continue}
-            if let block {officeWall(block,Front(m,(a+c)/2,u),len,h); continue}
             if let home, home.a==a && home.b==c {
-                residentialFront(home,b.id,m,h,ground)
+                residentialFront(home,b,m,h,ground,bottom)
                 builtHomes+=home.runs.count
                 continue
             }
+            m.wall(a,c,storefront ? survey.height((a+c)/2)-ground+2.6:bottom,h,brick)
+            if HighStreet.shop(b.id) && b.id != HighStreet.grocer {continue}
+            if let block {officeWall(block,Front(m,(a+c)/2,u),len,h); continue}
             if factory {
                 factoryWall(b,Front(m,(a+c)/2,u),len,h,ground)
                 continue

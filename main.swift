@@ -308,6 +308,17 @@ if CommandLine.arguments.contains("--test") {
         }
         // Matched views on the same opening, for parallax checks.
         let row=world.homes[766732854]!
+        for (id,name,shift,z) in [(9000000464,"lea-entry",1.24,2.77),(9000000464,"lea-door",0.0,1.6),
+                                  (766732854,"chinnor-door",-0.54,2.38),(766732758,"chinnor-step",0.68,2.41)] {
+            let home=world.homes[id]!, x=home.splits[0]*0.763
+            let p=home.point(x+shift,z), dir=normalize(home.point(x,id==9000000464 ? -0.63:0)-p)
+            precondition(world.clear(p))
+            camera.position=sc(world.survey.point(p,1.59))
+            camera.eulerAngles=sc(V(-0.141,atan2(-dir.x,-dir.y),0))
+            camera.camera!.fieldOfView=64
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:768),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
         let centre=row.splits[0]*0.276
         for (name,shift) in [("sash-left",-0.65),("sash-centre",0.0),("sash-right",0.65)] {
             let p=row.point(centre+shift,2.4)

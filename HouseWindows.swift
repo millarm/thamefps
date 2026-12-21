@@ -9,8 +9,9 @@ final class HouseWindows {
     private(set) var count=0
     private(set) var historicCount=0
     private(set) var officeCount=0
+    private(set) var doorCount=0
     func add(_ probe:Glazing.Probe,_ index:Int,_ f:Front,_ x:Double,_ w:Double,
-             _ low:Double,_ high:Double,_ seed:Int, inset:Double?=nil, office:Bool=false, pub:Bool=false) {
+             _ low:Double,_ high:Double,_ seed:Int, inset:Double?=nil, office:Bool=false, pub:Bool=false, door:Bool=false) {
         let centre=f.point(x,inset ?? 0.058)
         let key=PKey(floor(centre/48))
         let origin=v(P(key)*48+24,0)
@@ -19,7 +20,8 @@ final class HouseWindows {
         // Leave the original housing atlas variants and projection intact.
         var variant=Double(seed%113)
         if inset != nil {
-            if office {officeCount+=1; variant+=113*128} else {historicCount+=1; if pub {variant+=113*256}}
+            if door {doorCount+=1; variant+=113*512}
+            else if office {officeCount+=1; variant+=113*128} else {historicCount+=1; if pub {variant+=113*256}}
             variant+=113*((high-low)*20).rounded()
         }
         precondition(w>0 && w<3 && high>low)
@@ -92,6 +94,8 @@ final class HouseWindows {
     float2 aperture=_surface.diffuse.rg;
     float heightSlot=floor(variant/113.0);
     variant-=heightSlot*113.0;
+    bool doorGlass=heightSlot>=512.0;
+    if (doorGlass) heightSlot-=512.0;
     bool pub=heightSlot>=256.0;
     if (pub) heightSlot-=256.0;
     bool office=heightSlot>=128.0;
@@ -166,6 +170,20 @@ final class HouseWindows {
     if (heightSlot>0.0) {
         float shade=0.89-0.27*smoothstep(0.15,0.62,ray.y);
         colour*=shade*(0.66+0.34*smoothstep(0.0,0.073,min(edge.x,edge.y)));
+    }
+    if (doorGlass) {
+        // Patterned privacy glass keeps a soft image of the road. Fade
+        // the narrow flutes before their projected spacing aliases.
+        float ridge=point.x*62.0;
+        float cutoff=1.0-smoothstep(0.16,0.5,fwidth(ridge));
+        float facet=sin(6.2831853*ridge)*cutoff;
+        float2 samplePoint=clamp(st+float2(0.019*facet,0.0),float2(0.026),float2(0.974));
+        float3 soft=neighbourhood.sample(filtering,(cell+samplePoint)/tiles,level(1.65)).rgb;
+        float3 obscured=mix(float3(0.049,0.076,0.082),float3(0.139,0.125,0.096),warm);
+        float glint=0.16+0.38*pow(1.0-facing,3.0);
+        colour=mix(obscured*(0.78+0.22*aperture.y),soft,glint);
+        colour*=0.86+0.13*facet+0.065*facet*facet;
+        colour*=0.57+0.43*smoothstep(0.0,0.038,min(edge.x,edge.y));
     }
     if (pub) colour*=float3(0.255,0.245,0.22);
     colour+=float3(0.006,0.012,0.017);

@@ -49,7 +49,11 @@ extension World {
             Greyhound.courts.contains(where:{inside(p,$0)})) {return (Greyhound.rise,.stone)}
         if distance_squared(p,BellLane.origin)<28 && BellLane.passage(p) {return (0.148,.stone)}
         if distance_squared(p,Bank.centre)<72 && Bank.passage(p) {return (0.163,.stone)}
-        for (tri,h,material) in streetGrid[PKey(floor(p/8))] ?? [] {
+        let cell=PKey(floor(p/8))
+        if let landings=porchFloors[cell] {
+            for (plan,y) in landings where inside(p,plan) {return (y-survey.height(p),.stone)}
+        }
+        for (tri,h,material) in streetGrid[cell] ?? [] {
             let a=tri[0], b=tri[1], c=tri[2]
             func side(_ q:P,_ r:P)->Double {(r.x-q.x)*(p.y-q.y)-(r.y-q.y)*(p.x-q.x)}
             if side(a,b) >= -1e-8 && side(b,c) >= -1e-8 && side(c,a) >= -1e-8 {return (h==Streets.raised ? footwayRise(p,h):marketRise(p,h),material)}
