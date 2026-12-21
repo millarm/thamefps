@@ -31,6 +31,49 @@ def camera():
     print('Original anchor median and max error in pixels', np.median(distances), distances.max())
 
 
+def tower_fit():
+    # Keep the camera fixed. Fit only the horizontal position, orientation,
+    # post radius from centre and height. The sixth corner is not observed.
+    view = [-3.375, 10, 1.284, 21.610293, -.683255, 44.00685]
+    caps = np.array([[590, 96], [528, 67], [417, 75], [388, 110], [455, 132]])
+    feet = np.array([[596, 496], [537, 512], [425, 512], [397, 496]])
+
+    def residual(parameters):
+        x, z, radius, angle, height = parameters
+        a = np.arange(5)*np.pi/3 + angle
+        points = np.column_stack((x+radius*np.cos(a), np.full(5, height),
+                                  z+radius*np.sin(a), caps))
+        lower = points[:4].copy()
+        lower[:, 1], lower[:, 3:] = .05, feet
+        return error(view, np.vstack((points, lower)), (525, 393.5), 393.5).ravel()
+
+    fit = least_squares(residual, [-.1, 0, 1.15, .22, 4.4])
+    print('Tower centre, radius, angle and height', np.round(fit.x, 4))
+    model = [.089, .284, 1.085, .498, 4.236]
+    assert np.allclose(fit.x, model, atol=.001)
+    delta = np.linalg.norm(residual(model).reshape(-1, 2), axis=1)
+    print('Nine fitted tower landmarks, median and worst error', np.median(delta), delta.max())
+    assert delta.max() < 7
+
+
+def rail(rgb, threshold):
+    # Independently read the cream fascia and both red rails, which
+    # were not included in the nine-landmark fit above.
+    r, g, b = rgb
+    panel = (rgb.min(0) > threshold) & (np.ptp(rgb, axis=0) < 38)
+    rows = np.flatnonzero(panel[274:370, 453:489].mean(1) > .85)+274
+    y = int(np.median(rows))
+    columns = np.flatnonzero(panel[y-4:y+4, 407:567].mean(0) > .5)+407
+    red = (r > g*1.6) & (r > b*1.45) & (r > 85)
+    levels = []
+    for lo, hi in [(140, 200), (250, 305)]:
+        counts = red[lo:hi, 438:519].sum(1)
+        levels.append(int(lo+counts.argmax()))
+        assert counts.max() > 45
+    print('Fascia extent', columns[0], columns[-1], rows[0], rows[-1], 'rail rows', levels)
+    return np.array([columns[0], columns[-1], rows[0], rows[-1], *levels])
+
+
 def measure(image):
     assert image.shape == (3, 787, 1050)
     # The cream panels surround a narrow upper slot and wider lower hole.
@@ -57,7 +100,20 @@ if __name__ == '__main__':
     assert source.shape == (3, 1920, 2560)
     ref = zoom(source, (1, 787/1920, 1050/2560), order=1)
     photo, chute, lip = measure(ref)
-    game, deck, apron = measure(read('build/play-photo.png'))
+    tower_fit()
+    image = read('build/play-photo.png')
+    # Estimate the sensitivity of the panel span to the shaded edge.
+    for threshold in [110, 130]:
+        ref_edges = rail(ref, threshold)
+        edges = rail(image, threshold)
+        previous = np.array([436, 558, 291, 325 if threshold == 110 else 324, 156, 270])
+        print('Absolute mean edge error, previous and current',
+              abs(previous-ref_edges).mean(), abs(edges-ref_edges).mean())
+        assert np.max(abs(edges[:2]-ref_edges[:2])) <= 4
+        assert np.max(abs(edges[4:]-ref_edges[4:])) <= 4
+        assert np.max(abs(edges[2:4]-ref_edges[2:4])) <= 11
+        assert abs(edges-ref_edges).mean() < 4
+    game, deck, apron = measure(image)
     print('Edge differences', game-photo)
     assert np.abs(game-photo).max() <= 5
     assert abs(chute-deck) <= 16 and abs(lip-apron) <= 12
