@@ -515,6 +515,13 @@ extension World {
                         let h=(0.44+rng.next()*1.5)*density
                         let r=0.43+h*0.34
                         let tint=SIMD3<Float>(0.50+Float(rng.next())*0.32,0.64+Float(rng.next())*0.33,0.58)
+                        // Leave the map and its approach clear. Consume the
+                        // plant's random draws first to keep the rest of the
+                        // trail unchanged. Stream banks have separate reeds.
+                        if !bank && BrookBoard.sites.contains(where:{ board in
+                            let delta=q-board.p, depth=dot(delta,board.n)
+                            return abs(dot(delta,board.u))<0.92+r && depth > -r && depth<2.8+r
+                        }) {continue}
                         let centre=survey.point(q,h*0.37)
                         let key=PKey(floor(q/42))
                         for axis in [u,n] {

@@ -73,6 +73,7 @@ if CommandLine.arguments.contains("--test") {
     CycleParking.check(world)
     checkHallStop()
     BusStop.check(world)
+    BrookBoard.check(world)
     world.sunlight.checkRegistration()
     if CommandLine.arguments.contains("--check-sunlight") {world.sunlight.checkScroll()}
     checkMuseum()
@@ -973,6 +974,18 @@ if CommandLine.arguments.contains("--test") {
             camera.eulerAngles=sc(V(pitch,atan2(-facing.x,-facing.y),road ? -1.24730884*Double.pi/180:0));camera.camera!.fieldOfView=fov
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:road ? 1340:tower ? 1280:1100,height:road ? 1304:tower ? 960:name=="church-photo" ? 1072:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
+        for site in BrookBoard.sites {
+            for close in [true,false] {
+                let eye=site.p+site.n*(close ? 1.53:3.8)+site.u*(close ? 0:1.65)
+                let look=site.p-eye
+                camera.position=sc(v(eye,world.survey.height(site.p)+(close ? 1.355:1.67)))
+                camera.eulerAngles=sc(V(close ? 0:-0.156,atan2(-look.x,-look.y),0))
+                camera.camera!.fieldOfView=close ? 36:44
+                let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1440,height:960),antialiasingMode:.multisampling4X)
+                let file="build/brook-\(site.id)"+(close ? "-plan":"")+".png"
+                try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:file))
+            }
         }
         for stop in world.busStops {
             let eye=stop.clinic ? stop.at(-4.15,-7.2):stop.at(-3.3,-4.8)

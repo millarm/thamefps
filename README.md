@@ -1067,6 +1067,21 @@ Before adding these clusters, the M4 1080p tour presented all 1,761 frames at 52
 
 With the new woodland geometry, the 16-stop M4 tour at 1080p presented all 2,032 frames at 52.70 fps. Old Union Way, the brook woodland and Phoenix Trail each presented 127 frames. Across the tour, no interval exceeded 25 ms. Peak footprint was 2.22 GB and median GPU time was 4.15 ms. The tour used the previous reflection atlases. After rebuilding the atlases, the Chinnor Road controller simulation cleared eight drones in 12 shots with 100 shield. All 1,439 frames presented at 52.63 fps with two intervals over 25 ms, both 37.95 ms. Median sampling to presentation was 55.65 ms on the tour and 55.62 ms in combat. These are single runs on a roughly 53 Hz display.
 
+### Cuttle Brook entrance maps
+
+Three timber-framed boards face paths at [Spring Path](https://www.openstreetmap.org/node/5592539848), the [Phoenix Trail](https://www.openstreetmap.org/node/5592540370) and the [playing fields](https://www.openstreetmap.org/node/5615082704). To find the last one, start at Explore stop **16 Southern Road Rec**. Follow the path west-southwest for about 65 m, then turn right and continue northwest for 85 m. Look left of the junction for the board. The board is about 131 m west-northwest of the starting point. The [reserve’s directions](https://cuttlebrook.org.uk/how-to-find-us/) and [town council leaflet, page 2](https://www.thametowncouncil.gov.uk/wp-content/uploads/2018/09/Cuttlebrook-Leaflet-2018.pdf#page=2) informed the location names, the wooden frame at the playing fields and the connections between the entrances. The actual dimensions, material at the other two locations, orientation and present condition are unverified. These three mapped boards represent a subset of the [nine reserve entrances](https://www.thametowncouncil.gov.uk/cuttle-brook-nature-reserve/).
+
+[Brook.swift](Brook.swift) generates original north-up maps. The dark paths come from the game road network clipped to the reserve, the stream uses the same fitted bank centres as the Explore map and the orange line follows the Phoenix Trail. A red ring marks the current board. The 1.19 m printed panel and posts 1.36 m apart are estimates. Spring Path’s 1.8 m wide modelled path overlaps the map node, so the frame sits 36 cm farther back. The two other frames use the mapped coordinates rounded to millimetres. Generated undergrowth leaves a gap in front of the Phoenix Trail board. The leaflet artwork is excluded from the build.
+
+```sh
+build/Thame.app/Contents/MacOS/Thame --test --render >build/boards.log
+build/geo/bin/python -B check_brook_boards.py build/boards.log
+```
+
+The Explore simulation walks forward against each frame, then reverses. Impact checks distinguish the timber posts, metal panel and opening below it. The image check projects the three source coordinates into the 1440 × 960 close views. The marker centres were within 0.71 pixels of the projections and the printed 100 m bars measured 81 pixels against 82.2 expected. This verifies the map rendering and source registration, without establishing the accuracy of the real-world survey. An initial render had leaves covering 61% of the sampled lower-right paper patch on the trail board. The cleared version had none. Inspect `build/brook-5592540370.png` and `build/brook-5592540370-plan.png` together.
+
+The signed M4 build at 1920 × 1080 presented all 876 High Street replay frames at 52.70 fps, clearing six drones in six shots. The 19-destination map tour presented all 960 frames at 52.54 fps with three intervals above 25 ms. Neither live test specifically measures the frame cost of approaching a sign.
+
 ### Watkins Bridge and moving water
 
 With the app built, run `bash brook.sh` to make `build/Thame-Brook.mp4`. This silent 12-second preview crosses Watkins Bridge, looks down the brook and visits the Phoenix Trail arch and steps. It renders 720 frames offline at 1920 × 1080. The script uses FFmpeg on the shell path or the imageio-ffmpeg installation in the replay environment.
