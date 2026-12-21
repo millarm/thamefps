@@ -20,6 +20,9 @@ let equipment=Equipment(camera,world.scene)
 let gun=equipment.weapon, drone=equipment.drone
 
 func streetName(_ p:P)->String {
+    for (field,name) in zip(Field.all,["FOOTBALL PITCH","RUGBY PITCH","HOCKEY PITCH","CRICKET SQUARE"]) where field.contains(p) {
+        return name
+    }
     var nearest=45.0, name="THAME"
     for r in world.town.roads where !r.name.isEmpty && r.width>=3.5 {
         for (a,b) in zip(r.points,r.points.dropFirst()) {
@@ -174,6 +177,7 @@ if CommandLine.arguments.contains("--test") {
         try JSONEncoder().encode(lines).write(to:URL(fileURLWithPath:"build/courses.json"))
         for id in courses.indices where id>0 {
             let r=Run.challenge(id)
+            camera.camera!.fieldOfView=67
             camera.position=sc(r.eye)
             camera.eulerAngles=sc(V(r.pitch,r.yaw,0))
             equipment.apply(r)
@@ -183,10 +187,23 @@ if CommandLine.arguments.contains("--test") {
             try menu.snapshot(shot,"course-\(id+1)")
             menu.running=true;menu.street=streetName(r.position)
             try menu.snapshot(shot,"start-\(id+1)")
-            if id==4 {
+            if r.course.pitch != nil {
+                for (name,yaw,pitch) in [("left",-1.45,0.0),("right",1.45,0.0),("up",0.0,-0.75)] {
+                    var off=r
+                    off.yaw+=yaw;off.pitch+=pitch
+                    camera.eulerAngles=sc(V(off.pitch,off.yaw,0))
+                    equipment.apply(off)
+                    menu.state=off
+                    let view=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)
+                    try menu.snapshot(view,"touchline-"+name)
+                }
+                menu.state=r
+            }
+            if id==4 || r.course.pitch != nil {
+                let prefix=id==4 ? "course-":"touchline-"
                 let compact=HUD(frame:NSRect(x:0,y:0,width:800,height:540))
                 compact.state=r;compact.browsing=true
-                try compact.snapshot(shot,"course-compact")
+                try compact.snapshot(shot,prefix+"compact")
                 var run=r
                 let driver=ControllerReplay()
                 var frames=Set<String>()
@@ -203,7 +220,7 @@ if CommandLine.arguments.contains("--test") {
                     menu.browsing=false;menu.state=run;menu.running=run.result == .playing
                     menu.newBest=menu.records.record(run)
                     menu.street=streetName(run.position)
-                    try menu.snapshot(view,"course-"+frame)
+                    try menu.snapshot(view,prefix+frame)
                 }
             }
         }

@@ -1,11 +1,12 @@
 import Foundation
 import simd
 
-/// Local east/south metres. Each entry is an anchor along a mapped road.
+/// Local east/south metres. Each entry is an anchor on a mapped road or playing field.
 /// Drones weave across the incoming segment, never along world axes.
 struct Course {
     let name:String, briefing:String
     let start:P, anchors:[P], armour:[Int], rate:Double, sway:Double
+    var pitch:Field?=nil
     var simpleFlight:Bool {armour.allSatisfy{$0==1}}
     var distanceMetres:Int {
         Int(zip([start]+anchors,anchors).reduce(0.0){$0+distance($1.0,$1.1)}.rounded())
@@ -15,6 +16,15 @@ struct Course {
         let j=min(i,anchors.count-1)
         let phase=seconds*rate+Double(j)*1.13
         let travel=normalize(anchors[j]-(j==0 ? start:anchors[j-1]))
+        if pitch != nil {
+            // Alternating bank directions. The drone rises through the centre,
+            // then returns low on the other side of a tilted oval.
+            let lateral=P(-travel.y,travel.x)
+            let side=sin(phase)*(j%2==0 ? 1.0:-1.0)
+            let climb=cos(phase)
+            let p=anchors[j]+lateral*(sway*side)+travel*(0.95*climb)
+            return world.survey.point(p,3.38+1.65*climb)
+        }
         let weave=simpleFlight ? sin(phase):0.77*sin(phase)+0.23*sin(phase*2.35)
         let p=anchors[j]+P(-travel.y,travel.x)*(weave*sway)
         let lift=simpleFlight ? 0.38:0.72
@@ -41,7 +51,12 @@ let courses=[
            start:P(686.8,924.8),anchors:[P(692.2,902.2),P(698.93,876.96),P(704.5,851.8),
                  P(709.97,826.46),P(697.42,823.39),P(675.4,818.02),P(651.0,812.05),
                  P(627.7,806.38),P(604.0,800.55)],
-           armour:[2,2,3,1,2,2,3,2,3],rate:2.28,sway:1.09)
+           armour:[2,2,3,1,2,2,3,2,3],rate:2.28,sway:1.09),
+    Course(name:"Touchline",briefing:"Track the rising drones. Double back through midfield for the last three.",
+           start:Field.rugby.at(-43,-19),
+           anchors:[P(-21,-20),P(1,-16),P(24,-20),P(42,-8),P(39,15),P(17,21),
+                    P(-5,17),P(-27,21),P(-42,5),P(-21,0),P(1,-1),P(23,1)].map{Field.rugby.at($0.x,$0.y)},
+           armour:[1,2,2,3,2,2,2,3,2,2,2,3],rate:1.48,sway:2.46,pitch:.rugby)
 ]
 
 extension Run {
@@ -63,7 +78,7 @@ extension Run {
 func requestedCourse()->Int {
     guard let i=CommandLine.arguments.firstIndex(of:"--course") else {return 0}
     guard i+1<CommandLine.arguments.count, let n=Int(CommandLine.arguments[i+1]),
-          courses.indices.contains(n-1) else {fatalError("Choose a course from 1 to 5")}
+          courses.indices.contains(n-1) else {fatalError("Choose a course from 1 to \(courses.count)")}
     return n-1
 }
 
@@ -88,7 +103,7 @@ func checkCourses() {
     let cues=paused.advance(Run.step,Controls(fire:true))
     precondition(cues.contains(.armour) && !cues.contains(.hit) && paused.core==1)
     precondition(paused.index==0 && paused.damageWarning && paused.ammo==11 && !records.record(paused))
-    precondition(picker.browse(1,from:paused).courseID==0)
+    precondition(picker.browse(1,from:paused).courseID==5 && picker.browse(1,from:paused).courseID==0)
     picker.cancel()
     let resumed=picker.start(paused,explore:false)
     precondition(resumed.core==1 && resumed.lock==paused.lock && resumed.time==paused.time)
@@ -97,7 +112,25 @@ func checkCourses() {
     precondition(selected.courseID==3 && selected.time==0 && selected.position==courses[3].start && picker.preview==nil)
     let quiet=picker.start(selected,explore:true)
     precondition(quiet.exploring && quiet.position==spawn)
-    precondition(picker.browse(-1,from:quiet).courseID==4 && picker.start(quiet,explore:false).courseID==4)
+    precondition(picker.browse(-1,from:quiet).courseID==courses.count-1 && picker.start(quiet,explore:false).courseID==courses.count-1)
+
+    // Same target goes off screen sooner at higher magnification. Also
+    // cover the reverse hemisphere and targets above and below the optic.
+    var aim=Run.challenge(5)
+    let facing=aim.yaw, level=aim.pitch
+    precondition(HUD.turnHint(aim,16.0/9)==nil)
+    for sign in [-1.0,1.0] {
+        aim.yaw=facing+sign*0.78
+        aim.zoom=0
+        precondition(HUD.turnHint(aim,16.0/9)==nil)
+        aim.zoom=1
+        precondition(HUD.turnHint(aim,16.0/9)!.x*sign>0.9)
+        aim.yaw=facing+sign*2.7
+        precondition(HUD.turnHint(aim,16.0/9)!.x*sign>0.99)
+        aim.yaw=facing;aim.pitch=level-sign*0.7
+        precondition(HUD.turnHint(aim,16.0/9)!.y*sign>0.99)
+        aim.pitch=level
+    }
 
     for (id,c) in courses.enumerated() where id>0 {
         precondition(c.armour.count==c.anchors.count)
@@ -110,6 +143,10 @@ func checkCourses() {
                 precondition(world.clear(q),"Blocked route on \(c.name) at \(q)")
                 let a=c.target(i,t*16)
                 let xy=P(a.x,a.z)
+                if let pitch=c.pitch {
+                    precondition(pitch.contains(q) && pitch.contains(xy))
+                    precondition(a.y-world.survey.height(xy)>1.70)
+                }
                 precondition(world.clear(xy) && world.unobstructed(world.survey.point(from,1.67),a),
                              "Blocked flight on \(c.name) at \(xy)")
             }
@@ -117,15 +154,22 @@ func checkCourses() {
         for hz in [30,60,120,144] {
             var run=Run.challenge(id)
             let driver=ControllerReplay()
-            var reloads=0, armour=0, hits=0
+            var reloads=0, armour=0, hits=0, launches=0, dodges=0
             for _ in 0..<(hz*58) {
                 let input=driver.input(run)
+                let passing=run.incoming
                 let events=run.advance(1/Double(hz),input)
+                if events.contains(.launch) {launches+=1}
+                if let bolt=passing,run.incoming==nil && !events.contains(.damage) && bolt.limit>bolt.range {dodges+=1}
                 if events.contains(.reload) {reloads+=1}
                 if events.contains(.armour) {armour+=1}
                 if events.contains(.hit) {hits+=1}
                 precondition(world.clear(run.position))
                 if run.result != .playing {break}
+            }
+            if c.pitch != nil {
+                print("Pitch run",hz,run.result,run.index,run.shots,run.shield,c.distanceMetres,"m",launches,"launches",dodges,"dodged")
+                precondition(dodges>0)
             }
             precondition(run.result == .clear && hits==c.anchors.count && run.shots==c.minimumShots)
             precondition(length(run.target).isFinite)

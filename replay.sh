@@ -14,8 +14,8 @@ fi
 course=${1:-1}
 case "$course" in
     1) movie=build/Thame-Replay.mp4 ;;
-    [2-5]) movie=build/Thame-Course-$course.mp4 ;;
-    *) echo "Choose a course from 1 to 5" >&2; exit 1 ;;
+    [2-6]) movie=build/Thame-Course-$course.mp4 ;;
+    *) echo "Choose a course from 1 to 6" >&2; exit 1 ;;
 esac
 tmp=$(mktemp -d build/capture.XXXXXX)
 mkfifo "$tmp/frames"

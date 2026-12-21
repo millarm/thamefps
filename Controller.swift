@@ -133,6 +133,7 @@ final class ControllerReplay {
     private let controller=GCController.withExtendedGamepad()
     var pad:GCExtendedGamepad {controller.extendedGamepad!}
     private(set) var sentTaps=0
+    private var launchTime = -1.0, escape=P.zero
     func input(_ run:Run,tapOnly:Bool=false)->Controls {
         let delta=run.target-run.eye,flat=P(delta.x,delta.z)
         let yaw=atan2(dot(flat,run.right),dot(flat,run.forward))
@@ -145,7 +146,19 @@ final class ControllerReplay {
         let radius=min(1,0.13+0.87*pow(error*8.6,1/1.65))
         let steering=error>0.0001 ? offset*(radius/error):P.zero
         pad.rightThumbstick.setValueForXAxis(Float(steering.x),yAxis:Float(steering.y))
-        pad.leftThumbstick.setValueForXAxis(0,yAxis:close || abs(yaw)>0.42 ? 0:1)
+        if let field=run.course.pitch,let bolt=run.incoming,bolt.travel(run.elapsed)<bolt.range+2 {
+            // Strafe toward midfield on the visible pulse. Hold the same
+            // world direction even when tracking the next drone mid-turn.
+            if launchTime != bolt.launched {
+                launchTime=bolt.launched
+                let normal=P(-bolt.direction.z,bolt.direction.x)
+                let side=length_squared(normal)>1e-10 ? normalize(normal):run.right
+                escape=dot(side,field.centre-run.position)>0 ? side:-side
+            }
+            pad.leftThumbstick.setValueForXAxis(Float(dot(escape,run.right)),yAxis:Float(dot(escape,run.forward)))
+        } else {
+            pad.leftThumbstick.setValueForXAxis(0,yAxis:close || abs(yaw)>0.42 ? 0:1)
+        }
         pad.leftThumbstickButton?.setValue(close ? 0:1)
         pad.leftTrigger.setValue(close ? 1:0)
         let aligned=close && run.zoom>0.8 && error<0.028

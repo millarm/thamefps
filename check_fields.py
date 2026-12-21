@@ -45,6 +45,15 @@ for key, plan in zip(ids, plans):
     assert np.count_nonzero(inside) > .75*field.area
     print(key, tags['sport'], f'{overlap:.3%} overlap, {separation:.2f} m inside, '
           f'{g[inside].min():.2f} to {g[inside].max():.2f} m ODN')
+    if key == 1452032640:
+        route = LineString(json.loads(Path('build/courses.json').read_text())['Touchline'])
+        assert len(route.coords) == 13 and route.is_simple
+        # The orthogonal horizontal components of a flight are 2.46 and
+        # 0.95 m times sine and cosine. Include 1.2 m for rotor clearance.
+        sweep = route.buffer(2.46+1.2)
+        assert ref.contains(sweep) and perimeter.contains(sweep)
+        print(f'Touchline {route.length:.2f} m, centreline {route.distance(ref.boundary):.2f} m '
+              f'inside rugby pitch, flight envelope {sweep.distance(perimeter.boundary):.2f} m inside boundary')
     if key == 1452032639:
         a, b, d, c = np.asarray(plan)
         u = (c-a) / np.linalg.norm(c-a)
@@ -97,3 +106,30 @@ for name, plan, eye, aim, goal, w, top, pitch in [
         background = np.median(contrast[[1, 3, 5, 21, 23, 25]])
         print(name, sign, 'post contrast', round(peak, 1), 'background', round(background, 1))
         assert peak > 30 and peak > 2.5*background
+
+# Compare each user-facing route marker with the measured course coordinates.
+points = np.asarray(route.coords)
+bounds = np.array(plans[1])
+extent = np.ptp(bounds, axis=0)
+scale = min(196/(extent[0]+10), 116/(extent[1]+10))
+offset = points - (bounds.min(axis=0)+bounds.max(axis=0))/2
+for name, width in [('course-6',1024), ('touchline-compact',800)]:
+    menu = read('build/'+name+'.png')
+    assert menu.shape[2] == width
+    for i, (x, y) in enumerate(np.rint([width-149,136]+offset*scale).astype(int)):
+        red, green, blue = menu[:,y-2:y+2,x-2:x+2].mean(axis=(1,2))
+        if i == 0:
+            assert red > 210 and red > blue+80
+        else:
+            assert green > 175 and blue > red+45, (name,i,x,y,red,green,blue)
+    print(name, 'verified start and all twelve drone positions')
+
+# Compare the off-screen chevron with the centred opening view.
+def cue(name, x, y):
+    red, green, blue = read('build/'+name+'.png')[:,y-17:y+17,x-17:x+17]
+    return np.count_nonzero((red>230)&(abs(green-157)<15)&(abs(blue-96)<15))
+
+for direction, x, y in [('left',358,268), ('right',666,268), ('up',512,132)]:
+    ink = cue('touchline-'+direction, x, y)
+    print(direction, 'turn cue pixels', ink)
+    assert ink > 75 and cue('start-6', x, y) < 10

@@ -7,6 +7,21 @@ private final class MapBackdrop:NSView {
 }
 
 final class HUD:NSView {
+    /// Project the target centre into the current camera frustum. Behind
+    /// the player, use the shorter turn instead of mirroring the projection.
+    static func turnHint(_ run:Run,_ aspect:Double)->P? {
+        guard !run.exploring && run.result == .playing else {return nil}
+        let d=run.target-run.eye, right=v(run.right,0), forward=run.direction
+        let up=cross(right,forward)
+        let depth=dot(d,forward), x=dot(d,right), y=dot(d,up)
+        let half=depth*tan((67-24*run.zoom)*Double.pi/360)
+        if depth>0 && abs(x)<=half*aspect && abs(y)<=half {return nil}
+        if depth>0 {return normalize(P(x,y))}
+        let flat=P(d.x,d.z)
+        let yaw=atan2(x,dot(flat,run.forward))
+        let aim=P(yaw,atan2(d.y,length(flat))-run.pitch)
+        return length_squared(aim)>1e-10 ? normalize(aim):P(1,0)
+    }
     private(set) var paints=0
     var records=CourseRecords()
     var newBest=false
@@ -165,7 +180,13 @@ final class HUD:NSView {
                 label("\(course.distanceMetres) m",box.maxX-12,box.maxY-30,12,accent,false,1)
                 let map=box.insetBy(dx:12,dy:39)
                 let points=[course.start]+course.anchors
-                let low=points.reduce(course.start,simd_min), high=points.reduce(course.start,simd_max)
+                var bounds=points
+                if let field=course.pitch {
+                    for x in [-field.half.x,field.half.x] {
+                        for z in [-field.half.y,field.half.y] {bounds.append(field.at(x,z))}
+                    }
+                }
+                let low=bounds.reduce(course.start,simd_min), high=bounds.reduce(course.start,simd_max)
                 let scale=min((map.width-18)/(high.x-low.x+10),(map.height-18)/(high.y-low.y+10))
                 let mid=(low+high)*0.5
                 func project(_ p:P)->NSPoint {
@@ -189,6 +210,19 @@ final class HUD:NSView {
                     let line=path(road.points)
                     line.lineWidth=max(0.7,road.width*scale*0.65)
                     line.stroke()
+                }
+                if let field=course.pitch {
+                    func rectangle(_ end:Double)->[P] {
+                        [field.at(-end,-28.7),field.at(end,-28.7),field.at(end,28.7),field.at(-end,28.7)]
+                    }
+                    let turf=path(rectangle(55))
+                    turf.close();color(0x30574d).setFill();turf.fill()
+                    color(0x84a99a).setStroke()
+                    turf.lineWidth=1;turf.stroke()
+                    for x in [-50.0,-28,0,28,50] {
+                        let stripe=path([field.at(x,-28.7),field.at(x,28.7)])
+                        stripe.lineWidth=0.8;stripe.stroke()
+                    }
                 }
                 accent.setStroke()
                 let courseLine=path(points)
@@ -293,6 +327,18 @@ final class HUD:NSView {
                         fill(x-1,h-69,18,6,dark,0.86)
                         if i<r.core {fill(x,h-68,16,4,i==0 ? orange:accent)}
                     }
+                }
+                if let d=Self.turnHint(r,w/h) {
+                    let side=P(-d.y,d.x)
+                    let centre=P(cx,cy)+d*min(h*0.27,w*0.31)
+                    let arrow=NSBezierPath()
+                    for (i,p) in [centre+d*11,centre-d*6+side*10,centre-d*2,centre-d*6-side*10].enumerated() {
+                        let q=NSPoint(x:p.x,y:p.y)
+                        if i==0 {arrow.move(to:q)} else {arrow.line(to:q)}
+                    }
+                    arrow.close();arrow.lineJoinStyle = .round
+                    dark.setStroke();arrow.lineWidth=4;arrow.stroke()
+                    orange.setFill();arrow.fill()
                 }
                 let danger=r.damageWarning
                 if let bolt=r.incoming, bolt.travel(r.elapsed)<bolt.range {
