@@ -20,6 +20,10 @@ def timing(path):
     with path.open(newline="") as stream:
         rows = list(csv.DictReader(stream))
     assert len(rows)==48*(STOPS+1)
+    first=rows[5]
+    cpu=float(first['encode_ms'])-float(first['acquire_ms'])
+    print('First opening after drawable acquisition, CPU and GPU ms',
+          round(cpu,2),round(float(first['gpu_ms']),2))
     for i in range(STOPS):
         # The preview must have actually updated static lighting. When
         # confirming, frame 28 must already have both projections ready.
@@ -108,6 +112,16 @@ def compare():
 
 
 def check_overlay():
+    # The first live preview must already show the Town Hall. This crop
+    # comes directly from the first map drawable before AppKit composites it.
+    opening=read('map-opening')
+    assert opening.shape==(3,283,558)
+    first=read('map-opening',(0,0,558,283))
+    hall=read('map',(710,73,290,157))
+    brook=read('map-brook',(710,73,290,157))
+    same,other=[np.corrcoef(first.ravel(),a.ravel())[0,1] for a in (hall,brook)]
+    print('Opening frame vs Town Hall and Cuttle Brook',same,other)
+    assert first.std()>24 and same>.65 and same>other+.25
     # Visit 4 previews Cuttle Brook while the player remains at the museum.
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', NotGeoreferencedWarning)

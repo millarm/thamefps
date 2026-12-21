@@ -114,9 +114,37 @@ final class Game: MTKView {
         surface.presentsWithTransaction=true
         keepTransaction=profileMode && CommandLine.arguments.contains("--shared-transaction")
         surface.maximumDrawableCount=2
+        let start=CACurrentMediaTime()
+        prepareMap()
+        if profileMode {print("Initial preview setup ms",(CACurrentMediaTime()-start)*1000)}
         clock=displayLink(target:self,selector:#selector(drawFrame))
         clock.preferredFrameRateRange=CAFrameRateRange(minimum:30,maximum:60,preferred:60)
         clock.add(to:.main,forMode:.common)
+    }
+    // The map's first view looks back towards the Town Hall from the
+    // opposite side of the market. Let SceneKit prepare those draws before
+    // the first interactive frame. Never present the temporary attachment.
+    private func prepareMap() {
+        let size=hud.previewViewport(renderSize).size
+        guard size.width>0,size.height>0,let work=queue.makeCommandBuffer() else {return}
+        let descriptor=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:colorPixelFormat,
+            width:Int(size.width),height:Int(size.height),mipmapped:false)
+        descriptor.storageMode = .private
+        descriptor.usage = .renderTarget
+        guard let target=queue.device.makeTexture(descriptor:descriptor) else {return}
+        let transform=camera.simdTransform, field=camera.camera!.fieldOfView
+        var preview=Run(exploring:true)
+        preview.travel(to:hud.selection)
+        display(preview)
+        work.label="Initial Town Hall preview"
+        world.sunlight.prepare(camera.position,into:work)
+        lighting.render(renderer,sceneClock.elapsed(CACurrentMediaTime()),
+                        CGRect(origin:.zero,size:size),work,target,sampleCount)
+        work.commit()
+        display(run)
+        camera.simdTransform=transform
+        camera.camera!.fieldOfView=field
+        hud.prepareMapLabels()
     }
     func lostFocus() {
         if profile == nil && running {pause()}

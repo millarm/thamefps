@@ -30,6 +30,14 @@ final class HUD:NSView {
         mapBackdrop=view
         drawMap(prepareOnly:true)
     }
+    // Populate the Core Text cache for the numbered pins and stop list
+    // without changing the visible layers or the current selection.
+    func prepareMapLabels() {
+        let scratch=NSImage(size:bounds.size)
+        scratch.lockFocus()
+        drawMap()
+        scratch.unlockFocus()
+    }
     func cacheMap(_ image:NSImage) {
         mapBase=image
         guard let layer=mapBackdrop?.layer else {return}

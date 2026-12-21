@@ -139,6 +139,7 @@ final class LiveProfile {
     private let hud:HUD
     let verifyFrame=CommandLine.arguments.contains("--verify-frame") || CommandLine.arguments.contains("--verify-overlay")
     private var pixels:MTLBuffer?
+    private var opening:(MTLBuffer,Int,Int)?
     private let verifyOverlay=CommandLine.arguments.contains("--verify-overlay")
     private var overlay:CGImage?
     private var imageWidth=0,imageHeight=0
@@ -171,6 +172,22 @@ final class LiveProfile {
         return !finished && warmup>35 && now-begin>1.0
     }
     func record(_ start:Double,_ sampled:Double,_ run:Run,_ buffer:MTLCommandBuffer,_ drawable:CAMetalDrawable,_ cadence:DrawableCadence) {
+        if verifyOverlay && frames.count==5 {
+            // Verify the live render on the opening tick, before any
+            // selection changes. The startup pass never uses a drawable.
+            precondition(hud.mapOpen && hud.selection==0)
+            let t=drawable.texture
+            let rect=hud.previewViewport(CGSize(width:t.width,height:t.height))
+            let w=Int(rect.width), h=Int(rect.height), bytes=w*h*4
+            let copy=t.device.makeBuffer(length:bytes,options:.storageModeShared)!
+            let encoder=buffer.makeBlitCommandEncoder()!
+            encoder.copy(from:t,sourceSlice:0,sourceLevel:0,
+                         sourceOrigin:MTLOrigin(x:Int(rect.minX),y:Int(rect.minY),z:0),
+                         sourceSize:MTLSize(width:w,height:h,depth:1),to:copy,
+                         destinationOffset:0,destinationBytesPerRow:w*4,destinationBytesPerImage:bytes)
+            encoder.endEncoding()
+            opening=(copy,w,h)
+        }
         if verifyFrame && (mapTour ? frames.count==3*48+22:warmup==20) {
             if mapTour && verifyOverlay {
                 // Capture the actual two AppKit layers. Read the Metal preview
@@ -250,12 +267,21 @@ final class LiveProfile {
             do {try NSBitmapImageRep(cgImage:overlay!).representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/map-overlay.png"))}
             catch {print(error);exit(3)}
         }
-        if let pixels {
+        func capture(_ pixels:MTLBuffer,_ imageWidth:Int,_ imageHeight:Int)->CGImage {
             let data=Data(bytes:pixels.contents(),count:pixels.length)
             let info=CGBitmapInfo.byteOrder32Little.union(CGBitmapInfo(rawValue:CGImageAlphaInfo.premultipliedFirst.rawValue))
-            let cg=CGImage(width:imageWidth,height:imageHeight,bitsPerComponent:8,bitsPerPixel:32,bytesPerRow:imageWidth*4,
+            return CGImage(width:imageWidth,height:imageHeight,bitsPerComponent:8,bitsPerPixel:32,bytesPerRow:imageWidth*4,
                            space:CGColorSpace(name:CGColorSpace.sRGB)!,bitmapInfo:info,provider:CGDataProvider(data:data as CFData)!,
                            decode:nil,shouldInterpolate:false,intent:.defaultIntent)!
+        }
+        if verifyOverlay {
+            guard let (buffer,w,h)=opening else {fatalError("Missing opening map frame")}
+            let bitmap=NSBitmapImageRep(cgImage:capture(buffer,w,h))
+            do {try bitmap.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/map-opening.png"))}
+            catch {print(error);exit(3)}
+        }
+        if let pixels {
+            let cg=capture(pixels,imageWidth,imageHeight)
             if let overlay {
                 let ctx=CGContext(data:nil,width:imageWidth,height:imageHeight,bitsPerComponent:8,bytesPerRow:0,
                                   space:CGColorSpace(name:CGColorSpace.sRGB)!,
