@@ -80,6 +80,7 @@ if CommandLine.arguments.contains("--test") {
     checkRoofs()
     checkHomes()
     checkMarston()
+    checkFootpathLinks()
     checkGarages()
     world.turf.check(world)
     checkContacts()
@@ -660,6 +661,11 @@ if CommandLine.arguments.contains("--test") {
             ("swan-court",P(159.21,95.23),P(170,75),0.09,71.0),
             ("swan-rear",P(181.2,65.5),P(171.76,73.17),0.07,67.0),
             ("swan-inside",P(155.68,99.69),P(162,91),0.01,70.0),
+            ("glenham-path",P(1215.73,25.7),P(1224.45,39.4),0.105,57.0),
+            ("glenham-back",P(1234.2,53.48),P(1224.45,39.4),0.084,59.0),
+            ("glenham-west",P(1209.8,30.2),P(1220,41),0.104,58.0),
+            ("parliament-path",P(268,-176.54),P(287,-174),0.077,57.0),
+            ("phoenix-steps",P(991.78,783.52),P(1003.7,794.0),0.005,65.0),
             ("marston-path",P(794.18,-208.68),P(812.69,-231.67),0.13,63.0),
             ("marston-return",P(812.69,-231.67),P(794.18,-208.68),0.10,61.0),
             ("marston-row",P(765.3,-204.95),P(776.5,-233),0.09,53.0),

@@ -71,6 +71,32 @@ with zipfile.ZipFile('build/os.zip') as archive:
         heights[key]=h
         extra.append(dict(id=key,name='',height=h[0],points=np.round(poly.exterior.coords[:-1],2).tolist()))
 marston.rebuild(extra,heights,roof)
+# The broad outline opposite Glenham Road straddles way 98029994.
+# Use its short edge for orientation and fit three separate ridges to
+# the 1 m EA returns, including the missing building to the southwest.
+def glenham():
+    old=extra[880]
+    assert old['id']==9000000880 and old['points'][0]==[1235.04,39.26]
+    outline=np.array(old['points'])
+    origin=outline.mean(axis=0)
+    u=outline[1]-outline[0]
+    u/=np.linalg.norm(u)
+    n=u[::-1]*[-1,1]
+    # Offsets across and along the footpath in metres, positive to the road.
+    for key,l,r,back,front in [(9000000880,-9.24,-.94,-5.51,2.52),
+                               (9100008801,1.52,7.29,-1.82,6.53),
+                               (9100008802,-20.03,-10.65,-9.39,-2.36)]:
+        corners=np.round([origin+x*n+y*u for x,y in
+                          [(r,front),(l,front),(l,back),(r,back)]],5)
+        poly=sh.Polygon(corners)
+        h=roof(poly)
+        assert h and 4<h[0]<7 and 6<h[1]<9, (key,h)
+        heights[key]=h
+        block=dict(id=key,name='',height=h[0],points=corners.tolist())
+        if key==old['id']:extra[880]=block
+        else:extra.append(block)
+
+glenham()
 print('Additional OS footprints',len(extra))
 # First returns see more of the crown than the last returns used for roofs.
 # Require penetration nearby to suppress roofs, then sample in descending

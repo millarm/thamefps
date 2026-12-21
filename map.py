@@ -90,6 +90,14 @@ for key,t,raw in ways:
         if key=='99843701':
             assert pts==[(812.69, -231.67),(794.18, -208.68)]
             pts=[pts[0],(808.92, -225.06),(798.89, -212.59),pts[1]]
+        # Keep the original connections, but route outside the surveyed
+        # eaves south of Parliament Road and by the Phoenix Court steps.
+        if key=='40413708':
+            assert pts[:2]==[(260.13,-176.82),(295.18,-175.58)]
+            pts=[pts[0],(273.62,-174.18),(288.34,-173.56)]+pts[1:]
+        if key=='40405024':
+            assert pts==[(991.78,783.52),(1005.32,790.84),(1008.02,805.19)]
+            pts[1]=(1003.7,794.0)
         roads.append(dict(name='Phoenix Trail' if trail else t.get('name',''),points=pts,width=2.8 if trail else width))
         if t.get('surface')=='grass': roads[-1]['grass']=True
 for n in r.findall('node'):

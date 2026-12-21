@@ -936,6 +936,7 @@ final class World {
         let office=block != nil
         let flats=[220455263,729714144,729714172].contains(b.id)
         let home=homes[b.id]
+        let peak=home==nil ? 0:roofs[b.id]?.vertices.map(\.z).max() ?? 0
         let brick=home?.brick(b.id) ?? (office ? 0xe1c296:flats ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][b.id%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6])
         let roof=home?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? 0xb7bdbe:[0x554847,0x494850,0x854d3d][b.id%3]
         if Bazaar.contains(b.id) {
@@ -1022,10 +1023,16 @@ final class World {
             var capture:Int?
             for j in 0..<count {
                 let mid=a+u*(len*(Double(j)+0.5)/Double(count))
-                for f in 0..<floors {
+                // Match the front's two-storey test at the local wall height.
+                // Keep the lintel clear of the eaves on low residential wings.
+                let base=home==nil ? 0:survey.height(mid)-ground+0.065
+                let upper=home==nil ? nil:Home.upperWindow(base,h,peak)
+                for f in 0..<max(floors,upper==nil ? 1:2) {
                     if storefront && f==0 {continue}
-                    let door=home==nil && f==0 && j==count/2, bottom=door ? 0.06:Double(f)*3+0.84
-                    let top=Double(f)*3+2.42
+                    let door=home==nil && f==0 && j==count/2
+                    let level=f==1 ? upper:nil
+                    let bottom=level?.lowerBound ?? (door ? 0.06:Double(f)*3+0.84)
+                    let top=level?.upperBound ?? (Double(f)*3+2.42)
                     let w=door ? 0.52:0.61
                     func panel(_ width:Double,_ offset:Double,_ low:Double,_ high:Double,_ tint:Int){
                         let p=mid+n*offset
@@ -1058,7 +1065,11 @@ final class World {
                     panel(w,0.06,bottom,top,door ? 0x23433e:0x344451)
                     if !door {
                         panel(0.026,0.085,bottom,top,0xe9dfca)
-                        panel(w,0.09,top-0.76,top-0.7,0xe9dfca)
+                        if home != nil {
+                            panel(w,0.09,top-0.39,top-0.34,0xe9dfca)
+                            panel(w+0.16,0.105,bottom-0.103,bottom+0.018,0xebe6d9)
+                            panel(w+0.15,0.082,top+0.06,top+0.181,0x865640)
+                        } else {panel(w,0.09,top-0.76,top-0.7,0xe9dfca)}
                     }
                 }
             }

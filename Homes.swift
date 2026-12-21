@@ -6,6 +6,13 @@ import simd
 struct Home:Decodable {
     let a,b:P, splits:[Double], style:String, runs:[Double], drives:[Bool]
     let marston:Bool?
+    static func upperWindow(_ base:Double,_ eave:Double,_ peak:Double)->ClosedRange<Double>? {
+        let room=eave-base
+        guard room>4.37 && room+peak>5.04 else {return nil}
+        let floor=base+min(3.12,max(2.29,room*0.5))
+        let top=min(eave-0.29,floor+2.13)
+        return max(floor+0.49,top-1.36)...top
+    }
     var u:P {normalize(b-a)}
     var n:P {P(-u.y,u.x)}
     var limits:[Double] {[0]+splits+[distance(a,b)]}
@@ -213,7 +220,8 @@ extension World {
             let side=seed%2==0 ? 1.0:-1.0
             let door=side*min(width*0.263,2.4)
             let main = -side*min(0.224*width,2.52)
-            let upper=room>4.37 && room+peak>5.04
+            let upperRange=Home.upperWindow(base,height,peak)
+            let upper=upperRange != nil
             let storey=upper ? min(3.12,max(2.29,room*0.5)):2.58
             let head=base+min(2.2,max(1.82,room-0.24))
             let front=Front(m,pos,home.u)
@@ -347,9 +355,8 @@ extension World {
             }
             let w=cottage ? min(1.29,width*0.316):min(2.48,width*0.355)
             window(main,w,base+(lea ? 0.59:0.82),head)
-            if upper {
-                let top=min(height-0.29,base+storey+2.13)
-                let low=max(base+storey+0.49,top-1.36)
+            if let upperRange {
+                let top=upperRange.upperBound, low=upperRange.lowerBound
                 window(main,w,low,top)
                 if width>4.95 && !cottage {window(door,min(1.28,width*0.2),low+0.145,top)}
             }
@@ -550,4 +557,49 @@ func checkMarston() {
         precondition(hit.material == .stone && (0.95...1.5).contains(distance(hit.point,start)))
     }
     print("Validated 13 Marston gables, 41 bays, both passage walls and six uninterrupted walks")
+}
+
+/// Exercise the entire mapped routes, including the turns at both ends.
+/// Lateral starts catch a path that only a point on its centreline can use.
+func checkFootpathLinks() {
+    precondition(Home.upperWindow(0.06,3.8,2.4)==nil)
+    precondition(Home.upperWindow(0.06,4.59,0)==nil)
+    for h in [5.015,5.206,5.534] {
+        let range=Home.upperWindow(0.065,h,2.15)!
+        precondition(range.lowerBound>2.9 && range.upperBound<=h-0.29 && range.upperBound-range.lowerBound>1.16)
+    }
+    for id in [9000000880,9100008801,9100008802] {
+        precondition(world.homes[id]?.runs.count==1 && world.roofs[id]?.kind=="gable")
+        precondition(world.homeFaces[id]!.contains{$0.finish == .wood})
+    }
+    let links=[(P(1215.73,25.7),P(1243.52,83.94)),(P(260.13,-176.82),P(305.15,-188.26)),
+               (P(991.78,783.52),P(1008.02,805.19))]
+    for (a,b) in links {
+        let path=world.town.roads.first{$0.points.first==a && $0.points.last==b && $0.width==1.8}!.points
+        for route in [path,Array(path.reversed())] {
+            for shift in [-0.46,0,0.46] {
+                var walk=Run(exploring:true)
+                let offset=normalize(P(a.y-b.y,b.x-a.x))*shift
+                walk.position=route[0]+offset
+                for point in route.dropFirst() {
+                    let goal=point+offset
+                    for _ in 0..<1800 {
+                        let d=goal-walk.position
+                        if length(d)<0.14 {break}
+                        walk.yaw=atan2(-d.x,-d.y)
+                        _=walk.advance(Run.step,Controls(move:P(0,1)))
+                        precondition(world.clear(walk.position))
+                    }
+                    precondition(distance(walk.position,goal)<0.14,"Footway from \(a) blocked at \(walk.position) toward \(goal)")
+                }
+            }
+        }
+    }
+    let start=links[0].0, u=normalize(P(1246.63,72.18)-start), n=P(-u.y,u.x)
+    let eye=world.survey.point(start+u*16.5,1.63)
+    for sign in [-1.0,1.0] {
+        let hit=world.contact(eye,eye+v(n*sign,0)*3)!
+        precondition((1.1...1.4).contains(distance(hit.point,eye)))
+    }
+    print("Validated three Glenham gables, wall hits and 18 end-to-end walks at Glenham, Parliament and Phoenix Court")
 }
