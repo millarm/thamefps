@@ -93,6 +93,8 @@ final class LiveProfile {
         Viewpoint("East Street",GasAlley.at(1.05,19.65),GasAlley.at(15.8,11.4),0.141),
         Viewpoint("Gas Alley",GasAlley.lane(9.12,0.154),GasAlley.lane(19.12,2.074),-0.109),
         Viewpoint("Cross Keys",CrossKeys.at(-1.12,-13.1),CrossKeys.at(-0.56,0),0.134),
+        Viewpoint("Park Court",ParkCourt.at(25.02,19.7),ParkCourt.at(25.54,6.12),0.082),
+        Viewpoint("Park Street terrace",ParkCourt.at(-4.81,26.45),ParkCourt.at(-17.8,12),0.131),
         Viewpoint("Western Bypass",P(-952.39,-618.90),P(-1110,-570),-0.025),
         Viewpoint("Wenman Road",P(1088,1098.8),P(1110,1180),-0.06)
     ]

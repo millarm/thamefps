@@ -103,6 +103,7 @@ if CommandLine.arguments.contains("--test") {
     try Oxford.check(world)
     try Summersbee.check(world)
     try CrossKeys.check(world)
+    try ParkCourt.check(world)
     try GasAlley.check(world)
     try Seymour.check(world)
     try Lodges.check(world)
@@ -822,6 +823,10 @@ if CommandLine.arguments.contains("--test") {
             ("play-hop",PlayArea.at(27.32,2.1),PlayArea.at(27.32,4.4),1.62,-0.609),
             ("play-climb",PlayArea.at(10.43,8.35),PlayArea.at(8.67,16.9),1.67,0.07),
             ("play-gate",PlayArea.at(27.32,-2.16),PlayArea.at(27.32,13.8),1.67,0.027),
+            ("court-street",ParkCourt.at(13.45,26.8),ParkCourt.at(24.4,12.6),1.68,0.112),
+            ("parkcourt-west",ParkCourt.at(-4.81,26.45),ParkCourt.at(-17.8,12),1.68,0.131),
+            ("park-garden",ParkCourt.at(26.36,-5.7),ParkCourt.at(26.36,-20.71),1.69,0.146),
+            ("court-aerial",ParkCourt.at(14,44),ParkCourt.at(10,6),40,-0.735),
             ("keys-photo",CrossKeys.at(-1.05,-11.87),CrossKeys.at(-0.38,0),1.66,0.154),
             ("keys-east",GasAlley.at(10.24,17.58),CrossKeys.at(0,1.3),1.68,0.119),
             ("keys-park",CrossKeys.at(10.54,16.75),CrossKeys.at(2.31,5),1.68,0.162),
@@ -920,6 +925,7 @@ if CommandLine.arguments.contains("--test") {
             if name=="windmill-front" {camera.camera!.fieldOfView=65.9;precondition(world.clear(p))}
             if name.hasPrefix("gas-") {precondition(world.clear(p),name)}
             if name.hasPrefix("keys-") && rise<5 {precondition(world.clear(p),name)}
+            if name=="park-garden" {camera.camera!.fieldOfView=42.09;precondition(world.clear(p))}
             if name=="keys-photo" {camera.camera!.fieldOfView=38.2}
             if name=="gas-photo" {camera.camera!.fieldOfView=74.75}
             if name=="seymour-photo" {camera.camera!.fieldOfView=61.868}
@@ -930,7 +936,7 @@ if CommandLine.arguments.contains("--test") {
             if name=="gallery-photo" {camera.camera!.fieldOfView=61.006989}
             if name=="pearce" {camera.camera!.fieldOfView=28}
             if name=="pearce-head" {camera.camera!.fieldOfView=19}
-            let size=name=="keys-photo" ? CGSize(width:960,height:720):
+            let size=name=="park-garden" ? CGSize(width:1380,height:926):name=="keys-photo" ? CGSize(width:960,height:720):
                 name=="gas-photo" ? CGSize(width:720,height:960):
                 name=="seymour-photo" ? CGSize(width:1160,height:507):
                 name=="seymour-court" ? CGSize(width:930,height:407):

@@ -76,7 +76,7 @@ extension World {
 }
 
 func checkPassages(_ world:World) {
-    precondition(world.driveShell.count==5)
+    precondition(world.driveShell.count==6)
     for plan in world.drivePlans.values {
         for run in plan.runs {
             let u=run.axis, mid=(run.a+run.b)/2

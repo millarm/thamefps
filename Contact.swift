@@ -127,6 +127,12 @@ extension World {
                 for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
             }
         }
+        let parkCourt=ParkCourt.at(8,-5)
+        if distance_squared(parkCourt,simd_clamp(parkCourt,simd_min(origin,end),simd_max(origin,end)))<3025 {
+            for part in courtParts where part.intersects(rayMin,rayMax) {
+                for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
+            }
+        }
         let alley=GasAlley.at(36,4)
         if distance_squared(alley,simd_clamp(alley,simd_min(origin,end),simd_max(origin,end)))<1849 {
             for part in alleyParts where part.intersects(rayMin,rayMax) {

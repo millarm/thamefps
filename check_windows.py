@@ -295,7 +295,13 @@ def check():
     keys={'keys/0/gable','keys/0/park','keys/4/stores'}
     keys.update(f'keys/{i}/bay-{j}' for i,count in [(1,7),(2,1),(3,3)] for j in range(count))
     assert {k for k in atlas if k.startswith('keys/')}==keys
-    assert len(atlas) == len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
+    park_court={f'park-court/{i}/bay-{j}' for i,count in enumerate([2,1,1,1,2,2,2,3,1,2,3]) for j in range(count)}
+    park_court.update(f'park-court/{i}/rear' for i in [*range(6),*range(10,14),15])
+    park_court.update(['park-court/7/drive','park-court/7/return'])
+    park_court.update('park-court/garden-'+k for k in ['west','left','right','oriel','gable','entry','side'])
+    park_court.update(f'park-court/garden-{k}-{j}' for k in ['lower','upper'] for j in range(3))
+    assert {k for k in atlas if k.startswith('park-court/')}==park_court
+    assert len(atlas) == len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():
