@@ -84,6 +84,7 @@ final class Batch {
         let m=SCNMaterial(); m.isDoubleSided=true; m.lightingModel = .constant
         sunlight.bind(m)
         sunlight.ground.bind(m)
+        m.setValue(SCNMaterialProperty(contents:sunlight.debris.texture),forKey:"debrisSun")
         m.setValue(SCNMaterialProperty(contents:sunlight.moving.texture),forKey:"droneSun")
         m.setValue(SCNMaterialProperty(contents:sunlight.flags.shadow.texture),forKey:"clothSun")
         m.multiply.contents=light
@@ -92,6 +93,7 @@ final class Batch {
         m.shaderModifiers = [.surface: """
         #pragma arguments
         texture2d<float> droneSun;
+        texture2d<float> debrisSun;
         texture2d<float> clothSun;
         texture2d<float> sunNear;
         texture2d<float> sunFar;
@@ -148,12 +150,12 @@ final class Batch {
             return (dot(step(z,a),l.xyyx*t.yyxx)+dot(step(z,b),l.zwwz*t.yyxx)
                    +dot(step(z,c),l.xyyx*t.wwzz)+dot(step(z,d),l.zwwz*t.wwzz))*0.0625;
         }
-        float thameMoving(texture2d<float> map,float2 projected,float height) {
+        float thameMoving(texture2d<float> map,float2 projected,float height,float extent) {
             float4 state=map.read(uint2(0,0));
-            float2 q=projected-state.xy;
-            if (state.w>0.5 && all(abs(q)<1.98)) {
+            float2 q=(projected-state.xy)/extent;
+            if (state.w>0.0 && all(abs(q)<0.495)) {
                 constexpr sampler ds(coord::normalized,filter::nearest,address::clamp_to_edge);
-                float2 st=q*0.25+0.5;
+                float2 st=q+0.5;
                 float2 f=fract(st*256.0-0.5);
                 float4 l=float4(1-f.x,2-f.x,1+f.x,f.x);
                 float4 t=float4(1-f.y,2-f.y,1+f.y,f.y);
@@ -162,7 +164,7 @@ final class Batch {
                             +dot(step(ref,map.gather(ds,st,int2(1,-1),component::z)),l.zwwz*t.yyxx)
                             +dot(step(ref,map.gather(ds,st,int2(-1,1),component::z)),l.xyyx*t.wwzz)
                             +dot(step(ref,map.gather(ds,st,int2(1,1),component::z)),l.zwwz*t.wwzz);
-                return shadow*0.0625;
+                return shadow*0.0625*state.w;
             }
             return 0.0;
         }
@@ -573,8 +575,9 @@ final class Batch {
             }
         }
         if (cosSun>0.0 && occlusion<1.0) {
-            occlusion=max(occlusion,thameMoving(droneSun,projected,p.y));
-            occlusion=max(occlusion,thameMoving(clothSun,projected,p.y));
+            occlusion=max(occlusion,thameMoving(droneSun,projected,p.y,4.0));
+            occlusion=max(occlusion,thameMoving(debrisSun,projected,p.y,16.0));
+            occlusion=max(occlusion,thameMoving(clothSun,projected,p.y,4.0));
         }
         float ambientBlock=0.0;
         if (length(_surface.position)<44.0 && N.y>0.6) {

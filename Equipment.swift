@@ -30,6 +30,7 @@ func tube(_ radius:Double,_ depth:Double,_ p:V,_ tint:Int,_ parent:SCNNode,_ lit
 
 final class Equipment {
     let weapon=SCNNode(), drone=SCNNode(), muzzle=SCNNode(), lens=SCNNode()
+    let breakup=BreakupDisplay()
     let sparks=SCNNode(), battery=SCNNode(), slide=SCNNode()
     let hands:Hands
     let viewModel=SCNNode(), dust=SCNNode(), outgoing=SCNNode(), incoming=SCNNode()
@@ -210,6 +211,7 @@ final class Equipment {
             let chip=box(V(0.021,0.12,0.021),.zero,i%3==0 ? 0xfff0ac:0xff7629,sparks,true)
             chip.eulerAngles=sc(V(sin(Double(i)*3.7),0,Double(i)*2.39996))
         }
+        breakup.install(self,scene,falloff)
         world.sunlight.moving.capture(drone,[lens]+rotors)
         rigidGroup(weapon,excluding:cells+[hands.index.lever,hands.left,hands.right,hands.firing,hands.support])
         for node in [drone,battery,slide,muzzle]+rotors {rigidGroup(node)}
@@ -293,6 +295,7 @@ final class Equipment {
     }
     func apply(_ run:Run) {
         crossingLights.display(run.crossing)
+        breakup.display(run)
         sparks.isHidden=run.impact<=0 || run.exploring
         if !sparks.isHidden {
             sparks.position=sc(run.hitPoint)

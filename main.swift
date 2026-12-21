@@ -93,6 +93,7 @@ if CommandLine.arguments.contains("--test") {
     try checkSurfaces()
     try Soundscape.checkVoiceStart()
     checkEquipment()
+    checkBreakup()
     world.sunlight.moving.checkMotion()
     world.sunlight.flags.checkMotion()
     checkClearance()
@@ -260,6 +261,7 @@ if CommandLine.arguments.contains("--test") {
         try renderLimits(renderer)
         try renderIncoming(renderer)
         try renderMovingLight(renderer)
+        try renderBreakup(renderer)
         var sight=Run()
         sight.zoom=1
         let delta=sight.target-sight.eye

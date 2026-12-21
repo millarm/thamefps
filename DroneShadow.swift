@@ -14,7 +14,11 @@ final class DroneShadow {
     private(set) var submissions=0
     private(set) var triangles=0
     static let side=256
-    init(_ device:MTLDevice) {
+    private let extent:Float
+    private var focus:SIMD3<Float>?
+    private var strength:Float=1
+    init(_ device:MTLDevice,extent:Float=4) {
+        self.extent=extent
         let code="""
         #include <metal_stdlib>
         using namespace metal;
@@ -24,7 +28,7 @@ final class DroneShadow {
               constant float4x4 &model [[buffer(1)]], constant float2 &origin [[buffer(2)]]) {
             float3 p=(model*float4(mesh[i],1.0)).xyz;
             float2 q=p.xz+float2(1.38,-0.77)*p.y-origin;
-            return {float4(q*float2(0.5,-0.5),0.5,1.0),p.y};
+            return {float4(q*float2(1.0,-1.0)*\(2/extent),0.5,1.0),p.y};
         }
         fragment float4 sunlightHeight(Point p [[stage_in]]) { return float4(0,0,p.h,0); }
         """
@@ -89,10 +93,20 @@ final class DroneShadow {
         }
     }
 
+    /// The debris pool clones the captured geometry. Rebind the six
+    /// transforms to the latest hull, lid, two guards and two rotors.
+    func follow(_ nodes:[SCNNode],_ centre:V,_ fade:Double) {
+        precondition(parts.count==nodes.count)
+        for i in nodes.indices {parts[i].0=nodes[i]}
+        body=nodes[0]
+        focus=SIMD3<Float>(centre)
+        strength=Float(fade)
+    }
+    func stopFollowing() {body=nil;focus=nil}
     var needsPass:Bool {body?.isHidden==false || !cleared}
     func encode(_ work:MTLCommandBuffer) {
         let active=body?.isHidden==false
-        let p=body?.simdWorldPosition ?? .zero
+        let p=focus ?? body?.simdWorldPosition ?? .zero
         encode(work,p,active,"Moving drone silhouette") { encoder in
             for (pivot,buffer,count) in parts {
                 var matrix=pivot.simdWorldTransform
@@ -106,12 +120,13 @@ final class DroneShadow {
     /// The flag and drone use independent height maps with the same projection.
     func encode(_ work:MTLCommandBuffer,_ p:SIMD3<Float>,_ active:Bool,_ label:String,
                 draw:(MTLRenderCommandEncoder)->Void) {
-        var center=floor((SIMD2<Float>(p.x,p.z)+SIMD2<Float>(Sunlight.ray)*p.y)*64+0.5)/64
+        let scale=Float(Self.side)/extent
+        var center=floor((SIMD2<Float>(p.x,p.z)+SIMD2<Float>(Sunlight.ray)*p.y)*scale+0.5)/scale
         let pass=MTLRenderPassDescriptor()
         let color=pass.colorAttachments[0]!
         color.texture=texture
         color.loadAction = .clear; color.storeAction = .store
-        color.clearColor=MTLClearColorMake(Double(center.x),Double(center.y),-100,active ? 1:0)
+        color.clearColor=MTLClearColorMake(Double(center.x),Double(center.y),-100,active ? Double(strength):0)
         let encoder=work.makeRenderCommandEncoder(descriptor:pass)!
         encoder.label=label
         if active {

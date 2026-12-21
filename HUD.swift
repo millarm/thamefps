@@ -335,7 +335,9 @@ final class HUD:NSView {
                         let path=NSBezierPath()
                         path.move(to:NSPoint(x:cx+a*7,y:cy+b*7))
                         path.line(to:NSPoint(x:cx+a*14,y:cy+b*14))
-                        path.lineWidth=2;orange.setStroke();path.stroke()
+                        path.lineWidth=2
+                        (r.bursts.last?.layer==0 ? orange:accent).setStroke()
+                        path.stroke()
                     }}
                 }
             }

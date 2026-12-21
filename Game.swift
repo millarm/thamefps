@@ -169,6 +169,22 @@ final class Game: MTKView {
         lighting.render(renderer,sceneClock.elapsed(CACurrentMediaTime()),
                         CGRect(origin:.zero,size:size),work,target,sampleCount)
         work.commit()
+        // The first transparent, sunlit housing otherwise compiles a
+        // SceneKit pipeline during combat. Draw the same pooled geometry,
+        // including both opacity states, into the unpresented attachment.
+        var shot=Run()
+        _=replayInput(&shot)
+        _=shot.advance(Run.step,Controls(fire:true))
+        for age in [0.05,0.98] {
+            guard let pass=queue.makeCommandBuffer() else {break}
+            shot.settling=age
+            display(shot)
+            pass.label="Prepare falling drone parts"
+            world.sunlight.prepare(camera.position,into:pass)
+            lighting.render(renderer,sceneClock.elapsed(CACurrentMediaTime()),
+                            CGRect(origin:.zero,size:size),pass,target,sampleCount)
+            pass.commit()
+        }
         display(run)
         camera.simdTransform=transform
         camera.camera!.fieldOfView=field
@@ -487,6 +503,7 @@ final class Game: MTKView {
         case .next:selectStop(1)
         case nil:break
         }
+        if !running && picker.preview==nil && run.finishBurst(dt) {display(run)}
         guard running && !hud.mapOpen else {return}
         func key(_ n:UInt16)->Double {keys.contains(n) ? 1:0}
         taps.bind(pad)

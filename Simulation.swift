@@ -68,6 +68,7 @@ struct Run {
     var ammo=12, index=0, shield=100, shots=0
     var cooldown=0.0, reload=0.0, elapsed=0.0, lock=0.0, grace=0.0
     var result=ResultState.playing
+    var bursts=[Breakup](), settling=0.0
     var hitPoint=V.zero, beamEnd=V.zero, splash=V.zero
     var incoming:Incoming?
     var splashTime=0.0
@@ -182,6 +183,8 @@ struct Run {
         updateClearance()
         time+=dt
         if time>=90-1e-8 {result = .timeout; cues.append(.failure); return}
+        let now=elapsed
+        bursts.removeAll{now-$0.time >= $0.duration}
         cooldown=max(0,cooldown-dt)
         kick*=exp(-dt*22); flash=max(0,flash-dt)
         scatter=max(0,scatter-dt)
@@ -204,6 +207,7 @@ struct Run {
             if confirmedHit(eye,direction,dronePosition) {
                 hitPoint=dronePosition;beamEnd=hitPoint;scatter=0
                 impact=0.19
+                bursts.append(Breakup(self))
                 if core>1 {
                     damage+=1
                     cues.append(.armour)

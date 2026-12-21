@@ -58,9 +58,16 @@ func benchmark(_ renderer:SCNRenderer) throws {
                 let pixels=Data(bytesNoCopy:bitmap.bitmapData!,count:bitmap.bytesPerRow*1080,deallocator:.none)
                 try pipe.write(contentsOf:pixels)
                 if run.result == .clear {
-                    for _ in 0..<72 {
-                        try pipe.write(contentsOf:pixels)
-                        try file.write(from:audio.render())
+                    for j in 1...72 {
+                        try autoreleasepool {
+                            _=run.finishBurst(1.0/60)
+                            equipment.apply(run)
+                            let end=renderer.daylightShot(atTime:2+run.elapsed+Double(j)/60,with:size,antialiasingMode:.multisampling2X)
+                            let frame=hud.composite(end)
+                            precondition(frame.bytesPerRow==1920*4 && frame.bitsPerPixel==32)
+                            try pipe.write(contentsOf:Data(bytes:frame.bitmapData!,count:frame.bytesPerRow*1080))
+                            try file.write(from:audio.render())
+                        }
                     }
                 }
             }

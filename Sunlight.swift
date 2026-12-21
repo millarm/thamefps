@@ -29,7 +29,7 @@ final class Sunlight {
     private var foliage=[Casters]()
     let fine,wide:MTLTexture
     let ground:Ground
-    let moving:DroneShadow
+    let moving:DroneShadow, debris:DroneShadow
     let flags:WindFlags
     private var centres=[P?](repeating:nil,count:2)
     private struct Casters {
@@ -60,6 +60,7 @@ final class Sunlight {
         let gpu=MTLCreateSystemDefaultDevice()!
         ground=Ground(gpu)
         moving=DroneShadow(gpu)
+        debris=DroneShadow(gpu,extent:16)
         flags=WindFlags(gpu)
         device=gpu;queue=gpu.makeCommandQueue()!
         let shader="""
@@ -375,6 +376,10 @@ final class Sunlight {
         if flags.needsUpdate(xz,time) {
             work=live ?? queue.makeCommandBuffer()!
             flags.encode(work!,xz,time)
+        }
+        if debris.needsPass {
+            if work==nil {work=live ?? queue.makeCommandBuffer()!}
+            debris.encode(work!)
         }
         if moving.needsPass {
             if work==nil {work=live ?? queue.makeCommandBuffer()!}
