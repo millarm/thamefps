@@ -410,6 +410,26 @@ On the M4, two 1080p Business Park replays both took a median 8.48 ms from input
 
 An experimental build waited for presentation callbacks before allowing more than two outstanding submissions. Three High Street trials achieved 51.68–52.22 fps and a median of 36.50–36.72 ms from sampling to presentation. Two uncapped trials achieved 52.16–52.40 fps and 36.67–36.68 ms. Neither control reproduced the longer queue. A one-submission limit dropped to 26.23 fps. The packaged game keeps the original scheduling policy.
 
+### Sustained display delay and shot response
+
+Run `python3 -B check_frames.py build/tour.csv build/live.csv` after profiling a town tour and a combat replay. For each sustained change in queue depth, the audit compares 31 frames on either side, leaving out the two closest frames on each side. It reports the change in median time from polling to display, from polling to GPU completion and from GPU completion to display. The medians are taken independently. The largest nearby presentation interval helps locate the event in the CSV. This comparison alone cannot establish cause.
+
+On the M4 Corbetts tour, frame 2,159 had a 37.95 ms presentation interval. Depth increased from one to two at frame 2,161 and stayed there for the remaining 3,427 frames. The local medians increased by 18.94 ms overall, 4.16 ms to GPU completion and 14.85 ms after completion. The previous tour held one earlier image at nearly every poll.
+
+Shot timing starts at the input poll for the first frame reporting a higher shot count. It ends at the drawable presentation timestamp. The report includes the last shot, separates the slowest shot frame at GPU completion and counts missing images separately. The frame audit still rejects missing presentations. This measure excludes physical input, the wait for the next poll and display scanout. Run `python3 -B test_frame_latency.py` for the synthetic cases.
+
+Eight High Street controller replays used the same M4 at 1920 × 1080 with audio, 2× MSAA and a 4 ms main-queue event probe. All six shot images arrived in every replay. The first four ran in the order single refresh, control, control, single refresh. The event column includes the wait for a poll after dispatch. The last two trials each ran once.
+
+| Scheduling experiment | Presented fps | Intervals over 25 ms | Median shot poll to display (ms) | Median event to display (ms) |
+|---|---:|---:|---:|---:|
+| Existing scheduler | 52.64 / 52.29 | 1 / 7 | 55.70 / 55.00 | 65.21 / 64.93 |
+| Leave one refresh free after persistent delay | 52.70 / 52.52 | 0 / 3 | 55.13 / 55.69 | 64.93 / 65.12 |
+| Wait once for one outstanding image | 52.70 / 50.54 | 0 / 36 | 55.72 / 55.08 | 65.17 / 65.44 |
+| Always wait for one outstanding image | 34.92 | 297 | 55.09 | 70.37 |
+| Allow deferred polling after long acquisitions | 45.70 | 117 | 53.33 | 67.79 |
+
+The strict wait reduced measured queue depth to one while slowing the game. Later polling improved the shot median but delayed two shot frames by a refresh. None of these experiments consistently reduced event delay. The game retains the existing scheduler.
+
 ### Metal display link comparison
 
 I tested [CAMetalDisplayLink with a preferred latency of one frame](https://developer.apple.com/documentation/quartzcore/cametaldisplaylink/preferredframelatency) in a separate build. It supplied a drawable directly before polling and used command-buffer presentation with display sync. The comparison used the usual two textures and 2× MSAA at 1920 × 1080 on the M4. The table gives median time from poll to presentation, then intervals longer than 25 ms and skipped submissions. Each course ran with the experimental path first. Some runs overlapped compilation or offline tests, and previous sessions with the existing renderer have also recorded 55 ms medians.

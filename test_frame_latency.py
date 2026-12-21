@@ -1,6 +1,6 @@
 """Regression cases for display-queue and input timing measurements."""
 import unittest
-from check_frames import depth_runs, event_delay, poll_depths
+from check_frames import depth_runs, event_delay, poll_depths, queue_transitions, shot_response
 
 
 class FrameLatency(unittest.TestCase):
@@ -21,6 +21,29 @@ class FrameLatency(unittest.TestCase):
         rows = [dict(draw_s=i, acquire_ms=0, presented_s=i+2, notified_s=i+3)
                 for i in range(5)]
         self.assertEqual(list(poll_depths(rows)), [(2, 1), (3, 1), (4, 1)])
+
+    def test_queue_change_excludes_outliers_and_splits_elapsed_time(self):
+        rows = [dict(sample_to_present_ms=36 if i<40 else 55,
+                     presented_s=i, gpu_end_s=i-(.024 if i<40 else .044),
+                     interval_ms=38 if i==38 else 19) for i in range(80)]
+        rows[38]["sample_to_present_ms"]=100
+        runs = [(0,40,1),(40,80,2)]
+        pivot, old, new, peak, changes = next(queue_transitions(rows,runs))
+        self.assertEqual((pivot,old,new,peak),(40,1,2,38))
+        for delta, expected in zip(changes,(19,-1,20)):
+            self.assertAlmostEqual(delta,expected)
+        self.assertFalse(list(queue_transitions(rows,[(0,40,1),(40,72,2)])))
+
+    def test_shot_response_includes_final_shot_and_ignores_missing_images(self):
+        hit = dict(sample_to_present_ms=36, presented_s=1, gpu_end_s=.978)
+        final = dict(sample_to_present_ms=55, presented_s=2, gpu_end_s=1.959)
+        missing = dict(sample_to_present_ms=0, presented_s=0, gpu_end_s=1.1)
+        median, worst, render, wait = shot_response([hit, missing, final])
+        self.assertEqual(median, 45.5)
+        self.assertIs(worst, final)
+        self.assertAlmostEqual(render, 14)
+        self.assertAlmostEqual(wait, 41)
+        self.assertIsNone(shot_response([missing]))
 
     def test_persistent_change_ignores_short_stalls(self):
         depths = [2]*37+[1]*68

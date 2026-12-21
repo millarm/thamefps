@@ -60,6 +60,18 @@ def travel_timing(path, rows):
               f" + change to display {display-old_display:+.2f}")
 
 
+def shot_response(shots):
+    """Sample to first display of a shot frame, excluding undelivered images."""
+    delivered = [row for row in shots if float(row['presented_s']) > 0]
+    if not delivered:
+        return None
+    def delay(row):
+        return float(row['sample_to_present_ms'])
+    worst = max(delivered, key=delay)
+    gpu_tail = 1000*(float(worst['presented_s'])-float(worst['gpu_end_s']))
+    return statistics.median(map(delay, delivered)), worst, delay(worst)-gpu_tail, gpu_tail
+
+
 def combat_timing(path, rows):
     """Measure the first image with each new shot, including the final hit."""
     if "shots" not in rows[0]:
@@ -93,6 +105,12 @@ def combat_timing(path, rows):
     late = [row for row in shots if float(row["interval_ms"]) > 25 and float(row["presented_s"]) > 0]
     print(f"  {previous} shots across {len(shots)} frames, {cleared} drones cleared,"
           f" {len(late)} shot frames over 25 ms, {len(missing)} unpresented")
+    timing = shot_response(shots) if "gpu_end_s" in shots[0] else None
+    if timing:
+        median, worst, render, wait = timing
+        print(f"  shot poll to display (ms), median {median:.2f}, max {render+wait:.2f}"
+              f" at frame {worst['frame']} (shot {worst['shots']}),"
+              f" poll to GPU end {render:.2f}, GPU end to display {wait:.2f}")
     if impacts:
         print(f"  input through scene update on destruction frames (ms),"
               f" median {statistics.median(impacts):.2f}, max {max(impacts):.2f}")
@@ -197,6 +215,25 @@ def event_delay(rows):
     return mean, percentile(.5), percentile(.95)
 
 
+def queue_transitions(rows, runs, window=31):
+    """Compare equal windows across sustained changes, excluding transition frames."""
+    def stage_medians(block):
+        delay = [float(r['sample_to_present_ms']) for r in block]
+        tail = [1000*(float(r['presented_s'])-float(r['gpu_end_s'])) for r in block]
+        return (statistics.median(delay), statistics.median(a-b for a,b in zip(delay,tail)),
+                statistics.median(tail))
+
+    for (begin, pivot, old), (start, end, new) in zip(runs, runs[1:]):
+        if pivot != start or min(pivot-begin, end-start) < window+2:
+            continue
+        before = stage_medians(rows[pivot-window-2:pivot-2])
+        after = stage_medians(rows[pivot+2:pivot+2+window])
+        # A long display interval can precede a change in poll depth.
+        # Report it as context, without assuming it caused the change.
+        peak = max(range(pivot-2,pivot+3), key=lambda i:float(rows[i]['interval_ms']))
+        yield pivot, old, new, peak, tuple(b-a for a,b in zip(before, after))
+
+
 def latency_report(rows):
     mean, median, tail = event_delay(rows)
     print(f"  uniform arrival to eligible display (ms), mean {mean:.2f}, median {median:.2f}, p95 {tail:.2f}")
@@ -213,6 +250,11 @@ def latency_report(rows):
     # Separate persistent regimes within a replay. One aggregate median
     # can conceal a full refresh of additional latency for half a course.
     runs = list(depth_runs(list(poll_depths(rows))))
+    for pivot, old, new, peak, (total, render, wait) in queue_transitions(rows, runs):
+        print(f"  depth {old} to {new} at frame {pivot}, median changes over 31 frames (ms)"
+              f" poll to display {total:+.2f}, poll to GPU end {render:+.2f},"
+              f" GPU end to display {wait:+.2f}, nearby peak interval"
+              f" {float(rows[peak]['interval_ms']):.2f} at frame {peak}")
     for start, stop, depth in runs:
         if stop-start < 31:
             continue
