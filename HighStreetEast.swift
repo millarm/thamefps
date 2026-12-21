@@ -23,31 +23,12 @@ enum EastRow {
     static func fit(_ town:Town,_ roofs:inout [Int:Roof],_ survey:Survey) {
         for (index,id) in ids.enumerated() {
             let plan=town.buildings.first{$0.id==id}!.points
-            let a=corners[index], b=corners[index+1], tangent=normalize(b-a)
+            let a=corners[index], b=corners[index+1]
             precondition(plan.contains(a) && plan.contains(b))
-            let back=P(tangent.y,-tangent.x)
             // The ground at the rear of 109 is higher than at its door.
             // Keep the roof datum below the low end of the front pitch.
             let old=roofs[id]!, base=id==optician ? 5.34:max(5.85,old.base)
-            let ground=survey.height(plan.reduce(P.zero,+)/Double(plan.count))
-            let offset=survey.height((a+b)/2)-ground-base
-            let profile=profiles[index]
-            func depth(_ p:V)->Double {dot(P(p.x,p.y)-a,back)}
-            let source=old.positions(base,0).map{V($0.x,$0.z,$0.y)}
-            let mesh=Roof(kind:old.kind,base:base,vertices:source,faces:old.faces,edges:old.edges)
-                .sectioned(profile.dropFirst().map(\.x),axis:depth)
-            let vertices=mesh.vertices.map { p -> V in
-                let t=depth(p)
-                var value=p
-                for (i,pair) in zip(profile,profile.dropFirst()).enumerated() where t<=pair.1.x {
-                    let k=max(0,(t-pair.0.x)/(pair.1.x-pair.0.x))
-                    let end=i==profile.count-2 ? p.z:pair.1.y+offset
-                    value.z=max(0,(pair.0.y+offset)*(1-k)+end*k)
-                    break
-                }
-                return value
-            }
-            roofs[id]=Roof(kind:old.kind,base:base,vertices:vertices,faces:mesh.faces,edges:mesh.edges)
+            roofs[id]=old.fitting(plan,a,b,base,profiles[index],survey)
         }
     }
 

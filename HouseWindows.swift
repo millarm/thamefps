@@ -2,6 +2,10 @@ import SceneKit
 import MetalKit
 import simd
 
+// Ground-floor shop displays use their own 128-slot ranges above the
+// existing door glass range. The low seven bits retain the opening height.
+enum WindowDisplay:Int {case home=0, reception=5, clothes, restaurant, chocolate}
+
 /// Opaque parallax panes keep the same building shell and depth tests as
 /// the coarse glass. The street atlas is indexed in building traversal order.
 final class HouseWindows {
@@ -11,7 +15,7 @@ final class HouseWindows {
     private(set) var officeCount=0
     private(set) var doorCount=0
     func add(_ probe:Glazing.Probe,_ index:Int,_ f:Front,_ x:Double,_ w:Double,
-             _ low:Double,_ high:Double,_ seed:Int, inset:Double?=nil, office:Bool=false, pub:Bool=false, door:Bool=false) {
+             _ low:Double,_ high:Double,_ seed:Int, inset:Double?=nil, office:Bool=false, pub:Bool=false, door:Bool=false, display:WindowDisplay = .home) {
         let centre=f.point(x,inset ?? 0.058)
         let key=PKey(floor(centre/48))
         let origin=v(P(key)*48+24,0)
@@ -20,7 +24,10 @@ final class HouseWindows {
         // Leave the original housing atlas variants and projection intact.
         var variant=Double(seed%113)
         if inset != nil {
-            if door {doorCount+=1; variant+=113*512}
+            if display != .home {
+                historicCount+=1
+                variant+=113*128*Double(display.rawValue)
+            } else if door {doorCount+=1; variant+=113*512}
             else if office {officeCount+=1; variant+=113*128} else {historicCount+=1; if pub {variant+=113*256}}
             variant+=113*((high-low)*20).rounded()
         }
@@ -94,6 +101,8 @@ final class HouseWindows {
     float2 aperture=_surface.diffuse.rg;
     float heightSlot=floor(variant/113.0);
     variant-=heightSlot*113.0;
+    float shopType=heightSlot>=640.0 ? floor(heightSlot/128.0):0.0;
+    heightSlot-=shopType*128.0;
     bool doorGlass=heightSlot>=512.0;
     if (doorGlass) heightSlot-=512.0;
     bool pub=heightSlot>=256.0;
@@ -144,7 +153,51 @@ final class HouseWindows {
     float detail=1.0-smoothstep(13.0,39.0,dist);
     float wave=0.72+detail*(0.19*sin(fold)+0.07*cos(2.0*fold));
     float3 fabric=mix(float3(0.076,0.094,0.101),float3(0.355,0.31,0.235),warm);
-    if (office) {
+    if (shopType>0.0) {
+        // Counter, display and backdrop sit at different depths behind
+        // the glass. Use the same view ray as the wall and street image.
+        float2 counter=point+slope*1.65;
+        float2 stock=point+slope*0.52;
+        room=float3(0.055,0.044,0.038)*(0.94-0.18*t);
+        if (t>1.65 && counter.y< -0.22)
+            room=counter.y> -0.28 ? float3(0.33,0.244,0.16):float3(0.078,0.049,0.033);
+        if (shopType==5.0 && t>1.65) {
+            room+=float3(0.067,0.078,0.076);
+            if (counter.y>0.58 && abs(counter.y-0.72)<0.035) room+=0.21;
+        }
+        if (shopType==6.0 && t>0.52) {
+            float rail=stock.x/0.49+seed;
+            float dx=abs(fract(rail)-0.5);
+            float dye=fract(floor(rail)*0.382+warm);
+            float drop=0.42-stock.y;
+            float hemline=0.91+0.34*dye;
+            if (abs(stock.y-0.59)<0.016 || (dx<0.021 && drop> -0.17 && drop<0.08))
+                room=float3(0.33,0.29,0.21);
+            if (drop>0.0 && drop<hemline && dx<min(0.435,0.11+drop*2.7)) {
+                float3 cloth=dye<0.33 ? float3(0.33,0.18,0.097):
+                    (dye<0.65 ? float3(0.057,0.105,0.157):float3(0.54,0.47,0.38));
+                room=cloth*(0.74+0.18*detail*cos(dx*32.0)-0.31*drop);
+            }
+        }
+        if (shopType==7.0 && t>1.65) {
+            float lamp=abs(fract(counter.x/1.26)-0.5);
+            if (counter.y>0.53 && lamp<0.009) room*=0.14;
+            if (abs(counter.y-0.45)<0.095 && lamp<0.12-0.6*(counter.y-0.45))
+                room=float3(0.72,0.43,0.19);
+            if (abs(counter.y+0.41)<0.13 && lamp<0.17) room=float3(0.39,0.31,0.23);
+        }
+        if (shopType==8.0 && t>0.52 && stock.y<0.14) {
+            float2 cellPos=stock/float2(0.236,0.37);
+            float2 item=fract(cellPos);
+            float flavour=fract(dot(floor(cellPos),float2(0.39,0.73))+warm);
+            if (item.y<0.09) room=float3(0.38,0.232,0.12);
+            else if (item.y<0.61 && abs(item.x-0.5)<0.41) {
+                room=mix(float3(0.089,0.031,0.025),float3(0.32,0.17,0.063),flavour);
+                if (abs(item.x-0.5)<0.081 || abs(item.y-0.37)<0.041)
+                    room=float3(0.58,0.38,0.179);
+            }
+        }
+    } else if (office) {
         float2 ceiling=abs(fract(hit/float2(1.2,0.6))-0.5);
         room=float3(0.026,0.036,0.048);
         if (t==wallDist.y && hit.y>0.0 && ceiling.x<0.37 && ceiling.y<0.14)

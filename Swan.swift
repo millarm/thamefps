@@ -15,6 +15,10 @@ enum Swan {
     static let paving=[[17,18,0],[1,2,3],[4,5,6],[6,7,8],[9,10,11],[11,12,13],
         [13,14,15],[16,17,0],[0,1,3],[9,11,13],[0,3,4],[8,9,13],[16,0,4],
         [6,8,13],[15,16,4],[4,6,13],[13,15,4]]
+    static let kerbNormal:P = {
+        let tangent=normalize(route[0]-P(134.49,93.35))
+        return P(-tangent.y,tangent.x)
+    }()
     static let rise=0.132
     static func check(_ world:World) {
         let ridge=Front(Batch(),route[1],P(13.32,13.03)).point(-6,-2.1)
@@ -119,10 +123,12 @@ extension World {
         swanShell[b.id]=shell
         if front {
             paving+=Swan.paving.map{indices in indices.map{Swan.court[$0]}}
-            let tangent=normalize(Swan.route[0]-P(134.49,93.35))
-            let normal=P(-tangent.y,tangent.x)
+            let normal=Swan.kerbNormal
             func kerb(_ q:P)->P {q+normal*(dot(Swan.route[0]-q,normal)-1.75)}
-            for (l,r) in [(p[0],a),(a,p[11])] {
+            // The pavement continues past the hotel on both sides.
+            let shops=SwanRow.shops.values.sorted{$0.number<$1.number}
+            let edges=[(p[0],a),(a,p[11])]+shops.map{($0.a,$0.b)}
+            for (l,r) in edges {
                 paving+=[[l,r,kerb(r)],[l,kerb(r),kerb(l)]]
                 let c=kerb(l), d=kerb(r)
                 let y=survey.height(c)-m.offset, t=survey.height(d)-m.offset

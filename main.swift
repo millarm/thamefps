@@ -107,6 +107,7 @@ if CommandLine.arguments.contains("--test") {
     Greyhound.check(world)
     Swan.check(world)
     EastRow.check(world)
+    SwanRow.check(world)
     Bazaar.check(world)
     SettLane.check(world)
     MarketSeats.check(world)
@@ -143,6 +144,7 @@ if CommandLine.arguments.contains("--test") {
     precondition(!world.unobstructed(world.survey.point(spawn,1.7),world.survey.point(route[0],-1)))
     print("Validated shots, misses, occlusion, spawn, target positions, boundary, Town Hall collision and \(world.triangles) triangles")
     if CommandLine.arguments.contains("--render") {
+        try SwanRow.export(world)
         let hotel=world.swanShell[Swan.hotel]!.map {a,b,c in [a,b,c].map {V($0.x,$0.z,$0.y+world.survey.datum)}}
         try JSONEncoder().encode(hotel).write(to:URL(fileURLWithPath:"build/swan-shell.json"))
         try Soundscape.outdoorDemo()
@@ -663,6 +665,14 @@ if CommandLine.arguments.contains("--test") {
             ("ireton",P(261.45,-460.67),P(278.2,-448.1),-0.058,63.0),
             ("ireton-back",P(281.16,-446.82),P(262.85,-459.15),-0.048,60.0),
             ("ireton-door",P(271.58,-453.21),P(275.41,-455.39),-0.094,48.0),
+            ("swanrow-east",P(158.235,131.441),P(170.945,118.695),0.15,63.0),
+            ("swanrow-west",P(123.575,97.477),P(136.075,84.525),0.12,63.0),
+            ("swanrow-office",P(168.469,133.169),P(176.945,124.675),0.23,50.0),
+            ("swanrow-chippy",P(162.884,124.776),P(169.940,117.690),0.3,51.0),
+            ("swanrow-practice",P(156.879,118.791),P(163.940,111.710),0.21,48.0),
+            ("swanrow-chocolate",P(136.575,99.070),P(143.340,91.705),0.235,48.0),
+            ("swanrow-florist",P(129.902,91.394),P(136.170,84.935),0.19,49.0),
+            ("swanrow-mint",P(121.815,84.807),P(128.905,77.755),0.225,48.0),
             ("swan-hotel",P(138.5,113.1),P(153.95,101.88),0.179,46.0),
             ("swan-market",P(149.39,107.63),P(159.21,95.23),0.11,65.0),
             ("swan-court",P(159.21,95.23),P(170,75),0.09,71.0),

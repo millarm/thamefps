@@ -120,3 +120,30 @@ extension Roof {
         return Roof(kind:kind,base:base,vertices:output,faces:indicesOut,edges:rim)
     }
 }
+
+extension Roof {
+    /// Elevations are measured from pavement at the front. The final
+    /// station blends into the source roof over the back of the parcel.
+    func fitting(_ plan:[P],_ a:P,_ b:P,_ base:Double,_ profile:[P],_ survey:Survey)->Roof {
+        let tangent=normalize(b-a), back=P(tangent.y,-tangent.x)
+        let ground=survey.height(plan.reduce(P.zero,+)/Double(plan.count))
+        let offset=survey.height((a+b)/2)-ground-base
+        func depth(_ p:V)->Double {dot(P(p.x,p.y)-a,back)}
+        // Lowering the wall datum must not pull down the unchanged rear roof.
+        let source=self.positions(base,max(0,self.base-base)).map{V($0.x,$0.z,$0.y)}
+        let mesh=Roof(kind:self.kind,base:base,vertices:source,faces:self.faces,edges:self.edges)
+            .sectioned(profile.dropFirst().map(\.x),axis:depth)
+        let vertices=mesh.vertices.map { p -> V in
+            let t=depth(p)
+            var value=p
+            for (i,pair) in zip(profile,profile.dropFirst()).enumerated() where t<=pair.1.x {
+                let k=max(0,(t-pair.0.x)/(pair.1.x-pair.0.x))
+                let end=i==profile.count-2 ? p.z:pair.1.y+offset
+                value.z=max(0,(pair.0.y+offset)*(1-k)+end*k)
+                break
+            }
+            return value
+        }
+        return Roof(kind:self.kind,base:base,vertices:vertices,faces:mesh.faces,edges:mesh.edges)
+    }
+}

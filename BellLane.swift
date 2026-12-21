@@ -29,13 +29,13 @@ struct Elevation {
         func p(_ q:P)->V {pt(q.x,z,q.y)}
         m.quad(p(a-n),p(a+n),p(b+n),p(b-n),tint)
     }
-    func window(_ x:Double,_ z:Double,_ w:Double,_ low:Double,_ high:Double,_ cols:Int,_ rows:Int,_ casing:Int,_ bars:Int=0xe6e1d3) {
+    func window(_ x:Double,_ z:Double,_ w:Double,_ low:Double,_ high:Double,_ cols:Int,_ rows:Int,_ casing:Int,_ bars:Int=0xe6e1d3,display:WindowDisplay = .home) {
         let jamb=min(0.086,w*0.08)
         f.panel(x,z,w+0.07,low-0.045,high+0.04,0x211e21)
         f.panel(x,z+0.012,w,low,high,pane)
         let view=world.residential.probes[probe]
         let seed=Int(x*137+low*47)+Int(abs(f.origin.x)*13)
-        world.windows.add(view,probe,f,x,w-2*jamb,low+0.018,high-0.044,abs(seed),inset:z+0.021)
+        world.windows.add(view,probe,f,x,w-2*jamb,low+0.018,high-0.044,abs(seed),inset:z+0.021,display:display)
         for side in [-1.0,1.0] {
             f.box(x+side*(w-jamb)/2,z+0.042,jamb,0.085,low,high,casing)
         }
