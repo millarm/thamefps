@@ -866,6 +866,7 @@ final class World {
     var cabinParts=[CornerPart](), endParts=[CornerPart]()
     var loadingParts=[CornerPart](), terraceParts=[CornerPart](), parkFronts=[CornerPart](), collegeFronts=[CornerPart]()
     var crossingParts=[CornerPart]()
+    var seymourParts=[CornerPart]()
     var lodgeParts=[CornerPart]()
     var officeParts=[CornerPart](), oxfordParts=[CornerPart](), summerParts=[CornerPart](), windmillParts=[CornerPart]()
     var grocerBracket:CornerPart?
@@ -979,10 +980,11 @@ final class World {
         ParkStreet.fit(&mapped,&fitted,&localSurvey)
         College.fit(&mapped,&fitted)
         Lodges.fit(&mapped,&fitted)
+        Seymour.fit(&mapped,&fitted)
         Oxford.fit(&mapped,&fitted)
         Summersbee.fit(&mapped,&fitted)
         Windmill.fit(&localSurvey,&fitted)
-        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds
+        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds
         survey=localSurvey
         for office in Office.blocks {office.fit(&mapped,&fitted,survey)}
         HighStreet.fit(&mapped,&fitted)
@@ -1081,6 +1083,7 @@ final class World {
         parkStreetPaving()
         collegePaths()
         unionCourt()
+        seymourPaving()
         oxfordCourt()
         pearcePaths()
         summerGarden()
@@ -1231,6 +1234,7 @@ final class World {
         if Summersbee.wings.indices.contains(b.id-Summersbee.first) {pearceCourt(b,m);return}
         if Lodges.centres.indices.contains(b.id-Lodges.first) {entranceLodge(b,m);return}
         if Lodges.ranges.indices.contains(b.id-Lodges.first-2) {unionRange(b,m);return}
+        if Seymour.ranges.indices.contains(b.id-Seymour.first) {seymour(b,m);return}
         if b.id==Oxford.id {oxfordHouse(m);return}
         if College.blocks.indices.contains(b.id-College.first) {college(b,m);return}
         if b.id==Crescent.pavilion {gardenRoom(b,m,h);return}

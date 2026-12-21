@@ -102,6 +102,7 @@ if CommandLine.arguments.contains("--test") {
     try College.check(world)
     try Oxford.check(world)
     try Summersbee.check(world)
+    try Seymour.check(world)
     try Lodges.check(world)
     try Windmill.check(world)
     precondition(streetName(P(210,391))=="MAYS FIELD")
@@ -819,6 +820,12 @@ if CommandLine.arguments.contains("--test") {
             ("play-hop",PlayArea.at(27.32,2.1),PlayArea.at(27.32,4.4),1.62,-0.609),
             ("play-climb",PlayArea.at(10.43,8.35),PlayArea.at(8.67,16.9),1.67,0.07),
             ("play-gate",PlayArea.at(27.32,-2.16),PlayArea.at(27.32,13.8),1.67,0.027),
+            ("seymour-photo",Seymour.at(6.74,-10.13),Seymour.at(10.38,1),1.73,0.169),
+            ("seymour-gate",Seymour.at(29.5,-10.07),Seymour.at(23,1),1.69,0.24),
+            ("seymour-engine",Seymour.at(16.6,-11.4),Seymour.at(16.6,0),1.72,0.223),
+            ("seymour-court",Seymour.at(36.8,14.2),Seymour.at(20,21.9),3.97,0.01),
+            ("seymour-walk",Seymour.at(34.56,17.87),Seymour.at(22,25),1.68,0.11),
+            ("seymour-aerial",Seymour.at(43,-16),Seymour.at(17,17),37,-0.69),
             ("lodge-photo",Lodges.at(130.62,30.96),Lodges.centres[1],1.62,0.125),
             ("lodge-left",Lodges.at(131.25,29.28),Lodges.centres[0],1.62,0.125),
             ("lodge-pair",Lodges.at(145.7,30),Lodges.at(132,30),1.68,0.102),
@@ -897,13 +904,17 @@ if CommandLine.arguments.contains("--test") {
             }
             if name=="windmill-garden" {camera.camera!.fieldOfView=70.333;precondition(world.clear(p))}
             if name=="windmill-front" {camera.camera!.fieldOfView=65.9;precondition(world.clear(p))}
+            if name=="seymour-photo" {camera.camera!.fieldOfView=61.868}
+            if name=="seymour-court" {camera.camera!.fieldOfView=42}
             if name=="summer-photo" {camera.camera!.fieldOfView=64.204;precondition(world.clear(p))}
             if name=="oxford-photo" {camera.camera!.fieldOfView=33.6872}
             if name=="union-photo" {camera.camera!.fieldOfView=43}
             if name=="gallery-photo" {camera.camera!.fieldOfView=61.006989}
             if name=="pearce" {camera.camera!.fieldOfView=28}
             if name=="pearce-head" {camera.camera!.fieldOfView=19}
-            let size=name=="gallery-photo" ? CGSize(width:1920,height:1080):
+            let size=name=="seymour-photo" ? CGSize(width:1160,height:507):
+                name=="seymour-court" ? CGSize(width:930,height:407):
+                name=="gallery-photo" ? CGSize(width:1920,height:1080):
                 name=="play-photo" ? CGSize(width:1050,height:787):CGSize(width:1200,height:800)
             let shot=renderer.daylightShot(atTime:0,with:size,antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))

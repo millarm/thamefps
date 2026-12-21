@@ -121,6 +121,12 @@ extension World {
                 for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
             }
         }
+        let seymour=Seymour.at(18,17)
+        if distance_squared(seymour,simd_clamp(seymour,simd_min(origin,end),simd_max(origin,end)))<900 {
+            for part in seymourParts where part.intersects(rayMin,rayMax) {
+                for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
+            }
+        }
         let lodges=Lodges.at(105,56)
         if distance_squared(lodges,simd_clamp(lodges,simd_min(origin,end),simd_max(origin,end)))<2916 {
             for part in lodgeParts where part.intersects(rayMin,rayMax) {

@@ -88,6 +88,8 @@ final class LiveProfile {
         Viewpoint("Windmill Road",Windmill.at(67.28,-7.3),Windmill.at(62.1,7.93),0.135),
         Viewpoint("Entrance Lodges",Lodges.at(130.62,30.96),Lodges.centres[1],0.125),
         Viewpoint("Priest End",Lodges.at(142.2,76.4),Lodges.at(128,76.4),0.15),
+        Viewpoint("Engine House",Seymour.at(16.6,-8.7),Seymour.at(16.6,0),0.21),
+        Viewpoint("Seymour Court",Seymour.at(34.56,17.87),Seymour.at(22,25),0.11),
         Viewpoint("Western Bypass",P(-952.39,-618.90),P(-1110,-570),-0.025),
         Viewpoint("Wenman Road",P(1088,1098.8),P(1110,1180),-0.06)
     ]
