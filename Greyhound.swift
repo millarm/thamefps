@@ -1,3 +1,4 @@
+import Cocoa
 import SceneKit
 import simd
 
@@ -5,6 +6,10 @@ import simd
 /// Its two nodes also split the front and back edges of the building.
 enum Greyhound {
     static let id=1038773734
+    static let courtAxis=normalize(P(7.30,-49.28)-P(1.43,-35.90))
+    static let courtOut=P(-courtAxis.y,courtAxis.x)
+    static let cafeCentre=P(1.43,-35.9)*0.75+P(7.30,-49.28)*0.25
+    static func cafe(_ x:Double,_ z:Double)->P {cafeCentre+courtAxis*x+courtOut*z}
     static let entry=P(1.58,-23.23), exit=P(6.22,-33.82)
     static let u=normalize(P(11.67,9.23)), n=P(-u.y,u.x)
     static let axis=normalize(exit-entry), across=P(-axis.y,axis.x)
@@ -61,6 +66,26 @@ enum Greyhound {
                 if p.y > -60 {precondition(world.streetRise(p)==rise,"Paving gap at \(p)")}
             }
         }
+        // Shoot the front and both angled returns of each projecting bay.
+        // Ground collision must allow a player to approach the glazed door.
+        for s in [-1.0,1.0] {
+            let x=s*2.35
+            let h=world.survey.height(cafeCentre)+rise+1.04
+            precondition(!world.clear(cafe(x,0.87)) && world.clear(cafe(x,1.21)))
+            for (dx,z) in [(0.0,0.68),(-0.8675,0.3675),(0.8675,0.3675)] {
+                let p=cafe(x+dx,z)
+                let hit=world.contact(v(p+courtOut,h),v(p-courtOut*0.31,h))!
+                precondition(hit.material == .glass && distance(hit.point,v(p,h))<0.002)
+            }
+        }
+        precondition(world.clear(cafe(0,0.9)))
+        let optician=distance(P(1.43,-35.90),P(7.30,-49.28))*0.5
+        for x in [0,optician-2.58,optician-1.47,optician+0.56,optician+2.64] {
+            let p=cafe(x,0.174), h=world.survey.height(p)+rise+0.92
+            let hit=world.contact(v(p+courtOut,h),v(p-courtOut*0.3,h))!
+            precondition(hit.material == .glass && distance(hit.point,v(p,h))<0.002)
+        }
+        print("Verified 11 court panes, both projecting shop bays and the café approach")
         let ridge=entry-u*5.2-n*2.05
         let peak=world.contact(v(ridge,y+14),v(ridge,y+4))!
         precondition(abs(peak.point.y-y-(10.27-1.66))<0.01)
@@ -269,34 +294,191 @@ extension World {
                            e.pt(x,0.82,7.53),e.pt(x,0.012,7.53),0x554847)
                 }
             }
-            let name=i==0 ? "Gloria’s":"Ivan R Cammack"
-            let glass=glazing.register(f,ground+1.4,name)
-            f.box(0,0.088,i==0 ? 1.94:5.82,0.14,2.77,3.57,i==0 ? 0x493937:trim)
-            f.sign(name,i==0 ? 1.63:4.71,0.315,0.174,3.193,i==0 ? 0xe7bd66:0x82423d)
-            for j in -2...2 {
-                let x=Double(j)*1.25
-                let low=ground+(j==0 ? 0.02:0.39)
-                f.panel(x,0.056,1.22,low,2.58,0x231e21)
-                if i==0 && abs(j)==2 {
-                    f.box(x,0.172,1.54,0.41,2.71,2.85,0x423e3d)
-                    f.box(x,0.128,1.42,0.29,0.01,low,0x837864)
+            if i==0 {cafe(f,ground)} else {opticians(f,ground)}
+        }
+    }
+
+    // Keep the windows in the same spatial query as their parent building.
+    // The thin reflective overlay is rendered separately from the opaque mesh.
+    private func courtPane(_ f:Front,_ probe:Int,_ width:Double,_ low:Double,_ high:Double) {
+        glazing.pane(probe,f,0,width,low,high)
+        let a=v(f.point(-width/2,0.174),low+f.m.offset)
+        let b=v(f.point(width/2,0.174),low+f.m.offset)
+        courtDetails.append(CornerPart(glassFrom:a,to:b,height:high-low))
+    }
+
+    private func cafe(_ f:Front,_ ground:Double) {
+        let cream=0xf3e9db, stone=0x938271, iron=0x393435
+        let glass=glazing.register(f,ground+1.4,"Gloria’s")
+        let top=2.945
+        f.box(0,0.128,1.81,0.16,2.88,3.88,0xd3c4b8)
+        f.sign("Gloria’s",1.49,0.57,0.215,3.43,0xffda73,font:NSFont(name:"SnellRoundhand-Bold",size:16))
+        f.sign("CAFFÈ",0.57,0.106,0.215,3.08,0xffefd6)
+        for s in [-1.0,1.0] {
+            let centre=s*2.35
+            let corners=[f.point(centre-1.10,0.055),f.point(centre-0.635,0.68),
+                         f.point(centre+0.635,0.68),f.point(centre+1.10,0.055)]
+            let sill=ground+0.39
+            for (j,pair) in zip(corners,corners.dropFirst()).enumerated() {
+                let (a,b)=pair, mid=(a+b)*0.5, width=distance(a,b)
+                let face=Front(f.m,mid,b-a)
+                let window=Front(f.m,face.point(0,-0.174),face.u)
+                let index:Int
+                if j==1 {index=glass}
+                else if s<0 && j==0 {
+                    // The normal points into the passage return. Capture
+                    // just beyond the frame, clear of the perpendicular wall.
+                    index=glazing.register(window,ground+1.36,"Gloria’s corner",
+                                           depth:0.174+Glazing.cornerStandOff)
+                } else {index=glazing.register(window,ground+1.36,"Gloria’s return")}
+                barrier(a,b,0.048)
+                let first=f.m.vert.count
+                face.box(0,-0.045,width+0.04,0.14,ground-0.28,sill,stone)
+                face.box(0,0,width+0.065,0.095,sill-0.07,sill,cream)
+                face.box(0,-0.039,width+0.05,0.15,top-0.27,top,0x904c38)
+                face.box(0,0,width+0.10,0.16,top,top+0.085,iron)
+                face.box(0,0.005,width+0.06,0.121,top-0.342,top-0.263,cream)
+                for side in [-1.0,1.0] {
+                    face.box(side*(width/2-0.044),0,0.098,0.092,sill,top-0.27,cream)
                 }
-                f.box(x,0.126,1.25,0.17,ground-0.18,low,0x776b5a)
-                f.box(x,0.122,1.25,0.18,2.57,2.72,0x483a39)
-                for t in [-0.59,0.59] {f.box(x+t,0.146,0.071,0.122,low,2.63,trim)}
-                glazing.pane(glass,f,x,1.11,low,2.56)
-                if j==0 {
-                    f.box(0.39,0.232,0.036,0.053,ground+0.81,ground+1.27,0xd1ae6d)
-                    f.box(0,0.177,1.16,0.051,ground+0.77,ground+0.89,trim)
-                } else {
-                    for k in 0...2 {
-                        let y=low+0.27+0.52*Double(k)
-                        f.box(x,0.102,1.11,0.115,y,y+0.044,0xb9986a)
-                        for s in -2...2 {
-                            let col=[0xc09263,0x795b54,0x889087,0xd8c8a9,0xc18961][(s+2+k)%5]
-                            f.box(x+Double(s)*0.205,0.117,0.141,0.074,y+0.044,y+0.21,col)
-                        }
+                courtDetails.append(CornerPart(f.m,first,.stone))
+                courtPane(window,index,width-0.17,sill,top-0.341)
+            }
+            let canopy=f.m.vert.count
+            for j in 1...2 {
+                f.m.tri(v(corners[0],top+0.085),v(corners[j],top+0.085),v(corners[j+1],top+0.085),iron)
+            }
+            courtDetails.append(CornerPart(f.m,canopy,.metal))
+            // A continuous sill hides the brickwork below the chairs.
+            for j in 1...2 {
+                f.m.tri(v(corners[0],sill-0.007),v(corners[j],sill-0.007),v(corners[j+1],sill-0.007),stone)
+            }
+            // Shallow coffee tables and leather chairs in front of the panelling.
+            f.panel(centre,0.064,2.22,ground-0.09,top,0x6a4832)
+            f.panel(centre,0.067,1.93,sill+0.36,top-0.42,0xd69247)
+            f.box(centre,0.074,1.95,0.019,sill+0.31,sill+0.37,0x412a22)
+            f.box(centre,0.325,1.28,0.39,ground+0.79,ground+0.845,0x644233)
+            f.box(centre,0.325,1.29,0.395,ground+0.844,ground+0.863,0xbc8856)
+            f.rod(f.pos(centre,0.31,ground),f.pos(centre,0.31,ground+0.79),0.052,iron)
+            for dx in [-0.39,0.39] {
+                let x=centre+dx, y=ground+0.863
+                f.box(x,0.50,0.383,0.084,sill-0.03,ground+0.795,0x532c44)
+                f.box(x,0.5,0.397,0.093,ground+0.774,ground+0.81,0x754459)
+                for side in [-1.0,1.0] {f.box(x+side*0.17,0.49,0.042,0.055,ground,ground+0.781,0x432725)}
+                let cup=x-dx*0.43
+                f.rod(f.pos(cup,0.39,y),f.pos(cup,0.39,y+0.016),0.083,cream,12)
+                f.rod(f.pos(cup,0.39,y+0.016),f.pos(cup,0.39,y+0.098),0.054,0xfef5e0,12)
+                f.rod(f.pos(cup,0.39,y+0.098),f.pos(cup,0.39,y+0.1),0.046,0x56372b,12)
+                f.rod(f.pos(cup+0.052,0.39,y+0.061),f.pos(cup+0.082,0.39,y+0.061),0.019,cream)
+                f.rod(f.pos(x,0.33,top-0.61),f.pos(x,0.33,top),0.008,iron)
+                f.rod(f.pos(x,0.33,top-0.64),f.pos(x,0.33,top-0.51),0.119,0xd69c46,12)
+                f.rod(f.pos(x,0.33,top-0.671),f.pos(x,0.33,top-0.64),0.097,0xfff0bc,12)
+            }
+            // Paper notices behind the glass differ on the two bays.
+            let card=centre-0.07*s
+            f.box(card,0.645,0.318,0.007,sill+0.91,sill+1.328,0xf1e3cc)
+            f.sign(s<0 ? "CAFFÈ":"GELATO",0.257,0.052,0.652,sill+1.254,0x653329,card)
+            for k in 0..<5 {
+                let y=sill+0.972+Double(k)*0.043
+                f.panel(card-0.037,0.651,k%2==0 ? 0.162:0.132,y,y+0.011,0x705048)
+                f.panel(card+0.097,0.651,0.042,y,y+0.011,0x705048)
+            }
+            f.box(centre,0.088,1.41,0.095,top+0.31,top+0.346,iron)
+            for dx in [-0.55,0.55] {
+                let x=centre+dx
+                f.rod(f.pos(x,0.08,top+0.45),f.pos(x,0.378,top+0.41),0.025,iron)
+                f.rod(f.pos(x,0.378,top+0.39),f.pos(x,0.378,top+0.47),0.081,iron)
+            }
+            let roof=f.m.vert.count
+            // Sloping lead canopy ties the projecting bay back to the brickwork.
+            f.m.quad(v(corners[1],top+0.086),v(corners[2],top+0.086),
+                     f.pos(centre+0.74,0.05,top+0.31),f.pos(centre-0.74,0.05,top+0.31),0x575353)
+            for k in [0,3] {
+                f.m.tri(v(corners[k],top+0.085),v(corners[k==0 ? 1:2],top+0.085),
+                        f.pos(centre+(k==0 ? -0.74:0.74),0.05,top+0.31),0x504e50)
+            }
+            courtDetails.append(CornerPart(f.m,roof,.metal))
+        }
+        let first=f.m.vert.count
+        f.panel(0,0.074,0.93,ground,2.38,0x76513b)
+        for s in [-1.0,1.0] {f.box(s*0.473,0.171,0.095,0.101,ground,2.38,cream)}
+        for y in [ground,ground+0.18,ground+1.21,2.27] {
+            f.box(0,0.17,0.914,0.11,y,y+0.092,cream)
+        }
+        f.box(0.365,0.264,0.039,0.054,ground+0.86,ground+1.19,0xc4a463)
+        f.box(0.98,0.128,0.43,0.12,ground+1.14,ground+1.56,0x57423c)
+        f.panel(0.98,0.194,0.343,ground+1.19,ground+1.51,cream)
+        f.sign("MENU",0.212,0.051,0.198,ground+1.446,0x5a362d,0.98)
+        for k in 0..<4 {
+            let y=ground+1.228+Double(k)*0.041
+            f.panel(0.98,0.198,k%2==0 ? 0.195:0.25,y,y+0.012,0x795b43)
+        }
+        f.panel(0,0.092,0.82,ground+0.3,ground+1.71,0xab7242)
+        f.panel(0,0.095,0.81,ground+0.66,ground+1.17,0x50322c)
+        f.panel(0,0.125,0.293,ground+1.4,ground+1.64,cream)
+        f.sign("OPEN",0.23,0.065,0.13,ground+1.52,0x5a362d)
+        courtDetails.append(CornerPart(f.m,first,.wood))
+        courtPane(f,glass,0.87,ground+0.23,2.28)
+        for j in 0...13 {
+            let t=Double(j)*Double.pi/13
+            f.flowers(0.68*cos(t),0.245,2.24+0.39*sin(t),j+4)
+        }
+        for j in 0...10 {f.flowers(-0.69,0.255,ground+0.37+Double(j)*0.163,j)}
+        f.rod(f.pos(-0.69,0.29,ground-0.07),f.pos(-0.69,0.29,ground+0.33),0.194,0xb06749,12)
+        f.rod(f.pos(-0.69,0.29,ground+0.30),f.pos(-0.69,0.29,ground+0.38),0.225,0xcf8660,12)
+        barrier(f.point(-0.69,0.29),f.point(-0.69,0.29),0.205)
+    }
+
+    private func opticians(_ f:Front,_ ground:Double) {
+        let glass=glazing.register(f,ground+1.4,"Ivan R Cammack")
+        let burgundy=0x583c3a, white=0xede7df
+        f.box(-2.01,0.151,2.78,0.21,2.57,3.34,white)
+        f.sign("Ivan R Cammack",2.57,0.246,0.266,3.099,0x853d3c,-2.01,font:NSFont(name:"Georgia-Italic",size:16))
+        f.sign("Optometrists",1.57,0.193,0.266,2.793,0x853d3c,-2.01,font:NSFont(name:"Georgia-Italic",size:16))
+        for j in 0..<4 {
+            let door=j<2
+            let x=[-2.58,-1.47,0.56,2.64][j]
+            let width=[1.11,1.11,2.07,1.49][j]
+            let low=ground+(door ? 0.02:0.39)
+            let first=f.m.vert.count
+            f.panel(x,0.054,width,low,2.45,0x263336)
+            f.box(x,0.12,width,0.151,ground-0.22,low+0.109,burgundy)
+            f.box(x,0.133,width+0.08,0.171,2.41,2.55,burgundy)
+            for s in [-1.0,1.0] {f.box(x+s*width*0.5,0.16,0.092,0.096,low,2.46,burgundy)}
+            if door {
+                f.box(x,0.146,width,0.109,low,low+0.37,burgundy)
+                f.box(x+(j==0 ? 0.402 : -0.402),0.24,0.029,0.061,low+0.82,low+1.19,0xb3a074)
+            } else {
+                f.box(x,0.151,width+0.15,0.237,low-0.07,low+0.021,0xc7b8a6)
+            }
+            courtDetails.append(CornerPart(f.m,first,.wood))
+            let pane=Front(f.m,f.point(x,0),f.u)
+            courtPane(pane,glass,width-0.082,low+0.09,2.42)
+            if door {
+                f.panel(x,0.086,0.98,low+0.475,low+1.69,0x455448)
+                f.panel(x,0.088,0.964,low+0.48,low+0.819,0x332c2c)
+                f.panel(x,0.092,0.957,low+0.808,low+0.835,0xc0ad8e)
+                for k in -2...2 {
+                    let dx=Double(k)*0.175
+                    f.panel(x+dx,0.096,0.115,low+0.847,low+1.084+0.067*sin(dx*17),k%2==0 ? 0xb9a892:0x897368)
+                }
+                if j==1 {
+                    f.panel(x,0.157,0.37,low+1.12,low+1.56,0xf8f3e7)
+                    f.sign("EYE TESTS",0.304,0.045,0.16,low+1.463,burgundy,x)
+                    for k in 0...3 {
+                        let y=low+1.19+Double(k)*0.054
+                        f.panel(x,0.16,0.22,y,y+0.016,0x69524d)
                     }
+                }
+            } else {
+                // Compact optical racks with room for a seasonal display.
+                let at=x+width*0.125
+                let rack=Front(f.m,f.point(at,0.088),f.u)
+                rack.spectacles(0,width*0.65,low+0.035,0)
+                for k in 0...2 {
+                    let y=low+0.34+Double(k)*0.357
+                    let cx=x-width*0.34+0.104*sin(Double(k)*3.9)
+                    f.circle(cx,0.119,y,0.158,[0x548bae,0xd06c83,0xc59b53][k])
                 }
             }
         }

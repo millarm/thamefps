@@ -98,19 +98,56 @@ def check_displays():
     assert abs(columns.min()-169) < 10 and abs(columns.max()-319) < 10
 
 
+def check_corner_reflection():
+    # The leftmost café return looks across a narrow gap at the wall of
+    # the Greyhound passage. A correct centre view contains no sky or road.
+    # Predict the mortar spacing across a 90 degree view from the two
+    # mapped edges, the 95 mm camera offset and the 78 mm brick courses.
+    pts = np.array(next(b['points'] for b in load('town')['buildings'] if b['id'] == 1038773734))
+    u = pts[7]-pts[8]
+    centre = pts[8] + u/4
+    u /= np.linalg.norm(u)
+    out = u[::-1]*[-1, 1]
+    wall = pts[9]-pts[8]
+    normal = wall[::-1]*[-1, 1]/np.linalg.norm(wall)
+    facing = -.625*u + .465*out
+    facing /= np.linalg.norm(facing)
+    right = facing[::-1]*[-1, 1]
+    eye = centre - 3.2175*u + .3675*out + .095*facing
+    gap = abs((eye-pts[8]) @ normal)
+    assert .35 < gap < .37
+    rgb = read('Reflections.jpg', rasterio.windows.Window(256, 3072, 256, 256))
+    image = rgb.mean(axis=0)
+    assert image.std() > 7 and (rgb[0]-rgb[2]).mean() > 12
+    periods = []
+    for x in range(70, 211, 20):
+        predicted = .078*128*abs((facing + right*(x-128)/128) @ normal)/gap
+        strip = image[:, x-5:x+5].mean(axis=1)
+        spectrum = 2*abs(np.fft.rfft(strip-strip.mean(), n=4096))/len(strip)
+        peak = 107 + np.argmax(spectrum[107:349])
+        periods.append((predicted, 4096/peak, spectrum[peak]))
+    predicted, measured, strength = np.array(periods).T
+    print('Passage reflection, predicted and measured brick spacing (px)',
+          predicted.round(1), measured.round(1))
+    assert np.count_nonzero((abs(measured-predicted) < 1.5) & (strength > 2)) >= 7
+
+
 def check():
     check_displays()
     # A probe between two walls previously returned a near-uniform grey
     # square (4.5 levels RMS contrast). Read one row of frontages at a time.
     contrast = []
-    for row in range(19):
+    for row in range(20):
         strip = rasterio.windows.Window(0, row*256, 3072, 256)
         grey = read('Reflections.jpg', strip).mean(axis=0)
         contrast.extend(grey.reshape(256, 12, 256).std(axis=(0, 2)))
-    # 76 probes occupy all 19 rows, with three views per probe.
-    assert len(contrast) == 228
-    assert min(contrast) > 15, f'Check enclosed shop capture {np.argmin(contrast)}'
-    print(f'{len(contrast)} shop, kiosk and shelter views, minimum contrast {min(contrast):.1f}')
+    # 80 probes occupy all 20 rows, with three views per probe.
+    assert len(contrast) == 240
+    check_corner_reflection()
+    for i, value in enumerate(contrast):
+        if i != 145:
+            assert value > 15, f'Check enclosed shop capture {i}'
+    print(f'{len(contrast)} shop, kiosk and shelter views, including the passage wall')
 
     survey = load('survey')
     homes = load('homes')

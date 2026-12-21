@@ -35,9 +35,9 @@ struct Front {
             m.quad(p(j,0),p(j+1,0),p(j+1,thickness),p(j,thickness),tint)
         }
     }
-    func sign(_ value:String,_ width:Double,_ height:Double,_ z:Double,_ y:Double,_ tint:Int,_ x:Double=0) {
+    func sign(_ value:String,_ width:Double,_ height:Double,_ z:Double,_ y:Double,_ tint:Int,_ x:Double=0,font:NSFont?=nil) {
         let text=SCNText(string:value,extrusionDepth:0.02)
-        text.font=NSFont.systemFont(ofSize:16,weight:.semibold)
+        text.font=font ?? NSFont.systemFont(ofSize:16,weight:.semibold)
         text.flatness=0.25
         text.firstMaterial?.diffuse.contents=color(tint)
         let node=SCNNode(geometry:text)

@@ -581,6 +581,9 @@ if CommandLine.arguments.contains("--test") {
             ("east-chemist",EastRow.at(4.84,10),EastRow.at(4.84,0),1.67,0.289),
             ("east-corner",EastRow.at(26.65,8.0),EastRow.at(19.2,0),1.67,0.269),
             ("greyhound",Greyhound.entry-Greyhound.u*4.76+Greyhound.n*11.52,Greyhound.entry-Greyhound.u*4.76,1.67,0.248),
+            ("glorias",Greyhound.cafe(0,5.69),Greyhound.cafe(0,0),1.68,0.128),
+            ("cafe-return",Greyhound.cafe(0.13,2.38),Greyhound.cafe(2.12,0.4),1.63,-0.051),
+            ("cammack",Greyhound.cafe(5.58,5.78),Greyhound.cafe(7.3,0),1.68,0.185),
             ("greyhound-court",P(11.13,-40.64),P(4.32,-42.57),1.67,0.171),
             ("walk-in",Greyhound.at(-4.3),Greyhound.at(4),1.67,0.125),
             ("walk-out",Greyhound.at(9.8),Greyhound.at(0),1.67,0.018),
@@ -667,7 +670,7 @@ if CommandLine.arguments.contains("--test") {
             ("upper-high",P(121.91,132.55),P(89,105),1.67,-0.083),
             ("refuge",P(171.5,165.96),P(166.63,167.79),1.67,-0.235),
             ("southern-road",P(-135,173),P(-144.71,157.56),1.67,-0.12)] {
-            if (name.hasPrefix("pearce") && rise<5) || (name.hasPrefix("bays-") && rise<5) || name.hasPrefix("cycle-") || name.hasPrefix("east-") || ["hall-entry","hall-capital","buttermarket-turn","iron-seats","baskets","seat-detail"].contains(name) {precondition(world.clear(p))}
+            if (name.hasPrefix("pearce") && rise<5) || (name.hasPrefix("bays-") && rise<5) || name.hasPrefix("cycle-") || name.hasPrefix("east-") || ["glorias","cafe-return","cammack","hall-entry","hall-capital","buttermarket-turn","iron-seats","baskets","seat-detail"].contains(name) {precondition(world.clear(p))}
             let dir=normalize(look-p)
             camera.position=sc(v(p,world.walkingHeight(p)+rise))
             camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0));camera.camera!.fieldOfView=name=="east-row" ? 76.3:(name=="play-castle" ? 49:(rise>5 ? 54:57))

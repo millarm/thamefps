@@ -49,6 +49,12 @@ struct CornerPart {
     func intersects(_ a:V,_ b:V)->Bool {
         lo.x<=b.x && lo.y<=b.y && lo.z<=b.z && hi.x>=a.x && hi.y>=a.y && hi.z>=a.z
     }
+    /// Vertical pane, including angled returns, independent of decorative stock.
+    init(glassFrom a:V,to b:V,height:Double) {
+        let up=V(0,height,0)
+        faces=[(a,b,b+up,.glass),(a,b+up,a+up,.glass)]
+        lo=simd_min(a,b);hi=simd_max(a,b)+up
+    }
     init(_ m:Batch,_ start:Int,_ kind:SurfaceKind,_ glazed:Bool=false) {
         for j in stride(from:start,to:m.vert.count,by:3) {
             let a=V(m.vert[j].pos), b=V(m.vert[j+1].pos), c=V(m.vert[j+2].pos)

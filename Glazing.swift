@@ -11,8 +11,9 @@ final class Glazing {
     var probes=[Probe]()
     private var points=[SCNVector3](), normals=[SCNVector3](), uv=[CGPoint]()
     var paneCount:Int {points.count/6}
-    func register(_ f:Front,_ y:Double,_ name:String)->Int {
-        probes.append(Probe(centre:v(f.point(0,0.52),y+f.m.offset),normal:f.n,name:name))
+    static let cornerStandOff=0.095
+    func register(_ f:Front,_ y:Double,_ name:String,depth:Double=0.52)->Int {
+        probes.append(Probe(centre:v(f.point(0,depth),y+f.m.offset),normal:f.n,name:name))
         return probes.count-1
     }
     func pane(_ index:Int,_ f:Front,_ x:Double,_ width:Double,_ low:Double,_ high:Double) {
@@ -118,10 +119,20 @@ final class Glazing {
 func checkRetail() {
     let panes=world.glazing
     print("Registered \(panes.probes.count) shop, kiosk and shelter views with \(panes.paneCount) panes")
-    precondition(panes.probes.count==76 && panes.paneCount==383,"Unexpected frontages \(panes.probes.count), panes \(panes.paneCount)")
+    precondition(panes.probes.count==80 && panes.paneCount==384,"Unexpected frontages \(panes.probes.count), panes \(panes.paneCount)")
     precondition(panes.probes.filter{$0.name=="Town Hall K6"}.count==3)
     for probe in panes.probes where !probe.name.hasSuffix(" shelter") && probe.name != "Town Hall K6" {
         let p=P(probe.centre.x,probe.centre.z)
+        if probe.name=="Gloria’s corner" {
+            // The western return faces the perpendicular passage wall.
+            // Check the actual capture point and the oblique view from the court.
+            let pane=p-probe.normal*Glazing.cornerStandOff
+            let eye=pane+Greyhound.courtOut*1.72+Greyhound.courtAxis*0.245
+            precondition(world.clear(eye) && world.shopApproach(pane,Greyhound.courtOut))
+            precondition(world.unobstructed(v(eye,probe.centre.y),v(pane+probe.normal*0.01,probe.centre.y)))
+            precondition(world.unobstructed(probe.centre,v(pane+probe.normal*0.01,probe.centre.y)))
+            continue
+        }
         precondition(world.shopApproach(p-probe.normal*0.52,probe.normal),"Enclosed shop view at \(p)")
     }
     for (a,b) in [(P(-85.79,-40.97),P(-89.5,-45.2)),(P(-67.16,-100.06),P(-63.76,-98.06))] {
@@ -153,5 +164,5 @@ func checkRetail() {
     }
     for i in -28...28 {precondition(world.clear(Crossing.point(Double(i)*0.2,0)))}
     HighStreet.check(world)
-    print("Validated 285 shop panes, 24 shelter faces, 61 shop views, both supermarket ridges, dropped kerbs and signal posts")
+    print("Validated \(panes.paneCount) panes, \(panes.probes.count) capture points, both supermarket ridges, dropped kerbs and signal posts")
 }

@@ -861,6 +861,7 @@ final class World {
     var bazaarPlans=[Int:[P]]()
     var bazaarShell=[Int:[(V,V,V,SurfaceKind)]]()
     var eastStacks=[(V,V,V)]()
+    var courtDetails=[CornerPart]()
     var greyhoundShell=[(V,V,V)]()
     var drivePlans=[Int:DrivePlan](), driveShell=[Int:[(V,V,V)]]()
     var swanPlans=[Int:[[P]]](), swanShell=[Int:[(V,V,V)]]()
