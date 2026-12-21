@@ -106,6 +106,33 @@ enum Cue: Hashable {
 }
 enum ResultState { case playing, clear, timeout, depleted }
 
+/// The reticle defines the shot. Trace to the near face of the drone's
+/// hit volume, so cover alongside or behind the ray cannot intercept it.
+enum PulseTrace {
+    case drone(V), surface(Contact), miss(V)
+    static let radius=0.44, reach=150.0
+
+    init(_ eye:V,_ direction:V,_ centre:V) {
+        let delta=centre-eye
+        let along=dot(delta,direction)
+        let halfChordSquared=Self.radius*Self.radius-length_squared(cross(direction,delta))
+        let entry=along>0 && halfChordSquared>0 ? max(0,along-sqrt(halfChordSquared)):Double.infinity
+        let end=eye+direction*min(entry,Self.reach)
+        if entry>0,let contact=world.contact(eye,end) {
+            self = .surface(contact)
+        } else if entry<=Self.reach {
+            self = .drone(end)
+        } else {
+            self = .miss(end)
+        }
+    }
+}
+
+func confirmedHit(_ eye:V,_ aim:V,_ target:V)->Bool {
+    if case .drone=PulseTrace(eye,aim,target) {return true}
+    return false
+}
+
 struct Run {
     static let recharge=1.1, pulseInterval=0.158, flashDuration=0.046
     var sprinting=0.0, obstruction=0.0
@@ -293,8 +320,10 @@ struct Run {
             let shotDirection=shot.direction
             beamStart=WeaponPose(shot).launch(eye,shotDirection,v(shot.right,0))
             cues.append(.pulse)
-            if confirmedHit(eye,shotDirection,dronePosition) {
-                hitPoint=dronePosition;beamEnd=hitPoint;scatter=0
+            surfaceHit=nil
+            switch PulseTrace(eye,shotDirection,dronePosition) {
+            case .drone(let point):
+                hitPoint=point;beamEnd=point;scatter=0
                 impact=0.19
                 bursts.append(Breakup(self))
                 if core>1 {
@@ -306,10 +335,10 @@ struct Run {
                 cues.append(.hit)
                 if index==course.anchors.count {result = .clear; cues.append(.success)}
                 return
-            }
-            beamEnd=eye+shotDirection*150
-            surfaceHit=world.contact(eye,beamEnd)
-            if let strike=surfaceHit {
+            case .miss(let end):
+                beamEnd=end
+            case .surface(let strike):
+                surfaceHit=strike
                 beamEnd=strike.point
                 scatter=0.145
                 let range=distance(eye,beamEnd)
@@ -340,6 +369,57 @@ func replayInput(_ run:inout Run)->Controls {
     return Controls(move:P(0,close ? 0:1),sprint:true,aim:close,fire:close && run.zoom>0.8)
 }
 
+private func checkPulseTrace() {
+    // At each signal, put an artificial target just beyond the post.
+    // Interchange the line through its centre and the line past its edge.
+    for sign in [-1.0,1.0] {
+        let post=Crossing.post(sign)
+        let ground=world.survey.height(post)+world.streetRise(post)
+        let start=v(post-Crossing.along*2.4,ground+1.49)
+        let straight=v(Crossing.along,0)
+        let hidden=start+straight*4
+        let visible=hidden+v(Crossing.across*0.36,0)
+        let edge=normalize(visible-start)
+        precondition(world.unobstructed(start,visible) && !world.unobstructed(start,hidden))
+        guard case .surface(let pole)=PulseTrace(start,straight,visible),
+              case .drone(let hit)=PulseTrace(start,edge,hidden) else {
+            fatalError("Signal post and exposed drone edge resolved in the wrong order")
+        }
+        precondition(pole.material == .metal && abs(distance(start,pole.point)-2.332)<0.002)
+        let beside=v(Crossing.across*0.095,0)
+        precondition(world.unobstructed(start+beside,hidden+beside))
+        for side in [-1.0,1.0] {
+            let face=Crossing.along*side
+            for lens in 0..<3 {
+                let h=ground+2.46+0.37*Double(lens)
+                let light=world.contact(v(post+face,h),v(post,h))!
+                precondition(light.material == .glass && distance(light.point,v(post+face*0.269,h))<0.001)
+                // The dark 405 mm bezel stands 5 mm proud of the white surround.
+                for (offset,depth) in [(0.19,0.251),(0.213,0.246)] {
+                    let edge=post+Crossing.across*offset
+                    let rim=world.contact(v(edge+face,h),v(edge,h))!
+                    precondition(rim.material == .metal && distance(rim.point,v(edge+face*depth,h))<0.001)
+                }
+            }
+        }
+        precondition(abs(distance(hidden,hit)-PulseTrace.radius)<1e-8)
+        precondition(distance(normalize(hit-start),edge)<1e-8)
+        // The centre can be behind cover even when the front is exposed.
+        let overlap=pole.point+straight*0.12
+        guard case .drone(let front)=PulseTrace(start,straight,overlap) else {fatalError("Lost front hit")}
+        precondition(distance(front,overlap-straight*PulseTrace.radius)<1e-8)
+        let up=V(0,1,0)
+        for offset in [0.4399,0.4401] {
+            let target=start+up*4+v(Crossing.across*offset,0)
+            precondition(confirmedHit(start,up,target)==(offset<PulseTrace.radius))
+        }
+        guard case .miss(let end)=PulseTrace(start,up,start+up*151) else {fatalError("Pulse range")}
+        precondition(distance(end,start+up*150)<1e-8)
+        precondition(!confirmedHit(start,up,start-up*4))
+    }
+    print("Validated both crossing posts, exposed drone edges, front hits, grazing misses and range")
+}
+
 private func checkMousePress() {
     // Reach a real line of sight on High Street, then compare exactly the
     // same turn before and after the click, including sub-tick delivery.
@@ -367,6 +447,8 @@ private func checkMousePress() {
             precondition(distance(hit.view(Controls()).direction,look)<1e-8)
         } while hit.shots==0 && hit.elapsed-ready.elapsed<0.1
         precondition(hit.shots==1 && hit.index==1 && hit.mouseAim==nil)
+        precondition(hit.hitPoint==hit.beamEnd && hit.surfaceHit==nil)
+        precondition(distance(normalize(hit.beamEnd-hit.eye),ready.direction)<0.001)
         precondition(away.shots==1 && away.index==0 && away.surfaceHit != nil)
         precondition(distance(normalize(away.beamEnd-away.eye),look)<0.001)
         _=hit.advance(0.18,Controls(fire:true))
@@ -387,6 +469,7 @@ private func checkMousePress() {
 }
 
 func playtest(){
+    checkPulseTrace()
     checkMousePress()
     precondition(Controls.stick(0.06,0.05,curve:1) == .zero)
     precondition(abs(length(Controls.stick(1,1,curve:1.55))-1)<0.0001)

@@ -19,12 +19,6 @@ let crossingLights=CrossingLights(world)
 let equipment=Equipment(camera,world.scene)
 let gun=equipment.weapon, drone=equipment.drone
 
-func confirmedHit(_ eye:V,_ aim:V,_ target:V)->Bool {
-    let delta=target-eye
-    guard dot(aim,delta)>0, length(cross(aim,delta))<0.44 else {return false}
-    return world.unobstructed(eye,target)
-}
-
 func streetName(_ p:P)->String {
     var nearest=45.0, name="THAME"
     for r in world.town.roads where !r.name.isEmpty && r.width>=3.5 {

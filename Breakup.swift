@@ -243,6 +243,26 @@ private func sampleShot(_ armour:Bool)->Run {
 
 func checkBreakup() {
     defer {equipment.apply(Run())}
+    // The effect follows the point under the reticle. The fragment
+    // assembly must continue to separate about the original drone pivot.
+    for armour in [false,true] {
+        for x in [-0.32,0.32] {
+            var edge=sampleShot(armour)
+            let direction=normalize(edge.target-edge.eye+v(edge.right*x,0))
+            edge.yaw=atan2(-direction.x,-direction.z)
+            edge.pitch=asin(direction.y)
+            let events=edge.advance(Run.step,Controls(fire:true))
+            precondition(events.contains(armour ? .armour:.hit))
+            let centre=edge.bursts[0].origin
+            precondition(abs(distance(edge.hitPoint,centre)-PulseTrace.radius)<1e-8)
+            precondition(abs(length(cross(centre-edge.eye,direction))-abs(x))<0.03)
+            precondition(distance(normalize(edge.beamEnd-edge.eye),direction)<1e-8)
+            equipment.apply(edge)
+            let sparks=equipment.sparks.worldPosition
+            precondition(distance(V(sparks.x,sparks.y,sparks.z),edge.beamEnd)<0.0001)
+        }
+    }
+    print("Validated left and right edge shots on armour and hull, spark origin and fragment pivot")
     var run=sampleShot(false)
     let target=run.target
     let events=run.advance(Run.step,Controls(fire:true))

@@ -208,6 +208,11 @@ extension World {
             let m=tile(p)
             m.offset=survey.height(p)+streetRise(p)
             let post=Front(m,p,Crossing.across*sign)
+            var first=m.vert.count
+            func capture(_ material:SurfaceKind) {
+                crossingParts.append(CornerPart(m,first,material))
+                first=m.vert.count
+            }
             func column(_ low:Double,_ top:Double,_ radius:Double,_ finish:Int) {
                 post.rod(v(p,low),v(p,top),radius,finish,20)
             }
@@ -216,6 +221,7 @@ extension World {
             column(0.33,0.37,0.10,0x282e2e)
             column(3.54,3.61,0.084,0x141619)
             for y in [0.915,1.235,1.695,2.14] {column(y,y+0.026,0.077,0x565c5a)}
+            capture(.metal)
             for s in [-1.0,1.0] {
                 let f=Front(m,p,Crossing.across*s)
                 f.box(0,0.15,0.47,0.18,2.19,3.48,0x171c1d)
@@ -224,7 +230,9 @@ extension World {
                 for k in 0..<3 {
                     let y=2.46+Double(k)*0.37
                     f.circle(0,0.26,y,0.149,0x080c0f)
+                    capture(.metal)
                     f.circle(0,0.269,y,0.114,[0x15382e,0x47361d,0x49221c][k])
+                    capture(.glass)
                     // The hood wraps around the lens and projects over its top.
                     func hood(_ i:Int,_ rim:Bool)->V {
                         let angle=Double(i)*Double.pi/24
@@ -236,6 +244,7 @@ extension World {
                     }
                 }
             }
+            capture(.metal)
             let push=Front(m,p,Crossing.buttonAxis(sign))
             push.box(0,0.13,0.206,0.18,0.87,1.29,0xdfa426)
             push.panel(0,0.225,0.175,0.91,1.25,0x1b2022)
@@ -246,16 +255,19 @@ extension World {
             push.circle(0,0.245,1,0.052,0xb7b9b2)
             push.circle(0,0.247,1,0.045,0x181b1c)
             push.panel(0,0.236,0.13,1.13,1.214,0x372319)
+            capture(.metal)
             let pedestrian=Front(m,p,-Crossing.along*sign)
             pedestrian.box(0,0.19,0.38,0.26,1.6,2.23,0x191d1f)
+            capture(.metal)
             pedestrian.figure(false,0.331,0x462823)
             pedestrian.figure(true,0.331,0x17372e)
+            capture(.glass)
             pedestrian.box(0,0.368,0.38,0.101,2.218,2.237,0x121717)
             pedestrian.box(0,0.368,0.38,0.101,1.909,1.929,0x121717)
+            capture(.metal)
             push.sign("PUSH",0.112,0.033,0.23,1.093,0xebe9d8)
             m.offset=0
             obstacles.append((p,0.15))
-            addCover(p,0.148,3.63)
             // Two rows of crossing studs, approach stop bars and edge/centre zig-zags.
             for j in -6...7 {
                 let x=Double(j)*0.46

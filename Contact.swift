@@ -72,6 +72,12 @@ extension World {
                 }
             }
         }
+        // The crossing's movement radius includes space to walk around the
+        // signal box. Shots pass through the gaps between fittings.
+        let rayMin=simd_min(from,to), rayMax=simd_max(from,to)
+        for part in crossingParts where part.intersects(rayMin,rayMax) {
+            for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
+        }
         // The racks are close to the start, but below most sightlines.
         // Cull each assembly before testing its open ironwork.
         if min(from.y,to.y)<cycleCeiling {

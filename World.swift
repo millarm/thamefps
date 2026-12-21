@@ -792,6 +792,7 @@ final class World {
     var parkEdges=[PKey:[ParkBarrier]]()
     var cabinParts=[CornerPart](), endParts=[CornerPart]()
     var loadingParts=[CornerPart]()
+    var crossingParts=[CornerPart]()
     var cycleParts=[CyclePart]()
     var cycleCeiling = -Double.infinity
     var parkShell=[PKey:[(V,V,V,SurfaceKind)]]()
