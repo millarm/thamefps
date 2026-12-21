@@ -423,6 +423,17 @@ func renderLimits(_ renderer:SCNRenderer) throws {
         let image=renderer.daylightShot(atTime:0,with:hud.bounds.size,antialiasingMode:.multisampling4X)
         try hud.snapshot(image,"edge-"+name)
     }
+    for stop in LiveProfile.tourStops.suffix(2) {
+        precondition(world.clear(stop.p))
+        var view=Run(exploring:true)
+        view.position=stop.p;view.pitch=stop.pitch;view.yaw=stop.yaw
+        camera.position=sc(view.eye);camera.eulerAngles=sc(V(view.pitch,view.yaw,0))
+        camera.camera!.fieldOfView=51
+        equipment.apply(view)
+        let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling4X)
+        let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+        try png.write(to:URL(fileURLWithPath:"build/fringe-"+(stop.p.x<0 ? "west":"south")+".png"))
+    }
     // Approximate views looking back along the left lane at the two
     // Geograph stations. The supplied grid references are off the road.
     let poses:[(String,Int,Double,Double,Double,Double,Double,CGFloat,CGFloat)]=[

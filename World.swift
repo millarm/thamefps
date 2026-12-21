@@ -370,7 +370,11 @@ final class Batch {
             float4 edges=float4(turfMap.sample(field,q+drift+a).r,turfMap.sample(field,q+drift-a).r,
                                turfMap.sample(field,q+drift+b).r,turfMap.sample(field,q+drift-b).r);
             float leaf=0.32*smoothstep(0.68,0.96,zone)+dot(smoothstep(0.66,0.99,edges),float4(0.17));
-            float wild=smoothstep(0.31,0.55,zone)*(1.0-leaf);
+            // The grass texture covers the town. Avoid stretching the
+            // last texel into long stripes across the wider terrain.
+            float rim=min(min(q.x,q.y),min(6200.0-q.x,4480.0-q.y));
+            leaf*=smoothstep(-2.0,1.0,rim);
+            float wild=mix(0.35,smoothstep(0.31,0.55,zone),smoothstep(-2.0,1.0,rim))*(1.0-leaf);
             float variation=sin(p.x*0.42+sin(p.z*0.57))*cos(p.z*0.27+p.x*0.31);
             col=mix(float3(0.123,0.194,0.047),float3(0.184,0.211,0.064),wild);
             col=mix(col,float3(0.122,0.127,0.045),leaf);
@@ -730,6 +734,7 @@ final class World {
         let buildings=town.buildings+survey.buildings+highStreetInfill()
         turf.begin(town,canopySamples+woodland+verges.map(\.shade),buildings)
         terrain()
+        outskirts()
         watercourses()
         phoenixBridge()
         // Approximate central paved envelope pending measured kerb lines.

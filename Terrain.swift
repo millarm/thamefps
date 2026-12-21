@@ -1,6 +1,65 @@
 import SceneKit
 import simd
 
+/// The playable ground grid is unchanged. The wider grid shares every
+/// vertex on its rim and continues past the fog cutoff on all four sides.
+struct Fringe:Decodable {
+    let ground:[Int], groves:[SIMD4<Double>], roofs:[[[V]]]
+    static let local:Fringe = {
+        let url=Bundle.main.url(forResource:"fringe",withExtension:"json")!
+        let f=try! JSONDecoder().decode(Fringe.self,from:Data(contentsOf:url))
+        precondition(f.ground.count==371*276)
+        return f
+    }()
+    func height(_ p:P,_ datum:Double)->Double {
+        let q=simd_clamp(p/10+P(185,127),.zero,P(370,275))
+        let i=min(Int(q.x),369), j=min(Int(q.y),274)
+        let x=q.x-Double(i), z=q.y-Double(j), k=j*371+i
+        func y(_ n:Int)->Double {Double(ground[n])/100-datum}
+        if x+z<=1 {return (1-x-z)*y(k)+x*y(k+1)+z*y(k+371)}
+        return (x+z-1)*y(k+372)+(1-x)*y(k+371)+(1-z)*y(k+1)
+    }
+}
+
+extension World {
+    func outskirts(){
+        // The unpaired edges of each gabled roof are its outer walls.
+        // Keep these scenery-only buildings out of collision and navigation.
+        for (index,roof) in Fringe.local.roofs.enumerated() {
+            let origin=roof[0][0], m=tile(P(origin.x,origin.z))
+            let base=V(0,survey.datum,0)
+            var outline=[V:Set<V>]()
+            for triangle in roof {
+                let a=triangle[0]-base,b=triangle[1]-base,c=triangle[2]-base
+                m.tri(a,b,c,index%5==1 ? 0x854d3d:0x514f57)
+                for (p,q) in [(a,b),(b,c),(c,a)] {
+                    if outline[q]?.remove(p)==nil {outline[p,default:[]].insert(q)}
+                }
+            }
+            let wall=[0xb47054,0x985a43,0xc18961,0xe3dac4][index%4]
+            for (a,ends) in outline {
+                for b in ends {
+                    let p=P(a.x,a.z), q=P(b.x,b.z)
+                    let floor=min(survey.height(p),survey.height(q))-0.6
+                    m.quad(v(p,floor),v(q,floor),b,a,wall)
+                    let length=distance(p,q)
+                    guard length>2.6 else {continue}
+                    let u=(q-p)/length, out=P(-u.y,u.x)*0.035
+                    let count=max(1,Int(length/3.5))
+                    let top=min(a.y,b.y)-0.58
+                    for i in 0..<count {
+                        let centre=p+(q-p)*((Double(i)+0.5)/Double(count))+out
+                        let low=survey.height(centre)
+                        for y in stride(from:top,through:low+1.6,by:-2.85) {
+                            m.wall(centre-u*0.62,centre+u*0.62,y-1.11,y,0x344551)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 struct Survey: Decodable {
     let elevation:[Int], roofs:[Int:P], buildings:[Building], trees:[V], radii:[Double], crowns:[[Int]]
     func sample(_ i:Int, _ j:Int)->Double {
@@ -42,6 +101,9 @@ struct Survey: Decodable {
         return coarseHeight(p)
     }
     func coarseHeight(_ p:P)->Double {
+        if abs(p.x)>1550 || p.y < -1100 || p.y>1140 {
+            return Fringe.local.height(p,datum)
+        }
         let q=simd_clamp(p/10+P(155,110),.zero,P(310,224))
         let i=min(Int(q.x),309), j=min(Int(q.y),223)
         let x=q.x-Double(i), z=q.y-Double(j)
@@ -53,8 +115,8 @@ struct Survey: Decodable {
 
 extension World {
     func terrain() {
-        for j in 0..<224 {
-            for i in 0..<310 {
+        for j in -17..<258 {
+            for i in -30..<340 {
                 let p=P(Double(i-155)*10,Double(j-110)*10)
                 let m=tile(p)
                 if let id=Survey.patch(p) {

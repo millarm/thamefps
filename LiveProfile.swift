@@ -56,7 +56,9 @@ final class LiveProfile {
         Viewpoint("Brook woodland",P(-394.75,363.39),P(-395.5,368.5),0.19),
         Viewpoint("Play area",PlayArea.at(23.64,5.2),PlayArea.at(25.24,13.8),0.084),
         Viewpoint("Park footway",P(406.31,419.24),P(367.75,488.5)),
-        Viewpoint("Games area",Elms.pitch(9.2,4.4),Elms.pitch(1,6.94),0.086)
+        Viewpoint("Games area",Elms.pitch(9.2,4.4),Elms.pitch(1,6.94),0.086),
+        Viewpoint("Western Bypass",P(-952.39,-618.90),P(-1110,-570),-0.025),
+        Viewpoint("Wenman Road",P(1088,1098.8),P(1110,1180),-0.06)
     ]
     private let courseID=requestedCourse()
     private var site = -1

@@ -223,6 +223,41 @@ extension World {
         }
     }
 
+    // Beyond the verge use a shared silhouette at both distances, with
+    // extra lateral shoots on the closest tier. No gameplay collision.
+    private func grove(_ t:SIMD4<Double>,_ near:inout Sprays,_ far:inout Sprays) {
+        let p=P(t.x,t.y), h=t.z, r=t.w, root=survey.point(p,0)
+        var rng=RandomStream(state:UInt64(abs(Int(t.x*1231+t.y*7181))))
+        let tint=SIMD3<Float>(0.67,0.79,0.6)*Float(0.73+rng.next()*0.43)
+        let phase=rng.next()*6.283
+        let half=h*(h>7 ? 0.39:0.54)
+        let centre=root+V(0,h-half*0.94,0)
+        if h>5 {
+            let m=tile(p), top=centre+V(0,h*0.05,0)
+            for u in [V(1,0,0),V(0,0,1)] {
+                let d=u*min(0.31,h*0.017), foot=root-V(0,0.2,0)
+                m.quad(foot-d,foot+d,top+d*0.4,top-d*0.4,0x514639)
+            }
+        }
+        for i in 0..<3 {
+            let a=phase+Double(i)*Double.pi/3
+            let axis=V(cos(a),0,sin(a))*r*1.14
+            let up=V(-sin(a)*0.16,1,cos(a)*0.16)*half
+            let tone=tint*Float(0.81+rng.next()*0.28)
+            far.add(centre,axis,up,tone)
+            near.add(centre,axis,up,tone*0.85)
+        }
+        for i in 0..<6 {
+            let a=phase+Double(i)*Double.pi/3
+            let dir=V(cos(a),0,sin(a))
+            let level=rng.next()*0.88-0.44
+            let tip=centre+dir*r*0.64+V(0,level*half,0)
+            let side=V(-dir.z,0,dir.x)*r
+            let light=Float(0.88+0.38*level-0.17*dir.x)
+            near.add(tip,side*0.66,(dir*0.27+V(0,1,0))*half*0.56,tint*light)
+        }
+    }
+
     func vegetation(){
         let leaves=SCNMaterial()
         leaves.lightingModel = .constant;leaves.isDoubleSided=true
@@ -275,7 +310,8 @@ extension World {
         var clumps=0
         let patches=Dictionary(grouping:all){PKey(floor(P($0.x,$0.y)/54))}
         let strips=Dictionary(grouping:verges){PKey(floor($0.p/54))}
-        for key in Set(patches.keys).union(strips.keys) {
+        let groves=Dictionary(grouping:Fringe.local.groves){PKey(floor(P($0.x,$0.y)/54))}
+        for key in Set(patches.keys).union(strips.keys).union(groves.keys) {
             let trees=patches[key] ?? []
             var near=Sprays(), far=Sprays()
             for t in trees {
@@ -350,6 +386,7 @@ extension World {
             for hedge in strips[key] ?? [] {
                 roadside(hedge,&near,&far)
             }
+            for tree in groves[key] ?? [] {grove(tree,&near,&far)}
             if near.vertices.isEmpty {continue}
             let origin=v(P(key)*54+27,0)
             let g=near.mesh(leaves,at:origin,sunlight:sunlight)

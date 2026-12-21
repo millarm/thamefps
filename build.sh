@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")"
 app=build/Thame.app/Contents
 mkdir -p "$app/MacOS" "$app/Resources"
-cp Materials/*.jpg homes.json garages.json gardens.json banks.json yard.json trail.json streets.json paving.json Daylight.png survey.json woodland.json verges.json roofs.json town.json "$app/Resources/"
+cp Materials/*.jpg homes.json garages.json gardens.json banks.json yard.json trail.json streets.json paving.json Daylight.png survey.json woodland.json verges.json fringe.json roofs.json town.json "$app/Resources/"
 swiftc -j 6 -O World.swift StaticMesh.swift Ground.swift Turf.swift Garages.swift Homes.swift HouseWindows.swift Contact.swift Clearance.swift Roof.swift Atlas.swift Lighting.swift ContactLight.swift Sunlight.swift DroneShadow.swift Glazing.swift ReflectionAtlas.swift Paving.swift Roads.swift Terrain.swift Water.swift Trail.swift Foliage.swift Elms.swift Recreation.swift SouthernWorks.swift Pearce.swift Playground.swift Street.swift CycleParking.swift Kiosk.swift MarketSeats.swift Parking.swift Vehicles.swift Offices.swift BusinessPark.swift Shops.swift HighStreet.swift HighStreetEast.swift Bazaar.swift Cooperative.swift Greyhound.swift Museum.swift Thatch.swift Bank.swift BellLane.swift Church.swift TownHall.swift Simulation.swift Incoming.swift Surfaces.swift Courses.swift Controller.swift Hands.swift Equipment.swift Sound.swift Ambience.swift HUD.swift LiveProfile.swift Game.swift Replay.swift main.swift -o "$app/MacOS/Thame"
 cat > "$app/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
