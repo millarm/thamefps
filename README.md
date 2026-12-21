@@ -1647,6 +1647,14 @@ Four M4 tours at 1920 × 1080 ran in alternate, control, control, alternate orde
 
 A later experiment filtered individual triangles within each draw against the two projected tile bounds. It cut the index count from 174,610,500 to 75,635,010 across 5,727 squares but required another 23.6 MiB and 0.30–0.52 seconds at startup. The 26 tour stops matched the full-scan lighting. In four 1080p M4 tours in filtered, original, original, filtered order, median GPU time across 50 arrivals per path went from 19.54 to 19.14 ms. Intervals above 25 ms rose from 40 to 43 and the longest gap rose from 94.87 to 113.84 ms. The second filtered tour also failed the presentation audit on frame 1,637 during a turn at Greyhound Walk. The skipped frame reused the current lighting, so there is no evidence that filtering caused the skip. The game retains the grouped draws without this extra index buffer.
 
+#### Testing layered sunlight rendering
+
+One experiment rendered up to eight 1024 × 1024 squares into separate slices of a Metal texture array, then copied the slices into the two wrapped maps. It added 32 MiB of temporary storage. At both scales, the GPU results matched the serial reference byte for byte in all 5,727 occupied squares and at all 26 tour stops.
+
+Four 1080p M4 tours ran in layered, serial, serial, layered order with the same executable. Each path made 50 jumps, including 34 that redrew all 32 squares. Layered rendering reduced median CPU time after drawable acquisition from 6.44 to 5.25 ms. Median GPU time rose from 18.34 to 18.53 ms overall and from 20.09 to 21.08 ms on complete rebuilds. Both paths had 30 presentation intervals over 25 ms on those 34 rebuilds. The game retains serial rendering.
+
+For future comparisons, save the four successive `build/tour.csv` files from `--live-profile --full-hd --tour` and run `python3 -B check_travel.py candidate1.csv control1.csv control2.csv candidate2.csv`. The script audits each trace, matches tile counts by destination, and reports pooled timing and the change in each destination’s two-run mean. Use fresh launches in that order. The traces do not identify which executable produced them.
+
 #### Earlier draw grouping measurements
 
 Four 1080p M4 tours ran in grouped, separate, separate, grouped order. With 40 direct jumps per path, median arrival simulation and encoding fell from 4.87 to 4.68 ms and median whole-frame GPU time fell from 12.72 to 11.04 ms. Grouping had 11 arrivals over 25 ms versus seven with separate draws. The longest gaps were 75.89 and 56.92 ms respectively. Both paths reached the Elms Park footway in 18.97 and 37.95 ms on their two runs. The earlier 132.82 ms hitch did not recur, but the timing variation leaves the cause unresolved. Grouping reduces submission count. A frame pacing improvement remains unproven.
