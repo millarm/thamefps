@@ -50,7 +50,7 @@ The result shows time, shots and accuracy. The game stores the fastest successfu
 
 The game uses the first connected controller with an extended gamepad profile. Menu actions respond once per press. Pause takes precedence over a simultaneous resume press. Holding D-pad up while opening the map leaves the selection where it was.
 
-During combat, a quick right-trigger or X press can start and finish between two input polls. The game listens for these presses and carries one tap per action to the next physics step. Holding the trigger still gives continuous fire. Multiple taps of the same button within one poll interval merge. A fresh trigger press or click during the final five simulation ticks of weapon recovery (up to 41.7 ms) reserves one pulse. It fires as soon as the weapon is ready, even if you have already released the button. An earlier tap expires on the next step. Cover along the firing direction, a recharge or a pause cancels a reservation. Holding the trigger keeps the usual rate of fire and cannot build up extra shots. Pausing discards pending combat actions and detaches the handlers. The map and menus retain their normal button polling.
+During combat, a quick right-trigger or X press can start and finish between two input polls. The game listens for these presses and carries one tap per action to the next physics step. Holding the trigger still gives continuous fire. Multiple taps of the same button within one poll interval merge. A fresh trigger press or click during the final five simulation ticks (up to 41.7 ms) before the next shot or the end of a recharge reserves one pulse. It fires as soon as the weapon is ready, even if you have already released the button. An earlier tap expires on the next step. Cover along the firing direction, starting a new recharge or pausing cancels the reservation. Holding the trigger keeps the usual rate of fire and cannot build up extra shots. Pausing discards pending combat actions and detaches the handlers. The map and menus retain their normal button polling.
 
 ## Shield direction and controller vibration
 
@@ -192,7 +192,7 @@ Run `bash check_courses.sh` after building to exercise all six courses consecuti
 
 [Equipment.swift](Equipment.swift) computes the same pose for the rendered weapon and the start of the shot, including the view model scale, sprint, aim, movement and recoil. The simulation saves both ends in world coordinates before the first draw. The near end moves down the line in metres, independently of target range. The trace is an afterimage of an instantaneous hit. The weapon flash stays on the gun.
 
-Run `build/Thame.app/Contents/MacOS/Thame --test --render` followed by `build/geo/bin/python -B check_tracer.py`. The native test checks the launch point against the SceneKit barrel and verifies both beam ends across 84 moving poses at seven aim levels. The image test uses `build/tracer-left-0.png` and `build/tracer-right-0.png` plus the views two, four and six ticks later. Each shows a road strike followed by a turn through about 18° before the first draw. It checks for a shrinking cyan trace, a separate muzzle flash and a clear gap between them. The previous effect put 505 and 856 bright cyan pixels in those gaps. The new views have zero in both.
+Run `build/Thame.app/Contents/MacOS/Thame --test --render` followed by `build/geo/bin/python -B check_tracer.py`. The native test checks the launch point against the SceneKit barrel and verifies both beam ends across 84 moving poses at seven aim levels. The image test uses `build/tracer-left-0.png` and `build/tracer-right-0.png` plus the views two, four and six ticks later. Each shows a road strike followed by a turn through about 18° before the first draw. It checks for a shrinking cyan trace, a separate muzzle flash and a clear gap between them. Each matching `no-beam` capture hides only the outgoing beam so the test can separate the trail from hot debris and the longer-lived road mark. At tick six the two cyan masks must be identical. The previous effect put 505 and 856 bright cyan pixels in those gaps. The new views have zero in both.
 
 ### Low cover on High Street
 
@@ -251,6 +251,20 @@ app=build/Thame.app/Contents/MacOS/Thame
 "$app" --live-profile --full-hd --controller-replay --tap-replay --course 5 --event-probe
 python3 -B check_events.py
 ```
+
+To check a short trigger press just before the new cell seats, run the following from the repository root.
+
+```sh
+app=build/Thame.app/Contents/MacOS/Thame
+"$app" --live-profile --full-hd --course 1 --controller-replay --tap-replay --recharge-tap --event-probe
+python3 -B check_events.py
+```
+
+The driver presses and releases X between polls while tracking a drone. It sends a released trigger tap in the last five steps of the 1.1-second swap. The test checks that the game received the tap with more than one step left, fired exactly on the ready step and consumed one charge. The cooldown remaining after that frame identifies the firing tick, even when the frame included several simulation steps. The timing window uses the game state at input delivery. The test cannot measure radio or device delay.
+
+The native tests repeat the last-five-step mouse press after both manual and automatic recharges at 30, 52.7, 60, 120, 144 and 240 Hz. They check the original click direction after a drag, cue order, cancellation by cover or pause, and rejection one step before the window. A separate writable gamepad test checks a tap across a fractional frame and release of a hold that began too early.
+
+With a writable gamepad on the M4 at 1080p, High Street received the tap 25 ms before the latch. Museum Run and Business Park each received it 41.67 ms early with `--early-taps` also enabled. Each shot landed on the first ready tick. The three runs cleared 23 drones in 41 taps and 41 shots, presenting all 4,156 submissions at 52.37–52.51 fps. Nineteen presentation intervals exceeded 25 ms. Median synthetic message to display time was 46.11–46.15 ms. The change prevents a missed press and leaves the weapon’s recharge time and the display schedule unchanged.
 
 Add `--early-taps` to the controller tap replay on an armoured course to exercise the recovery window. The driver sends a press and release between polls as soon as the cooldown enters the window and aim is aligned. The run must receive at least one fresh tap with more than a physics tick of cooldown left, fire exactly once per tap, and clear the course with the minimum number of shots.
 

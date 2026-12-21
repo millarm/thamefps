@@ -4,8 +4,8 @@ import numpy as np
 from PIL import Image
 
 
-def pulse(side, tick):
-    with Image.open(Path("build") / f"tracer-{side}-{tick}.png") as image:
+def pulse(side, tick, prefix="tracer"):
+    with Image.open(Path("build") / f"{prefix}-{side}-{tick}.png") as image:
         assert image.size == (1024, 576)
         red, green, blue = np.asarray(image.convert("RGB"), float).transpose(2, 0, 1)
     return (green > 210) & (blue > 220) & (blue-red > 37)
@@ -22,7 +22,9 @@ def check(side):
     fade = []
     for tick in (0, 2, 4, 6):
         frame = pulse(side, tick)
-        trace = frame[312:371, path]
+        reference = pulse(side, tick, "no-beam")
+        # Reject the contact glow and debris shared by both images.
+        trace = (frame & ~reference)[312:371, path]
         count = int(trace.sum())
         bridge = int(frame[312:365, gap].sum())
         print(side, tick, "trail pixels", count, "between trail and barrel", bridge)
@@ -33,6 +35,7 @@ def check(side):
             assert frame[321:376, 535:594].sum() > 25
         if tick == 6:
             assert frame[321:376, 535:594].sum() == 0
+            assert np.array_equal(frame, reference)
         fade.append(count)
     assert fade[0] > fade[1] > fade[2] >= fade[3] == 0
 

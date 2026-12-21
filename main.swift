@@ -349,6 +349,14 @@ if CommandLine.arguments.contains("--test") {
                 hud.state=drag
                 let shot=renderer.daylightShot(atTime:drag.elapsed,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling4X)
                 try hud.snapshot(shot,"tracer-\(sign<0 ? "left":"right")-\(tick)")
+                // Isolate only the beam. The contact can still glow
+                // after the outgoing trace has disappeared.
+                let hidden=equipment.outgoing.isHidden
+                precondition(hidden == (drag.flash<=0))
+                equipment.outgoing.isHidden=true
+                let base=renderer.daylightShot(atTime:drag.elapsed,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling4X)
+                try hud.snapshot(base,"no-beam-\(sign<0 ? "left":"right")-\(tick)")
+                equipment.outgoing.isHidden=hidden
             }
         }
         camera.position=sc(pulse.eye)

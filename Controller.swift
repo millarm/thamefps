@@ -145,6 +145,33 @@ final class CombatTaps {
         _=poll(0.1)
         precondition(game.shots==3 && !game.pendingFire)
         taps.bind(nil)
+        // A released tap, delivered solely by the callback, survives a
+        // fractional frame and four more ticks on an empty battery.
+        game=Run()
+        game.ammo=0
+        game.reload=Run.tapWindow
+        taps.bind(pad)
+        pad.rightTrigger.setValue(1);pad.rightTrigger.setValue(0)
+        drain(2)
+        _=poll(Run.step/2)
+        _=poll(3.5*Run.step)
+        precondition(game.pendingFire && game.shots==0 && !pad.rightTrigger.isPressed)
+        let ready=poll(Run.step)
+        precondition(ready.filter{$0 == .ready || $0 == .pulse} == [.ready,.pulse])
+        _=poll(0.2)
+        precondition(game.shots==1 && game.ammo==11 && !game.pendingFire)
+        // Releasing an older hold in the same window cannot reserve fire.
+        game=Run()
+        game.ammo=0
+        game.reload=Run.tapWindow+Run.step
+        pad.rightTrigger.setValue(1)
+        drain(3)
+        _=poll(Run.step)
+        pad.rightTrigger.setValue(0)
+        drain(4)
+        _=poll(0.2)
+        precondition(game.shots==0 && !game.pendingFire && game.ammo==12)
+        taps.bind(nil)
         // An Explore trigger tap operates the local button, with no shot.
         game=Pelican.approach(-1)
         taps.bind(pad)
@@ -165,8 +192,22 @@ final class ControllerReplay {
     private let controller=GCController.withExtendedGamepad()
     var pad:GCExtendedGamepad {controller.extendedGamepad!}
     private(set) var sentTaps=0
+    private var requestedSwap=false
+    private(set) var swapTap=false
+    // Send this edge after the simulation has advanced. The tap reaches
+    // the next poll while the recorded number of recovery steps remains.
+    func tapBeforeLatch(_ run:Run) {
+        guard requestedSwap && !swapTap && run.reload>0 && run.reload<=Run.tapWindow+1e-10 else {return}
+        swapTap=true
+        tap()
+    }
+    private func tap() {
+        pad.rightTrigger.setValue(1)
+        pad.rightTrigger.setValue(0)
+        sentTaps+=1
+    }
     private var launchTime = -1.0, escape=P.zero
-    func input(_ run:Run,tapOnly:Bool=false,early:Bool=false)->Controls {
+    func input(_ run:Run,tapOnly:Bool=false,early:Bool=false,rechargeTap:Bool=false)->Controls {
         let delta=run.target-run.eye,flat=P(delta.x,delta.z)
         let yaw=atan2(dot(flat,run.right),dot(flat,run.forward))
         let pitch=atan2(delta.y,length(flat))-run.pitch
@@ -197,12 +238,21 @@ final class ControllerReplay {
         if tapOnly {
             let input=Controls.gamepad(pad)
             precondition(!input.fire)
-            if aligned && run.cooldown<=(early ? Run.tapWindow:0) && run.ammo>0 && run.reload<=0 && !run.pendingFire {
+            // Start the manual swap while tracking a target. Both X
+            // and the subsequent trigger press pass through callbacks.
+            if rechargeTap && aligned && run.shots>0 && !requestedSwap {
+                requestedSwap=true
+                pad.buttonX.setValue(1);pad.buttonX.setValue(0)
+                return input
+            }
+            let normal=aligned && run.cooldown<=(early ? Run.tapWindow:0) && run.ammo>0 && run.reload<=0
+            // Do not send an ordinary trigger edge between pressing X
+            // and the simulation starting the swap on its next step.
+            let waitingForSwap=requestedSwap && !swapTap
+            if normal && !waitingForSwap && !run.pendingFire {
                 // Both edges occur after this poll, before the next one.
                 // Only the asynchronous handler can carry the shot over.
-                pad.rightTrigger.setValue(1)
-                pad.rightTrigger.setValue(0)
-                sentTaps+=1
+                tap()
             }
             return input
         }

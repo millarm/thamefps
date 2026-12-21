@@ -172,10 +172,15 @@ struct Run {
     // polls of a held button must never schedule a shot after release.
     static let tapWindow=5*step
     private var reservedPulse=false
+    private var inTapWindow:Bool {
+        // The last five steps of a real 132-tick recharge include a
+        // small subtraction residual. Use the same tolerance as advance.
+        let recovery=max(reload,cooldown)
+        return recovery>0 && recovery<=Self.tapWindow+1e-10
+    }
     mutating func triggerPress() {
         pendingFire=true
-        reservedPulse = !exploring && cooldown>0 && cooldown<=Self.tapWindow &&
-                        ammo>0 && reload==0
+        reservedPulse = !exploring && inTapWindow && (ammo>0 || reload>0)
     }
     mutating func mousePress() {
         if !exploring && mouseAim==nil {mouseAim=P(yaw,pitch)}
@@ -337,7 +342,10 @@ struct Run {
         }
         let dronePosition=target
         let clearBore = !(pressPose?.barrelBlocked ?? barrelBlocked)
-        reservedPulse = reservedPulse && cooldown>0 && reload==0 && clearBore
+        // Starting a new recharge cancels a cooldown reservation.
+        // On the ready step, consume the pending edge below even though
+        // there is no remaining recovery to carry into the next step.
+        reservedPulse = reservedPulse && inTapWindow && clearBore
         if (input.fire || pendingFire) && cooldown<=0 && reload==0 && clearBore {
             ammo-=1; shots+=1; cooldown=Self.pulseInterval; flash=Self.flashDuration; kick=1
             // The camera may have turned into cover after the press.
@@ -552,9 +560,59 @@ private func checkMousePress() {
     print("Validated mouse press and drag ordering at 30–240 Hz, held fire, muzzle clearance and cancellation")
 }
 
+private func checkRechargePress() {
+    // Exercise both the automatic empty-cell path and a manual swap.
+    // The test advances the real timer through all 132 subtractions.
+    for remaining in [0,5] {
+        var game=Run()
+        game.pitch = -0.65
+        game.ammo=remaining
+        let start=game.advance(Run.step,Controls(reload:remaining>0))
+        precondition(start.contains(.reload) && game.reload==Run.recharge)
+        for _ in 0..<126 {_=game.advance(Run.step,Controls())}
+        var tooSoon=game
+        tooSoon.mousePress()
+        let early=tooSoon.advance(0.13,Controls())
+        precondition(early.contains(.ready) && !early.contains(.pulse) && !tooSoon.pendingFire)
+        _=game.advance(Run.step,Controls())
+        precondition(abs(game.reload-Run.tapWindow)<1e-10)
+        for rate in [30.0,52.7,60,120,144,240] {
+            var next=game
+            let direction=next.direction
+            next.mousePress()
+            next.turn(P(0.49,0.24))
+            var events=[Cue]()
+            while next.elapsed-game.elapsed<0.24 {
+                events+=next.advance(1/rate,Controls())
+                if next.reload>0 {precondition(next.shots==0 && next.pendingFire)}
+            }
+            precondition(events.filter{$0 == .ready || $0 == .pulse} == [.ready,.pulse])
+            precondition(next.shots==1 && next.ammo==11 && !next.pendingFire && next.mouseAim==nil)
+            precondition(abs(next.marks[0].time-game.elapsed-Run.tapWindow)<1e-9)
+            precondition(distance(normalize(next.beamEnd-next.eye),direction)<0.001)
+        }
+        var interrupted=game
+        interrupted.mousePress()
+        _=interrupted.advance(Run.step,Controls())
+        interrupted.cancelTaps()
+        _=interrupted.advance(0.1,Controls())
+        precondition(interrupted.shots==0 && interrupted.ammo==12 && interrupted.mouseAim==nil)
+        var corner=coverApproach(Bank.east-0.164,0.45)
+        corner.ammo=remaining
+        corner.reload=game.reload
+        corner.mousePress()
+        _=corner.advance(Run.step,Controls())
+        corner.turn(P(.pi,0))
+        _=corner.advance(0.1,Controls())
+        precondition(!corner.pendingFire && corner.shots==0 && corner.ammo==12)
+    }
+    print("Verified fresh taps on manual and empty-cell recharges at 30–240 Hz, first ready tick, aim, cover and pause")
+}
+
 func playtest(){
     checkPulseTrace()
     checkMousePress()
+    checkRechargePress()
     precondition(Controls.stick(0.06,0.05,curve:1) == .zero)
     precondition(abs(length(Controls.stick(1,1,curve:1.55))-1)<0.0001)
     var quiet=Run(exploring:true)

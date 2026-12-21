@@ -50,6 +50,8 @@ final class LiveProfile {
     private let controller=CommandLine.arguments.contains("--controller-replay") ? ControllerReplay():nil
     private let earlyTaps=CommandLine.arguments.contains("--early-taps")
     private var recoveryPresses=0
+    private let rechargeTap=CommandLine.arguments.contains("--recharge-tap")
+    private var latchTime:Double?, latchShots=0, latchVerified=false
     private let tapOnly=CommandLine.arguments.contains("--tap-replay")
     let keyReplay=CommandLine.arguments.contains("--key-replay")
     private let crouchReplay=CommandLine.arguments.contains("--crouch-replay")
@@ -139,11 +141,16 @@ final class LiveProfile {
                     taps.bind(controller.pad)
                     let pending=run.pendingFire
                     taps.apply(Controls.gamepad(controller.pad),to:&run)
+                    if rechargeTap && !pending && run.pendingFire && run.reload>Run.step+1e-10 {
+                        latchTime=run.elapsed+run.reload
+                        latchShots=run.shots
+                        print("Released trigger received before recharge finished, ms",run.reload*1000)
+                    }
                     if !pending && run.pendingFire && run.cooldown>Run.step {
                         recoveryPresses+=1
                     }
                 }
-                return controller.input(run,tapOnly:tapOnly,early:earlyTaps)
+                return controller.input(run,tapOnly:tapOnly,early:earlyTaps,rechargeTap:rechargeTap)
             }
             var input=replayInput(&run)
             input.crouch=low
@@ -234,6 +241,7 @@ final class LiveProfile {
                      "Use --key-replay on a mouse combat course")
         precondition(!flick || (controller==nil && !tour && !mapTour),
                      "Use --flick-replay on a mouse combat course")
+        precondition(!rechargeTap || tapOnly,"Use --recharge-tap with --controller-replay --tap-replay")
         precondition(!earlyTaps || (tapOnly && courseID != 0),
                      "Use --early-taps with --tap-replay on a course with armoured drones")
         precondition(!tapOnly || (controller != nil && !tour && !mapTour),
@@ -305,6 +313,12 @@ final class LiveProfile {
         let item=FrameSample(start,sampled,run.elapsed+(tour ? Double(site)*sweep:0),site,run.yaw)
         item.timing(buffer,drawable)
         item.simulated=simulatedAt-sampled
+        if rechargeTap {controller?.tapBeforeLatch(run)}
+        if let latchTime,!latchVerified && run.elapsed>=latchTime-1e-9 {
+            let firedAt=run.elapsed-(Run.pulseInterval-run.cooldown)
+            precondition(run.shots==latchShots+1 && run.ammo==11 && abs(firedAt-latchTime)<1e-8)
+            latchVerified=true
+        }
         item.shots=run.shots
         item.bursts=run.bursts.count
         item.cleared=run.index
@@ -491,6 +505,10 @@ final class LiveProfile {
             precondition(presses==run.shots && presses>0)
         }
         if tapOnly,let controller {
+            if rechargeTap {
+                precondition(controller.swapTap && latchVerified)
+                print("Verified one pulse on the recharge completion tick")
+            }
             if earlyTaps {
                 print("Fresh taps received with more than one recovery tick left",recoveryPresses)
                 precondition(recoveryPresses>0)
