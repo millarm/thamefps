@@ -1,4 +1,4 @@
-"""Compare the actual Swan Hotel collision shell to 1 m EA surface returns."""
+"""Check the Swan Hotel against street photography and 1 m EA surface returns."""
 import json
 from pathlib import Path
 
@@ -47,6 +47,57 @@ def compare():
     return abs(original-observed),abs(top-observed)
 
 
+def facade(path='build/swan-photo.png'):
+    """Locate sash sills in the oblique Fields Commercial view."""
+    from PIL import Image
+    from scipy.ndimage import uniform_filter1d
+
+    image = np.asarray(Image.open(path).convert('RGB')).astype(float)
+    scale = len(image)/1260
+    assert image.shape[1] == round(1890*scale)
+    white = (image.min(axis=2)>160) & (np.ptp(image,axis=2)<53)
+    # Centre x, measured y and half span of the white band in the 1890 x
+    # 1260 source. Use columns inside each jamb to exclude the side trim.
+    anchors = [(692,614,54), (916,647,37), (1242,682,32), (1431,703,19),
+               (1522,715,17), (684,914,55), (915,913,42), (1433,909,21), (1522,912,17)]
+    errors = []
+    for x,y,w in anchors:
+        strip = white[:,round((x-w)*scale):round((x+w)*scale)]
+        score = uniform_filter1d(strip.mean(axis=1),5)
+        radius = 70 if y<800 else 120
+        start = round((y-radius)*scale)
+        peaks = np.flatnonzero(score[start:round((y+radius)*scale)]>.56)+start
+        assert len(peaks)>1, (x,y)
+        groups = np.split(peaks,np.flatnonzero(np.diff(peaks)>1)+1)
+        # Prefer the thickest continuous light strip over thin glazing bars.
+        sill = max(groups,key=lambda g:score[g].sum())
+        errors.append(sill.mean()/scale-y)
+    print('Sill offsets in source pixels', np.round(errors,1))
+    print('Mean absolute vertical offset', round(np.abs(errors).mean(),2))
+    return np.abs(errors)
+
+
+def ironwork():
+    from PIL import Image
+
+    # The board is dark with a pale swan. The flag below it has a navy
+    # ground and red cross. Sample well away from sky and brick surrounds.
+    with Image.open('build/swan-iron.png') as im:
+        assert im.size == (1200,800)
+        photo = np.asarray(im.convert('RGB')).astype(float)
+    board = photo[287:423,375:430]
+    flag = photo[488:647,320:503]
+    assert (board.max(2)<60).mean()>.48
+    assert ((board.min(2)>73) & (np.ptp(board,axis=2)<25)).mean()>.15
+    red = (flag[:,:,0]-flag[:,:,2]>45).mean()
+    blue = (flag[:,:,2]-flag[:,:,0]>35).mean()
+    print('Flag red and blue fractions', round(red,3), round(blue,3))
+    assert red>.10 and blue>.045
+
+
 if __name__ == '__main__':
     old,new = compare()
     assert new.mean()<old.mean()
+    error = facade()
+    assert error.mean()<10 and error.max()<20
+    ironwork()

@@ -673,6 +673,8 @@ if CommandLine.arguments.contains("--test") {
             ("swanrow-chocolate",P(136.575,99.070),P(143.340,91.705),0.235,48.0),
             ("swanrow-florist",P(129.902,91.394),P(136.170,84.935),0.19,49.0),
             ("swanrow-mint",P(121.815,84.807),P(128.905,77.755),0.225,48.0),
+            ("swan-photo",P(133.97479,99.32088),P(150.50566,98.51065),0.163755,41.52249),
+            ("swan-iron",P(150.75,108.57),P(153.8,103.62),0.605,42.0),
             ("swan-hotel",P(138.5,113.1),P(153.95,101.88),0.179,46.0),
             ("swan-market",P(149.39,107.63),P(159.21,95.23),0.11,65.0),
             ("swan-court",P(159.21,95.23),P(170,75),0.09,71.0),
@@ -703,6 +705,10 @@ if CommandLine.arguments.contains("--test") {
         ] {
             let dir=normalize(aim-eye)
             camera.position=sc(world.survey.point(eye,1.67+world.streetRise(eye)))
+            if name=="swan-photo" {
+                let plan=world.town.buildings.first{$0.id==Swan.hotel}!.points
+                camera.position=sc(v(eye,world.survey.height(plan.reduce(P.zero,+)/Double(plan.count))+1.65))
+            }
             if name=="chinnor-deck" {camera.position=sc(v(eye,RoadBridge.chinnor.deck-world.survey.datum+1.72))}
             if name=="chinnor-down" {camera.position=sc(v(eye,79.54-world.survey.datum+1.67))}
             if name=="works-air" {camera.position=sc(v(eye,world.survey.height(P(-273,114))+26.84))}

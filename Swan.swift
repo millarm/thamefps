@@ -25,6 +25,23 @@ enum Swan {
         let base=world.survey.height(ridge)
         let peak=world.contact(v(ridge,base+14),v(ridge,base+4))!
         precondition((9.3...10.2).contains(peak.point.y-base))
+        let plan=world.town.buildings.first{$0.id==hotel}!.points
+        let ground=world.survey.height(plan.reduce(P.zero,+)/Double(plan.count))
+        let front=Front(Batch(),plan[12],plan[11]-plan[0])
+        // The enamel board, its open suspension and the clear space below
+        // it must remain distinct even at an oblique angle of fire.
+        for side in [-1.0,1.0] {
+            func ray(_ z:Double,_ h:Double)->Contact? {
+                let a=front.pos(0.29+side,z,ground+h)
+                return world.contact(a,front.pos(0.29-side,z,ground+h))
+            }
+            let board=ray(2.65,4.89)!
+            precondition(board.material == .metal)
+            precondition(abs(dot(P(board.point.x,board.point.z)-front.origin,front.u)-0.29-side*0.036)<0.002)
+            precondition(ray(2.65,4.18)==nil && ray(2.65,5.56)==nil)
+            precondition(ray(2.65,5.76)?.material == .metal)
+            precondition(ray(2.28,5.56)?.material == .metal)
+        }
         let paths=world.town.roads.filter{$0.width==1.8}
         precondition(paths.contains{$0.points==court+[court[0]]})
         for i in [0,1,2,5,6] {
@@ -107,7 +124,10 @@ extension World {
             for sign in [-1,1] {m.wall(p[i],lip(i,sign),soffit,h,brick)}
         }
         for (index,plan) in wings.enumerated() {
-            for (l,r) in zip(plan,plan.dropFirst()) {m.wall(r,l,-0.8,h,brick)}
+            for (l,r) in zip(plan,plan.dropFirst()) {
+                let east=front && l==p[11] && r==lip(entry,-1)
+                m.wall(r,l,-0.8,h,east ? 0x98533d:brick)
+            }
             let l=plan.first!,r=plan.last!
             m.wall(l,r,-0.8,soffit,cream)
             let u=index==0 ? a:z, w=u==a ? z:a
@@ -230,10 +250,13 @@ extension World {
         }
         hip(1.48,8.94,h,9.74,8.36)
         hip(-3.64,1.88,8.5,10.64,7.36)
-        f.box(-0.88,0.025,5.28,0.66,3.08,8.48,0x928678)
-        f.box(-2.61,0.025,1.8,0.66,-0.25,3.09,0x928678)
+        f.box(-0.88,0.025,5.28,0.66,3.08,8.48,0x98533d)
+        f.box(-2.61,0.025,1.8,0.66,-0.25,3.09,0x98533d)
         f.box(-0.88,0.18,5.48,0.68,8.32,8.5,0x413b35)
+        f.box(-0.88,0.372,5.29,0.091,5.93,6.04,0x714338)
         for x in [2.45,8.43] {
+            f.rod(f.pos(x,-3.61,10.48),f.pos(x,-3.61,11.38),0.157,0x954a34,14)
+            f.rod(f.pos(x,-3.61,11.32),f.pos(x,-3.61,11.41),0.179,0x77412e,14)
             f.box(x,-3.61,0.88,0.79,h,10.48,red)
             f.box(x,-3.61,1.03,0.93,10.41,10.58,0x714338)
         }
@@ -248,7 +271,7 @@ extension World {
     }
 
     private func swanHotel(_ m:Batch,_ p:[P],_ h:Double) {
-        let red=0x9b4832, ivory=0xf0ebdc, ink=0x243b37
+        let red=0x9b4832, ivory=0xf0ebdc
         let probe=residential.register(Front(m,p[12],p[11]-p[0]),3.83,"swan/hotel")
         for (i,s) in [(0,-1.0),(11,1.0)] {
             let w=distance(p[i],p[12])
@@ -257,33 +280,160 @@ extension World {
             f.box(s*1.78,0.035,0.28,0.095,-0.14,h,red)
             f.box(s*(w-0.15),0.035,0.28,0.095,-0.14,h,red)
             f.box(s*w/2,0.08,w,0.21,h-0.19,h+0.01,0x3c3934)
-            f.box(s*(w+1.9)/2,0.045,w-1.9,0.12,3.04,3.19,red)
-            f.box(s*(w+1.66)/2,0.036,w-1.66,0.09,-0.36,0.58,0x423e39)
-            f.box(s*(w-0.23),0.107,0.102,0.116,0.1,h,0x302d28)
-            for fraction in [0.26,0.72] {
-                let margin=s<0 ? 3.58:1.9
-                let x=s*(margin+fraction*(w-margin))
-                for y in [0.77,3.79] {
-                    f.box(x,0.036,1.62,0.098,y+1.82,y+2.01,red)
-                    e.window(x,0.046,1.39,y,y+1.82,4,4,ivory)
+            let band=s<0 ? 3.65:3.47
+            f.box(s*(w+1.9)/2,0.045,w-1.9,0.12,band,band+0.137,red)
+            f.box(s*(w+1.66)/2,0.036,w-1.66,0.09,-0.36,1.01,0x343233)
+            f.box(s*(w+1.66)/2,0.055,w-1.66,0.115,0.97,1.038,0x423e39)
+            for x in s<0 ? [-9.55,-3.65]:[1.88,8.66] {
+                f.rod(f.pos(x,0.135,-0.1),f.pos(x,0.135,h),0.056,0x302d28)
+                for y in [0.85,3.1,5.67] {f.box(x,0.142,0.171,0.138,y,y+0.071,0x262524)}
+            }
+            // Back-projected jambs and sills on the two almost coplanar wings.
+            for x in s<0 ? [-7.87,-5.22]:[3.91,6.45] {
+                let width=s<0 ? 1.24:1.04
+                for low in s<0 ? [1.57,4.17]:[1.57,4.31] {
+                    let top=low+(low<2 ? 1.72:1.61)
+                    for dx in [-1.0,1.0] {
+                        f.panel(x+dx*(width/2+0.09),0.014,0.18,low-0.09,top+0.05,0x99553c)
+                    }
+                    if low<2 {f.arch(x,0.05,top+0.018,width/2+0.086,0.081,0.153,red)}
+                    e.window(x,0.046,width,low,top,4,4,ivory)
+                    f.box(x,0.098,width+0.21,0.227,low-0.124,low-0.057,ivory)
                 }
             }
         }
         let f=Front(m,p[12],p[11]-p[0])
         let e=Elevation(f:f,world:self,probe:probe)
-        f.box(-2.61,0.37,1.8,0.09,-0.25,0.58,0x423e39)
-        e.window(-2.55,0.366,0.76,3.94,5.02,2,2,ivory)
-        f.sign("THE",0.92,0.32,0.388,7.44,ivory,-2.81)
-        f.sign("SWAN",2.32,0.72,0.388,6.91,ivory,-2.08)
+        f.box(-2.61,0.37,1.8,0.09,-0.25,1.02,0x343233)
+        e.window(-2.71,0.366,0.68,3.53,4.57,2,2,ivory)
+        f.sign("THE",1.01,0.376,0.397,7.37,ivory,-2.81)
+        f.sign("SWAN",2.32,0.72,0.397,6.71,ivory,-2.18)
         for side in [-1.0,1.0] {
             f.box(side*1.63,0.128,0.125,0.53,0.08,3.21,ivory)
         }
-        f.box(0,0.38,3.57,0.26,3.64,3.77,ivory)
-        f.box(0,0.39,3.56,0.14,3.09,3.65,ink)
-        f.sign("S W A N   W A L K",3.14,0.31,0.47,3.37,ivory)
-        for y in [4.02,6.51] {
-            e.window(0,0.366,1.49,y,y+1.36,2,3,ivory)
-            f.arch(0,0.417,y+1.38,0.82,0.105,0.128,red)
+        f.box(0,0.38,3.57,0.26,3.14,3.27,ivory)
+        f.box(0,0.39,3.56,0.14,3.07,3.16,ivory)
+        f.sign("SWAN WALK",2.04,0.194,0.154,2.908,ivory)
+        f.sign("S H O P P I N G",1.08,0.088,0.154,2.735,ivory)
+        e.window(-0.33,0.366,1.44,4.14,5.5,4,4,ivory)
+        f.arch(-0.33,0.417,5.54,0.811,0.12,0.157,red)
+        f.box(-0.33,0.512,1.71,0.332,4.01,4.119,ivory)
+        f.box(-0.33,0.496,1.64,0.295,5.5,5.581,ivory)
+        e.window(-0.25,0.366,1.15,7.04,8.28,2,3,ivory)
+        f.box(-0.25,0.458,1.37,0.238,8.21,8.324,ivory)
+        f.hotelNotices()
+        let ground=m.offset
+        // Keep contact on the projecting ironwork and entrance header.
+        parkMesh(f.origin,f.u,material:.metal) { sign in
+            sign.m.offset=ground
+            sign.box(0,0.103,2.77,0.078,2.622,3.036,0x1e2224)
+            sign.swanBracket()
         }
+        m.offset=ground
+        f.hotelFlag()
+    }
+}
+
+private extension Front {
+    func hotelNotices() {
+        let black=0x191c20, cream=0xe6ddc9
+        box(-5.09,0.119,0.873,0.061,-0.05,0.572,black)
+        for i in 0..<8 {
+            let y=0.032+Double(i)*0.065
+            box(-5.09,0.165,0.828,0.058,y,y+0.021,0x484441)
+        }
+        box(-5.09,0.194,0.038,0.046,-0.02,0.551,black)
+        box(-6.34,0.047,0.455,0.109,1.69,2.28,black)
+        sign("FRESH",0.332,0.076,0.115,2.181,cream,-6.34)
+        sign("COFFEE",0.37,0.069,0.115,2.092,cream,-6.34)
+        sign("The Swan",0.378,0.067,0.115,1.84,cream,-6.34)
+        box(-2.79,0.424,0.812,0.137,1.32,1.737,black)
+        panel(-2.79,0.497,0.693,1.375,1.681,0xb7af9c)
+        box(-2.03,0.425,0.571,0.124,1.031,2.262,black)
+        sign("The Swan",0.47,0.079,0.502,2.127,cream,-2.03)
+        sign("HOTEL",0.334,0.066,0.502,1.976,cream,-2.03)
+        sign("UPPER",0.31,0.062,0.502,1.323,cream,-2.03)
+        sign("HIGH STREET",0.456,0.058,0.502,1.223,cream,-2.03)
+        arch(-2.03,0.504,1.626,0.117,0.154,0.024,cream)
+        panel(-2.03,0.509,0.322,1.537,1.558,cream)
+        box(2.611,0.087,1.078,0.167,1.239,2.971,black)
+        sign("SWAN WALK",0.873,0.106,0.177,2.811,cream,2.611)
+        for y in [1.407,1.819,2.24,2.653] {panel(2.611,0.174,0.862,y,y+0.012,0xbcb19c)}
+        sign("4",0.11,0.116,0.18,2.531,cream,2.611)
+        sign("MAXIMUS BARBERS",0.932,0.083,0.18,2.371,cream,2.611)
+        sign("8",0.11,0.116,0.18,2.104,cream,2.611)
+        sign("THAME FRIED CHICKEN",0.951,0.076,0.18,1.958,cream,2.611)
+        sign("S H O P P I N G",0.808,0.085,0.18,1.608,cream,2.611)
+        box(5.15,0.077,1.212,0.093,3.31,3.614,0x153332)
+        panel(5.15,0.135,1.151,3.336,3.59,0x257777)
+        sign("SWAN WALK",0.907,0.101,0.145,3.454,cream,5.15)
+    }
+
+    func swanBracket() {
+        let iron=0x242126, pole=0.29
+        func at(_ z:Double,_ y:Double)->V {pos(pole,z,y)}
+        box(pole,0.391,0.192,0.105,5.63,5.914,iron)
+        rod(at(0.37,5.76),at(3.83,5.76),0.033,iron)
+        rod(at(0.38,7.05),at(2.45,5.76),0.011,iron,5)
+        for dx in [-1.52,1.52] {
+            rod(pos(pole+dx,0.375,6.12),at(2.42,5.76),0.012,iron,5)
+        }
+        for z in [2.28,3.02] {rod(at(z,5.389),at(z,5.76),0.017,iron)}
+        for j in 0..<6 {
+            let z=1.67+Double(j)*0.358, direction=j%2==0 ? 1.0:-1.0
+            func curl(_ i:Int)->V {
+                let t=Double(i)/20, r=0.17-0.146*t, a=t*7.9*direction
+                return at(z+r*sin(a),5.93-r*cos(a))
+            }
+            for i in 0..<20 {rod(curl(i),curl(i+1),0.013,iron,5)}
+        }
+        rod(at(3.48,5.57),at(3.48,5.94),0.025,iron)
+        box(pole,2.65,0.072,1.02,4.28,5.41,0x17181c)
+        rod(pos(0.52,0.36,3.33),pos(0.52,2.01,4.53),0.028,0x514539)
+    }
+
+    func hotelFlag() {
+        for side in [-1.0,1.0] {
+            let board=Front(m,point(0.29,2.65),n*side)
+            board.swanEmblem()
+        }
+        m.unionFlag { x,y in
+            // Hoist follows the inclined pole, with a folded fly falling
+            // towards the west wing. The fabric is decorative and permeable.
+            let fold=x*9.4+y*1.5
+            return pos(0.52-x*1.12,1.99-y*0.47+0.14*x*sin(fold),
+                       4.51-y*0.341-x*(0.322+0.082*cos(fold)))
+        }
+    }
+
+    func swanEmblem() {
+        let enamel=0xe4e0d1
+        // Paired cubic curves outline the neck, body and two swept feathers
+        // in local board metres. Leave the dark ground visible between them.
+        func band(_ a:P,_ b:P,_ c:P,_ d:P,_ e:P,_ f:P,_ g:P,_ h:P) {
+            func curve(_ a:P,_ b:P,_ c:P,_ d:P,_ t:Double)->V {
+                let s=1-t, p=a*(s*s*s)+b*(3*s*s*t)+c*(3*s*t*t)+d*(t*t*t)
+                return pos(p.x,0.043,4.87+p.y)
+            }
+            var l=curve(a,b,c,d,0), r=curve(e,f,g,h,0)
+            for i in 1...22 {
+                let t=Double(i)/22
+                let u=curve(a,b,c,d,t), v=curve(e,f,g,h,t)
+                m.quad(l,r,v,u,enamel)
+                l=u;r=v
+            }
+        }
+        band(P(-0.266,0.297),P(-0.23,0.545),P(0.23,0.446),P(-0.039,0.039),
+             P(-0.188,0.312),P(-0.131,0.465),P(0.068,0.403),P(-0.174,0.131))
+        band(P(-0.174,0.131),P(-0.282,0.019),P(-0.409,-0.129),P(-0.354,-0.278),
+             P(-0.039,0.039),P(-0.167,0.002),P(-0.294,-0.037),P(-0.354,-0.278))
+        band(P(-0.35,-0.286),P(-0.205,-0.112),P(0.196,-0.445),P(0.355,-0.064),
+             P(-0.35,-0.286),P(-0.211,0.09),P(0.105,-0.216),P(0.355,-0.064))
+        band(P(-0.228,-0.083),P(0.019,0.06),P(0.341,-0.25),P(0.315,0.173),
+             P(-0.228,-0.083),P(-0.033,0.115),P(0.385,-0.18),P(0.315,0.173))
+        circle(-0.222,0.045,5.169,0.047,enamel)
+        circle(-0.243,0.049,5.181,0.012,0x272529)
+        m.tri(pos(-0.264,0.046,5.163),pos(-0.219,0.046,5.125),pos(-0.29,0.046,5.079),0xd59450)
+        sign("The Swan Hotel",0.831,0.088,0.05,4.384,enamel)
     }
 }
