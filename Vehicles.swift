@@ -221,19 +221,113 @@ final class MotorCar {
                 let a=Double(j)*Double.pi/8
                 return V(x-0.022*r*cos(a),1.023+0.065*r*sin(a),s*(0.993+0.108*r*cos(a)))
             }
+            func mirrorNormal(_ j:Int,_ r:Double)->V {
+                let p=mirror(j,0.735,r)
+                return normalize(V(-1,(p.y-1.023)/1.2,-s*0.204+(p.z-s*0.993)/1.2))
+            }
+            func shellNormal(_ j:Int,_ k:Int)->V {
+                let a=Double(j)*Double.pi/8
+                let h=[1.0,0.78,0.45,0.0][k]
+                let r=sqrt(1-h*h)
+                return normalize(V(h,r*1.65*sin(a),s*(0.204*h+r*cos(a))))
+            }
             let arcs=[(0.884,0.001),(0.864,0.61),(0.824,0.91),(0.768,1.0),(0.732,0.97),(0.73,0.843),(0.739,0.794),(0.735,0.0)]
             for j in 0..<16 {
                 for k in 0..<arcs.count-1 {
                     let (x,r)=arcs[k],(y,t)=arcs[k+1]
                     let casing=k<3 && j<8
+                    let smooth=k<3 ? [shellNormal(j,k),shellNormal(j+1,k),shellNormal(j+1,k+1),shellNormal(j,k+1)]:nil
                     quad(mirror(j,x,r),mirror(j+1,x,r),mirror(j+1,y,t),mirror(j,y,t),
-                         k==6 ? alloy:(casing ? paint:trim),k==6 ? 3:(casing ? 1:0))
+                         k==6 ? glass:(casing ? paint:trim),k==6 ? 8:(casing ? 1:0),
+                         k==6 ? [mirrorNormal(j,r),mirrorNormal(j+1,r),mirrorNormal(j+1,t),mirrorNormal(j,t)]:smooth)
                 }
             }
             for x in [-1.31,1.31] {wheel(x,s)}
         }
         solid=false
         details(pillar,roof,rear)
+    }
+    // Build after the solid skin has been uploaded. Keep panels and seats
+    // inside the collision envelope and out of the street shadow caster.
+    func cabinFurniture()->[Vertex] {
+        precondition(vertices.isEmpty && !solid)
+        let charcoal=0x32353a, cloth=[0x555962,0x67605a,0x494e58,0x56595b][id%4]
+        let top=id%3==1 ? 1.38:(id%3==2 ? 1.225:1.32)
+        // Rounded rectangular cross sections, with a shallower crown and
+        // narrowing shoulders. Positive X faces the windscreen.
+        func cushion(_ centre:V,_ depth:Double,_ width:Double,_ height:Double,_ lean:Double,_ tint:Int) {
+            let profile=[(0.0,0.82),(0.14,1.0),(0.78,0.94),(0.95,0.77),(1.0,0.52)]
+            func point(_ level:Int,_ j:Int)->V {
+                let (t,r)=profile[level],a=Double(j)*Double.pi/4
+                func rounded(_ f:Double)->Double {copysign(sqrt(abs(f)),f)}
+                return centre+V(0.5*depth*r*rounded(cos(a))-lean*t,height*t,0.5*width*r*rounded(sin(a)))
+            }
+            func normal(_ k:Int,_ j:Int)->V {
+                let a=Double(j)*Double.pi/4
+                let lift=[-0.1,0.0,0.18,0.83,1.0][k]
+                return normalize(V((1-abs(lift))*cos(a),lift+lean*cos(a),(1-abs(lift))*sin(a)))
+            }
+            for j in 0..<8 {
+                for k in 0..<4 {
+                    let seam=j==0 || j==7
+                    quad(point(k,j),point(k+1,j),point(k+1,j+1),point(k,j+1),seam ? tint:charcoal,0,
+                         [normal(k,j),normal(k+1,j),normal(k+1,j+1),normal(k,j+1)])
+                }
+                quad(point(4,j),point(4,j+1),centre+V(-lean,height,0),point(4,j),tint)
+            }
+        }
+        // Dark door cards and parcel shelf cover the painted inner sill.
+        for s in [-1.0,1.0] {
+            for x in [-1.65,-0.95,-0.25,0.45] {
+                func edge(_ x:Double,_ z:Double)->V {V(x,0.93-0.052*x,z*s)}
+                quad(edge(x,0),edge(x+0.70,0),edge(x+0.70,0.774),edge(x,0.774),charcoal)
+            }
+            for row in [0,1] {
+                let x=row==0 ? -0.12:-1.01, z=0.393*s
+                let h=top-(row==0 ? 0:0.065)
+                cushion(V(x,0.91,z),0.205,row==0 ? 0.53:0.62,h-1.10,0.071,cloth)
+                for post in [-0.069,0.069] {
+                    box(V(x-0.063,h-0.17,z+post),V(0.013,0.082,0.013),0x97989a)
+                }
+                cushion(V(x-0.069,h-0.15,z),0.146,0.266,0.15,0.006,cloth)
+            }
+        }
+        box(V(-1.43,1.012,0),V(0.75,0.038,1.31),charcoal)
+        box(V(0.755,0.901,0),V(0.475,0.127,1.396),charcoal)
+        // Raised instrument hood with a rolled upper edge and paired vents.
+        func hood(_ i:Int,_ x:Double)->V {
+            let a=Double(i)*Double.pi/12
+            return V(x,0.955+0.079*sin(a),0.39+0.19*cos(a))
+        }
+        for i in 0..<12 {
+            quad(hood(i,0.51),hood(i+1,0.51),hood(i+1,0.76),hood(i,0.76),trim)
+            quad(hood(i,0.51),hood(i+1,0.51),V(0.51,0.955,0.39),hood(i,0.51),0x21272a)
+        }
+        for side in [-1.0,1.0] {
+            for j in 0..<3 {
+                box(V(0.697,0.966,side*0.562+Double(j)*0.024),V(0.114,0.005,0.014),trim)
+            }
+        }
+        box(V(0.51,0.981,0),V(0.056,0.147,0.244),trim)
+        box(V(0.478,0.983,0),V(0.009,0.119,0.219),0x233541)
+        // Viewed from the driver's seat, +Z is the UK offside.
+        let hub=V(0.383,0.981,0.39),up=normalize(V(0.36,1,0)),across=V(0,0,1)
+        let axis=cross(up,across)
+        func rim(_ j:Int,_ k:Int)->V {
+            let a=Double(j)*Double.pi/12,b=Double(k)*Double.pi/3
+            return hub+(up*cos(a)+across*sin(a))*(0.166+0.018*cos(b))+axis*(0.018*sin(b))
+        }
+        for j in 0..<24 {for k in 0..<6 {
+            quad(rim(j,k),rim(j+1,k),rim(j+1,k+1),rim(j,k+1),trim)
+        }}
+        box(hub,V(0.071,0.119,0.14),charcoal)
+        box(hub,V(0.032,0.036,0.33),trim)
+        box(hub+V(-0.02,-0.064,0),V(0.03,0.139,0.038),trim)
+        let roof=id%3==1 ? 1.57:(id%3==2 ? 1.39:1.48)
+        box(V(0.293,roof-0.095,0),V(0.024,0.149,0.024),trim)
+        box(V(0.294,roof-0.149,0),V(0.047,0.078,0.222),trim)
+        defer {vertices.removeAll()}
+        return vertices
     }
     private func wheel(_ x:Double,_ side:Double) {
         let slices=28
@@ -506,6 +600,7 @@ private enum Fleet {
 
 final class Vehicles {
     var cars=[MotorCar]()
+    private(set) var cabins=[SCNNode]()
     var index=[PKey:[MotorCar]]()
     private let size=128,columns=6
     private var rows:Int {(cars.count+columns-1)/columns}
@@ -513,8 +608,34 @@ final class Vehicles {
         let baking=CommandLine.arguments.contains("--bake-cars")
         let m=SCNMaterial()
         m.isDoubleSided=true
+        let outer=SCNMaterial(),inner=SCNMaterial()
+        inner.lightingModel = .constant
+        inner.cullMode = .front
+        inner.writesToDepthBuffer=false
+        inner.shaderModifiers=[.fragment:"""
+        #pragma transparent
+        #pragma body
+        _output.color=float4(0.004,0.008,0.011,0.69);
+        """]
         var nodes=[SCNNode](),count=0
         for car in cars {
+            // Bake with the original closed, matte proxy. During play draw
+            // interior faces first so the far pane tints the street beyond.
+            var glass=[Vertex]()
+            if !baking {
+                var shell=[Vertex]()
+                for i in stride(from:0,to:car.vertices.count,by:3) {
+                    let a=car.vertices[i],b=car.vertices[i+1],c=car.vertices[i+2]
+                    if a.uv.x == -3 {
+                        let out=cross(b.pos-a.pos,c.pos-a.pos)
+                        let centre=SIMD3<Float>(car.probe-v(car.u*0.35,0.18))
+                        glass.append(a)
+                        if dot(out,a.pos-centre)>0 {glass.append(b);glass.append(c)}
+                        else {glass.append(c);glass.append(b)}
+                    } else {shell.append(a);shell.append(b);shell.append(c)}
+                }
+                car.vertices=shell
+            }
             let g=StaticMesh.geometry(car.vertices,sunlight:sun)
             g.materials=[m]
             let node=SCNNode(geometry:g)
@@ -523,6 +644,23 @@ final class Vehicles {
             nodes.append(node)
             count+=car.vertices.count/3
             car.vertices.removeAll()
+            if !baking {
+                let furniture=car.cabinFurniture()
+                let cabin=SCNNode(geometry:StaticMesh.geometry(furniture))
+                cabin.geometry!.materials=[m]
+                cabin.castsShadow=false
+                node.addChildNode(cabin)
+                cabins.append(cabin)
+                let panes=StaticMesh.geometry(glass,sunlight:sun)
+                for (order,material) in [inner,outer].enumerated() {
+                    let layer=SCNNode(geometry:panes.copy() as? SCNGeometry)
+                    layer.geometry!.materials=[material]
+                    layer.castsShadow=false
+                    layer.renderingOrder=9+order
+                    node.addChildNode(layer)
+                }
+                count+=(glass.count+furniture.count)/3
+            }
         }
         let probes=cars.map{$0.probe}
         print("Parked cars: \(cars.count), \(count) triangles")
@@ -569,12 +707,25 @@ final class Vehicles {
         let origins=gpu.makeTexture(descriptor:d)!
         let coords=probes.map{SIMD4<Float>(SIMD3<Float>($0),1)}
         origins.replace(region:MTLRegionMake2D(0,0,probes.count,1),mipmapLevel:0,withBytes:coords,bytesPerRow:probes.count*16)
-        m.lightingModel = .constant
-        m.setValue(SCNMaterialProperty(contents:atlas),forKey:"street")
-        m.setValue(SCNMaterialProperty(contents:origins),forKey:"origins")
-        m.setValue(SCNMaterialProperty(contents:Fleet.texture(gpu,cars.count)),forKey:"lettering")
-        sun.bind(m)
+        let lettering=Fleet.texture(gpu,cars.count)
+        for material in [m,outer] {
+            material.lightingModel = .constant
+            material.setValue(SCNMaterialProperty(contents:atlas),forKey:"street")
+            material.setValue(SCNMaterialProperty(contents:origins),forKey:"origins")
+            material.setValue(SCNMaterialProperty(contents:lettering),forKey:"lettering")
+            sun.bind(material)
+        }
         m.shaderModifiers=[.surface:Self.shader]
+        outer.writesToDepthBuffer=false
+        outer.blendMode = .alpha
+        outer.transparencyMode = .aOne
+        outer.shaderModifiers=[.surface:Self.shader,.fragment:"""
+        #pragma transparent
+        #pragma body
+        float incidence=abs(dot(normalize(_surface.position),normalize(_surface.normal)));
+        float opacity=0.46+0.48*pow(1.0-incidence,3.0);
+        _output.color=float4(_surface.diffuse.rgb*opacity,opacity);
+        """]
         return count
     }
     static let shader="""
@@ -660,6 +811,7 @@ final class Vehicles {
         float grazing=pow(1.0-saturate(-dot(ray,N)),4.0);
         float sparkle=pow(saturate(dot(r,L)),kind==1.0 ? 126.0:380.0)*visibility;
         if(kind==2.0) col=rgb*0.5+env*float3(0.48,0.60,0.66)*(0.58+grazing*0.77);
+        else if(kind==8.0) col=env*float3(0.82,0.91,0.96);
         else if(kind==3.0) col=col*0.47+env*0.54;
         else col=col*(1.0-0.42*grazing)+env*(0.092+0.58*grazing);
         col+=sparkle*float3(1.6,1.39,1.15);
@@ -671,6 +823,7 @@ final class Vehicles {
 func checkCars() {
     let cars=world.vehicles.cars
     precondition(cars.count==150+ChurchCorner.cars.count+BertieCourt.occupied.count)
+    precondition(world.vehicles.cabins.count==cars.count)
     let marks=cars.map{Fleet.mark($0.id)}
     precondition(cars.map{$0.id}==Array(cars.indices) && Set(marks).count==cars.count)
     precondition(Set(marks.map{$0.dropFirst(2).prefix(2)}).count==28)
@@ -692,6 +845,10 @@ func checkCars() {
             precondition(distance(lip.point,point(2.13*s,0.31,0))<0.001)
             let tyre=world.contact(point(1.31,0.325,s*1.12),point(1.31,0.325,0))!
             precondition(distance(tyre.point,point(1.31,0.325,s*0.845))<0.001)
+            // Tinted side panes still shield the cabin from pulses.
+            let pane=world.contact(point(0.12,1.11,s*1.20),point(0.12,1.11,0))!
+            let depth=dot(P(pane.point.x,pane.point.z)-car.p,car.n)*s
+            precondition(depth>0.67 && depth<0.82)
             let door=world.contact(point(0,0.685,s*1.12),point(0,0.685,0))!
             precondition(distance(door.point,point(0,0.685,s*0.88))<0.012)
         }

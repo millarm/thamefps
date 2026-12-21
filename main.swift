@@ -664,6 +664,9 @@ if CommandLine.arguments.contains("--test") {
             ("unit-1",Office.blocks[2].front(-17,11),Office.blocks[2].front(-5,0),1.66,0.127),
             ("hatch-front",beside(4.5,-3.15),beside(0.35,0),1.22,-0.10),
             ("hatch-tail",beside(-4.4,-3.22),beside(-0.2,0),1.32,-0.11),
+            ("driver-window",beside(0.39,1.20),beside(0.12,0),1.137,-0.056),
+            ("passenger-window",beside(0.43,-1.94),beside(0.15,0),1.205,-0.072),
+            ("windscreen",beside(2.53,0),beside(0,0),1.57,-0.209),
             ("hatch-side",beside(0,-4.25),beside(0,0),1.22,-0.11),
             ("projector",beside(3.21,-0.85),beside(2.09,-0.37),0.836,-0.157),
             ("plate-front",beside(2.94,0),beside(2.14,0),0.445,-0.024),
@@ -737,6 +740,14 @@ if CommandLine.arguments.contains("--test") {
             let dir=normalize(look-p)
             camera.position=sc(v(p,world.walkingHeight(p)+rise))
             camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0));camera.camera!.fieldOfView=name=="east-row" ? 76.3:(name=="play-castle" ? 49:(rise>5 ? 54:57))
+            if ["driver-window","passenger-window","windscreen","hatch-side"].contains(name) {
+                precondition(world.clear(p),name)
+                let cabin=world.vehicles.cabins[hatch.id]
+                cabin.isHidden=true
+                let empty=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+                try NSBitmapImageRep(data:empty.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/empty-"+name+".png"))
+                cabin.isHidden=false
+            }
             if name=="pearce" {camera.camera!.fieldOfView=28}
             if name=="pearce-head" {camera.camera!.fieldOfView=19}
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
