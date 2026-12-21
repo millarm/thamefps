@@ -7,6 +7,8 @@ import numpy as np
 from scipy.optimize import least_squares
 
 # x, projection out from front, height above building datum, column, row
+# Preserve the original registration across revisions. check_hall_roof.py
+# projects the revised roof through this same camera.
 anchors = np.array([
     [-4.85,-.135,.16, 5,1163],[4.85,-.135,.16,1338,1098],
     [-5.05,.05,8.45,227,133],[5.05,.05,8.45,1141,241],

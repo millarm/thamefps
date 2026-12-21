@@ -12,6 +12,8 @@ def project(cam, xyz):
     return market_project(cam, np.asarray(xyz)) + [288-654,384-604]
 
 # The flowers and ironwork are excluded from the camera fit.
+# Preserve the original registration across revisions. check_hall_roof.py
+# projects the revised roof through this same camera.
 anchors = np.array([
     [0,.05,12.7,274,151], [5.05,.05,8.45,427,232],
     [-1.56,.275,10.06,210,204],[1.56,.275,10.06,317,187],

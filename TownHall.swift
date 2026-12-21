@@ -3,6 +3,12 @@ import simd
 
 enum Hall {
     static let id=220669954
+    // Compromise between the central DSM section and the three fixed
+    // photographic views. Distances are relative to the market paving datum.
+    static let eave=9.03, ridge=12.24, halfRoof=5.05
+    static func roofHeight(_ x:Double)->Double {
+        ridge-(ridge-eave)*abs(x)/halfRoof
+    }
     static let along=normalize(P(16.06,15.66)), across=P(along.y,-along.x)
     static let origin=P(-1.99,-1.94)
     static func point(_ x:Double,_ z:Double)->P {origin+across*x+along*z}
@@ -10,6 +16,7 @@ enum Hall {
     static let stackFace=4.75, stackZ=4.36, stackTop=12.10, vent=9.54
     // Two intermediate vertices in way 220669954 mark the change from
     // the high hall to the single-storey rear extension.
+    static let dormerZ = -8.95, dormerHalf=1.59
     static let rear=8.34, end=11.215, parapet=3.12
 }
 
@@ -34,46 +41,66 @@ extension World {
         }
         let mid=(Hall.rear-Hall.end)/2, length=Hall.end+Hall.rear
         structure {
-            block(0,mid,9.7,length,-0.45,8.4,red)
+            block(0,mid,9.7,length,-0.45,Hall.eave,red)
             block(0,(Hall.rear+Hall.end)/2,9.7,Hall.end-Hall.rear,-0.45,2.98,0x964633)
             block(0,9.78,9.86,3.01,2.98,Hall.parapet,0x907963)
         }
-        for h in [3.8,8.3] {block(0,mid,9.99,length+0.21,h,h+0.15,h>8 ? stone:0x754537)}
+        block(0,mid,9.99,length+0.21,3.8,3.95,0x754537)
+        let eave=Hall.eave, ridge=Hall.ridge, half=Hall.halfRoof
+        let near=Hall.dormerZ-Hall.dormerHalf, far=Hall.dormerZ+Hall.dormerHalf
         for s in [-1.0,1.0] {
             let z=s<0 ? -11.35:Hall.rear+0.13
-            let a=pt(-5.05,z), b=pt(5.05,z), peak=v(pt(0,z),12.65)
+            block(0,z-s*0.118,9.99,0.187,eave-0.15,eave,stone)
+            let a=pt(-half,z), b=pt(half,z)
             structure {
-                m.tri(v(a,8.4),v(b,8.4),peak,red)
-                m.quad(v(pt(5.05*s,-11.35),8.45),v(pt(5.05*s,Hall.rear+0.13),8.45),
-                       v(pt(0,Hall.rear+0.13),12.65),v(pt(0,-11.35),12.65),slate)
+                m.tri(v(a,eave),v(b,eave),v(pt(0,z),ridge),red)
+                // Recess the eaves behind the sash instead of passing a
+                // continuous slate sheet through the lower row of glass.
+                func pitch(_ start:Double,_ end:Double,_ width:Double) {
+                    let h=Hall.roofHeight(width)
+                    m.quad(v(pt(width*s,start),h),v(pt(width*s,end),h),
+                           v(pt(0,end),ridge),v(pt(0,start),ridge),slate)
+                }
+                pitch(-11.35,near,half)
+                pitch(near,far,4.85)
+                pitch(far,Hall.rear+0.13,half)
             }
-            for x in [-5.05,5.05] {
-                let edge=v(pt(x,z+s*0.05),8.35), ridge=v(pt(0,z+s*0.05),12.7)
-                let rise=V(0,0.27,0), back=v(-along*s*0.185,0)
-                m.quad(edge,ridge,ridge+rise,edge+rise,stone)
-                m.quad(edge+rise,ridge+rise,ridge+rise+back,edge+rise+back,0x998e7e)
-                m.quad(edge,edge+rise,edge+rise+back,edge+back,0xae9e87)
-                m.quad(edge+back,ridge+back,ridge+rise+back,edge+rise+back,0xb6a892)
+            // Bed and projecting lip on the two raking cornices. The tooth
+            // course follows the same pitch as the slate all the way up.
+            for x in [-half,half] {
+                let edge=v(pt(x,z+s*0.05),eave-0.14), peak=v(pt(0,z+s*0.05),ridge-0.14)
+                let back=v(-along*s*0.185,0)
+                for (lo,hi,out,tint) in [(0.0,0.056,0.025,0x9f907c),
+                                        (0.056,0.171,0.0,stone),(0.171,0.22,0.055,0xe1d2b9)] {
+                    let foot=v(along*s*out,lo), rise=V(0,hi-lo,0)
+                    let p=edge+foot, q=peak+foot, depth=back-v(along*s*out,0)
+                    m.quad(p,q,q+rise,p+rise,tint)
+                    m.quad(p+rise,q+rise,q+rise+depth,p+rise+depth,0xa7947b)
+                    m.quad(p,p+rise,p+rise+depth,p+depth,tint)
+                    m.quad(p+depth,q+depth,q,p,0x806c59)
+                }
             }
             for i in 0..<30 {
-                let x=Double(i)*0.326-4.73
-                let h=8.27+(5.05-abs(x))*0.85
-                block(x,z+0.04*s,0.115,0.2,h-0.09,h+0.07,stone)
+                let x=(Double(i)-14.5)*0.326
+                let h=Hall.roofHeight(x)-0.14
+                block(x,z+0.04*s,0.115,0.2,h-0.162,h+0.018,stone)
             }
             let side=Front(m,pt(s*4.85,mid),-along*s)
             hallSide(side)
             for k in [-1.0,1.0] {
                 let x=k*(length/2-0.11)
-                side.box(x,0.145,0.102,0.114,0.04,8.52,0x29282a)
+                side.box(x,0.145,0.102,0.114,0.04,eave-0.32,0x29282a)
+                side.rod(side.pos(x,0.145,eave-0.34),side.pos(x,0.254,eave-0.19),0.059,0x29282a,10)
+                side.rod(side.pos(x,0.254,eave-0.20),side.pos(x,0.254,eave-0.076),0.069,0x383538,10)
                 for h in [0.42,3.63,5.14,7.53] {side.box(x,0.153,0.142,0.148,h,h+0.069,0x3e3935)}
             }
             // Keep the large masonry, slate planes and triangular dormer
             // cheeks in the shot mesh. Thin applied trim is decorative.
             let chimney=Front(m,pt(s*Hall.stackFace,Hall.stackZ),-along*s)
-            let dormer=Front(m,pt(s*4.85,-8.95),-along*s)
+            let dormer=Front(m,pt(s*4.85,Hall.dormerZ),-along*s)
             structure {
                 hallStack(chimney)
-                dormer.box(0,-1.02,3.18,2.24,8.24,9.98,red)
+                dormer.box(0,-1.02,2*Hall.dormerHalf,2.24,8.24,9.98,red)
                 m.tri(dormer.pos(-1.65,0.16,9.98),dormer.pos(1.65,0.16,9.98),dormer.pos(0,0.16,11.38),red)
                 for k in [-1.0,1.0] {
                     m.quad(dormer.pos(k*1.78,0.25,9.96),dormer.pos(k*1.78,-3.65,9.96),
@@ -400,8 +427,8 @@ extension World {
             f.box(x,-0.043,3.37,0.224,0.79,0.87,shade)
             f.box(x,0.04,3.37,0.362,3.83,3.93,shade)
             f.box(x,0.054,3.37,0.399,3.93,4.01,drip)
-            f.box(x,0.018,3.37,0.315,8.01,8.11,shade)
-            for i in 0..<15 {f.box(x+Double(i-7)*0.216,0.11,0.105,0.12,8.10,8.25,buff)}
+            f.box(x,0.018,3.37,0.315,Hall.eave-0.44,Hall.eave-0.34,shade)
+            for i in 0..<15 {f.box(x+Double(i-7)*0.216,0.11,0.105,0.12,Hall.eave-0.35,Hall.eave-0.15,buff)}
             f.box(k,0.075,0.45,0.42,4.28,8.68,red)
             for y in [4.57,5.51,6.36,7.24,8.04] {
                 f.box(k,0.116,0.48,0.425,y,y+0.094,buff)
@@ -689,9 +716,41 @@ extension World {
                 f.box(Double(i)*3.91+s*1.55,0.062,0.81,0.123,6.96,7.03,buff)
             }
         }
-        f.box(0,0.21,19.97,0.17,8.39,8.56,0x353330)
-        for i in -42...42 {
-            f.box(Double(i)*0.229,0.113,0.11,0.13,8.17,8.32,buff)
+        let dormer=dot(Hall.point(0,Hall.dormerZ)-f.origin,f.u)
+        let h=Hall.eave
+        for (a,b) in [(-9.985,dormer-Hall.dormerHalf),(dormer+Hall.dormerHalf,9.985)] {
+            let x=(a+b)*0.5
+            f.box(x,0.064,b-a,0.162,h-0.15,h,buff)
+            // Half-round gutter just below the slate. Return the lip
+            // against each stop end, clear of the dormer and stack vents.
+            func trough(_ x:Double,_ j:Int,_ r:Double)->V {
+                let t=Double(j)*Double.pi/8
+                return f.pos(x,0.254+r*cos(t),h-0.024-r*sin(t))
+            }
+            for j in 0..<8 {
+                f.m.quad(trough(a,j,0.084),trough(b,j,0.084),
+                         trough(b,j+1,0.084),trough(a,j+1,0.084),0x353330)
+                for end in [a,b] {
+                    f.m.tri(trough(end,j,0.084),trough(end,j+1,0.084),trough(end,0,0),0x454347)
+                }
+            }
+            f.rod(trough(a,0,0.084),trough(b,0,0.084),0.011,0x4a4645,8)
+            let clips=Int(ceil((b-a)/1.15))
+            for i in 0..<clips {
+                let at=a+(b-a)*(Double(i)+0.5)/Double(clips)
+                f.box(at,0.164,0.041,0.224,h-0.13,h-0.103,0x29282a)
+                for j in 0..<8 {
+                    f.m.quad(trough(at-0.021,j,0.091),trough(at+0.021,j,0.091),
+                             trough(at+0.021,j+1,0.091),trough(at-0.021,j+1,0.091),0x252326)
+                }
+            }
+            f.box(x,0.16,b-a,0.15,h-0.24,h-0.13,buff)
+            for i in -42...42 {
+                let tooth=Double(i)*0.229
+                if tooth>a+0.055 && tooth<b-0.055 {
+                    f.box(tooth,0.113,0.11,0.13,h-0.39,h-0.23,buff)
+                }
+            }
         }
     }
 
@@ -744,8 +803,8 @@ extension World {
                 let w=0.38-Double(j)*0.021
                 f.box(x,0.115,w,0.24,8.59+Double(j)*0.16,8.76+Double(j)*0.16,cream)
             }
-            f.box(s*3.48,-0.029,2.88,0.29,8.03,8.16,0x713823)
-            for i in 0..<13 {f.box(s*(2.18+0.22*Double(i)),0.089,0.11,0.137,8.13,8.29,buff)}
+            f.box(s*3.48,-0.029,2.88,0.29,Hall.eave-0.42,Hall.eave-0.29,0x713823)
+            for i in 0..<13 {f.box(s*(2.18+0.22*Double(i)),0.089,0.11,0.137,Hall.eave-0.32,Hall.eave-0.16,buff)}
             hallLamp(f,s*3.56,4.29,0.0)
         }
         f.arch(0,0.12,8.23,1.64,1.25,0.153,cream)
@@ -829,6 +888,14 @@ func checkHall() {
     let point=Hall.point
     let level=world.survey.height(.zero)
     func ray(_ x:Double,_ z:Double,_ y:Double)->V {v(point(x,z),level+y)}
+    for z in [-5.0,-2.0,1.0] {
+        for j in -9...9 {
+            let x=Double(j)*0.5
+            let hit=world.contact(ray(x,z,16),ray(x,z,8))
+            precondition(hit != nil && distance(hit!.point,ray(x,z,Hall.roofHeight(x)))<0.003)
+        }
+    }
+    print("Validated both Town Hall pitches at 57 slate contacts")
     for side in [-1.0,1.0] {
         for arm in [-1.0,1.0] {
             let x=side*3.16+arm*0.412

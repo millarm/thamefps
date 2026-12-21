@@ -9,6 +9,8 @@ from scipy.optimize import least_squares
 
 # Across, along, height, image column, image row. The anchors follow the
 # eaves, base, parapet and upper trim. Coordinates are in metres and pixels.
+# Preserve the original registration across revisions. check_hall_roof.py
+# projects the revised roof through this same camera.
 anchors = np.array([
     [-5.05, 8.47, 8.45, 422, 125], [5.05, 8.47, 8.45, 616, 191],
     [0, 8.47, 12.7, 531, 68], [-5.05, -11.35, 8.45, 104, 235],
