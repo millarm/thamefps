@@ -102,6 +102,7 @@ if CommandLine.arguments.contains("--test") {
     checkRetail()
     Cooperative.check(world)
     Greyhound.check(world)
+    Swan.check(world)
     EastRow.check(world)
     Bazaar.check(world)
     SettLane.check(world)
@@ -139,6 +140,8 @@ if CommandLine.arguments.contains("--test") {
     precondition(!world.unobstructed(world.survey.point(spawn,1.7),world.survey.point(route[0],-1)))
     print("Validated shots, misses, occlusion, spawn, target positions, boundary, Town Hall collision and \(world.triangles) triangles")
     if CommandLine.arguments.contains("--render") {
+        let hotel=world.swanShell[Swan.hotel]!.map {a,b,c in [a,b,c].map {V($0.x,$0.z,$0.y+world.survey.datum)}}
+        try JSONEncoder().encode(hotel).write(to:URL(fileURLWithPath:"build/swan-shell.json"))
         try Soundscape.outdoorDemo()
         let renderer=SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil)
         renderer.scene=world.scene; renderer.pointOfView=camera
@@ -652,6 +655,11 @@ if CommandLine.arguments.contains("--test") {
             ("ireton",P(261.45,-460.67),P(278.2,-448.1),-0.058,63.0),
             ("ireton-back",P(281.16,-446.82),P(262.85,-459.15),-0.048,60.0),
             ("ireton-door",P(271.58,-453.21),P(275.41,-455.39),-0.094,48.0),
+            ("swan-hotel",P(138.5,113.1),P(153.95,101.88),0.179,46.0),
+            ("swan-market",P(149.39,107.63),P(159.21,95.23),0.11,65.0),
+            ("swan-court",P(159.21,95.23),P(170,75),0.09,71.0),
+            ("swan-rear",P(181.2,65.5),P(171.76,73.17),0.07,67.0),
+            ("swan-inside",P(155.68,99.69),P(162,91),0.01,70.0),
             ("marston-path",P(794.18,-208.68),P(812.69,-231.67),0.13,63.0),
             ("marston-return",P(812.69,-231.67),P(794.18,-208.68),0.10,61.0),
             ("marston-row",P(765.3,-204.95),P(776.5,-233),0.09,53.0),

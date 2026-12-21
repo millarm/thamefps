@@ -688,6 +688,9 @@ final class World {
             let plan:[P]
             switch b.id {
             case Bazaar.jewels,Bazaar.agent:plan=bazaarPlans[b.id] ?? b.points
+            case Swan.hotel,Swan.rear:
+                if swanPlans[b.id]!.contains(where:blocked) {return false}
+                continue
             case Greyhound.id:
                 if greyhoundPlans.contains(where:blocked) {return false}
                 continue
@@ -713,6 +716,7 @@ final class World {
     var bazaarShell=[Int:[(V,V,V,SurfaceKind)]]()
     var eastStacks=[(V,V,V)]()
     var greyhoundShell=[(V,V,V)]()
+    var swanPlans=[Int:[[P]]](), swanShell=[Int:[(V,V,V)]]()
     var greyhoundPlans=[[P]]()
     var bellShell=[Int:[(V,V,V)]]()
     var bankPlan=[P]()
@@ -914,6 +918,7 @@ final class World {
         if sides.reduce(0.0,{$0+$1.0.x*$1.1.y-$1.1.x*$1.0.y})>0 {sides=edges(Array(pts.reversed()))}
         if b.id==SouthernWorks.scouts {scoutHall(b,m,h);return}
         if let plan=garages[b.id] {garage(plan,b,m,h);return}
+        if b.id==Swan.hotel || b.id==Swan.rear {swan(b,m,h);return}
         if b.id==Greyhound.id {greyhound(b,m,h);return}
         if b.id==Thatch.id {thatch(b,m);return}
         if b.id==1355446716 {museum(b,m);return}

@@ -91,6 +91,10 @@ extension World {
                     if b.id==EastRow.hardware && max(from.y,to.y)>base {
                         for (a,c,d) in eastStacks {cast(a,c,d)}
                     }
+                    if let shell=swanShell[b.id] {
+                        for (a,c,d) in shell {cast(a,c,d)}
+                        continue
+                    }
                     if b.id==Greyhound.id {
                         for (a,c,d) in greyhoundShell {cast(a,c,d)}
                         continue
