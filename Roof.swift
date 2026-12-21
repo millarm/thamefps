@@ -44,7 +44,87 @@ extension World {
     }
 }
 
+extension Roof {
+    /// Each half of a gable contributes one side of the ridge. Follow
+    /// shared edges to avoid bridging a courtyard on a concave plan.
+    func ridgeRuns()->[(Int,Int)] {
+        let peak=vertices.map(\.z).max()!
+        var links=[[Int]](repeating:[],count:vertices.count)
+        for i in faces.indices {
+            let a=faces[i], b=faces[i%3==2 ? i-2:i+1]
+            if vertices[a].z==peak && vertices[b].z==peak {links[a].append(b)}
+        }
+        var result=[(Int,Int)]()
+        for start in links.indices where links[start].count==1 {
+            var previous=start, end=links[start][0]
+            while links[end].count==2 {
+                let next=links[end][0]==previous ? links[end][1]:links[end][0]
+                previous=end
+                end=next
+            }
+            if start<end {result.append((start,end))}
+        }
+        return result
+    }
+
+    /// Intersect adjacent offsets so the rake and eave boards meet under
+    /// one overhang. Bound the mitre at tight corners and short returns.
+    func overhang(_ points:[V])->[V] {
+        var normals=[P](repeating:.zero,count:points.count)
+        var limits=[Double](repeating:0.23,count:points.count)
+        for i in stride(from:0,to:edges.count,by:2) {
+            let a=edges[i], b=edges[i+1], delta=points[b]-points[a]
+            let side=P(delta.z,-delta.x)
+            let n=normalize(side)
+            for k in [a,b] {
+                normals[k]+=n
+                limits[k]=min(limits[k],length(side)*0.42)
+            }
+        }
+        return points.indices.map { i in
+            let sum=normals[i], size=length(sum)
+            guard size>0.001 else {return points[i]}
+            let offset=min(limits[i],0.308/size)
+            return points[i]+v(sum*(offset/size),vertices[i].z<0.02 ? -0.035:0.008)
+        }
+    }
+
+    func trim(_ f:Front,_ height:Double,_ tile:Int,_ detail:Bool) {
+        let points=positions(height,height), outer=overhang(points)
+        let cap=tile==0x854d3d ? 0x874e3b:tile==0x554847 ? 0x695048:0x55545a
+        for (start,end) in ridgeRuns() {
+            let a=outer[start], b=outer[end]
+            f.rod(a,b,0.095,cap,detail ? 10:7)
+            if detail {
+                let axis=normalize(b-a)
+                let count=Int(ceil(distance(a,b)/0.37))
+                for i in 1..<count {
+                    let p=a+(b-a)*Double(i)/Double(count)
+                    f.rod(p-axis*0.012,p+axis*0.012,0.102,0x96836c,10)
+                }
+            }
+        }
+        let drop=V(0,0.145,0)
+        for i in stride(from:0,to:edges.count,by:2) {
+            let a=edges[i], b=edges[i+1]
+            let p=points[a], q=points[b], l=outer[a], r=outer[b]
+            f.m.quad(p,q,r,l,tile)
+            f.m.quad(l,r,r-drop,l-drop,0xbfb9ab)
+            f.m.quad(p-drop,q-drop,r-drop,l-drop,0xb8a991)
+            // Level runs only. A horizontal strip across the gable would
+            // interrupt the brickwork and put the drain below the roof.
+            let delta=q-p
+            if abs(delta.y)<0.025*length(delta) {
+                let outward=normalize(V(delta.z,0,-delta.x))
+                let shift=outward*0.048-V(0,0.039,0)
+                f.rod(l+shift,r+shift,0.064,0x382f2a,6)
+            }
+        }
+    }
+}
+
 func checkRoofs() {
+    var gables=0, caps=0
     var count=0, area=0.0
     var types=[String:Int]()
     for b in world.town.buildings+world.survey.buildings {
@@ -52,6 +132,26 @@ func checkRoofs() {
         guard let mesh=world.roofs[b.id] else {preconditionFailure("Missing roof \(b.id)")}
         precondition(mesh.base.isFinite && mesh.base>0 && mesh.faces.count%3==0 && mesh.edges.count%2==0)
         precondition(mesh.vertices.allSatisfy{$0.x.isFinite && $0.y.isFinite && $0.z>=0 && $0.z<=6.51})
+        if world.homes[b.id] != nil && mesh.kind=="gable" {
+            let runs=mesh.ridgeRuns(), points=mesh.positions(mesh.base,mesh.base)
+            let outer=mesh.overhang(points)
+            precondition(!runs.isEmpty)
+            gables+=1
+            caps+=runs.count
+            for i in Set(mesh.edges) {
+                let offset=distance(outer[i],points[i])
+                precondition(offset.isFinite && offset>0 && offset<0.24)
+            }
+            for (a,c) in runs {
+                let start=points[a], delta=points[c]-start
+                precondition(distance(outer[a],outer[c])>0.01)
+                for j in 1..<40 {
+                    let p=start+delta*(Double(j)/40)
+                    precondition(inside(P(p.x,p.z),b.points),"Overhanging ridge at \(b.id)")
+                }
+            }
+            if b.id==766651957 {precondition(runs.count==2)}
+        }
         let pts=mesh.vertices.map{P($0.x,$0.y)}
         func det(_ a:P,_ b:P)->Double {a.x*b.y-a.y*b.x}
         let footprint=abs(edges(b.points).reduce(0.0){$0+det($1.0,$1.1)})*0.5
@@ -71,6 +171,8 @@ func checkRoofs() {
         precondition(abs(perimeter-rim)<0.005,"Roof perimeter mismatch \(b.id)")
         count+=1;area+=projected;types[mesh.kind,default:0]+=1
     }
+    precondition(gables==1019 && caps==1020)
+    print("Verified \(caps) separate ridge caps and mitred boards on \(gables) residential gables")
     precondition(count==world.roofs.count && types.count==5)
     print("Validated \(count) roof meshes covering \(Int(area)) m² with complete perimeter checks")
 }

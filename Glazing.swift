@@ -58,6 +58,7 @@ final class Glazing {
                 }
             }
         }
+        try ReflectionAtlas.validate(ctx,file)
         let jpeg=NSBitmapImageRep(cgImage:ctx.makeImage()!).representation(using:.jpeg,properties:[.compressionFactor:0.93])!
         try jpeg.write(to:URL(fileURLWithPath:file),options:.atomic)
         print("Baked \(probes.count*3) street views in \(file)")

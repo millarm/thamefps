@@ -336,14 +336,27 @@ final class Batch {
         bool clay = all(paint==float3(133,77,61));
         if ((slate || clay) && normal.y>0.29 && normal.y<0.998) {
             float2 tangent=normalize(float2(wNormal.z,-wNormal.x));
-            float course=p.y/(length(wNormal.xz)*(clay ? 0.125:0.21));
-            float tile=dot(p.xz,tangent)/(clay ? 0.174:0.275)+floor(course)*0.5;
-            float tone=fract(sin(dot(floor(float2(tile,course)),float2(57.28,37.22)))*4371.61);
-            float chip=0.02*(grit-0.5);
-            float overlap=smoothstep(0.83,0.99,fract(course)+chip);
-            float split=1.0-smoothstep(0.0,0.04,fract(tile));
+            // Project the unwrapped derivatives before staggering rows.
+            // At a shallow angle one pixel can cover several tile courses.
+            float rise=length(wNormal.xz)*(clay ? 0.125:0.21);
+            float width=clay ? 0.174:0.275;
+            float2 module=float2(dot(p.xz,tangent)/width,p.y/rise);
+            float2 tx=float2(dot(dpdx.xz,tangent)/width,dpdx.y/rise);
+            float2 ty=float2(dot(dpdy.xz,tangent)/width,dpdy.y/rise);
+            float2 span=sqrt(tx*tx+ty*ty+0.000004);
+            float row=floor(module.y), offset=fract(module.y)-0.5;
+            float blend=saturate(0.5-(0.5-abs(offset))/span.y);
+            float tone=mix(rowTone(module.x,row,span.x),
+                           rowTone(module.x,row+sign(offset),span.x),blend);
+            module.x+=row*0.5;
+            // Keep the overlap slightly below the upper edge of the tile.
+            float2 edge=abs(fract(module+float2(0.48,0.547))-0.5);
+            float2 radii=float2(0.016,0.047);
+            float2 coverage=saturate(0.5+(radii-edge)/span)-saturate(0.5-(radii+edge)/span);
+            float2 resolve=1.0-smoothstep(0.46,1.08,span);
+            coverage=mix(2.0*radii,coverage,resolve*resolve.y);
             float detail=1.0-smoothstep(25.0,68.0,length(_surface.position));
-            col *= 1.0+detail*((tone-0.5)*0.44-0.42*overlap-0.26*split);
+            col *= 1.0+detail*((tone-0.5)*0.44*resolve.x*resolve.y-0.42*coverage.y-0.26*coverage.x);
         }
         bool blocks=all(paint==float3(152,103,90));
         if (normal.y>0.95 && (blocks || all(paint==float3(171,161,142)))) {
@@ -982,6 +995,7 @@ final class World {
         let flats=[220455263,729714144,729714172].contains(b.id)
         let home=homes[b.id]
         let peak=home==nil ? 0:roofs[b.id]?.vertices.map(\.z).max() ?? 0
+        let gabledHome=home != nil && roofs[b.id]?.kind=="gable"
         let rowShop=SwanRow.shops[b.id]
         let brick=rowShop?.paint ?? home?.brick(b.id) ?? (office ? 0xe1c296:flats ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][b.id%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6])
         let roof=home?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? 0xb7bdbe:[0x554847,0x494850,0x854d3d][b.id%3]
@@ -991,7 +1005,7 @@ final class World {
             let jewels=b.id==Bazaar.jewels
             roofs[b.id]!.draw(m,h,jewels ? 0x854d3d:0x514f57,jewels ? 0xe9e5d9:0x928678)
             bazaar(b,m,h)
-        } else if let model=roofs[b.id] {model.draw(m,h,rowShop == nil ? roof:0x854d3d,EastRow.ids.contains(b.id) ? EastRow.brick(b.id):brick,concealedFront:b.id==Bank.id,customEaves:home?.garageRun != nil || home?.wing != nil)}
+        } else if let model=roofs[b.id] {model.draw(m,h,rowShop == nil ? roof:0x854d3d,EastRow.ids.contains(b.id) ? EastRow.brick(b.id):brick,concealedFront:b.id==Bank.id,customEaves:gabledHome)}
         else if HighStreet.shop(b.id) {streetRoof(b,h){a,c,d,t in m.tri(a,c,d,t)}}
         else if !Cooperative.contains(b.id) {infillRoof(pts,m,h,roof,brick)}
         if b.id==158796971 {marketRoof(b,h){a,c,d,t in m.tri(a,c,d,t)}}
@@ -1056,7 +1070,7 @@ final class World {
             }
             let bottom=min(-0.2,min(survey.height(a),survey.height(c))-ground-0.15)
             if let home, home.a==a && home.b==c {
-                residentialFront(home,b,m,h,ground,bottom)
+                residentialFront(home,b,m,h,ground,bottom,roof)
                 builtHomes+=home.runs.count
                 continue
             }
@@ -1076,7 +1090,7 @@ final class World {
                 if b.id==950078059 {petFront(front,len,h,ground);continue}
                 shop(b,front,len,h,ground)
             }
-            if home?.garageRun==nil && home?.wing==nil {m.wall(a+n*0.09,c+n*0.09,h-0.19,h+0.05,0x423833)}
+            if !gabledHome {m.wall(a+n*0.09,c+n*0.09,h-0.19,h+0.05,0x423833)}
             if len<2.1 || h<3 {continue}
             let count=max(1,Int(len/3.2))
             let floors=max(1,Int((h+0.4)/3))

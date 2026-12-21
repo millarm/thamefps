@@ -175,7 +175,7 @@ extension World {
 }
 
 extension World {
-    func residentialFront(_ home:Home,_ building:Building,_ m:Batch,_ height:Double,_ ground:Double,_ bottom:Double) {
+    func residentialFront(_ home:Home,_ building:Building,_ m:Batch,_ height:Double,_ ground:Double,_ bottom:Double,_ tile:Int) {
         let id=building.id
         var plan=[P]()
         let limits=home.limits, cottage=home.style=="cottage", lea=home.style=="lea"
@@ -186,8 +186,8 @@ extension World {
         let fraction=home.wing != nil ? (id%2==0 ? 0.763:0.237):(home.garageRun==nil ? 0.5:0.25)
         let centre=home.point(span*fraction,0)
         let probe=residential.register(Front(m,centre,home.u),survey.height(centre)-ground+2.67,String(id))
-        if home.garageRun != nil || home.wing != nil {
-            fittedEaves(wall,roofs[id]!,height)
+        if let roof=roofs[id], roof.kind=="gable" {
+            roof.trim(wall,height,tile,home.garageRun != nil || home.wing != nil)
         } else {
             wall.box(span/2,0.097,span+0.07,0.204,height-0.155,height-0.052,cream)
             wall.box(span/2,0.185,span+0.09,0.102,height-0.105,height+0.015,iron)
@@ -528,7 +528,6 @@ extension World {
         let probe=residential.register(f,2.7,"marston/\(id)")
         let pitch=width/Double(bays)
         let cream=0xe7e4d9
-        f.box(0,0.07,width,0.145,h-0.18,h,0x443d37)
         for j in 0..<bays {
             let x=(Double(j)+0.5)*pitch-width/2
             let base=survey.height(f.point(x,0))-f.m.offset

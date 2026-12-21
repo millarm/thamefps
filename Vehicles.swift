@@ -482,6 +482,7 @@ final class Vehicles {
                 }
                 nodes[i].isHidden=false
             }
+            try ReflectionAtlas.validate(ctx,"Vehicles.jpg")
             let jpg=NSBitmapImageRep(cgImage:ctx.makeImage()!).representation(using:.jpeg,properties:[.compressionFactor:0.94])!
             try jpg.write(to:URL(fileURLWithPath:"Vehicles.jpg"),options:.atomic)
             try JSONEncoder().encode(probes).write(to:URL(fileURLWithPath:"Vehicles.json"),options:.atomic)

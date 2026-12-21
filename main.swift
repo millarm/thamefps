@@ -79,6 +79,7 @@ if CommandLine.arguments.contains("--test") {
     checkMuseum()
     checkThatch()
     checkChurch()
+    try ReflectionAtlas.checkCapture()
     checkRoofs()
     checkHomes()
     checkMarston()
@@ -741,6 +742,14 @@ if CommandLine.arguments.contains("--test") {
             if name=="works-air" {camera.position=sc(v(eye,world.survey.height(P(-273,114))+26.84))}
             camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0))
             camera.camera!.fieldOfView=fov
+            if name=="glenham-west" {
+                // Three samples per axis for the grazing slate comparison.
+                try autoreleasepool {
+                    let ref=renderer.daylightShot(atTime:0,with:CGSize(width:3600,height:2400),antialiasingMode:.none)
+                    let data=NSBitmapImageRep(data:ref.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+                    try data.write(to:URL(fileURLWithPath:"build/glenham-supersample.png"))
+                }
+            }
             let size=name=="works-air" ? CGSize(width:1500,height:844):CGSize(width:1200,height:800)
             let shot=renderer.daylightShot(atTime:0,with:size,antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))

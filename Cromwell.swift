@@ -56,37 +56,6 @@ enum Cromwell {
 }
 
 extension World {
-    func fittedEaves(_ f:Front,_ roof:Roof,_ h:Double) {
-        let points=roof.positions(h,h)
-        let peak=points.map(\.y).max()!
-        let ridge=points.filter{abs($0.y-peak)<0.001}
-        let axis=normalize(ridge[1]-ridge[0])
-        let stations=ridge.map{dot($0-ridge[0],axis)}
-        let a=ridge[0]+axis*(stations.min()!-0.116)
-        let b=ridge[0]+axis*(stations.max()!+0.116)
-        f.rod(a,b,0.095,0x695048,10)
-        let count=Int(ceil(distance(a,b)/0.37))
-        for i in 1..<count {
-            let p=a+(b-a)*Double(i)/Double(count)
-            f.rod(p-axis*0.012,p+axis*0.012,0.102,0x96836c,10)
-        }
-        for i in stride(from:0,to:roof.edges.count,by:2) {
-            let p=points[roof.edges[i]], q=points[roof.edges[i+1]]
-            // The exported roof perimeter winds opposite to the wall plan.
-            let u=normalize(P(q.x-p.x,q.z-p.z)), n=P(u.y,-u.x)
-            let gable=max(p.y,q.y)>h+0.02
-            let lip=v(n*0.154,gable ? 0.008:-0.02)
-            let drop=V(0,0.145,0)
-            f.m.quad(p,q,q+lip,p+lip,0x554847)
-            f.m.quad(p+lip,q+lip,q+lip-drop,p+lip-drop,0xe6e1d3)
-            f.m.quad(p-drop,q-drop,q+lip-drop,p+lip-drop,0xb8a991)
-            if !gable {
-                let shift=v(n*0.19,-0.047)
-                f.rod(p+shift,q+shift,0.065,0x382f2a)
-            }
-        }
-    }
-
     func cromwellGarage(_ home:Home,_ id:Int,_ run:Double) {
         let i=Cromwell.ids.firstIndex(of:id)!
         let depth=Cromwell.depth[i], half=Cromwell.half

@@ -70,6 +70,7 @@ final class Water {
             }
             if i%100==99 {print("Waterline station \(i+1) of \(stations.count)")}
         }
+        try ReflectionAtlas.validate(image,"Water.jpg")
         let data=NSBitmapImageRep(cgImage:image.makeImage()!).representation(using:.jpeg,properties:[.compressionFactor:0.94])!
         try data.write(to:URL(fileURLWithPath:"Water.jpg"),options:.atomic)
         try JSONEncoder().encode(stations).write(to:URL(fileURLWithPath:"Water.json"),options:.atomic)
