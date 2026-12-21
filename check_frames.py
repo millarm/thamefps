@@ -227,7 +227,10 @@ def audit_tiles(path, rows):
             # A full map installs sixteen tiles. A shifted 4 x 4 square
             # exposes at least one row and retains at least one tile.
             full = 16*(updates-slides)
-            if (ahead not in (0, 1) or min(hits, immediate)<0 or
+            # Counters are sampled before scheduling the background work.
+            # Only the preceding map preview can submit a pair of tiles.
+            limit = 2 if rows[i-1].get("map_visible") == "true" else 1
+            if (not 0 <= ahead <= limit or min(hits, immediate)<0 or
                     not full+4*slides <= installed <= full+15*slides):
                 raise ValueError(f"{path}: inconsistent sunlight tiles at {i}")
             if ahead or updates:
@@ -244,7 +247,7 @@ def audit_tiles(path, rows):
             raise ValueError(f"{path}: inconsistent sunlight GPU timings")
         completed = [b-a for a,b in zip(costs,costs[1:]) if b>a]
         if completed:
-            print(f"  prefetch queue: {len(completed)} timed tiles, median {statistics.median(completed):.2f} ms,"
+            print(f"  prefetch queue: {len(completed)} timed batches, median {statistics.median(completed):.2f} ms,"
                   f" max {max(completed):.2f} ms")
     for label, values in groups.items():
         if values:

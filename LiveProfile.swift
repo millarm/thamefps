@@ -58,6 +58,7 @@ final class LiveProfile {
     private var presses=0
     private let taps=CombatTaps()
     let mapTour=CommandLine.arguments.contains("--map-tour")
+    let quickBrowse=CommandLine.arguments.contains("--quick-browse")
     var simulatedAt=0.0
     var mapFrame:Int {frames.count}
     private let probeCadence=CommandLine.arguments.contains("--cadence-probe")
@@ -204,6 +205,8 @@ final class LiveProfile {
             print("Synthetic acquisition probe active. Exclude this run from normal gameplay measurements.")
         }
         precondition(!mapTour || !tour)
+        precondition(!quickBrowse || (mapTour && !verifyFrame),
+                     "Use --quick-browse with --map-tour and no frame capture")
         precondition(!crouchReplay || ((keyReplay || controller != nil) && !mapTour && !tour),
                      "Use --crouch-replay with --key-replay or --controller-replay on a combat course")
         precondition(!keyReplay || (controller==nil && !tour && !mapTour),
@@ -385,7 +388,9 @@ final class LiveProfile {
         let path=mapTour ? "build/map-tour.csv":(tour ? "build/tour.csv":"build/live.csv")
         do {try output.write(toFile:path,atomically:true,encoding:.utf8)}
         catch {print(error);exit(3)}
-        if mapTour {
+        if quickBrowse {
+            print("Continuous browsing, one selection every six frames, reversing halfway")
+        } else if mapTour {
             for i in 0...viewpoints.count {
                 let base=48*i
                 func interval(_ t:Int)->String {

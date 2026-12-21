@@ -17,11 +17,12 @@ final class Sunlight {
     private var staging=[MTLTexture]()
     private var staged=[Key:Int]()
     private var lastEye:P?
-    private var pending:Key?
+    private typealias Job=(key:Key,slot:Int)
+    private var pending=[Job]()
     private var nextSlot=0
     private var writing:MTLCommandBuffer?
     private var lastRead=[Int:MTLCommandBuffer]()
-    private var inflight:Key?
+    private var inflight=[Job]()
     private(set) var prefetchGPU=0.0, prefetchErrors=0
     private(set) var prepared=0, hits=0, immediate=0
     private let leafPipeline:MTLRenderPipelineState
@@ -301,6 +302,7 @@ final class Sunlight {
     // Rank missing squares by submitted indices, including the two opaque
     // projections. Never let a long candidate list evict its own best tiles.
     private let previewEnabled = !CommandLine.arguments.contains("--no-preview-prefetch")
+    private let previewBatch=CommandLine.arguments.contains("--single-preview-tile") ? 1:2
     private var prediction:P?
     private var candidates=[Key]()
     private func preview(_ point:P) {
@@ -324,50 +326,50 @@ final class Sunlight {
             }
             candidates=ranked.sorted{$0.1>$1.1}.prefix(staging.count).map{$0.0}
         }
-        schedule(candidates)
+        schedule(candidates,limit:previewBatch)
     }
 
-    private func schedule(_ wanted:[Key]) {
-        guard let next=wanted.first(where:{staged[$0]==nil}) else {return}
-        // Rotate through slots in a stable order and protect anything
-        // needed at this edge, including the other side of a corner.
+    private func schedule(_ wanted:[Key],limit:Int=1) {
+        let missing=wanted.filter{staged[$0]==nil}
+        guard !missing.isEmpty else {return}
+        // Visit each slot at most once. Protect completed tiles still
+        // wanted and any slot the display queue has not finished reading.
         for _ in staging.indices {
-            let status=lastRead[nextSlot]?.status
-            if (status==nil || status == .completed || status == .error) &&
-                !wanted.contains(where:{staged[$0]==nextSlot}) {
-                pending=next
-                return
-            }
+            let slot=nextSlot
             nextSlot=(nextSlot+1)%staging.count
+            let status=lastRead[slot]?.status
+            if (status==nil || status == .completed || status == .error) &&
+                !wanted.contains(where:{staged[$0]==slot}) {
+                pending.append((missing[pending.count],slot))
+                if pending.count==min(limit,missing.count) {return}
+            }
         }
     }
     // Only publish completed work to the display queue. A missed deadline
     // uses the ordinary redraw path without waiting for the producer.
     private func collect() {
-        guard let work=writing,let key=inflight else {return}
+        guard let work=writing else {return}
         switch work.status {
         case .completed:
-            staged[key]=nextSlot
+            for job in inflight {staged[job.key]=job.slot}
             prefetchGPU+=work.gpuEndTime-work.gpuStartTime
         case .error: prefetchErrors+=1
         default: return
         }
-        nextSlot=(nextSlot+1)%staging.count
         writing=nil
-        inflight=nil
+        inflight.removeAll(keepingCapacity:true)
     }
     @discardableResult func prefetch()->MTLCommandBuffer? {
-        guard let next=pending else {return nil}
-        pending=nil
-        guard writing==nil,let work=queue.makeCommandBuffer() else {return nil}
-        work.label="Upcoming sunlight tile"
-        let slot=nextSlot
-        render(work,staging[slot],next)
+        guard !pending.isEmpty,writing==nil,let work=queue.makeCommandBuffer() else {return nil}
+        work.label="Upcoming sunlight tiles"
+        for job in pending {
+            render(work,staging[job.slot],job.key)
+            if let victim=staged.first(where:{$0.value==job.slot}) {staged.removeValue(forKey:victim.key)}
+        }
         work.commit()
-        if let victim=staged.first(where:{$0.value==slot}) {staged.removeValue(forKey:victim.key)}
         writing=work
-        inflight=next
-        prepared+=1
+        swap(&inflight,&pending)
+        prepared+=inflight.count
         return work
     }
     func prepare(_ eye:SCNVector3,into live:MTLCommandBuffer?=nil,previewHint:P?=nil,time:Double=0) {
@@ -418,7 +420,7 @@ final class Sunlight {
             if painted<16 {slides+=1}
             centres[i]=centre;updates+=1
         }
-        pending=nil
+        pending.removeAll(keepingCapacity:true)
         if updates != before || previewHint==nil {prediction=nil}
         if writing==nil,live != nil,updates==before,let prior=lastEye {
             if let hint=previewHint {preview(hint)}
@@ -499,6 +501,36 @@ extension Sunlight {
         print("Verified \(checked) caster ranges against full scans in \(drawLists.count) occupied sunlight squares")
     }
 
+    // Reuse the two travel readback buffers. Pack 16 independent 1024²
+    // tiles into each so the full-town audit needs no additional textures.
+    private func checkAllTiles(_ actual:MTLBuffer,_ reference:MTLBuffer) {
+        let width=Self.side/4,bytes=width*width*4
+        let keys=Array(drawLists.keys)
+        for start in stride(from:0,to:keys.count,by:16) {
+            let group=keys[start..<min(start+16,keys.count)]
+            let work=queue.makeCommandBuffer()!
+            for target in [actual,reference] {
+                comparing=target === reference
+                for (i,key) in group.enumerated() {
+                    render(work,patch,key)
+                    let blit=work.makeBlitCommandEncoder()!
+                    blit.copy(from:patch,sourceSlice:0,sourceLevel:0,
+                              sourceOrigin:MTLOrigin(x:0,y:0,z:0),sourceSize:MTLSize(width:width,height:width,depth:1),
+                              to:target,destinationOffset:i*bytes,destinationBytesPerRow:width*4,destinationBytesPerImage:bytes)
+                    blit.endEncoding()
+                }
+            }
+            comparing=false
+            work.commit();work.waitUntilCompleted()
+            precondition(work.status == .completed)
+            for (i,key) in group.enumerated() {
+                let a=actual.contents().advanced(by:i*bytes),b=reference.contents().advanced(by:i*bytes)
+                precondition(memcmp(a,b,bytes)==0,"Sunlight differs from full scan at \(key)")
+            }
+        }
+        print("Verified both channels of every texel in \(keys.count) indexed sunlight tiles")
+    }
+
     /// Compare a closed walk to freshly rasterised height fields, including
     /// the exposed strips, their seams and both projections. Test-only buffers.
     func checkScroll() {
@@ -531,6 +563,7 @@ extension Sunlight {
         }
         if !baseline {
             checkSpans()
+            checkAllTiles(actual,reference)
             let entries=drawLists.values.reduce(0){$0+$1.opaque.count+$1.leaves.count}
             print("Sunlight index: \(drawLists.count) squares, \(entries) draws from \(references) group references for \(cells.count+foliage.count) geometry groups")
         }
@@ -585,6 +618,9 @@ extension Sunlight {
                     for _ in 0..<frames {frame(viewpoints[from].p,viewpoints[hint].p)}
                     let prior=hits
                     frame(viewpoints[to].p)
+                    if from==0 && hint==1 && to==1 {
+                        precondition(hits-prior==(previewBatch==2 ? 9:6))
+                    }
                     if hint==to {
                         precondition(hits>prior)
                         used+=hits-prior

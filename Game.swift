@@ -337,6 +337,23 @@ final class Game: MTKView {
     private func exerciseMap(_ frame:Int,_ now:Double) {
         let index=frame/48, step=frame%48
         if frame==0 {run=Run(exploring:true)}
+        if profile?.quickBrowse==true {
+            let end=48*(viewpoints.count+1)-5
+            if frame==5 {toggleMap()}
+            if frame>=11 && frame<end && (frame-5)%6==0 {
+                selectStop(frame<end/2 ? 1:-1)
+            }
+            if frame==end {toggleMap(travel:true)}
+            if hud.mapOpen {
+                let p=viewpoints[hud.selection].p
+                precondition(run.position==spawn && hud.state.position==spawn)
+                precondition(distance(P(Double(camera.position.x),Double(camera.position.z)),p)<0.001)
+            } else {
+                simulate(now,now-last,Controls())
+                precondition(run.position==(frame<end ? spawn:viewpoints[hud.selection].p))
+            }
+            return
+        }
         let previous=index==0 ? spawn:viewpoints[index-1].p
         if step==5 {toggleMap()}
         if step==12 {
