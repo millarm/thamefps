@@ -94,7 +94,7 @@ extension World {
             else if let wings=swanPlans[b.id] {plans=wings}
             else if b.id==Greyhound.id {plans=greyhoundPlans}
             else if b.id==StMary.id {plans=[churchPlan]}
-            else {plans=[homePlans[b.id] ?? b.points]}
+            else {plans=[wallPlans[b.id] ?? b.points]}
             for plan in plans where plan.count>=3 {
                 let outline=CGMutablePath()
                 outline.addLines(between:plan.map{CGPoint(x:$0.x,y:$0.y)})

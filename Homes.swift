@@ -420,7 +420,7 @@ extension World {
             let i=outline.firstIndex(of:home.a)!
             if outline[(i+1)%outline.count]==home.b {outline.insert(contentsOf:plan,at:i+1)}
             else {outline.insert(contentsOf:plan.reversed(),at:i)}
-            homePlans[id]=outline
+            wallPlans[id]=outline
         }
     }
 }
@@ -459,7 +459,7 @@ func checkHomes() {
     precondition(distance(hit.point,v(door+home.n*0.055,eye.y))<0.004 && hit.material == .wood)
     let inset=world.homeFaces.values.flatMap{$0}.filter{$0.finish == .wood && $0.z<0}
     let doors=world.homeFaces.values.flatMap{$0}.filter{$0.finish == .metal}
-    print("Residential doors",doors.count,"glazed panels",world.windows.doorCount,"recesses",inset.count,"in",world.homePlans.count,"frontages")
+    print("Residential doors",doors.count,"glazed panels",world.windows.doorCount,"recesses",inset.count,"in",world.wallPlans.keys.filter {world.homes[$0] != nil}.count,"frontages")
     precondition(world.windows.doorCount>1500)
     precondition(doors.count==count && inset.count>100)
     var lowest=Double.infinity, highest=0.0
@@ -481,7 +481,7 @@ func checkHomes() {
     }
     print("Flat entrance threshold range",lowest,highest)
     precondition(lowest>0.06 && highest<0.4)
-    for (id,plan) in world.homePlans {
+    for (id,plan) in world.wallPlans where world.homes[id] != nil {
         let home=world.homes[id]!
         for face in world.homeFaces[id]! where face.finish == .wood && face.z<0 {
             precondition(!inside(home.point(face.x,-0.28),plan) && inside(home.point(face.x,-0.8),plan))

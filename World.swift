@@ -670,7 +670,7 @@ final class World {
     let homes:[Int:Home]
     var builtHomes=0
     var porchFloors=[PKey:[([P],Double)]]()
-    var homePlans=[Int:[P]]()
+    var wallPlans=[Int:[P]]()
     var homeFaces=[Int:[HomeFace]]()
     var tiles=[SIMD2<Int>:Batch]()
     var refuges=[Refuge]()
@@ -730,7 +730,7 @@ final class World {
             case StMary.id:plan=churchPlan
             case BellLane.jetty:plan=jettyPlan
             case BellLane.bay:plan=bayPlan
-            default:plan=homePlans[b.id] ?? b.points
+            default:plan=wallPlans[b.id] ?? b.points
             }
             if blocked(plan) {return false}
         }
@@ -753,6 +753,7 @@ final class World {
     var greyhoundPlans=[[P]]()
     var bellShell=[Int:[(V,V,V)]]()
     var bankPlan=[P]()
+    var birdShell=[(V,V,V,SurfaceKind)]()
     var horseShell=[(V,V,V,SurfaceKind)]()
     var mendShell=[(V,V,V,SurfaceKind)]()
     var petShell=[(V,V,V)]()
@@ -773,6 +774,7 @@ final class World {
         EastRow.fit(mapped,&fitted,survey)
         SwanRow.fit(mapped,&fitted,survey)
         Bazaar.fit(mapped,&fitted,survey)
+        Birdcage.fit(mapped,&fitted,survey)
         BlackHorse.fit(mapped,&fitted,survey)
         let mend=mapped.buildings.first{$0.id==Mend.id}!
         let previous=fitted[Mend.id]!
@@ -944,6 +946,7 @@ final class World {
         }
     }
     func wallHeight(_ b:Building)->Double {
+        if b.id==Birdcage.id {return roofs[b.id]!.base}
         if Bazaar.contains(b.id) {return roofs[b.id]!.base}
         if b.id==EastRow.optician || SwanRow.shops[b.id] != nil {return roofs[b.id]!.base}
         if Cooperative.contains(b.id) {return b.id==Cooperative.store ? 5.85:b.height}
@@ -979,6 +982,7 @@ final class World {
         if b.id==SouthernWorks.scouts {scoutHall(b,m,h);return}
         if let plan=garages[b.id] {garage(plan,b,m,h);return}
         if b.id==Swan.hotel || b.id==Swan.rear {swan(b,m,h);return}
+        if b.id==Birdcage.id {birdcage(b,m,h);return}
         if b.id==BlackHorse.id {blackHorse(b,m,h);return}
         if b.id==Greyhound.id {greyhound(b,m,h);return}
         if b.id==Thatch.id {thatch(b,m);return}

@@ -122,6 +122,7 @@ if CommandLine.arguments.contains("--test") {
     checkBank()
     Mend.check(world)
     try BlackHorse.check(world)
+    try Birdcage.check(world)
     checkPassages(world)
     checkBellLane()
     playtest()
@@ -858,6 +859,24 @@ if CommandLine.arguments.contains("--test") {
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
             try png.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
+        do {
+            let origin=P(47.31,52.43), u=normalize(P(52.05,55.79)-origin), n=P(-u.y,u.x)
+            for (name,x,z,target,depth,pitch,fov) in [
+                ("bird-front",5.81,14.4,5.81,0.0,0.251,48.0),
+                ("bird-west",-8.4,12.7,3.8,0.0,0.231,44.0),
+                ("bird-corner",-3.2,4.72,0.77,-0.36,0.411,76.0),
+                ("bird-lane",-2.43,-8.8,0.0,-4.95,0.388,84.0),
+                ("bird-sign",7.36,5.0,5.34,0.0,0.35,57.0)] {
+                let p=origin+u*x+n*z, d=u*(target-x)+n*(depth-z)
+                precondition(world.clear(p))
+                camera.position=sc(world.survey.point(p,1.67+world.streetRise(p)))
+                camera.eulerAngles=sc(V(pitch,atan2(-d.x,-d.y),0))
+                camera.camera!.fieldOfView=fov
+                let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+                let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+                try png.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+            }
         }
         for (name,x,z,target,depth,pitch,fov) in [
             ("horse",5.71,13.4,5.71,0.0,0.158,41.0),
