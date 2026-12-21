@@ -790,6 +790,7 @@ final class World {
     var audibleCrowns=[(P,Double)]()
     var trunks=[PKey:[(P,Double)]]()
     var parkEdges=[PKey:[ParkBarrier]]()
+    var cabinParts=[CornerPart](), endParts=[CornerPart]()
     var loadingParts=[CornerPart]()
     var cycleParts=[CyclePart]()
     var cycleCeiling = -Double.infinity
@@ -880,11 +881,13 @@ final class World {
         garages=try JSONDecoder().decode([Int:Garage].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("garages.json")))
         var mapped=try JSONDecoder().decode(Town.self,from:Data(contentsOf:url))
         gardenReturns=try JSONDecoder().decode([GardenReturn].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("gardens.json")))
-        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)
+        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+BertieCourt.hedge
         woodland=try JSONDecoder().decode([SIMD4<Double>].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("woodland.json")))
-        survey=try JSONDecoder().decode(Survey.self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("survey.json")))
+        var localSurvey=try JSONDecoder().decode(Survey.self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("survey.json")))
         homes=try JSONDecoder().decode([Int:Home].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("homes.json")))
         var fitted=try JSONDecoder().decode([Int:Roof].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("roofs.json")))
+        BertieCourt.fit(&localSurvey,&fitted)
+        survey=localSurvey
         for office in Office.blocks {office.fit(&mapped,&fitted,survey)}
         HighStreet.fit(&mapped,&fitted)
         Cooperative.fit(&mapped,&fitted)
@@ -985,6 +988,7 @@ final class World {
         additionalParking()
         upperHighParking()
         churchParking()
+        bertieCourt()
         furniture()
         cornmarketCrossing()
         for r in refuges {crossingIsland(r)}
@@ -1105,6 +1109,7 @@ final class World {
         defer {m.offset=0}
         var sides=edges(pts)
         if sides.reduce(0.0,{$0+$1.0.x*$1.1.y-$1.1.x*$1.0.y})>0 {sides=edges(Array(pts.reversed()))}
+        if b.id==BertieCourt.cabin {entranceCabin(b,m,h);return}
         if b.id==SouthernWorks.scouts {scoutHall(b,m,h);return}
         if let plan=garages[b.id] {garage(plan,b,m,h);return}
         if b.id==Swan.hotel || b.id==Swan.rear {swan(b,m,h);return}

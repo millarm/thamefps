@@ -23,7 +23,7 @@ def heights(grid,x,z):
 
 town=json.load(open('town.json'))
 probes=np.array(json.load(open('Vehicles.json')))
-assert probes.shape==(154,3) and np.isfinite(probes).all()
+assert probes.shape==(160,3) and np.isfinite(probes).all()
 centres=probes[:,[0,2]]
 bays=dict(zip(town['bayIDs'],np.array(town['bays'])))
 assert len(bays)==27 and set(town['charging'])==set(range(1559129773,1559129785))
@@ -108,12 +108,33 @@ asphalt=sh.union_all(road[sh.intersects(road,kerb.buffer(7))]).buffer(.0001)
 route=LineString([kerb.interpolate(d).coords[0]+3.88*west for d in [3,32]])
 lane=route.buffer(1.5,cap_style='flat')
 assert asphalt.covers(lane)
-for p in centres[150:]:
+for p in centres[150:154]:
     body=Polygon([p+i*2.144*direction+j*1.101*west for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]])
     assert asphalt.covers(body) and bounds.covers(body)
     assert 8<kerb.project(Point(p))<30 and body.disjoint(lane)
     bodies.append(body)
 print('Church Road vehicle envelopes on asphalt, free lane width 3 m')
+
+# Units 18–20. Include the mirror envelope and test against the actual
+# centreline and width of every nearby mapped access road.
+corner = np.array([671.72,892.03])
+along = np.array([10.1,-43.49])
+along /= np.linalg.norm(along)
+across = along[::-1]*[-1,1]
+roads = [(LineString(r['points']),r['width']/2) for r in town['roads']
+         if len(r['points'])>=2 and LineString(r['points']).distance(Point(corner))<55]
+margins = []
+for slot,p in zip([0,2,6,9,10,14],centres[154:]):
+    expected = corner+(2.2+(slot+.5)*2.54)*along+4.56*across
+    assert np.linalg.norm(p-expected)<.001
+    body = Polygon([p+i*2.144*across+j*1.101*along for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]])
+    assert bounds.covers(body)
+    bay = Polygon([corner+(2.2+(slot+i)*2.54)*along+z*across for i,z in [(0,2.08),(1,2.08),(1,7.04),(0,7.04)]])
+    assert bay.covers(body)
+    margins.append(min(body.distance(line)-half for line,half in roads))
+    bodies.append(body)
+print('Bertie Court minimum mirror envelope clearance from road edge (m)',round(min(margins),3))
+assert min(margins)>.8
 
 gap=min(a.distance(b) for a,b in combinations(bodies,2))
 print('Minimum separation of mapped vehicle envelopes (m)',round(gap,3))
@@ -133,7 +154,7 @@ fine=heights(yard,(x-680)/2,(z-810)/2)
 coarse=heights(base,x/10+155,z/10+110)
 for label,g in [('town',coarse),('yard',fine)]:
     print(label,len(x),'cars, median, p95 and max height error (m)',np.percentile(abs(raw-g),[50,95,100]))
-assert len(x)==33 and max(abs(raw-fine))<.025
+assert len(x)==36 and max(abs(raw-fine))<.025
 assert np.percentile(abs(raw-fine),95)<.02
 
 

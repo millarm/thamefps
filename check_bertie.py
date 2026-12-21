@@ -62,6 +62,73 @@ def check():
                   f'p95 {np.quantile(err,.95):.3f} m, {same.sum()} common {previous:.3f} to {err[same].mean():.3f} m')
 
 
+def cabin():
+    # Fitted to the raised patch in the first returns. The OS footprint
+    # used by the earlier gable covers only part of the observed flat top.
+    model = read('build/bertie-cabin')
+    p = sh.Polygon(model['points'])
+    town, survey = read('town'), read('survey')
+    old = np.array(next(b['points'] for b in survey['buildings'] if b['id']==9000000518))
+    assert sh.Polygon(town['boundary']).buffer(0).contains(p)
+    for b in town['buildings']+survey['buildings']:
+        if b['id']!=9000000518:
+            assert p.intersection(sh.Polygon(b['points']).buffer(0)).area < .001
+    origin,scale = np.array(town['origin']), np.array([69060,-111260])
+    transform = registration()
+    with rasterio.open('build/surface.tif') as dsm:
+        i,j = dsm.index(*transform.transform(*(origin+old.mean(0)/scale)))
+        row,col = np.mgrid[i-14:i+14,j-14:j+14]
+        east,north = dsm.transform*(col.ravel()+.5,row.ravel()+.5)
+        geo = np.array(transform.transform(east,north,direction='INVERSE')).T
+        points = (geo-origin)*scale
+        mask = sh.contains_xy(p.buffer(-.5),*points.T)
+        actual = dsm.read(1,window=((i-14,i+14),(j-14,j+14))).ravel()[mask]
+    xy = points[mask]
+    err = abs(mesh_height(xy,model)-actual)
+    assert len(err)==26 and err.mean()<.02 and err.max()<.05, err
+    both = sh.contains_xy(sh.Polygon(old).buffer(-.5),*xy.T)
+    ground = height(old.mean(0),np.array(survey['elevation']).reshape(-1,311)/100)
+    previous = mesh_height(xy[both],read('roofs')['9000000518'])+ground
+    before = abs(previous-actual[both]).mean()
+    assert both.sum()==11 and err[both].mean()<before
+    print(f'Entrance building, 26 samples, MAE {err.mean():.3f} m, 11 common {before:.3f} to {err[both].mean():.3f} m')
+
+
+def upper_windows():
+    # Project the inner panes of the 13 windows visible from the second
+    # parking aisle view. Compare the cool glazing with brick 1.8 m below.
+    image = np.array(Image.open('build/bertie-gable.png').convert('RGB'),float)
+    assert image.shape == (800,1280,3)
+    blue = image[:,:,2]-image[:,:,0]
+    plan = np.array(read('build/bertie-220455258')['points'])
+    axis = plan[1]-plan[2]
+    axis /= np.linalg.norm(axis)
+    eye = plan[2]+33.1*axis+10.2*axis[::-1]*[-1,1]
+    yard = np.array(read('yard')).reshape(86,46)/2000
+    # The yard grid is sampled every two metres and split diagonally.
+    q = (eye-[680,810])/2
+    i,j = np.floor(q).astype(int)
+    a,b = q-[i,j]
+    (nw,ne),(sw,se) = yard[j:j+2,i:i+2]
+    ground = ((1-a-b)*nw+a*ne+b*sw if a+b<=1 else
+              (a+b-1)*se+(1-a)*sw+(1-b)*ne)
+    pitch = .162
+    angle = np.arctan2(24.3-33.1,10.2)
+    focal = 400/np.tan(np.deg2rad(53/2))
+    def sample(k,level):
+        x,z = 2.21+2.4*k-33.1,10.2-.105
+        y = level-ground-1.67
+        right = x*np.cos(angle)-z*np.sin(angle)
+        front = x*np.sin(angle)+z*np.cos(angle)
+        depth = front*np.cos(pitch)+y*np.sin(pitch)
+        i = round(640+focal*right/depth)
+        j = round(400-focal*(y*np.cos(pitch)-front*np.sin(pitch))/depth)
+        return blue[j-2:j+3,i-2:i+3].mean()
+    contrast = np.array([sample(k,77.91)-sample(k,76.11) for k in range(13)])
+    print('High windows, minimum blue-red contrast against wall',round(contrast.min(),1))
+    assert contrast.min()>30, contrast
+
+
 def shutters():
     # The tree over unit 10 hides part of its lintel. Measure the clear
     # lower portion of both shutters in the same row of the game image.
@@ -87,3 +154,5 @@ def shutters():
 if __name__ == '__main__':
     check()
     shutters()
+    cabin()
+    upper_windows()

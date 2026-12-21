@@ -183,6 +183,10 @@ extension World {
         case 220650987,220650988:showBays=f.n.x < -0.85
         default:showBays=width>=12 && (f.n.x>0.6 || f.n.y>0.65)
         }
+        if b.id==Bertie.south && f.n.x>0.85 {
+            bertieEnd(f,width,h,ground)
+            return
+        }
         if b.id==Bertie.north && showBays {
             bertieBays(f,h,ground)
             return
@@ -312,5 +316,154 @@ extension World {
         row(114.9,139.5,10,7)
         row(35.9,115.9,17,4)
         for block in Office.blocks {officeCourt(block)}
+    }
+}
+
+/// The end of units 18–20 facing Bertie Road and the small detached
+/// building beside the entrance. Coordinates are along and out from
+/// the brick end wall, with the origin at its southern corner.
+enum BertieCourt {
+    static let cabin=9000000518
+    static let origin=Bertie.opposite[2], u=normalize(Bertie.opposite[1]-origin), n=P(-u.y,u.x)
+    static func at(_ x:Double,_ z:Double)->P {origin+u*x+n*z}
+    static let occupied=[0,2,6,9,10,14]
+    static func bay(_ i:Double,_ depth:Double)->P {at(2.2+i*2.54,depth)}
+    static var hedge:[World.Verge] {
+        (0..<24).map { i in
+            let p=at(1.37+1.82*Double(i),0.98)
+            let h=0.88+0.12*cos(Double(i)*1.41)
+            return World.Verge([p.x,p.y,h,0.64,u.x,u.y])
+        }
+    }
+
+    static func fit(_ survey:inout Survey,_ roofs:inout [Int:Roof]) {
+        let i=survey.buildings.firstIndex{$0.id==cabin}!
+        let plan=[at(-12.46,5.32),at(-12.46,12.49),at(-7.23,12.49),at(-7.23,5.32)]
+        let ground=survey.height(plan.reduce(P.zero,+)/4)+survey.datum
+        // Slight fall towards the loading yards in the EA first returns.
+        let base=75.86-ground
+        survey.buildings[i]=Building(id:cabin,name:"",points:plan,height:base)
+        let roof=plan.map { p -> V in
+            let h=75.948-0.023*(dot(p-origin,u)+10)-0.0025*(dot(p-origin,n)-9)
+            return V(p.x,p.y,h-75.86)
+        }
+        roofs[cabin]=Roof(kind:"flat",base:base,vertices:roof,faces:[0,2,1,0,3,2],edges:[0,1,1,2,2,3,3,0])
+    }
+
+    static func check(_ world:World) throws {
+        let b=world.survey.buildings.first{$0.id==cabin}!, roof=world.roofs[cabin]!
+        let ground=world.survey.height(b.points.reduce(P.zero,+)/4)
+        struct Profile:Encodable {let points:[P], vertices:[V], faces:[Int], base:Double}
+        let profile=Profile(points:b.points,vertices:roof.vertices,faces:roof.faces,base:ground+roof.base+world.survey.datum)
+        try JSONEncoder().encode(profile).write(to:URL(fileURLWithPath:"build/bertie-cabin.json"))
+        for x in [-12.1,-10,-7.5] {
+            let p=at(x,9)
+            let hit=world.contact(v(p,ground+7),v(p,ground+1))!
+            precondition(abs(hit.point.y+world.survey.datum-(75.948-0.023*(x+10)))<0.003)
+            precondition(!world.clear(p))
+        }
+        for j in 0...80 {precondition(world.clear(at(0.5+Double(j)*0.54,9.8)))}
+        for i in 0..<18 {
+            let p=at(2.12+2.40*Double(i),0)
+            let hit=world.contact(v(p+n*1.9,77.82-world.survey.datum),v(p-n,77.82-world.survey.datum))
+            precondition(hit?.material == .glass)
+        }
+        let door=at(-12.46,8.925)
+        precondition(world.contact(v(door-u,ground+1.2),v(door+u,ground+1.2))?.material == .metal)
+        precondition(world.residential.probes.filter{$0.name.hasPrefix("bertie-end/")}.count==3)
+        print("Verified Bertie Road entrance roof, doors, 18 high windows and access lane")
+    }
+}
+
+extension World {
+    func entranceCabin(_ b:Building,_ m:Batch,_ h:Double) {
+        let p=b.points, roof=roofs[b.id]!, vertical=BertieCourt.u, axis=BertieCourt.n
+        let paint=0xe1c296, trim=0x424545, casing=0x44484e, inset=0x32383d
+        roof.draw(m,h,0x514f57,paint,customEaves:true)
+        for (i,edge) in edges(p).enumerated() {
+            let (a,c)=edge, w=distance(a,c)
+            let f=Front(m,a,c-a)
+            m.wall(a,c,-0.75,h,paint)
+            f.box(w/2,0.022,w,0.055,-0.43,0.28,0x754632)
+            let l=roof.vertices[i].z+h, r=roof.vertices[(i+1)%4].z+h
+            let v0=f.pos(-0.15,0.14,l+0.014), v1=f.pos(w+0.15,0.14,r+0.014)
+            m.quad(v0,v1,v1-V(0,0.24,0),v0-V(0,0.24,0),trim)
+            m.quad(v0,v1,v1-v(f.n*0.19,0),v0-v(f.n*0.19,0),0x6a6b69)
+            f.rod(f.pos(0.19,0.071,-0.29),f.pos(0.19,0.071,l-0.1),0.046,trim)
+        }
+        let face=Front(m,p[0],axis)
+        let side=Front(m,p[1],vertical)
+        func doors(_ f:Front,_ x:Double,_ leaf:Double,_ count:Int) {
+            let first=m.vert.count, width=Double(count)*leaf
+            f.box(x,0.039,width+0.15,0.105,-0.32,2.52,inset)
+            for i in 0..<count {
+                let t=x+leaf*(Double(i)+0.5)-width/2
+                f.box(t,0.106,leaf-0.028,0.046,-0.28,2.439,casing)
+                for k in 0..<9 {
+                    let y=0.25+Double(k)*0.067
+                    f.box(t,0.138,leaf-0.24,0.052,y,y+0.039,0x272d34)
+                }
+                f.box(t,0.134,0.29,0.012,1.46,1.78,0xeab835)
+                f.panel(t,0.144,0.255,1.47,1.535,0x252327)
+                f.box(t+leaf*0.37,0.16,0.042,0.07,0.94,1.17,0xb7b8b2)
+                for y in [0.34,1.09,2.14] {f.box(t-leaf*0.46,0.142,0.08,0.057,y,y+0.122,0x53545a)}
+            }
+            f.box(x,0.118,width+0.24,0.27,2.49,2.54,trim)
+            cabinParts.append(CornerPart(m,first,.metal))
+        }
+        doors(face,3.605,1.18,2)
+        doors(face,1.17,0.92,1)
+        doors(side,2.62,1.21,2)
+        for x in [2.41,4.81] {
+            face.box(x,0.073,0.45,0.15,2.58,2.77,inset)
+            face.panel(x,0.154,0.36,2.61,2.72,0xf6e8ca)
+        }
+    }
+
+    func bertieEnd(_ f:Front,_ width:Double,_ h:Double,_ ground:Double) {
+        let m=f.m, half=width/2, red=0x693738, stone=0xe1c296
+        let datum=ground+survey.datum
+        let lo=77.31-datum, hi=78.76-datum
+        f.panel(0,0.024,width,-0.65,h,0x9a583f)
+        for level in [74.31,76.21,77.21] {
+            f.box(0,0.041,width,0.052,level-datum,level-datum+0.1,stone)
+        }
+        f.box(0,0.093,width+0.24,0.21,h-0.13,h+0.1,red)
+        let probes=(0..<3).map { i in
+            residential.register(Front(m,f.point(7.92+Double(i)*14.4-half,0.24),f.u),lo+0.68,"bertie-end/\(i)")
+        }
+        for i in 0..<18 {
+            let x=1.92+Double(i)*2.40-half
+            let first=m.vert.count
+            f.box(x,0.057,1.26,0.06,lo-0.04,hi+0.054,0xf2eee3)
+            f.box(x,0.098,1.34,0.153,lo-0.061,lo+0.017,stone)
+            f.box(x,0.122,0.046,0.066,lo,hi,red)
+            f.box(x,0.122,1.175,0.066,hi-0.4,hi-0.355,red)
+            endParts.append(CornerPart(m,first,.metal))
+            let glass=m.vert.count
+            f.panel(x,0.098,1.144,lo+0.018,hi,0x344451)
+            endParts.append(CornerPart(m,glass,.glass))
+            let probe=probes[i/6]
+            windows.add(residential.probes[probe],probe,f,x,1.14,lo+0.02,hi-0.01,i+65,inset:0.105,office:true)
+        }
+        for x in [-half+0.12,15.12-half,29.52-half,half-0.12] {
+            let start=m.vert.count
+            f.rod(f.pos(x,0.1,-0.18),f.pos(x,0.1,h-0.08),0.062,red)
+            for y in [0.6,2.64,4.65] {f.box(x,0.099,0.164,0.154,y,y+0.054,0x463c3b)}
+            endParts.append(CornerPart(m,start,.metal))
+        }
+    }
+
+    func bertieCourt() {
+        let b=BertieCourt.self, at=b.at, bay=b.bay
+        ribbon(at(0.25,1.04),at(44.34,1.04),1.81,0.053,0x645239)
+        ribbon(at(0.25,1.96),at(44.34,1.96),0.13,0.074,0xbcb4a2)
+        barrier(at(0.54,0.98),at(44.15,0.98),0.74)
+        for j in 0...16 {ribbon(bay(Double(j),2.08),bay(Double(j),7.04),0.082,0.047,0xe4ddca)}
+        ribbon(bay(0,2.08),bay(16,2.08),0.082,0.047,0xe4ddca)
+        let paint=[0x243241,0xadb2af,0x983f37,0x50545c,0x253849,0xd3d6d3]
+        for (j,slot) in b.occupied.enumerated() {
+            parkedCar(bay(Double(slot)+0.5,4.56),j%2==0 ? b.n:-b.n,paint[j])
+        }
     }
 }

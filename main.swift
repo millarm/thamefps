@@ -127,6 +127,7 @@ if CommandLine.arguments.contains("--test") {
     try Barns.check(world)
     try BellsRow.check(world)
     try Bertie.check(world)
+    try BertieCourt.check(world)
     try Birdcage.check(world)
     checkPassages(world)
     checkBellLane()
@@ -400,6 +401,17 @@ if CommandLine.arguments.contains("--test") {
             camera.position=sc(world.survey.point(p,1.67))
             camera.eulerAngles=sc(V(pitch,atan2(-d.x,-d.y),0))
             camera.camera!.fieldOfView=51
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1280,height:800),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
+        for (name,x,z,target,depth,pitch) in [("bertie-court",-3.0,12.6,14.2,0.0,0.068),
+                                               ("bertie-gable",33.1,10.2,24.3,0.0,0.162),
+                                               ("bertie-cabin",-21.5,14.1,-10.0,9.0,0.015)] {
+            let p=BertieCourt.at(x,z), d=BertieCourt.at(target,depth)-p
+            precondition(world.clear(p))
+            camera.position=sc(world.survey.point(p,1.67))
+            camera.eulerAngles=sc(V(pitch,atan2(-d.x,-d.y),0))
+            camera.camera!.fieldOfView=53
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1280,height:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
