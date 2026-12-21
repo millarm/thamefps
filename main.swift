@@ -124,6 +124,7 @@ if CommandLine.arguments.contains("--test") {
     try BlackHorse.check(world)
     try SixBells.check(world)
     try ChurchCorner.check(world)
+    try Barns.check(world)
     try BellsRow.check(world)
     try Birdcage.check(world)
     checkPassages(world)
@@ -882,6 +883,29 @@ if CommandLine.arguments.contains("--test") {
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
             try png.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
+        do {
+            for (name,x,d,target,depth,pitch,fov) in [
+                ("barns-seat",25.51,8.42,24.20,18.42,-0.037,45.0),
+                ("barns-roses",36.62,15.62,20.0,15.36,-0.031,55.0),
+                ("barns-road",-6.08,-7.2,4.0,12.0,0.07,56.0),
+                ("barns-west",-4.63,9.0,6.0,13.2,0.093,63.0),
+                ("barns-gable",20.34,-3.96,14.38,1.08,0.155,61.0),
+                ("barns-entry",28.82,-6.25,28.17,12.0,0.036,60.0),
+                ("barns-hall",33.55,5.63,19.5,12.56,0.086,57.0),
+                ("barns-court",27.84,4.45,38.54,16.0,0.029,61.0),
+                ("barns-link",29.98,7.88,30.5,18.0,0.047,57.0),
+                ("barns-rear",11.87,33.15,27.0,21.0,0.054,62.0),
+                ("barns-east",56.6,-4.47,45.4,8.0,0.063,61.0)] {
+                let p=P(-256+x,-290-d), dir=P(target-x,d-depth)
+                precondition(world.clear(p))
+                camera.position=sc(world.survey.point(p,1.67+world.streetRise(p)))
+                camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0))
+                camera.camera!.fieldOfView=fov
+                let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+                let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+                try png.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+            }
         }
         do {
             let origin=ChurchCorner.a, u=ChurchCorner.u, n=ChurchCorner.n

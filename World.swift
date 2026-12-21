@@ -715,6 +715,7 @@ final class World {
             }
             return false
         }
+        if distance_squared(p,Barns.centre)<1600 && barnBarriers.contains(where:blocked) {return false}
         if distance_squared(p,ChurchCorner.a)<4900 && cornerBarriers.contains(where:blocked) {return false}
         for b in grid[SIMD2<Int>(floor(p/20))] ?? [] {
             if b.id==ChurchCorner.stand {continue}
@@ -763,6 +764,7 @@ final class World {
     var bellShell=[Int:[(V,V,V)]]()
     var bankPlan=[P]()
     var rowShell=[(V,V,V,SurfaceKind)]()
+    var barnParts=[CornerPart](), barnBarriers=[[P]]()
     var cornerParts=[CornerPart](), cornerBarriers=[[P]]()
     var bellsShell=[(V,V,V,SurfaceKind)]()
     var birdShell=[(V,V,V,SurfaceKind)]()
@@ -787,6 +789,7 @@ final class World {
         SwanRow.fit(mapped,&fitted,survey)
         Bazaar.fit(mapped,&fitted,survey)
         BellsRow.fit(&mapped,&fitted,survey)
+        Barns.fit(&mapped,&fitted,survey)
         ChurchCorner.fit(&fitted,survey)
         SixBells.fit(mapped,&fitted,survey)
         Birdcage.fit(mapped,&fitted,survey)
@@ -963,7 +966,7 @@ final class World {
         }
     }
     func wallHeight(_ b:Building)->Double {
-        if ChurchCorner.houses.contains(b.id) || b.id==Birdcage.id || b.id==SixBells.id || b.id==BellsRow.id {return roofs[b.id]!.base}
+        if b.id==Barns.id || ChurchCorner.houses.contains(b.id) || b.id==Birdcage.id || b.id==SixBells.id || b.id==BellsRow.id {return roofs[b.id]!.base}
         if Bazaar.contains(b.id) {return roofs[b.id]!.base}
         if b.id==EastRow.optician || SwanRow.shops[b.id] != nil {return roofs[b.id]!.base}
         if Cooperative.contains(b.id) {return b.id==Cooperative.store ? 5.85:b.height}
@@ -1000,6 +1003,7 @@ final class World {
         if let plan=garages[b.id] {garage(plan,b,m,h);return}
         if b.id==Swan.hotel || b.id==Swan.rear {swan(b,m,h);return}
         if b.id==BellsRow.id {bellsRow(b,m,h);return}
+        if b.id==Barns.id {barns(m,h);return}
         if b.id==ChurchCorner.stand {bandstand(m,center);return}
         if ChurchCorner.houses.contains(b.id) {churchCorner(b,m,h);return}
         if b.id==SixBells.id {sixBells(b,m,h);return}
