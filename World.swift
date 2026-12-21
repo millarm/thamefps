@@ -761,6 +761,7 @@ final class World {
         var shade:SIMD4<Double> {SIMD4(p.x,p.y,height,sqrt(radius*1.45))}
     }
     let verges:[Verge]
+    let busStops:[BusStop]
     let woodland:[SIMD4<Double>]
     struct GardenReturn: Decodable {
         let x,z,height,radius,gap:Double
@@ -897,7 +898,14 @@ final class World {
         garages=try JSONDecoder().decode([Int:Garage].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("garages.json")))
         var mapped=try JSONDecoder().decode(Town.self,from:Data(contentsOf:url))
         gardenReturns=try JSONDecoder().decode([GardenReturn].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("gardens.json")))
-        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+BertieCourt.hedge
+        let boarding=try JSONDecoder().decode([BusStop].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("stops.json")))
+        busStops=boarding
+        let clinic=boarding.first{$0.clinic}!
+        let screen=(-8...14).filter{!(-4 ... -2).contains($0)}.map { i in
+            let p=clinic.at(Double(i)*0.81+0.83,2.81)
+            return Verge([p.x,p.y,1.67+0.04*sin(Double(i)),0.53,clinic.u.x,clinic.u.y])
+        }
+        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+BertieCourt.hedge+screen
         woodland=try JSONDecoder().decode([SIMD4<Double>].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("woodland.json")))
         var localSurvey=try JSONDecoder().decode(Survey.self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("survey.json")))
         homes=try JSONDecoder().decode([Int:Home].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("homes.json")))
@@ -1160,7 +1168,7 @@ final class World {
         let peak=home==nil ? 0:roofs[b.id]?.vertices.map(\.z).max() ?? 0
         let gabledHome=home != nil && roofs[b.id]?.kind=="gable"
         let rowShop=SwanRow.shops[b.id]
-        let brick=rowShop?.paint ?? home?.brick(b.id) ?? (office ? 0xe1c296:flats ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][b.id%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6])
+        let brick=b.id==98168987 ? 0x9e503d:rowShop?.paint ?? home?.brick(b.id) ?? (office ? 0xe1c296:flats ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][b.id%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6])
         let roof=home?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? (b.id==Bertie.north ? 0xb8bdbe:b.id==Bertie.south ? 0xb8bebe:0xb7bdbe):[0x554847,0x494850,0x854d3d][b.id%3]
         if b.id==Mend.id {
             roofs[b.id]!.draw(m,h,0x854d3d,0x9e503d)
@@ -1196,6 +1204,11 @@ final class World {
             let len=distance(a,c)
             if len<0.1 {continue}
             let u=(c-a)/len, n=P(-u.y,u.x)
+            if b.id==98168987 && (a==pts[1] || a==pts[5]) && n.y < -0.98 {
+                m.wall(a,c,-0.5,h,brick)
+                clinicFront(Front(m,(a+c)/2,u),len)
+                continue
+            }
             if b.id==Mend.id && a==Mend.left && c==Mend.right {
                 mendFront(m,h)
                 continue

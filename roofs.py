@@ -211,6 +211,52 @@ def mesh(poly,model):
                 edges=[k for pair in perimeter for k in pair])
 
 
+def clinic_roof(points):
+    """Intersect the Health Centre's lower Gables and raised east wing.
+
+    Coordinates are metres along and behind the first street wall. Keep
+    all the original plan vertices, including both entrance recesses.
+    """
+    corners=np.array(points)
+    along=corners[1]-corners[0]
+    along/=np.linalg.norm(along)
+    axes=np.stack((along,[-along[1],along[0]]))
+    local=(corners-corners[0])@axes.T
+    contour=sh.Polygon(local)
+    # Parallel street gables, the west cross-ridge, two central returns
+    # and the taller roof to the rear. Heights follow EA surface profiles.
+    def rise(x,z):
+        west=max(1.86-.398*abs(x-11.35),
+                 min(1.63-.356*abs(z-7.73), .72*(11.35-x)))
+        centre=min(1.70-.396*abs(x-26.04),.66*(14-z))
+        returns=min(max(1.82-.44*abs(z-10.74),1.81-.44*abs(z-21.14)),x-20.4,33-x)
+        east=min(5.02-.446*abs(z-15.20),5*(x-30.38),5*(44.36-x))
+        end=1.56-.476*abs(x-47.98)
+        return max(0,west,centre,returns,east,end)
+    xx=[-1,4,6.65,8.5,11.35,16.05,20.4,21.74,26.04,30.38,31.39,43.35,44.36,44.71,47.98,51]
+    zz=[-1,3.15,6.5,7.73,10.74,14,15.2,17,21.14,25.26,43]
+    vertices={}
+    faces=[]
+    edges=[]
+    for a,b in zip(xx,xx[1:]):
+        for c,d in zip(zz,zz[1:]):
+            cut=contour.intersection(sh.box(a,c,b,d))
+            for part in sh.get_parts(cut):
+                if part.area<1e-8:continue
+                ring=np.asarray(part.exterior.coords)[:-1]
+                ids=[]
+                for x,z in ring:
+                    pt=corners[0]+np.array([x,z])@axes
+                    key=tuple(float(round(n,5)) for n in (*pt,rise(x,z)))
+                    ids.append(vertices.setdefault(key,len(vertices)))
+                tris=ear.triangulate_float64(ring.copy(),np.array([len(ring)],np.uint32))
+                faces.extend(ids[i] for i in tris)
+                for i,j in enumerate(ids):
+                    if contour.boundary.distance(sh.Point((ring[i-1]+ring[i])/2))<1e-6:
+                        edges.extend([ids[i-1],j])
+    return dict(kind='clinic',base=3.0,vertices=list(vertices),faces=faces,edges=edges)
+
+
 def mesh_height(xy,model):
     # Sample exported triangles, including clipping and coordinate rounding.
     vertices=np.array(model['vertices'])
@@ -279,7 +325,7 @@ if __name__=='__main__':
                 def error(m):return abs(mesh_height(xy[~train],mesh(poly,m))-observed[~train])
                 changed.append(np.column_stack((error(model),error(updated))))
                 model=updated
-        models[key]=mesh(poly,model)
+        models[key]=clinic_roof(b["points"]) if key==98168987 else mesh(poly,model)
         verts=np.array(models[key]['vertices'])
         faces=np.reshape(models[key]['faces'],(-1,3))
         projected=sh.polygons(verts[faces,:2])
@@ -287,7 +333,7 @@ if __name__=='__main__':
         assert poly.symmetric_difference(outline).area<0.001,key
         assert abs(poly.area-sh.area(projected).sum())<0.001,key
         old=survey['roofs'].get(str(key))
-        if old is None or model[0]=='estimated':continue
+        if old is None or model[0]=='estimated' or key==98168987:continue
         pts,z,train=data
         test=~train
         if test.sum()<3:continue

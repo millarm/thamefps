@@ -176,7 +176,7 @@ func checkRoofs() {
     }
     precondition(gables==1058 && caps==1059,"Unexpected roof inventory: \(gables) gables and \(caps) caps")
     print("Verified \(caps) separate ridge caps and mitred boards on \(gables) residential gables")
-    precondition(count==world.roofs.count && types.count==5)
+    precondition(count==world.roofs.count && types.count==6 && types["clinic"]==1 && world.roofs[98168987]?.kind=="clinic")
     print("Validated \(count) roof meshes covering \(Int(area)) m² with complete perimeter checks")
 }
 

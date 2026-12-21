@@ -1200,6 +1200,27 @@ The three camera scripts retain the original calibration anchors. The table comp
 
 All three gable tips are closer. Both Mynt Image eaves and the nearest corner in the Komoot view are farther from the marked points. The clock case and spire retain their previous dimensions.
 
+### Marked stops and East Street Health Centre
+
+The 21 December 2026 Oxfordshire extract of the Department for Transport’s [NaPTAN dataset](https://www.data.gov.uk/dataset/ff93ffc1-6656-47d8-9155-85ea0b8f2251/naptan) contains 33 active marked on-street boarding points inside the playable boundary. Two already have Town Hall models. For the other 31, [bus_stops.py](bus_stops.py) converts British National Grid positions with OSTN15, matches the recorded direction of travel and finds a raised footway on the bus’s left. The pole positions differ from the source points by a median of 2.00 m. The two largest shifts are 7.96 m at Upper High Street and 7.31 m at Thame Park Road. A boarding point need not coincide with a pole. The [DfT definitions](https://beta-naptan.dft.gov.uk/article/how-to-name-bus-stops-in-na-ptan) allow road markings alone. These models assume a flag at each marked point and omit customary and hail-and-ride locations. The printed sheets are illustrative. No live service information is implied.
+
+[Thame Town Council’s 2018 installation report](https://www.thametowncouncil.gov.uk/2018/08/03/new-bus-stops-installed/) and [East Street photograph](https://www.thametowncouncil.gov.uk/wp-content/uploads/2018/08/Health-Centre-bus-stop.jpg) guided the proportions of the bus symbol, green name band, timetable case and pole. East Street also has a recessed bench, hedge and white casements. The other locations share the sign design with their own NaPTAN names. Individual installations, the side of each pole carrying the flag and current street furniture are uncertain. The photo is excluded from the build.
+
+The [Health Centre footprint](https://www.openstreetmap.org/way/98168987) clips the street gables, cross ridges and raised rear roof. Across 1,000 Environment Agency surface samples, median absolute height error fell from 0.72 m to 0.27 m and the 90th percentile fell from 2.97 m to 1.66 m. These are fitting samples. The photograph shows more of the rear clerestory and a more tightly trimmed hedge. Compare the street view in `build/stop-340001619OUT.png` after `--test --render`.
+
+With the project’s geospatial environment, grid and surface raster in place, the following commands reproduce the checks. The public extract changes over time. Review inventory differences before updating the snapshot.
+
+```sh
+curl -fLsS 'https://naptan.api.dft.gov.uk/v1/access-nodes?dataFormat=csv&atcoAreaCodes=340' -o build/oxfordshire.csv
+build/geo/bin/python -B bus_stops.py build/oxfordshire.csv
+build/geo/bin/python -B check_clinic.py
+build/geo/bin/python -B check_bus_stops.py
+```
+
+The M4 live runs at 1920 × 1080 presented all 3,899 submitted frames. Chinnor Road and Museum Run cleared eight drones each with 100 shield using controller replays. Chinnor Road averaged 52.30 fps with nine intervals over 25 ms. Museum Run averaged 52.50 fps with five. Both recorded 55.47 ms median input sample to presentation. The 19-destination map tour averaged 51.89 fps with eleven long intervals. Physical controller feel remains unverified.
+
+NaPTAN contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+
 ### Cornmarket bus shelter
 
 The [southeast photograph on Komoot](https://www.komoot.com/highlight/4444510) shows six uprights along the road, a dark information case, a shallow curved canopy, a divided litter bin and a stop flag. The [Oxford Bus Company view looking southeast](https://www.oxfordbus.co.uk/adventures-along-400-route) shows the shelter from the opposite direction. I interpreted the long glazed wall as facing the road. Approach along the pavement beside Town Hall to enter the open side. The five long-wall panes and two short end panes each have different reflections from inside and outside, with one shared collision plane. Shots hit the glass and leave it intact.

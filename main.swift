@@ -72,6 +72,7 @@ if CommandLine.arguments.contains("--test") {
     checkHall()
     CycleParking.check(world)
     checkHallStop()
+    BusStop.check(world)
     world.sunlight.checkRegistration()
     if CommandLine.arguments.contains("--check-sunlight") {world.sunlight.checkScroll()}
     checkMuseum()
@@ -973,7 +974,15 @@ if CommandLine.arguments.contains("--test") {
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:road ? 1340:tower ? 1280:1100,height:road ? 1304:tower ? 960:name=="church-photo" ? 1072:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
-        // Church-local camera fits to Geograph 3877459 and 3877470.
+        for stop in world.busStops {
+            let eye=stop.clinic ? stop.at(-4.15,-7.2):stop.at(-3.3,-4.8)
+            let look=stop.at(stop.clinic ? 0.395:0,0)-eye
+            camera.position=sc(v(eye,world.survey.height(stop.p)+world.streetRise(stop.p)+1.55))
+            camera.eulerAngles=sc(V(0,atan2(-look.x,-look.y),0))
+            camera.camera!.fieldOfView=stop.clinic ? 34:38
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:768,height:576),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/stop-\(stop.code).png"))
+        }
         for box in Postbox.sites {
             let eye=box.p+box.face*2.35+box.along*0.35
             let look=box.p-eye
@@ -983,6 +992,7 @@ if CommandLine.arguments.contains("--test") {
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:896,height:896),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/postbox-\(box.name).png"))
         }
+        // Church-local camera fits to Geograph 3877459 and 3877470.
         let parish=world.town.buildings.first{$0.id==StMary.id}!
         let level=world.survey.height(parish.points.reduce(P.zero,+)/Double(parish.points.count))
         for (name,x,z,height,yaw,pitch,fov) in [
