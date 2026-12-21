@@ -161,6 +161,7 @@ struct Run {
         return P(dot(right,impactBearing),dot(forward,impactBearing))
     }
     var splashTime=0.0
+    var marks=[PulseMark]()
     var surfaceHit:Contact?
     var scatter=0.0
     var footIndex=0, pendingFire=false, pendingReload=false
@@ -317,6 +318,7 @@ struct Run {
         time+=dt
         if time>=90-1e-8 {result = .timeout; cues.append(.failure); return}
         let now=elapsed
+        coolMarks()
         bursts.removeAll{now-$0.time >= $0.duration}
         cooldown=cooldown<=dt+1e-10 ? 0:cooldown-dt
         kick*=exp(-dt*22); flash=max(0,flash-dt)
@@ -367,6 +369,7 @@ struct Run {
             case .miss(let end):
                 beamEnd=end
             case .surface(let strike):
+                recordMark(strike,shotDirection)
                 surfaceHit=strike
                 beamEnd=strike.point
                 scatter=0.145

@@ -5,13 +5,13 @@ import MetalKit
 /// share the same render path. Reflection cameras keep their baked lighting.
 final class ContactLight {
     static let capture=ContactLight(MTLCreateSystemDefaultDevice()!)
-    private let pipeline, composite:MTLRenderPipelineState
+    private let pipeline, composite, markState:MTLRenderPipelineState
     private let enabled = !CommandLine.arguments.contains("--no-contact-light")
     private var shade:MTLTexture?, depth:MTLTexture?, resolved:MTLTexture?, multisample:MTLTexture?
     private lazy var queue=pipeline.device.makeCommandQueue()!
 
     init(_ device:MTLDevice) {
-        let library=try! device.makeLibrary(source:Self.source,options:nil)
+        let library=try! device.makeLibrary(source:Self.source+"\n"+MarkDisplay.source,options:nil)
         let d=MTLRenderPipelineDescriptor()
         d.label="Short-range contact light"
         d.vertexFunction=library.makeFunction(name:"screen")
@@ -28,6 +28,12 @@ final class ContactLight {
         rgb.sourceAlphaBlendFactor = .zero
         rgb.destinationAlphaBlendFactor = .one
         composite=try! device.makeRenderPipelineState(descriptor:d)
+        d.label="Pulse residue"
+        d.vertexFunction=library.makeFunction(name:"markVertex")
+        d.fragmentFunction=library.makeFunction(name:"markFragment")
+        rgb.sourceRGBBlendFactor = .sourceAlpha
+        rgb.destinationRGBBlendFactor = .oneMinusSourceAlpha
+        markState=try! device.makeRenderPipelineState(descriptor:d)
     }
 
     func render(_ renderer:SCNRenderer,_ time:Double,_ rect:CGRect,_ buffer:MTLCommandBuffer,_ target:MTLTexture,_ samples:Int) {
@@ -91,6 +97,9 @@ final class ContactLight {
         blend.setFragmentTexture(resolved ?? depth,index:0)
         blend.setFragmentTexture(shade,index:1)
         blend.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
+        if let eye=renderer.pointOfView {
+            equipment.marks.encode(blend,markState,eye,rect,focal)
+        }
         blend.endEncoding()
     }
 

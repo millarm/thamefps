@@ -77,6 +77,7 @@ final class Equipment {
     private(set) var displayedCharge = -1
     let weapon=SCNNode(), drone=SCNNode(), muzzle=SCNNode(), lens=SCNNode()
     let breakup=BreakupDisplay()
+    let marks=MarkDisplay()
     let sparks=SCNNode(), battery=SCNNode(), slide=SCNNode()
     let hands:Hands
     let viewModel=SCNNode(), dust=SCNNode(), outgoing=SCNNode(), incoming=SCNNode()
@@ -557,6 +558,7 @@ final class Equipment {
     func apply(_ run:Run) {
         crossingLights.display(run.crossing)
         breakup.display(run)
+        marks.display(run)
         sparks.isHidden=run.impact<=0 || run.exploring
         if !sparks.isHidden {
             sparks.position=sc(run.hitPoint)
@@ -769,14 +771,14 @@ func checkEquipment() {
 
 /// Fire from reachable positions and capture the same tick of each burst.
 func renderSurfaces(_ renderer:SCNRenderer,_ hud:HUD) throws {
-    let seat=MarketSeats.first, sign=MarketSeats.sign, pane=Bazaar.at(8.05,0.362)
+    let seat=MarketSeats.first, sign=MarketSeats.sign, pane=Bazaar.at(8.36,0.362)
     let stone=Bazaar.at(9.4,6.7)
     let benchY=world.survey.height(seat)+world.streetRise(seat)
     let postY=world.survey.height(sign)+world.streetRise(sign)
     let tests:[(SurfaceKind,P,V)]=[
         (.wood,seat+Bazaar.n*2.35,v(seat,benchY+0.479)),
         (.metal,sign+MarketSeats.face*2.95+Bazaar.n*1.68,v(sign,postY+2.49)),
-        (.glass,Bazaar.at(8.05,3.8),world.survey.point(pane,1.58)),
+        (.glass,Bazaar.at(8.36,3.8),world.survey.point(pane,1.58)),
         (.setts,Bazaar.at(9.4,9.05),world.survey.point(stone,SettLane.bed))]
     for (kind,position,point) in tests {
         precondition(world.clear(position))
@@ -799,6 +801,35 @@ func renderSurfaces(_ renderer:SCNRenderer,_ hud:HUD) throws {
         hud.state=run;hud.street=streetName(position)
         let image=renderer.daylightShot(atTime:run.elapsed,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling4X)
         try hud.snapshot(image,"strike-\(kind)")
+        for _ in 0..<40 {_=run.advance(Run.step,Controls())}
+        func capture(_ state:Run,_ name:String) throws {
+            equipment.apply(state)
+            let shot=renderer.daylightShot(atTime:state.elapsed,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling4X)
+            let bitmap=NSBitmapImageRep(data:shot.tiffRepresentation!)!
+            try bitmap.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/mark-\(name).png"))
+        }
+        var clear=run
+        clear.marks.removeAll()
+        try capture(clear,"base-\(kind)")
+        try capture(run,"\(kind)")
+        if kind == .setts {
+            let h=hit!, direction=normalize(h.point-run.eye)
+            var probe=run
+            let hidden=Contact(point:h.point+direction*0.50,normal:h.normal,material:kind)
+            probe.marks=[PulseMark(hidden,direction,run.marks[0].time,false)]
+            try capture(probe,"hidden")
+            probe.marks=[PulseMark(h,direction,run.elapsed-4.2,false)]
+            try capture(probe,"fading")
+            for incoming in [true,false] {
+                probe.marks=[PulseMark(h,direction,run.elapsed-0.09,incoming)]
+                try capture(probe,incoming ? "amber":"cyan")
+            }
+            camera.position=sc(run.eye+v(run.right*0.36,0))
+            try capture(clear,"base-moved")
+            try capture(run,"moved")
+            let shift=0.36*288/tan(67*Double.pi/360)/distance(run.eye,h.point)
+            print("Projected mark displacement",shift)
+        }
     }
 }
 

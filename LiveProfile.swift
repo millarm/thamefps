@@ -57,6 +57,8 @@ final class LiveProfile {
     private var forwardDown=false
     private var keyChanges=0
     private let flick=CommandLine.arguments.contains("--flick-replay")
+    private let markReplay=CommandLine.arguments.contains("--mark-replay")
+    private var peakMarks=0, initialYaw:Double?
     private var presses=0
     private let taps=CombatTaps()
     let mapTour=CommandLine.arguments.contains("--map-tour")
@@ -114,6 +116,17 @@ final class LiveProfile {
             if frames.isEmpty && courseID != 0 {
                 run=Run.challenge(courseID)
                 print("Live course",run.course.name)
+            }
+            if markReplay {
+                peakMarks=max(peakMarks,run.marks.count)
+                if run.elapsed<2.35 {
+                    // Sweep the road across the sight, then let the player
+                    // see the whole row while the empty cell recharges.
+                    if initialYaw==nil {initialYaw=run.yaw}
+                    let yaw=initialYaw!+0.38*(min(run.elapsed,1.8)-0.9)
+                    run.turn(P(run.yaw-yaw,-0.65-run.pitch))
+                    return Controls(fire:run.shots<12)
+                }
             }
             let low=crouchReplay && run.elapsed>=0.13 && run.elapsed<0.73
             if crouchReplay {
@@ -211,6 +224,8 @@ final class LiveProfile {
             print("Synthetic acquisition probe active. Exclude this run from normal gameplay measurements.")
         }
         precondition(!mapTour || !tour)
+        precondition(!markReplay || (courseID==0 && !tour && !mapTour && controller==nil && !keyReplay && !flick),
+                     "Use --mark-replay alone on the opening course")
         precondition(!quickBrowse || (mapTour && !verifyFrame),
                      "Use --quick-browse with --map-tour and no frame capture")
         precondition(!crouchReplay || ((keyReplay || controller != nil) && !mapTour && !tour),
@@ -483,7 +498,11 @@ final class LiveProfile {
             print("Between-poll trigger taps",controller.sentTaps,"shots",run.shots)
             precondition(controller.sentTaps==run.shots && run.shots>0)
         }
-        let completed=mapTour ? (frames.count==48*(viewpoints.count+1) && run.exploring && !hud.mapOpen) : tour ? (siteStarts.count==sites.count && run.exploring):(run.result == .clear && run.index==run.course.anchors.count && run.shots==run.course.minimumShots)
+        if markReplay {
+            print("Peak concurrent surface marks",peakMarks)
+            precondition(peakMarks>=12 && run.marks.isEmpty)
+        }
+        let completed=mapTour ? (frames.count==48*(viewpoints.count+1) && run.exploring && !hud.mapOpen) : tour ? (siteStarts.count==sites.count && run.exploring):(run.result == .clear && run.index==run.course.anchors.count && run.shots==run.course.minimumShots+(markReplay ? 12:0))
         // A callback with presentedTime == 0 reports a discarded frame.
         // Leave the trace on disk for diagnosis but fail the profile.
         let allPresented=delivered.count==frames.count && delivered.count>100 && failures==0 && errors==0

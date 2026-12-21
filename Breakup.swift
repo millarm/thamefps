@@ -115,9 +115,12 @@ extension Run {
     /// The result screen can finish a burst without moving the player,
     /// advancing the course, consuming input or modifying the score.
     mutating func finishBurst(_ dt:Double)->Bool {
-        guard result != .playing && !bursts.isEmpty else {return false}
+        guard result != .playing && (!bursts.isEmpty || !marks.isEmpty) else {return false}
         let step=max(0,dt)
         settling+=step
+        coolMarks()
+        scatter=max(0,scatter-step)
+        splashTime=max(0,splashTime-step)
         kick*=exp(-22*step)
         impact=max(0,impact-step)
         cooldown=max(0,cooldown-step)

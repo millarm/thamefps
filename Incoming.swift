@@ -47,6 +47,7 @@ extension Run {
         } else if b>=bolt.limit {
             incoming=nil
             if let hit=bolt.stop {
+                recordMark(hit,bolt.direction,incoming:true)
                 splash=hit.point+hit.normal*0.035
                 splashTime=0.13
                 let d=distance(eye,hit.point)
@@ -95,6 +96,7 @@ func checkIncoming() {
     behind.incoming=shot
     let contact=behind.advance(0.25,Controls())
     precondition(contact.contains{$0.strike == .glass} && behind.shield==100 && behind.incoming==nil)
+    precondition(behind.marks.count==1 && behind.marks[0].incoming && behind.marks[0].hit.material == .glass)
     var close=Run()
     close.incoming=Incoming(close.eye-Incoming.offset,close.eye,0)
     precondition(close.advance(Run.step,Controls()).contains(.damage))
