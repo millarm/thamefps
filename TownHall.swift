@@ -334,117 +334,239 @@ extension World {
         f.rod(f.pos(0,0.31,11.48),f.pos(0,-3.65,11.48),0.071,lead,12)
     }
 
-    /// Northwest gable facing the market. The upper central sash and stone
-    /// panels are continuous across the line of the eaves.
-    func marketGable(_ f:Front) {
+    // Market side, based on the council survey cover and photograph 17.
+    // The kiosk clears the left pedestal by a few centimetres.
+    private func marketGable(_ f:Front) {
         let red=0x9b4832, buff=0xccb698, cream=0xe6d7bf, iron=0x26272b
-        let glass=0x465465, shade=0x73432e
-        for sign in [-1.0,1.0] {
-            let x=sign*3.13
-            hallWindow(f,x,1.13,2.77,0.22,1.01,false)
-            hallWindow(f,x,4.96,6.45,0.23,1.01,false)
-            f.box(x,0.075,3.55,0.15,0.79,0.88,0x713823)
-            f.box(x,0.085,3.55,0.175,3.83,3.93,shade)
-            f.box(x,0.105,3.55,0.21,3.93,4.04,red)
-            f.box(x,0.075,3.52,0.14,8.01,8.11,shade)
-            for i in 0..<15 {f.box(x+Double(i-7)*0.216,0.11,0.105,0.12,8.10,8.25,buff)}
-            // Brick piers with pale bands and tapering stone finials.
-            let k=1.41*sign
-            f.box(k,0.13,0.38,0.34,4.28,8.68,red)
-            for y in [4.57,5.65,6.73,7.81,8.47] {f.box(k,0.145,0.44,0.37,y,y+0.086,buff)}
-            f.box(k,0.16,0.52,0.39,8.49,8.68,buff)
-            for j in 0..<4 {
-                let w=0.36-Double(j)*0.061
-                f.box(k,0.17,w,w,8.68+0.18*Double(j),8.86+0.18*Double(j),cream)
+        let shade=0x73432e, drip=0x857663, bronze=0x967349
+        let pos=f.pos
+        // Build projecting elliptical rings, with radial mortar joints.
+        func ring(_ x:Double,_ h:Double,_ w:Double,_ rise:Double,_ thick:Double,
+                  _ z:Double,_ tint:Int,_ stones:Int=0) {
+            let count=stones==0 ? 32:stones
+            for i in 0..<count {
+                let t=Double(i)*Double.pi/Double(count)
+                let end=Double(i+1)*Double.pi/Double(count)-(stones==0 ? 0:0.008)
+                func p(_ a:Double,_ d:Double,_ depth:Double)->V {
+                    pos(x+(w+d)*cos(a),depth,h+(rise+d)*sin(a))
+                }
+                let accent=stones>0 && abs(i-count/2)%6==0
+                let face=accent ? z+0.026:z
+                let a=p(t,0,face), b=p(end,0,face), c=p(end,thick,face), d=p(t,thick,face)
+                let ink=accent ? cream:tint
+                f.m.quad(a,b,c,d,ink)
+                f.m.quad(a,p(t,0,0.01),p(end,0,0.01),b,accent ? buff:ink)
+                f.m.quad(c,p(end,thick,0.01),p(t,thick,0.01),d,ink)
+                if accent {
+                    f.m.quad(a,d,p(t,thick,z),p(t,0,z),buff)
+                    f.m.quad(b,c,p(end,thick,z),p(end,0,z),buff)
+                }
             }
-            f.box(k,0.22,0.49,0.43,-0.26,1.04,red)
-            f.box(k,0.25,0.57,0.53,0.91,1.09,buff)
-            f.box(k,0.23,0.25,0.35,1.08,3.48,cream)
-            f.box(k,0.23,0.4,0.45,3.36,3.53,buff)
-            f.box(k,0.27,0.52,0.51,3.51,3.68,buff)
-            // Lamps on the upper sill with swept iron supports.
-            f.box(x,0.24,0.105,0.13,4.02,4.72,iron)
-            f.box(x,0.41,0.085,0.47,4.56,4.64,iron)
-            f.box(x,0.63,0.23,0.22,4.57,4.94,iron)
-            f.panel(x,0.749,0.17,4.64,4.88,0xb7bbb0)
-            f.box(x,0.63,0.34,0.32,4.94,5.01,iron)
-            f.box(x,0.63,0.08,0.08,5.01,5.12,iron)
-            f.box(sign*0.952,0.077,0.35,0.105,1.10,1.81,iron)
-            f.panel(sign*0.952,0.141,0.31,1.14,1.77,sign<0 ? cream:0xae8054)
+        }
+        // Keep the principal stonework in the shot mesh, excluding the
+        // small ornamental leaves, light brackets and lettering.
+        func solid(_ draw:()->Void) {
+            let start=f.m.vert.count
+            draw()
+            for i in stride(from:start,to:f.m.vert.count,by:3) {
+                hallShell.append((V(f.m.vert[i].pos),V(f.m.vert[i+1].pos),V(f.m.vert[i+2].pos)))
+            }
+        }
+        func rosette(_ x:Double,_ z:Double,_ y:Double,_ r:Double) {
+            for j in 0..<8 {
+                let a=Double(j)*Double.pi/4
+                func leaf(_ t:Double,_ k:Double,_ d:Double)->V {
+                    pos(x+cos(t)*k*r,z+r*d,y+sin(t)*k*r)
+                }
+                let mid=leaf(a,0.56,0.41), tip=leaf(a,1,0.13)
+                for s in [-0.36,0.36] {
+                    let edge=leaf(a+s,0.61,0)
+                    f.m.tri(mid,edge,tip,s<0 ? cream:buff)
+                    f.m.tri(mid,edge,leaf(a,0,0.24),s<0 ? buff:drip)
+                }
+            }
+            f.rod(pos(x,z,y),pos(x,z+r*0.49,y),r*0.21,cream)
+        }
+        for sign in [-1.0,1.0] {
+            let x=sign*3.16, k=1.56*sign
+            for (bottom,spring) in [(1.13,2.38),(4.96,6.12)] {
+                hallWindow(f,x,bottom,spring,0.20,1.01,false,true)
+                // Straight lintel under the segmental brick arch.
+                f.box(x,0.067,2.231,0.188,spring-0.034,spring+0.094,buff)
+                ring(x,spring,1.111,0.108,0.126,0.181,0x96432f,22)
+                ring(x,spring,1.237,0.234,0.064,0.204,buff)
+                f.box(x,0.178,0.217,0.11,spring+0.106,spring+0.312,buff)
+            }
+            f.box(x,-0.043,3.37,0.224,0.79,0.87,shade)
+            f.box(x,0.04,3.37,0.362,3.83,3.93,shade)
+            f.box(x,0.054,3.37,0.399,3.93,4.01,drip)
+            f.box(x,0.018,3.37,0.315,8.01,8.11,shade)
+            for i in 0..<15 {f.box(x+Double(i-7)*0.216,0.11,0.105,0.12,8.10,8.25,buff)}
+            f.box(k,0.075,0.45,0.42,4.28,8.68,red)
+            for y in [4.57,5.51,6.36,7.24,8.04] {
+                f.box(k,0.116,0.48,0.425,y,y+0.094,buff)
+                f.box(k,0.153,0.525,0.391,y+0.087,y+0.119,cream)
+            }
+            f.box(k,0.16,0.55,0.43,8.23,8.54,buff)
+            rosette(k,0.376,8.385,0.13)
+            f.box(k,0.16,0.64,0.51,8.54,8.65,drip)
+            f.box(k,0.16,0.59,0.48,8.65,8.73,buff)
+            for j in 0..<4 {
+                func corner(_ i:Int,_ r:Double,_ h:Double)->V {
+                    let a=Double(i)*Double.pi/2+Double.pi/4
+                    return pos(k+r*cos(a),0.19+r*sin(a),h)
+                }
+                f.m.quad(corner(j,0.267,8.73),corner(j+1,0.267,8.73),
+                         corner(j+1,0.088,10.02),corner(j,0.088,10.02),cream)
+            }
+            f.box(k,0.19,0.169,0.169,9.98,10.06,buff)
+            // Bullnose plinth, round shaft and leaf capital.
+            solid {
+                f.box(k,0.108,0.442,0.458,-0.26,1.08,red)
+                f.box(k,0.121,0.462,0.451,0.36,0.437,0x99624a)
+                f.box(k,0.12,0.473,0.47,1.03,1.19,drip)
+                f.rod(pos(k,0.226,1.17),pos(k,0.226,3.28),0.145,cream,16)
+                f.box(k,0.198,0.39,0.426,3.33,3.68,buff)
+            }
+            barrier(f.point(k,0.127),f.point(k,0.16),0.259)
+            for (h,r) in [(1.165,0.203),(1.205,0.176),(3.225,0.172),(3.265,0.192),(3.307,0.211)] {
+                f.rod(pos(k,0.226,h),pos(k,0.226,h+0.042),r,h==1.165 ? drip:buff,16)
+            }
+            rosette(k,0.412,3.51,0.162)
+            for dx in [-0.137,0.0,0.137] {rosette(k+dx,0.414,3.356,0.058)}
+            f.box(k,0.233,0.48,0.534,3.67,3.77,drip)
+            f.box(k,0.245,0.546,0.592,3.77,3.836,buff)
+            f.box(k,0.237,0.39,0.561,3.836,4.652,cream)
+            f.box(k,0.251,0.491,0.595,4.63,4.707,drip)
+            // Split scrolls rise above the sill, with a floodlight on a short arm.
+            for s in [-1.0,1.0] {
+                func scroll(_ i:Int)->V {
+                    let a=Double(i)*Double.pi/14
+                    return pos(x+s*(0.206-0.206*cos(a)),0.395,4.69+0.218*sin(a))
+                }
+                for i in 0..<14 {f.rod(scroll(i),scroll(i+1),0.016,iron,5)}
+            }
+            f.rod(pos(x,0.39,3.87),pos(x,0.39,4.75),0.032,iron)
+            for h in [4.04,4.58] {
+                f.box(x,0.163,0.196,0.101,h-0.064,h+0.056,iron)
+                f.rod(pos(x,0.17,h),pos(x,0.445,h),0.041,iron)
+            }
+            f.rod(pos(x,0.389,4.1),pos(x-0.299,0.409,4.14),0.023,iron)
+            f.box(x-0.34,0.41,0.207,0.143,4.098,4.241,iron)
+            f.panel(x-0.34,0.483,0.175,4.125,4.217,0xd4d8d6)
+            let a=sign*1.081
+            f.box(a,0.023,0.484,0.263,1.68,2.532,buff)
+            f.box(a,0.121,0.412,0.128,1.819,2.454,cream)
+            f.panel(a,0.187,0.327,1.862,2.411,0x263344)
+            f.panel(a,0.191,0.023,1.862,2.411,cream)
+            for y in [2.043,2.226] {f.panel(a,0.193,0.33,y,y+0.022,cream)}
+            f.box(a,0.09,0.505,0.259,1.781,1.829,cream)
+            for dx in [-0.136,0.0,0.136] {rosette(a+dx,0.155,1.714,0.061)}
+            f.box(a,0.04,0.401,0.212,0.925,1.642,iron)
+            f.panel(a,0.149,0.363,0.948,1.614,sign<0 ? 0xe6ecef:bronze)
             if sign>0 {
                 for (i,word) in ["TOWN","HALL","THAME","TOWN","COUNCIL"].enumerated() {
-                    f.sign(word,0.266,0.055,0.158,1.63-Double(i)*0.098,0x342920,x)
+                    f.sign(word,0.309,i<2 ? 0.102:0.069,0.16,1.518-Double(i)*0.119,0x302319,a)
                 }
-                continue
-            }
-            for j in 0..<4 {
-                let y=1.27+Double(j)*0.117
-                f.panel(sign*0.952,0.151,0.22,y,y+0.02,shade)
+                for dx in [-0.152,0.152] {for y in [0.978,1.588] {f.circle(a+dx,0.154,y,0.012,cream)}}
+            } else {
+                for j in 0..<13 {
+                    let y=1.014+Double(j)*0.042
+                    f.panel(a,0.154,j%4==0 ? 0.194:0.277,y,y+0.012,j%4==0 ? 0x315879:0x8292a3)
+                }
             }
         }
-        hallWindow(f,0,4.86,6.38,0.18,1.04,true)
-        hallWindow(f,0,7.92,9.21,0.62,1.04,true)
-        f.box(0,0.138,2.31,0.27,6.57,7.85,buff)
-        for i in [-0.71,0.0,0.71] {
-            f.panel(i,0.279,0.63,6.71,7.72,0x998365)
-            f.panel(i,0.289,0.56,6.76,7.65,0xd7c3a7)
+        hallWindow(f,0,4.79,6.01,0.12,1.04,true,true)
+        hallWindow(f,0,7.51,8.48,0.63,1.04,true,true)
+        f.box(0,0.082,2.42,0.351,6.16,7.45,buff)
+        for i in [-0.784,0.0,0.784] {
+            f.panel(i,0.262,0.699,6.276,7.361,0x998365)
+            f.panel(i,0.269,0.628,6.315,7.299,0xd7c3a7)
         }
-        f.box(0,0.17,2.44,0.36,7.78,7.92,cream)
-        f.box(0,0.23,3.25,0.49,3.68,4.64,buff)
-        f.box(0,0.265,3.46,0.58,3.68,3.82,0x96846e)
-        f.box(0,0.29,3.49,0.62,4.56,4.74,cream)
-        f.panel(0,0.491,2.76,3.89,4.49,0x937963)
-        f.panel(0,0.502,2.68,3.93,4.45,0xd8c8ac)
-        f.sign("THAME TOWN HALL",2.4,0.201,0.521,4.19,0x655643)
-        f.arch(0,0.16,2.65,1.08,0.49,0.16,buff)
-        f.arch(0,0.13,2.65,1.24,0.65,0.105,shade)
-        f.arch(0,0.14,2.65,1.345,0.755,0.09,buff)
-        f.panel(0,0.052,1.37,0,2.68,0x13181d)
-        f.arch(0,0.085,2.62,0.675,0.21,0.109,cream)
+        f.box(0,0.17,2.49,0.36,7.421,7.52,cream)
+        solid {f.box(0,0.17,3.24,0.56,3.61,4.63,buff)}
+        f.box(0,0.23,3.34,0.526,3.712,3.803,drip)
+        f.box(0,0.242,3.49,0.56,4.581,4.695,cream)
+        f.panel(0,0.453,2.76,3.854,4.541,0x937963)
+        f.panel(0,0.465,2.68,3.903,4.488,0xd8c8ac)
+        f.sign("THAME TOWN HALL",2.4,0.201,0.472,4.19,0x655643)
+        // Recessed fan head, stepped archivolt and radial brick relieving arch.
+        ring(0,2.37,0.745,0.124,0.078,0.194,cream)
+        ring(0,2.37,0.823,0.202,0.051,0.139,drip)
+        ring(0,2.37,0.874,0.253,0.071,0.196,buff)
+        ring(0,2.37,0.945,0.324,0.135,0.108,0xab5537,36)
+        ring(0,2.42,1.243,0.441,0.167,0.144,0x98422b,37)
+        ring(0,2.42,1.41,0.608,0.072,0.205,buff)
+        f.panel(0,0.011,1.506,0,2.381,0x13181d)
+        // The entire doorway is within one 20 m contact cell.
+        let key=PKey(floor(f.origin/20))
+        func surface(_ x:Double,_ z:Double,_ half:Double,_ y:Double,_ h:Double,_ kind:SurfaceKind) {
+            let a=pos(x-half,z,y+f.m.offset), b=pos(x+half,z,y+f.m.offset)
+            let up=V(0,h-y,0)
+            parkShell[key,default:[]].append(contentsOf:[(a,b,b+up,kind),(a,b+up,a+up,kind)])
+        }
+        surface(0,0.045,0.741,0.159,2.37,.wood)
         for side in [-1.0,1.0] {
-            f.box(side*0.717,0.08,0.102,0.16,-0.05,2.67,cream)
-            f.panel(side*0.317,0.083,0.61,0.06,2.55,0x24364a)
-            for j in 0..<3 {
-                let y=0.17+Double(j)*0.777
-                f.panel(side*0.317,0.092,0.49,y,y+0.66,0x192331)
-                f.panel(side*0.317,0.101,0.40,y+0.052,y+0.6,0x26374a)
-            }
-            f.box(side*0.077,0.12,0.042,0.082,1.03,1.33,0xc3a470)
-            f.panel(side*0.977,0.08,0.34,2.02,2.61,cream)
-            for k in 0..<3 {
-                let y=2.06+Double(k)*0.18
-                f.panel(side*0.977,0.092,0.25,y,y+0.134,glass)
-            }
+            surface(side*1.081,0.187,0.164,1.862,2.411,.glass)
+            surface(side*1.081,0.149,0.2,0.925,1.642,side>0 ? .metal:.glass)
         }
-        f.box(0,0.27,1.55,0.55,-0.25,0.215,0x84786c)
+        for i in 0..<24 {
+            func head(_ j:Int)->V {
+                let a=Double(j)*Double.pi/24
+                return pos(0.75*cos(a),0.017,2.37+0.129*sin(a))
+            }
+            f.m.tri(pos(0,0.017,2.37),head(i),head(i+1),0x1a2535)
+        }
+        for side in [-1.0,1.0] {
+            solid {f.box(side*0.787,0.028,0.086,0.332,1.045,2.37,cream)}
+            f.box(side*0.787,0.015,0.086,0.305,-0.15,1.045,red)
+            f.panel(side*0.361,0.028,0.701,0.145,2.351,0x253851)
+            for j in 0..<3 {
+                let y=0.231+Double(j)*0.699
+                for s in [-1.0,1.0] {
+                    let x=side*0.361+s*0.149
+                    f.panel(x,0.033,0.26,y,y+0.588,0x111e32)
+                    f.panel(x,0.045,0.211,y+0.021,y+0.557,0x263958)
+                }
+            }
+            f.rod(pos(side*0.077,0.085,1.03),pos(side*0.077,0.085,1.29),0.018,0xc3a470)
+            for y in [1.046,1.274] {f.rod(pos(side*0.077,0.04,y),pos(side*0.077,0.088,y),0.021,bronze)}
+        }
+        f.box(0,0.126,1.55,0.51,-0.25,0.215,0x84786c)
+        barrier(f.point(-1.57,0),f.point(1.57,0),0.168)
     }
+
 }
 
 extension World {
-    func hallWindow(_ f:Front,_ x:Double,_ bottom:Double,_ spring:Double,_ rise:Double,_ radius:Double,_ trim:Bool) {
+    func hallWindow(_ f:Front,_ x:Double,_ bottom:Double,_ spring:Double,_ rise:Double,_ radius:Double,_ trim:Bool,_ market:Bool=false) {
         let buff=0xccb698, cream=0xe6d7bf, shade=0x73432e, glass=0x465465
         let frame=trim ? buff:cream
         f.panel(x,0.041,2*radius+0.18,bottom-0.1,spring,shade)
         f.panel(x,0.058,2*radius,bottom,spring,glass)
-        for i in 0..<32 {
-            func rim(_ j:Int)->V {
-                let a=Double(j)*Double.pi/32
-                return v(f.point(x+radius*cos(a),0.058),spring+rise*sin(a))
+        let curved = !market || trim
+        if curved {
+            for i in 0..<32 {
+                func rim(_ j:Int)->V {
+                    let a=Double(j)*Double.pi/32
+                    return v(f.point(x+radius*cos(a),0.058),spring+rise*sin(a))
+                }
+                f.m.tri(v(f.point(x,0.058),spring),rim(i+1),rim(i),glass)
             }
-            f.m.tri(v(f.point(x,0.058),spring),rim(i+1),rim(i),glass)
+            f.arch(x,0.166,spring,radius,rise,0.125,frame)
+            f.arch(x,0.135,spring,radius+0.125,rise+0.125,0.095,shade)
+            f.arch(x,0.146,spring,radius+0.22,rise+0.22,0.094,buff)
+            f.box(x,0.145,0.2,0.19,spring+rise+0.07,spring+rise+0.36,buff)
         }
-        f.arch(x,0.166,spring,radius,rise,0.125,frame)
-        f.arch(x,0.135,spring,radius+0.125,rise+0.125,0.095,shade)
-        f.arch(x,0.146,spring,radius+0.22,rise+0.22,0.094,buff)
-        f.box(x,0.145,0.2,0.19,spring+rise+0.07,spring+rise+0.36,buff)
+        let crown=curved ? rise:0
         for sign in [-1.0,1.0] {
             f.box(x+sign*(radius+0.056),0.098,0.12,0.17,bottom-0.09,spring,frame)
-            f.box(x+sign*radius/3,0.113,0.10,0.155,bottom,spring+rise*0.945,frame)
-            f.panel(x+sign*radius*2/3,0.112,0.025,bottom,spring+rise*0.755,cream)
+            f.box(x+sign*radius/3,0.113,0.10,0.155,bottom,spring+crown*0.945,frame)
+            f.panel(x+sign*radius*2/3,0.112,0.025,bottom,spring+crown*0.755,cream)
         }
-        f.panel(x,0.112,0.025,bottom,spring+rise,cream)
+        f.panel(x,0.112,0.025,bottom,spring+crown,cream)
         let mid=(bottom+spring)*0.5
-        for y in [(bottom+mid)/2,mid,(mid+spring)/2,spring] {
+        for y in market ? [mid,(mid+spring)/2,spring]:[(bottom+mid)/2,mid,(mid+spring)/2,spring] {
             f.panel(x,0.118,2*radius,y-0.016,y+0.016,cream)
         }
         f.box(x,0.12,2*radius,0.092,mid-0.034,mid+0.034,frame)
@@ -600,6 +722,17 @@ func checkHall() {
         precondition(facade(Hall.stackZ,Hall.stackTop+0.05)==nil && facade(5.18,11.86)==nil)
         precondition(facade(5.18,9.48) != nil && facade(5.18,10.24)==nil)
     }
+    for s in [-1.0,1.0] {
+        let x=1.56*s
+        let hit=world.contact(ray(x,-12.7,1.63),ray(x,-11,1.63))!
+        precondition(distance(hit.point,ray(x,-11.721,1.63))<0.004)
+        precondition(!world.clear(point(x,-11.9)) && world.clear(point(x,-13.1)))
+    }
+    for (x,y,kind) in [(0.23,1.51,SurfaceKind.wood),(-1.081,1.26,.metal),(1.081,1.29,.glass),(-1.136,1.95,.glass)] {
+        let strike=world.contact(ray(x,-13.6,y),ray(x,-11,y))
+        precondition(strike?.material==kind)
+    }
+    print("Validated market columns, door, council plaque, notice case and sidelight")
     print("Validated both Town Hall dormers, sloping gables and chimney shoulders")
     let top=world.contact(ray(0,10,9),ray(0,10,1))!
     let upper=world.contact(ray(0,16,5.5),ray(0,5,5.5))!

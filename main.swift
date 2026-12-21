@@ -471,6 +471,8 @@ if CommandLine.arguments.contains("--test") {
             ("wood-bank",P(-372.69,283.71),P(-368.5,281.5),1.67,0.15),
             ("wood-south",P(-494.4,425.13),P(-497.5,420.5),1.67,0.14),
             ("wood-north",P(-384.4,-445.46),P(-385.5,-458.5),1.67,0.26),
+            ("hall-entry",Hall.point(-1.19,-15.08),Hall.point(0,-11.35),1.63,0.18),
+            ("hall-capital",Hall.point(-2.2,-13.75),Hall.point(-1.4,-11.35),1.65,0.725),
             ("hall-rear",Hall.point(-15.7,16.9),Hall.point(0,3.54),1.65,0.196),
             ("aggregate",HallStop.bay(-3.1,2.4),HallStop.bay(0,2.15),1.67,-0.83),
             ("flags",P(-18,-5),P(-21,-6),1.67,-0.94),
@@ -517,7 +519,7 @@ if CommandLine.arguments.contains("--test") {
             ("upper-high",P(121.91,132.55),P(89,105),1.67,-0.083),
             ("refuge",P(171.5,165.96),P(166.63,167.79),1.67,-0.235),
             ("southern-road",P(-135,173),P(-144.71,157.56),1.67,-0.12)] {
-            if (name.hasPrefix("pearce") && rise<5) || (name.hasPrefix("bays-") && rise<5) || name.hasPrefix("cycle-") || name.hasPrefix("east-") || ["buttermarket-turn","iron-seats","baskets","seat-detail"].contains(name) {precondition(world.clear(p))}
+            if (name.hasPrefix("pearce") && rise<5) || (name.hasPrefix("bays-") && rise<5) || name.hasPrefix("cycle-") || name.hasPrefix("east-") || ["hall-entry","hall-capital","buttermarket-turn","iron-seats","baskets","seat-detail"].contains(name) {precondition(world.clear(p))}
             let dir=normalize(look-p)
             camera.position=sc(v(p,world.walkingHeight(p)+rise))
             camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0));camera.camera!.fieldOfView=name=="east-row" ? 76.3:(name=="play-castle" ? 49:(rise>5 ? 54:57))
@@ -563,6 +565,17 @@ if CommandLine.arguments.contains("--test") {
             camera.camera!.fieldOfView=50.93067572
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:739,height:825),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/cycle-photo.png"))
+        }
+        do {
+            // Market elevation, council survey page 2. See market_camera.py.
+            let p=Hall.point(1.55270093,-11.35-5.93918994)
+            let yaw=0.14308324
+            let dir = -Hall.across*sin(yaw)+Hall.along*cos(yaw)
+            camera.position=sc(v(p,world.survey.height(.zero)+1.51747207))
+            camera.eulerAngles=sc(V(0.38756743,atan2(-dir.x,-dir.y),0.00589435))
+            camera.camera!.fieldOfView=79.11728978
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1780,height:1218),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/hall-market.png"))
         }
         do {
             // Fixed pixel comparison with the southeast view in hall_camera.py.
