@@ -10,8 +10,8 @@ enum StMary {
 }
 
 extension World {
-    private func registerChurchCover(_ p:P,_ r:Double,_ h:Double) {
-        addCover(p,r,h)
+    private func registerChurchCover(_ p:P,_ r:Double,_ h:Double?=nil) {
+        if let h {addCover(p,r,h)}
         let reach=r+0.32
         let lo=PKey(floor((p-reach)/20)), hi=PKey(floor((p+reach)/20))
         for x in lo.x...hi.x {for y in lo.y...hi.y {
@@ -391,27 +391,73 @@ extension World {
             let x=(Double(i)+0.5)*step, p=wall.point(x,0)
             let base=survey.height(p)-m.offset
             wall.box(x,0,step+0.002,0.36,base-0.18,base+0.84,stone)
-            wall.box(x,0,step-0.007,0.42,base+0.84,base+0.95,[0x914f37,0x985e49,0x834c3a,0x99624a][i%4])
+            m.weathered=true
+            wall.box(x,0,step-0.007,0.42,base+0.84,base+0.95,[0x894e3d,0x90614e,0x764c40,0x915c4c][i%4])
+            m.weathered=false
             if i%2==0 {registerChurchCover(p,0.2,0.95)}
         }
-        let lamp=wall.point(1.45,-0.36)
-        let post=Front(m,lamp,wall.u), ground=survey.height(lamp)-m.offset
-        post.box(0,0,0.15,0.15,ground-0.1,ground+0.81,0x313735)
-        post.box(0,0,0.083,0.083,ground+0.81,ground+4.35,0x303935)
-        post.box(0,-0.29,0.065,0.63,ground+4.32,ground+4.39,0x303935)
-        post.box(0,-0.58,0.06,0.06,ground+4.11,ground+4.36,0x303935)
-        post.box(0,-0.58,0.36,0.36,ground+4.04,ground+4.14,0x27302e)
-        post.box(0,-0.58,0.26,0.26,ground+3.89,ground+4.04,0xdedbc7)
-        registerChurchCover(lamp,0.09,4.35)
+        // Figure 55 places the shaft on the pavement, outside the coping.
+        let lamp=wall.point(1.45,0.34)
+        let churchDatum=m.offset
+        parkMesh(lamp,wall.u,material:.metal) {post in
+            let iron=0x303935, rim=0x454c46
+            func turned(_ z:Double,_ profile:[(Double,Double)],_ colour:Int) {
+                for (a,b) in zip(profile,profile.dropFirst()) {
+                    func point(_ i:Int,_ ring:(Double,Double))->V {
+                        let t=Double(i)*Double.pi/8
+                        return post.pos(ring.1*cos(t),z+ring.1*sin(t),ring.0)
+                    }
+                    for i in 0..<16 {
+                        post.m.quad(point(i,a),point(i,b),point(i+1,b),point(i+1,a),colour)
+                    }
+                }
+            }
+            turned(0,[(0.08,0.105),(0.21,0.105),(0.26,0.08),(0.84,0.075),
+                      (0.9,0.055),(4.38,0.039),(4.44,0.022)],iron)
+            for y in [0.21,0.81,0.9,4.35] {
+                let r=y>4 ? 0.057:0.095
+                turned(0,[(y-0.032,r*0.68),(y-0.02,r),(y+0.02,r),(y+0.032,r*0.68)],rim)
+            }
+            // The arm bows towards the garden before returning over the path.
+            func arm(_ i:Int)->V {
+                let t=Double(i)/24, u=1-t
+                let z = -0.02*u*u*t-1.42*u*t*t+0.12*t*t*t
+                return post.pos(0,z,4.43+0.6*t+0.11*sin(t*Double.pi))
+            }
+            for i in 0..<24 {post.rod(arm(i),arm(i+1),0.022,iron,10)}
+            turned(0.12,[(4.76,0.147),(4.81,0.147),(4.91,0.095),(4.96,0.036),
+                          (5.06,0.025),(5.12,0)],iron)
+            turned(0.12,[(4.75,0.157),(4.78,0.157),(4.79,0.14)],rim)
+            post.m.contactFinish(.glass)
+            turned(0.12,[(4.61,0),(4.64,0.073),(4.69,0.112),(4.76,0.126)],0xdedbc7)
+        }
+        m.offset=churchDatum
+        registerChurchCover(lamp,0.105)
         // Illustrative churchyard markers, kept away from mapped paths and walls.
         let paths=town.roads.flatMap { road in
             zip(road.points,road.points.dropFirst()).filter {distance($0.0,centre)<170}
         }
         let stems=canopySamples.map{P($0.x,$0.y)}.filter{distance_squared($0,centre)<10000}
+        // The closer rows are lower and more tightly spaced in figure 55.
+        // Approximate their rhythm only. No names or inscriptions.
+        let foreground:[(Double,Double,Double)] = [
+            (-10.66,52.08,0.52),(-10.47,53.66,0.48),(-10.2,55.28,0.41),
+            (-9.93,58.41,0.47),(-9.72,59.15,0.57),(-9.4,60.03,0.47),
+            (-7.34,51.73,0.61),(-7.26,54.9,0.53),(-7.72,56.78,0.58),
+            (-5.81,56.28,0.53),(-3.94,54.3,0.61),(-1.1,51.32,0.67)]
+        let close=foreground.map{f.point($0.0,$0.1)}
+        var markers=[(P,Double,Int,Int,Double)]()
+        for (i,p) in close.enumerated() {
+            markers.append((p,Double(i)*37,i+1,[1,3,0,0,1,5][i%6],foreground[i].2))
+        }
         for i in -15...20 {for j in 0...18 {
             let seed=Double(i*437+j*173)
             if sin(seed)<(-0.57) {continue}
             let p=f.point(Double(i)*2.8+0.27*cos(seed),16+Double(j)*2.95+0.54*sin(seed))
+            if close.contains(where:{distance_squared(p,$0)<1.44}) {continue}
+            markers.append((p,seed,abs(i+j),abs(3*i+7*j)%6,0.75+0.3*cos(seed)))
+        }}
+        for (p,seed,index,kind,h) in markers {
             guard inside(p,town.churchyard) && distance(p,viewpoints[1].p)>2 else {continue}
             if stems.contains(where:{distance_squared(p,$0)<1.21}) {continue}
             let wallDistance=dot(p-start,wall.n)
@@ -420,28 +466,31 @@ extension World {
                 let d=b-a, t=min(1,max(0,dot(p-a,d)/max(0.001,dot(d,d))))
                 return distance_squared(p,a+t*d)<3.8
             }) {continue}
-            let marker=Front(m,p,f.n+f.u*0.15*sin(seed))
-            let base=survey.height(p)-m.offset, h=base+0.75+0.3*cos(seed)
-            let tint=[0xa69e8c,0x847e75,0xbfb8ab,0x78766e][abs(i+j)%4]
-            let radius=0.285+0.055*sin(seed*3.1)
-            marker.box(0,0,radius*2,0.16,base-0.16,h,tint)
-            let kind=abs(3*i+7*j)%6
-            if kind<4 {
-                let rise=kind==0 ? 0.075:0.19
-                func rim(_ k:Int,_ side:Double)->V {
-                    let a=Double(k)*Double.pi/8
-                    return v(marker.point(radius*cos(a),side*0.08),h+rise*sin(a))
+            let radius=0.26+0.05*sin(seed*3.1)
+            parkMesh(p,f.n+f.u*0.21*sin(seed)) {marker in
+                let m=marker.m
+                m.weathered=true
+                let tint=[0x86847d,0x93806a,0xb7b2a7,0x706f6b][index%4]
+                marker.box(0,0,radius*2,0.16,-0.16,h,tint)
+                if kind<4 {
+                    let rise=kind==0 ? 0.075:0.19
+                    func rim(_ k:Int,_ side:Double)->V {
+                        let a=Double(k)*Double.pi/8
+                        return v(marker.point(radius*cos(a),side*0.08),h+rise*sin(a))
+                    }
+                    for k in 0..<8 {
+                        for side in [-1.0,1.0] {m.tri(v(marker.point(0,side*0.08),h),rim(k,side),rim(k+1,side),tint)}
+                        m.quad(rim(k,-1),rim(k+1,-1),rim(k+1,1),rim(k,1),tint)
+                    }
+                } else {
+                    marker.box(0,0,radius*1.52,0.14,h,h+0.09,tint)
+                    marker.box(0,0,radius*2.35,0.34,-0.09,0.12,tint)
                 }
-                for k in 0..<8 {
-                    for side in [-1.0,1.0] {m.tri(v(marker.point(0,side*0.08),h),rim(k,side),rim(k+1,side),tint)}
-                    m.quad(rim(k,-1),rim(k+1,-1),rim(k+1,1),rim(k,1),tint)
-                }
-            } else {
-                marker.box(0,0,radius*1.52,0.14,h,h+0.09,tint)
-                marker.box(0,0,radius*2.35,0.34,base-0.09,base+0.12,tint)
+                m.weathered=false
             }
-            registerChurchCover(p,radius,h+0.12-base)
-        }}
+            registerChurchCover(p,kind<4 ? radius:radius*1.175)
+        }
+        m.offset=churchDatum
     }
 }
 
@@ -485,6 +534,24 @@ func checkChurch() {
     print("Validated south dial, recessed belfry, mullions, transoms and battlements")
     let wall=(world.town.churchyard.last!+world.town.churchyard[0])/2
     precondition(!world.clear(wall) && world.clear(StMary.point(-18.9,47.5)))
+    let edge=normalize(world.town.churchyard[0]-world.town.churchyard.last!)
+    let across=P(-edge.y,edge.x)
+    let lamp=world.town.churchyard.last!+1.45*edge+0.34*across
+    precondition(!world.clear(lamp) && world.clear(lamp+across*0.65))
+    func strike(_ z:Double,_ h:Double)->SurfaceKind? {
+        let p=v(lamp+across*z,world.survey.height(lamp)+h)
+        return world.contact(p-v(edge,0)*0.45,p+v(edge,0)*0.45)?.material
+    }
+    precondition(strike(0,2.4) == .metal && strike(0.12,4.69) == .glass)
+    precondition(strike(0.12,4.83) == .metal && strike(0,4.69)==nil)
+    for t in [0.25,1.45,7,13,19] {
+        let q=world.town.churchyard.last!+edge*t+across*0.5
+        precondition(world.streetRise(q)==Streets.raised)
+    }
+    let marker=StMary.point(-9.93,58.41)
+    let top=world.contact(world.survey.point(marker,1.4),world.survey.point(marker,0.1))!
+    precondition(!world.clear(marker) && abs(top.point.y-world.survey.height(marker)-0.545)<0.002)
+    print("Validated Church Road lamp shaft, lantern, shade and open arm")
     let hit=world.contact(world.survey.point(wall,2),world.survey.point(wall,0.2))!
     precondition(abs(hit.point.y-world.survey.height(wall)-0.95)<0.12)
     for t in world.canopySamples {

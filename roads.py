@@ -79,6 +79,12 @@ bell=sh.Polygon([(-166.16,-157.75),(-145.15,-149.8),(-136.15,-147.4),
                  (-139.89,-119.2),(-149.89,-126.5),(-155.82,-129.82),
                  (-160.36,-132.51),(-169.62,-138.69)])
 outer=outer.union(bell.buffer(.16,quad_segs=2))
+# Design code figure 55 shows the Church Road footway meeting the
+# churchyard wall. Stop at its mapped ends and tuck the seam under it.
+wall=sh.LineString([town['churchyard'][-1],town['churchyard'][0]])
+church_walk=wall.buffer(1.5,single_sided=True)
+assert 19<wall.length<20 and church_walk.intersection(road).is_empty
+outer=outer.union(church_walk)
 walk=outer.difference(road).difference(central)
 # Keep service entrances, parking and hand-built market paving open.
 parking=sh.union_all([sh.Polygon(p).buffer(0) for p in town['lots']+town['bays']])

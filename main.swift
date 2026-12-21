@@ -674,16 +674,16 @@ if CommandLine.arguments.contains("--test") {
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
-        for (name,x,z,target,pitch,fov) in [("church-photo",-3.34035209,69.89098066,0.0,8.23474506*Double.pi/180,50.54486721),("porch",-14.88,21.5,-14.88,0.167,53.0),("vault",-14.88,15.55,-14.88,0.156,61.0),("belfry-photo",-16.24256907,25.29602778,0.0,23.11297652*Double.pi/180,51.09787832),("belfry",4.0,40.0,0.0,0.472,29.0),("church-wall",-12.46,63.0,6.0,0.129,47.0)] {
+        for (name,x,z,target,pitch,fov) in [("church-road",-11.74923852,64.27734403,0.0,9.05225323*Double.pi/180,52.75860985),("church-photo",-3.34035209,69.89098066,0.0,8.23474506*Double.pi/180,50.54486721),("porch",-14.88,21.5,-14.88,0.167,53.0),("vault",-14.88,15.55,-14.88,0.156,61.0),("belfry-photo",-16.24256907,25.29602778,0.0,23.11297652*Double.pi/180,51.09787832),("belfry",4.0,40.0,0.0,0.472,29.0),("church-wall",-12.46,63.0,6.0,0.129,47.0)] {
             let p=StMary.point(x,z), dir=normalize(StMary.point(target,0)-p)
-            let tower=name=="belfry-photo", photo=tower || name=="church-photo"
+            let road=name=="church-road", tower=name=="belfry-photo", photo=tower || name=="church-photo" || road
             let church=world.town.buildings.first{$0.id==StMary.id}!
             let base=world.survey.height(church.points.reduce(P.zero,+)/Double(church.points.count))
-            let angle=(tower ? 22.27384519:9.19016004)*Double.pi/180
+            let angle=(road ? 17.56484697:tower ? 22.27384519:9.19016004)*Double.pi/180
             let facing=photo ? StMary.axis*sin(angle)-StMary.south*cos(angle):dir
-            camera.position=sc(photo ? v(p,base+(tower ? 2.1:1.3)):world.survey.point(p,1.67))
-            camera.eulerAngles=sc(V(pitch,atan2(-facing.x,-facing.y),0));camera.camera!.fieldOfView=fov
-            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:tower ? 1280:1100,height:tower ? 960:name=="church-photo" ? 1072:800),antialiasingMode:.multisampling4X)
+            camera.position=sc(photo ? v(p,base+(road ? 1.09561116:tower ? 2.1:1.3)):world.survey.point(p,1.67))
+            camera.eulerAngles=sc(V(pitch,atan2(-facing.x,-facing.y),road ? -1.24730884*Double.pi/180:0));camera.camera!.fieldOfView=fov
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:road ? 1340:tower ? 1280:1100,height:road ? 1304:tower ? 960:name=="church-photo" ? 1072:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
         let clock=SceneClock(origin:8_315_985)

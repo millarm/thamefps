@@ -30,7 +30,7 @@ final class Batch {
     var contactRanges=[(Int,SurfaceKind)]()
     func contactFinish(_ kind:SurfaceKind) {contactRanges.append((vert.count,kind))}
     var timber:(origin:V,axis:V)?
-    var pavement=false, central=false
+    var pavement=false, central=false, weathered=false
     // Wall finishes share the spare clamped corner of the ground light UVs.
     // Assign once, before the bank vault applies its vertex colour gradient.
     private func wallFinish(_ tint:Int)->Float {
@@ -57,7 +57,7 @@ final class Batch {
         let linear=rgb*rgb
         let normal=SIMD3<Float>(normalize(n))
         let span=central ? P(256,256):P(3200,2304)
-        let finish=abs(normal.y)<0.05 && !pavement ? wallFinish(tint):0
+        let finish=weathered ? 5:abs(normal.y)<0.05 && !pavement ? wallFinish(tint):0
         for pt in [a,b,c] {
             var uv=pavement ? SIMD2<Float>(Float(pt.x/span.x+0.5),Float(pt.z/span.y+0.5)):
                 SIMD2<Float>(-finish,finish==0 ? 0:-Float(pt.y))
@@ -205,6 +205,26 @@ final class Batch {
             float3 fibre=wood/float3(0.1537,0.1295,0.1015);
             col=_surface.diffuse.rgb*clamp(0.1+0.9*fibre,0.12,2.4);
             col*=mix(float3(0.60,0.68,0.57),float3(1.0),smoothstep(-8.57,-8.12,p.y));
+        } else if (finish==5) {
+            // Broken patches of pale lichen on the exposed churchyard
+            // coping and markers. Use the existing aggregate scan at two
+            // scales and keep its orientation fixed in world coordinates.
+            _surface.multiply.rgb=float3(1);
+            constexpr sampler weather(coord::normalized,filter::linear,mip_filter::linear,
+                                      address::repeat,max_anisotropy(4));
+            float3 axis=normal.y>0.8 ? float3(1,0,0):normalize(float3(wNormal.z,0,-wNormal.x));
+            float3 down=cross(wNormal,axis);
+            float2 st=float2(dot(p,axis),dot(p,down));
+            float2 dx=float2(dot(dpdx,axis),dot(dpdx,down));
+            float2 dy=float2(dot(dpdy,axis),dot(dpdy,down));
+            float fine=pathColor.sample(weather,st*0.54,gradient2d(dx*0.54,dy*0.54)).g;
+            float broad=pathColor.sample(weather,st*0.08,gradient2d(dx*0.08,dy*0.08)).g;
+            float2 bump=pathRelief.sample(weather,st*0.54,gradient2d(dx*0.54,dy*0.54)).rg*2.0-1.0;
+            float strength=1.0-smoothstep(14.0,45.0,length(_surface.position));
+            float pale=smoothstep(0.26,0.36,broad*0.74+fine*0.26);
+            float3 aged=col*clamp(0.78+2.6*(fine-0.23)+2.4*(broad-0.23),0.29,1.47);
+            col=mix(col,mix(aged,float3(0.48,0.46,0.4),pale*0.72),strength);
+            masonryBump=(axis*bump.x+down*bump.y)*strength;
         } else if (finish>0.0 && normal.y<0.05) {
             _surface.multiply.rgb=float3(1);
             float reach=finish==4 ? 115.0:72.0;

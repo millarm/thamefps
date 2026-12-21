@@ -35,6 +35,18 @@ distances=[]; nearest=[]; outliers=[]; gaps=[]
 streets=json.load(open('streets.json'))
 road_index=sh.STRtree(sh.polygons(np.asarray(streets['road'])))
 walk_index=sh.STRtree(sh.polygons(np.asarray(streets['walk'])))
+# Check continuity from the exposed face of the churchyard wall into the
+# existing pavement. Test the exported triangles after rounding and clipping.
+start,end=np.array(town['churchyard'])[[-1,0]]
+along=(end-start)/np.linalg.norm(end-start)
+outside=along[::-1]*[-1,1]
+stations=np.arange(.05,np.linalg.norm(end-start),.1)
+section=start+stations[:,None]*along
+for offset in (.19,.35,.85,1.3,1.75,2.25):
+    samples=sh.points(section+offset*outside)
+    assert sh.distance(samples,walk_index.geometries.take(walk_index.nearest(samples))).max()<.001
+    assert sh.distance(samples,road_index.geometries.take(road_index.nearest(samples))).min()>.3
+print(len(stations),'Church Road pavement sections from wall to existing footway')
 count=0; misses=[]; conflicts=[]
 names=set()
 unknown=set()

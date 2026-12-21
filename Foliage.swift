@@ -333,12 +333,13 @@ extension World {
                 let m=tile(p)
                 // Pollarded trees flank the diagonal churchyard path in design-code figure 55.
                 let local=p-StMary.centre
-                let pollard=h<5 && abs(dot(local,StMary.axis)+dot(local,StMary.south)-37.6)<3.3
-                    && (21...53).contains(dot(local,StMary.south))
-                let radius=pollard ? min(1.38,t.w):t.w
+                let east=dot(local,StMary.axis), south=dot(local,StMary.south)
+                let pollard=h<5 && (31...41).contains(east+south) && (21...53).contains(south)
+                let radius=pollard ? min(0.94,t.w*0.68):t.w
                 audibleCrowns.append((crown,radius))
                 let trunkWidth=pollard ? 0.14:min(0.33,h*0.018)
-                if h>=6 && inside(p,town.boundary) {registerTrunk(p,trunkWidth)}
+                if pollard {registerTrunk(p,trunkWidth,height:h*0.64)}
+                else if h>=6 && inside(p,town.boundary) {registerTrunk(p,trunkWidth)}
                 var rng=RandomStream(state:UInt64(abs(Int(t.x*12345+t.y*117))))
                 let tint=SIMD3<Float>(Float(0.61+rng.next()*0.38),Float(0.67+0.29*rng.next()),Float(0.65+0.4*rng.next()))
                 let angle=rng.next()*6.283
@@ -359,7 +360,7 @@ extension World {
                     mature+=1
                     continue
                 }
-                let half=h*(pollard ? 0.22:(walk ? 0.32:(h<7 ? 0.56:0.43)))
+                let half=h*(pollard ? 0.185:(walk ? 0.32:(h<7 ? 0.56:0.43)))
                 let centre=base+lean+V(0,h-half*0.91,0)
                 for j in 0..<3 {
                     let a=angle+Double(j)*Double.pi/3
