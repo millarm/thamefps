@@ -286,6 +286,26 @@ if CommandLine.arguments.contains("--test") {
                 try hud.snapshot(shot,"pulse-\(frame)")
             }
         }
+        // Turn either way immediately after one High Street shot. The
+        // camera has left the impact by the first draw.
+        for sign in [-1.0,1.0] {
+            var drag=Run()
+            drag.pitch = -0.21
+            drag.mousePress()
+            drag.turn(P(0.31*sign,0.07))
+            for tick in 0...6 {
+                _=drag.advance(Run.step,Controls())
+                if tick != 0 && tick != 2 && tick != 4 && tick != 6 {continue}
+                camera.position=sc(drag.eye)
+                camera.eulerAngles=sc(V(drag.pitch,drag.yaw,0))
+                equipment.apply(drag)
+                hud.state=drag
+                let shot=renderer.daylightShot(atTime:drag.elapsed,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling4X)
+                try hud.snapshot(shot,"tracer-\(sign<0 ? "left":"right")-\(tick)")
+            }
+        }
+        camera.position=sc(pulse.eye)
+        camera.eulerAngles=sc(V(pulse.pitch,pulse.yaw,0))
         // A fixed profile isolates joint movement from viewmodel recoil.
         camera.camera!.fieldOfView=35
         var action=Run()

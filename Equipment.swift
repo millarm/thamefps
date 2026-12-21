@@ -28,6 +28,49 @@ func tube(_ radius:Double,_ depth:Double,_ p:V,_ tint:Int,_ parent:SCNNode,_ lit
     return node
 }
 
+/// Use the same articulated pose when launching a pulse and drawing the
+/// weapon. A physics step may never be displayed, even on a fast screen.
+struct WeaponPose {
+    static let scale=0.257, bore=V(0,-0.008,-0.481)
+    let position:V, angles:V
+    let cycle:Double, reach:Double, pull:Double, sprint:Double, low:Double
+
+    static func curve(_ cycle:Double,_ start:Double,_ end:Double)->Double {
+        let x=min(1,max(0,(cycle-start)/(end-start)))
+        return x*x*(3-2*x)
+    }
+
+    init(_ run:Run) {
+        let zoom=run.zoom, hip=1-zoom
+        let movement=min(1,length(run.velocity)/4.6)
+        let up=sin(run.bob*2)*0.007*movement
+        let cycle=1-run.reload/Run.recharge
+        self.cycle=cycle
+        func ramp(_ a:Double,_ b:Double)->Double {Self.curve(cycle,a,b)}
+        reach=ramp(0,0.21)-ramp(0.69,0.985)
+        pull=ramp(0.21,0.40)-ramp(0.49,0.625)
+        let cant=ramp(0,0.32)-ramp(0.66,1)
+        low=run.obstruction*(1-cant)*(1-zoom)
+        sprint=run.sprinting*hip*(1-cant)*(1-low)
+        let breath=sin(run.elapsed*1.72)*0.0016*hip
+        position=V(0.157*hip+sin(run.bob)*movement*hip*0.009-0.041*cant-0.043*sprint-0.048*low,
+                             -0.078-0.089*hip+up*hip+breath+0.078*cant-0.033*sprint-0.034*low,
+                             -0.437+run.kick*0.038-0.07*cant+0.045*low)
+        angles=V(run.kick*0.054+0.026*hip+0.155*cant-0.117*sprint-0.34*low,
+                                hip*0.105+0.14*cant+0.25*sprint+0.47*low,
+                                -cant*0.89-up*2*hip+0.17*sprint+0.19*low)
+    }
+
+    func launch(_ eye:V,_ ahead:V,_ right:V)->V {
+        let pitch=simd_quatd(angle:angles.x,axis:V(1,0,0))
+        let yaw=simd_quatd(angle:angles.y,axis:V(0,1,0))
+        let roll=simd_quatd(angle:angles.z,axis:V(0,0,1))
+        // Match the SceneKit Euler order used by weapon.eulerAngles.
+        let local=(position+(roll*yaw*pitch).act(Self.bore))*Self.scale
+        return eye+right*local.x+cross(right,ahead)*local.y-ahead*local.z
+    }
+}
+
 final class Equipment {
     let weapon=SCNNode(), drone=SCNNode(), muzzle=SCNNode(), lens=SCNNode()
     let breakup=BreakupDisplay()
@@ -47,13 +90,13 @@ final class Equipment {
         // Preserve the projection while keeping the first-person model inside
         // the walk collision radius, even with the muzzle against a wall.
         camera.addChildNode(viewModel);viewModel.addChildNode(weapon)
-        viewModel.scale=sc(V(repeating:0.257))
+        viewModel.scale=sc(V(repeating:WeaponPose.scale))
         for (beam,tint) in [(outgoing,0x77ecff),(incoming,0xff6828)] {
             scene.rootNode.addChildNode(beam)
             let core=SCNCylinder(radius:1,height:1)
             core.radialSegmentCount=8
             part(core,.zero,tint,beam,true)
-            let halo=part(SCNCylinder(radius:2.8,height:1),.zero,tint,beam,true)
+            let halo=part(SCNCylinder(radius:beam===outgoing ? 2.2:2.8,height:1),.zero,tint,beam,true)
             halo.geometry!.firstMaterial!.transparency=0.19
             halo.geometry!.firstMaterial!.blendMode = .add
             halo.geometry!.firstMaterial!.writesToDepthBuffer=false
@@ -178,7 +221,7 @@ final class Equipment {
         for x in [-0.019,0.019] {
             _=tube(0.003,0.004,V(x,0.046,0.062),steel,weapon)
         }
-        weapon.addChildNode(muzzle); muzzle.position=sc(V(0,-0.008,-0.481))
+        weapon.addChildNode(muzzle); muzzle.position=sc(WeaponPose.bore)
         part(SCNSphere(radius:0.038),.zero,0x93f6ff,muzzle,true).scale=SCNVector3(1,1,2.4)
         for i in 0..<5 {
             let beam=box(V(0.008,0.122,0.012),.zero,cyan,muzzle,true)
@@ -237,8 +280,15 @@ final class Equipment {
         node.scale=sc(V(radius,length(span),radius))
     }
     func effects(_ run:Run) {
-        let start=muzzle.worldPosition
-        ray(outgoing,V(start.x,start.y,start.z),run.beamEnd,run.exploring ? 0:run.flash*0.065)
+        // The luminous trace thins and recedes along the original line.
+        // Leave the first-person flash attached to the recoiling barrel.
+        let traceAge=1-run.flash/Run.flashDuration
+        // The near end must clear even a sprinting camera. Retreat in
+        // metres so distant hits retain a visible trail at the next refresh.
+        let line=run.beamEnd-run.beamStart
+        let travel=Run.flashDuration*traceAge*(8+10*traceAge)
+        let tail=run.beamStart+line*min(1,travel/max(0.001,length(line)))
+        ray(outgoing,tail,run.beamEnd,run.exploring ? 0:0.0016*sqrt(1-traceAge))
         let active = !run.exploring && run.result == .playing
         tip.isHidden = !active || run.incoming==nil
         if active,let bolt=run.incoming {
@@ -308,27 +358,13 @@ final class Equipment {
                 spark.scale=sc(V(repeating:1.75*run.impact/0.19))
             }
         }
-        let zoom=run.zoom, hip=1-zoom
-        let movement=min(1,length(run.velocity)/4.6)
-        let up=sin(run.bob*2)*0.007*movement
-        let cycle=1-run.reload/Run.recharge
-        func ramp(_ start:Double,_ end:Double)->Double {
-            let x=min(1,max(0,(cycle-start)/(end-start)))
-            return x*x*(3-2*x)
-        }
-        let reach=ramp(0,0.21)-ramp(0.69,0.985)
-        let pull=ramp(0.21,0.40)-ramp(0.49,0.625)
-        let cant=ramp(0,0.32)-ramp(0.66,1)
-        let low=run.obstruction*(1-cant)*(1-zoom)
-        let sprint=run.sprinting*hip*(1-cant)*(1-low)
-        let breath=sin(run.elapsed*1.72)*0.0016*hip
+        let pose=WeaponPose(run)
         weapon.isHidden=run.exploring
-        weapon.position=sc(V(0.157*hip+sin(run.bob)*movement*hip*0.009-0.041*cant-0.043*sprint-0.048*low,
-                             -0.078-0.089*hip+up*hip+breath+0.078*cant-0.033*sprint-0.034*low,
-                             -0.437+run.kick*0.038-0.07*cant+0.045*low))
-        weapon.eulerAngles=sc(V(run.kick*0.054+0.026*hip+0.155*cant-0.117*sprint-0.34*low,
-                                hip*0.105+0.14*cant+0.25*sprint+0.47*low,
-                                -cant*0.89-up*2*hip+0.17*sprint+0.19*low))
+        weapon.position=sc(pose.position)
+        weapon.eulerAngles=sc(pose.angles)
+        let pull=pose.pull, reach=pose.reach
+        let sprint=pose.sprint, low=pose.low
+        func ramp(_ a:Double,_ b:Double)->Double {WeaponPose.curve(pose.cycle,a,b)}
         battery.position=sc(V(0,-0.066*pull,-0.011*pull))
         slide.position=sc(V(0,0,run.kick*0.036+pull*0.017))
         hands.pose(weapon,reach,pull)
@@ -337,7 +373,8 @@ final class Equipment {
         let press=recovery*recovery*(3-2*recovery)
         let indexed=max(sprint,low,ramp(0,0.16)-ramp(0.82,1))
         hands.index.apply(press,indexed*(1-press))
-        muzzle.isHidden=run.flash<=0
+        muzzle.isHidden=run.flash<=0 || run.exploring
+        if !muzzle.isHidden {muzzle.scale=sc(V(repeating:sqrt(run.flash/Run.flashDuration)))}
         effects(run)
         let charge=run.reload>0 ? Int(ramp(0.40,0.68)*12):run.ammo
         for (i,node) in cells.enumerated() {node.isHidden=(i%6)*2>=charge}
@@ -371,7 +408,56 @@ func rigidGroup(_ root:SCNNode, excluding:[SCNNode]=[]) {
     root.addChildNode(merged)
 }
 
+private func checkTracers() {
+    let saved=camera.transform
+    defer {camera.transform=saved; equipment.apply(Run())}
+    var maximum=0.0, samples=0
+    for level in 0...6 {
+        var run=Run()
+        run.pitch = -0.21
+        run.zoom=Double(level)/6
+        run.sprinting=1-run.zoom
+        run.velocity=run.forward*4.3
+        run.bob=Double(level)*0.7
+        run.obstruction=0.15
+        _=run.advance(Run.step,Controls(fire:true))
+        precondition(run.shots==1)
+        camera.position=sc(run.eye)
+        camera.eulerAngles=sc(V(run.pitch,run.yaw,0))
+        equipment.apply(run)
+        let actual=equipment.muzzle.worldPosition
+        maximum=max(maximum,distance(run.beamStart,V(actual.x,actual.y,actual.z)))
+        let line=normalize(run.beamEnd-run.beamStart)
+        var lengthLeft=Double.infinity
+        for frame in 0...14 {
+            let pose=run.view(Controls())
+            camera.position=sc(pose.eye)
+            camera.eulerAngles=sc(V(pose.pitch,pose.yaw,0))
+            equipment.apply(pose)
+            let beam=equipment.outgoing
+            if pose.flash>0 {
+                precondition(!beam.isHidden && !equipment.muzzle.isHidden)
+                let a=beam.convertPosition(SCNVector3(0,-0.5,0),to:nil)
+                let b=beam.convertPosition(SCNVector3(0,0.5,0),to:nil)
+                let tail=V(a.x,a.y,a.z), end=V(b.x,b.y,b.z)
+                precondition(distance(run.beamEnd,end)<0.0001)
+                precondition(length(cross(tail-run.beamStart,line))<0.0001)
+                precondition(distance(tail,end)<lengthLeft)
+                lengthLeft=distance(tail,end)
+                samples+=1
+            } else {
+                precondition(beam.isHidden && equipment.muzzle.isHidden)
+            }
+            run.turn(P(frame<7 ? 0.06 : -0.09,0.015))
+            _=run.advance(Run.step/2,Controls(move:P(1,0)))
+        }
+    }
+    print("Tracer poses",samples,"maximum launch point error (m)",maximum)
+    precondition(maximum<0.00005 && samples==84)
+}
+
 func checkEquipment() {
+    checkTracers()
     var run=Run()
     run.ammo=4
     var pulled=0.0, travel=0.0

@@ -53,7 +53,7 @@ enum Cue: Hashable {
 enum ResultState { case playing, clear, timeout, depleted }
 
 struct Run {
-    static let recharge=1.1, pulseInterval=0.158
+    static let recharge=1.1, pulseInterval=0.158, flashDuration=0.046
     var sprinting=0.0, obstruction=0.0
     var barrelBlocked=false
     static let step=1.0/120.0
@@ -69,7 +69,7 @@ struct Run {
     var cooldown=0.0, reload=0.0, elapsed=0.0, lock=0.0, grace=0.0
     var result=ResultState.playing
     var bursts=[Breakup](), settling=0.0
-    var hitPoint=V.zero, beamEnd=V.zero, splash=V.zero
+    var hitPoint=V.zero, beamStart=V.zero, beamEnd=V.zero, splash=V.zero
     var incoming:Incoming?
     var splashTime=0.0
     var surfaceHit:Contact?
@@ -132,6 +132,7 @@ struct Run {
         // Advance only continuous presentation. Ammo, firing and latch
         // events remain authoritative on the next completed step.
         pose.kick*=exp(-22*remainder)
+        pose.flash=max(0,flash-remainder)
         pose.cooldown=max(0,cooldown-remainder)
         pose.reload=max(0,reload-remainder)
         if !exploring {
@@ -195,20 +196,15 @@ struct Run {
         // Use the authoritative eye after movement, never an old position
         // or a cached visibility result. Test all three muzzle probes in
         // the press direction even when the new view has cleared a wall.
-        var shotDirection=direction
-        let denied:Bool
+        var pressPose:Run?
         if let aim=mouseAim, aim != P(yaw,pitch) {
             var press=self
             press.yaw=aim.x
             press.pitch=aim.y
             press.updateClearance()
-            shotDirection=press.direction
-            denied=press.barrelBlocked
-            updateClearance()
-        } else {
-            updateClearance()
-            denied=barrelBlocked
+            pressPose=press
         }
+        updateClearance()
         time+=dt
         if time>=90-1e-8 {result = .timeout; cues.append(.failure); return}
         let now=elapsed
@@ -229,8 +225,18 @@ struct Run {
             reload=Self.recharge; cues.append(.reload)
         }
         let dronePosition=target
-        if (input.fire || pendingFire) && cooldown<=0 && reload==0 && !denied {
-            ammo-=1; shots+=1; cooldown=Self.pulseInterval; flash=0.046; kick=1
+        if (input.fire || pendingFire) && cooldown<=0 && reload==0 && !(pressPose?.barrelBlocked ?? barrelBlocked) {
+            ammo-=1; shots+=1; cooldown=Self.pulseInterval; flash=Self.flashDuration; kick=1
+            // The camera may have turned into cover after the press.
+            // Keep the original bore clearance for the launch transform.
+            var shot=self
+            if let press=pressPose {
+                shot.yaw=press.yaw
+                shot.pitch=press.pitch
+                shot.obstruction=press.obstruction
+            }
+            let shotDirection=shot.direction
+            beamStart=WeaponPose(shot).launch(eye,shotDirection,v(shot.right,0))
             cues.append(.pulse)
             if confirmedHit(eye,shotDirection,dronePosition) {
                 hitPoint=dronePosition;beamEnd=hitPoint;scatter=0
