@@ -115,6 +115,12 @@ extension World {
                 for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
             }
         }
+        let college=College.at(65,30)
+        if distance_squared(college,simd_clamp(college,simd_min(origin,end),simd_max(origin,end)))<4900 {
+            for part in collegeFronts where part.intersects(rayMin,rayMax) {
+                for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
+            }
+        }
         for part in crossingParts where part.intersects(rayMin,rayMax) {
             for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
         }

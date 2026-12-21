@@ -21,6 +21,7 @@ def audit():
     plans=json.loads(Path('build/park-street.json').read_text())
     blocks=town['buildings']+survey['buildings']+crescent['blocks']+[crescent['pavilion']]
     footprints=[sh.Polygon(b['points']).buffer(0) for b in blocks]
+    footprints.extend(sh.Polygon(p) for p in json.loads(Path('build/college.json').read_text()))
     lon,lat=town['origin']
     tx=registration()
     east,north=tx.transform(lon,lat)
