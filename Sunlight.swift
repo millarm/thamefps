@@ -289,6 +289,40 @@ final class Sunlight {
             }
             if let x,let z {wanted.append(Key(scale:i,x:x,z:z))}
         }
+        schedule(wanted)
+    }
+
+    // Reuse the walking cache while a destination preview is stationary.
+    // Rank missing squares by submitted indices, including the two opaque
+    // projections. Never let a long candidate list evict its own best tiles.
+    private let previewEnabled = !CommandLine.arguments.contains("--no-preview-prefetch")
+    private var prediction:P?
+    private var candidates=[Key]()
+    private func preview(_ point:P) {
+        guard previewEnabled, !staging.isEmpty, !baseline else {return}
+        if prediction != point {
+            prediction=point
+            var ranked=[(Key,Int)]()
+            for scale in 0...1 {
+                let step=scale==0 ? 32.0:128.0
+                let base=PKey(floor(point/step+0.5))
+                let old=PKey(centres[scale]!/step)
+                for z in base.y-2..<base.y+2 {
+                    for x in base.x-2..<base.x+2 {
+                        if x>=old.x-2 && x<old.x+2 && z>=old.y-2 && z<old.y+2 {continue}
+                        let key=Key(scale:scale,x:x,z:z)
+                        guard let list=drawLists[key] else {continue}
+                        let triangles=list.opaque.reduce(0){$0+2*$1.count}+list.leaves.reduce(0){$0+$1.count}
+                        ranked.append((key,triangles))
+                    }
+                }
+            }
+            candidates=ranked.sorted{$0.1>$1.1}.prefix(staging.count).map{$0.0}
+        }
+        schedule(candidates)
+    }
+
+    private func schedule(_ wanted:[Key]) {
         guard let next=wanted.first(where:{staged[$0]==nil}) else {return}
         // Rotate through slots in a stable order and protect anything
         // needed at this edge, including the other side of a corner.
@@ -331,7 +365,7 @@ final class Sunlight {
         prepared+=1
         return work
     }
-    func prepare(_ eye:SCNVector3,into live:MTLCommandBuffer?=nil) {
+    func prepare(_ eye:SCNVector3,into live:MTLCommandBuffer?=nil,previewHint:P?=nil) {
         let xz=P(Double(eye.x),Double(eye.z))
         collect()
         let before=updates
@@ -368,7 +402,11 @@ final class Sunlight {
             centres[i]=centre;updates+=1
         }
         pending=nil
-        if writing==nil,live != nil,updates==before,let prior=lastEye {anticipate(xz,xz-prior)}
+        if updates != before || previewHint==nil {prediction=nil}
+        if writing==nil,live != nil,updates==before,let prior=lastEye {
+            if let hint=previewHint {preview(hint)}
+            else {anticipate(xz,xz-prior)}
+        }
         lastEye=live==nil ? nil:xz
         if live==nil,let work {work.commit();work.waitUntilCompleted();precondition(work.status == .completed)}
     }
@@ -463,9 +501,9 @@ extension Sunlight {
         // Exercise the same command-buffer path used during live play.
         // Include reverse travel, corners, eviction, and an abrupt jump.
         let display=device.makeCommandQueue()!
-        func frame(_ p:P) {
+        func frame(_ p:P,_ hint:P?=nil) {
             let work=display.makeCommandBuffer()!
-            prepare(sc(v(p,2)),into:work)
+            prepare(sc(v(p,2)),into:work,previewHint:hint)
             work.commit()
             if let next=prefetch() {
                 next.waitUntilCompleted()
@@ -519,6 +557,33 @@ extension Sunlight {
                 prepare(sc(v(P(722,1010),2)))
                 capture(map,reference)
                 precondition(memcmp(actual.contents(),reference.contents(),bytes)==0)
+            }
+            if previewEnabled && !baseline {
+                // A wrong prediction, a reversal and a non-adjacent click
+                // all have to produce both complete maps on the first frame.
+                var used=0
+                for (from,hint,to,frames) in [(0,1,1,6),(1,0,0,12),(1,2,6,3),(6,3,3,12),(3,4,0,0)] {
+                    staged.removeAll()
+                    frame(viewpoints[from].p)
+                    for _ in 0..<frames {frame(viewpoints[from].p,viewpoints[hint].p)}
+                    let prior=hits
+                    frame(viewpoints[to].p)
+                    if hint==to {
+                        precondition(hits>prior)
+                        used+=hits-prior
+                    }
+                    for (i,map) in [fine,wide].enumerated() {
+                        capture(map,actual)
+                        centres[i]=nil
+                        comparing=true
+                        staged.removeAll()
+                        prepare(sc(v(viewpoints[to].p,2)))
+                        comparing=false
+                        capture(map,reference)
+                        precondition(memcmp(actual.contents(),reference.contents(),bytes)==0)
+                    }
+                }
+                print("Verified predicted, reversed and unpredicted preview lighting with \(used) cached tiles")
             }
             staged.removeAll()
         }

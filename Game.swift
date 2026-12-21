@@ -62,6 +62,12 @@ final class Game: MTKView {
     private let taps=CombatTaps()
     private var last=CACurrentMediaTime(), streetUpdate=0.0
     private let hud=HUD()
+    private var browseStep=1, hoverStop:Int?
+    private var previewHint:P? {
+        guard hud.mapOpen else {return nil}
+        let adjacent=(hud.selection+browseStep+viewpoints.count)%viewpoints.count
+        return viewpoints[hoverStop ?? adjacent].p
+    }
     private let sounds=Soundscape()
 
     override var acceptsFirstResponder:Bool {true}
@@ -177,7 +183,7 @@ final class Game: MTKView {
                 last=sampled
             }
         } else {tick(sampled)}
-        world.sunlight.prepare(camera.position,into:buffer)
+        world.sunlight.prepare(camera.position,into:buffer,previewHint:previewHint)
         let viewport=hud.mapOpen ? hud.previewViewport(size):CGRect(origin:.zero,size:size)
         lighting.render(renderer,sceneClock.elapsed(sampled),viewport,buffer,target,sampleCount)
         let generation=poolGeneration
@@ -253,6 +259,7 @@ final class Game: MTKView {
     func toggleMap(travel:Bool=false){
         guard running && run.exploring else {return}
         if travel && hud.mapOpen {run.travel(to:hud.selection);streetUpdate=0}
+        hoverStop=nil
         hud.mapOpen.toggle()
         if hud.mapOpen {sounds.ambience.listen(nil)}
         if profile==nil {capture(!hud.mapOpen)}
@@ -266,6 +273,8 @@ final class Game: MTKView {
         display(preview)
     }
     func selectStop(_ delta:Int){
+        hoverStop=nil
+        if abs(delta)==1 {browseStep=delta}
         hud.selection=(hud.selection+viewpoints.count+delta)%viewpoints.count
         showDestination()
         hud.needsDisplay=true
@@ -327,6 +336,12 @@ final class Game: MTKView {
     }
     override func keyUp(with e:NSEvent){keys.remove(e.keyCode)}
     override func mouseMoved(with e:NSEvent){
+        if hud.mapOpen && profile==nil {
+            let point=hud.convert(e.locationInWindow,from:nil)
+            if case .preview(let i)=hud.mapAction(at:point),i != hud.selection {hoverStop=i}
+            else {hoverStop=nil}
+            return
+        }
         guard captured && !hud.mapOpen else {return}
         run.turn(P(e.deltaX,-e.deltaY)*(0.0022-0.0012*run.zoom))
     }
