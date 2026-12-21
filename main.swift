@@ -678,6 +678,17 @@ if CommandLine.arguments.contains("--test") {
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/cycle-photo.png"))
         }
         do {
+            // Mynt Image portrait. See hall_flowers.py for the camera fit.
+            let p=Hall.point(-8.49032272,-11.35-19.8623483)
+            let yaw = -0.367341602
+            let dir = -Hall.across*sin(yaw)+Hall.along*cos(yaw)
+            camera.position=sc(v(p,world.survey.height(.zero)+1.80533669))
+            camera.eulerAngles=sc(V(0.130382245,atan2(-dir.x,-dir.y),-0.0118918038))
+            camera.camera!.fieldOfView=54.07617995
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1152,height:1536),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/hall-flowers.png"))
+        }
+        do {
             // Market elevation, council survey page 2. See market_camera.py.
             let p=Hall.point(1.55270093,-11.35-5.93918994)
             let yaw=0.14308324

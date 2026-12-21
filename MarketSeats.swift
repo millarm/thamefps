@@ -182,30 +182,41 @@ private extension Front {
             rod(crown(0),pos(s*0.13,0,2.77),0.02,ink)
             for y in [2.91,3.13] {rod(pos(0,0,y),pos(s*0.147,0,y),0.017,ink)}
             let x=s*MarketSeats.arm
-            for j in 0..<3 {
-                let t=Double(j)*2*Double.pi/3
-                rod(crown(16),pos(x+0.253*cos(t),0.253*sin(t),2.721),0.005,ink,4)
-            }
-            func bowl(_ i:Int,_ r:Double,_ h:Double)->V {
-                let t=Double(i)*Double.pi/10
-                return pos(x+r*cos(t),r*sin(t),h)
-            }
-            for j in 0..<20 {
-                let a=bowl(j,0.142,2.546),b=bowl(j+1,0.142,2.546)
-                m.quad(a,b,bowl(j+1,0.267,2.724),bowl(j,0.267,2.724),ink)
-                m.tri(a,b,pos(x,0,2.546),ink)
-                m.tri(bowl(j,0.267,2.724),bowl(j+1,0.267,2.724),pos(x,0,2.724),0x43332a)
-            }
+            hangingBowl(crown(16),x,0,2.72)
+        }
+    }
+}
+
+extension Front {
+    func hangingBowl(_ hook:V,_ x:Double,_ z:Double,_ h:Double) {
+        let ink=0x1d1c26
+        for j in 0..<3 {
+            let t=Double(j)*2*Double.pi/3
+            rod(hook,pos(x+0.253*cos(t),z+0.253*sin(t),h+0.001),0.005,ink,4)
+        }
+        func bowl(_ i:Int,_ r:Double,_ rise:Double)->V {
+            let t=Double(i)*Double.pi/10
+            return pos(x+r*cos(t),z+r*sin(t),h+rise)
+        }
+        for j in 0..<20 {
+            let a=bowl(j,0.142,-0.174),b=bowl(j+1,0.142,-0.174)
+            m.quad(a,b,bowl(j+1,0.267,0.004),bowl(j,0.267,0.004),ink)
+            m.tri(a,b,pos(x,z,h-0.174),ink)
+            m.tri(bowl(j,0.267,0.004),bowl(j+1,0.267,0.004),pos(x,z,h+0.004),0x43332a)
         }
     }
 
     func petunias(_ side:Double) {
-        var seed:UInt32=side<0 ? 451:871
+        petunias(at:pos(side*MarketSeats.arm,0,2.72),seed:side<0 ? 451:871,
+                 whiteFraction:side<0 ? 0.52:0.25)
+    }
+
+    func petunias(at base:V,seed initial:UInt32,whiteFraction:Double,stems:Int=82) {
+        var seed=initial
         func sample()->Double {
             seed=1664525 &* seed &+ 1013904223
             return Double(seed)/4294967296
         }
-        let base=pos(side*MarketSeats.arm,0,2.72)
         let up=V(0,1,0)
         let leaves=[0x3e5724,0x597335,0x324922,0x789244,0x47632e]
         let pink=[0xdb227c,0xc80d67,0xed4597,0x96225f]
@@ -227,12 +238,12 @@ private extension Front {
                 m.tri(a,tip+axis*r*0.08,b,ink)
             }
         }
-        for i in 0..<82 {
+        for i in 0..<stems {
             let t=Double(i)*2.39996+0.25*sample()
             let d=v(u*cos(t)+n*sin(t),0),w=cross(d,up)
             let length=0.073+0.313*sample()
-            let drop=i<58, reach=drop ? 0.276+0.096*sample():0.24*sample()
-            let pale=sample()<(side<0 ? 0.52:0.25)
+            let drop=i<stems*5/7, reach=drop ? 0.276+0.096*sample():0.24*sample()
+            let pale=sample()<whiteFraction
             var last=base+d*(drop ? 0.208:0.01)
             for k in 1...7 {
                 let t=Double(k)/7

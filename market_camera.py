@@ -66,11 +66,23 @@ def check_frame(cam):
              (red > blue) & (red-blue < 79))
     # The render includes the margins outside the smaller click crop.
     offset = np.array([236, 5])
+    # The right shaft receives the hanging baskets' shadow. Separate
+    # limestone from red brick by relative colour, then verify both
+    # silhouette edges against the projected 290 mm cylinder.
+    shaft = ((red > 123) & (blue > 105) & (red > blue) &
+             (red-blue < red*.235) & (red-green < red*.13))
+    theta = np.arange(64) * (2*np.pi/64)
     for side in (-1, 1):
         for h in (1.45, 1.93, 2.45, 2.88):
             x, y = np.rint(project(cam, np.array([[side*1.56, .371, h]]))[0]+offset).astype(int)
-            row = np.where(stone[y, x-23:x+24])[0] - 23
-            assert len(row) >= 13 and abs(row.mean()) < 11, (x, y, row)
+            section = np.c_[side*1.56+.145*np.cos(theta), .226+.145*np.sin(theta),
+                            np.full_like(theta, h)]
+            rim = project(cam, section)[:,0]+offset[0]
+            row = shaft[y, x-48:x+49]
+            assert row[48], (x, y)
+            left = x - np.flatnonzero(~row[48::-1])[0] + 1
+            right = x + np.flatnonzero(~row[48:])[0] - 1
+            assert abs(left-rim.min()) < 6 and abs(right-rim.max()) < 6, (x, y, left, right)
     # Centre of the dark door head below the pale inner arch.
     x, y = np.rint(project(cam, after)[4]+offset).astype(int)
     edge = np.where((blue[:, x] > red[:, x]) & (red[:, x] < 60) &

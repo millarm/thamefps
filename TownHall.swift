@@ -454,6 +454,7 @@ extension World {
             f.rod(pos(x,0.389,4.1),pos(x-0.299,0.409,4.14),0.023,iron)
             f.box(x-0.34,0.41,0.207,0.143,4.098,4.241,iron)
             f.panel(x-0.34,0.483,0.175,4.125,4.217,0xd4d8d6)
+            hallFlowers(f,x,reach:0.412,depth:0.395,top:4.69,rim:3.88,seed:sign<0 ? 174:907)
             let a=sign*1.081
             f.box(a,0.023,0.484,0.263,1.68,2.532,buff)
             f.box(a,0.121,0.412,0.128,1.819,2.454,cream)
@@ -674,7 +675,12 @@ extension World {
             f.box(x,0.129,0.711,0.321,4.79,4.92,buff)
             f.box(x,0.145,0.826,0.361,4.906,4.988,0xa79276)
             hallDetails.append(CornerPart(f.m,start,.stone))
-            if i==1 || i==4 {hallLamp(f,x,4.29)}
+            if i==1 || i==4 {
+                hallLamp(f,x,4.29)
+                if street=="cornmarket" {
+                    hallFlowers(f,x,reach:0.46,depth:0.467,top:4.91,rim:3.61,seed:i==1 ? 631:327)
+                }
+            }
         }
         f.box(0,0.088,19.65,0.18,4.93,5.04,buff)
         // The string course stops at each reveal.
@@ -686,6 +692,22 @@ extension World {
         f.box(0,0.21,19.97,0.17,8.39,8.56,0x353330)
         for i in -42...42 {
             f.box(Double(i)*0.229,0.113,0.11,0.13,8.17,8.32,buff)
+        }
+    }
+
+    // Two hanging bowls per double scroll. Only the metalwork goes into
+    // the shot index. Let the trailing stems hang clear of the string course.
+    private func hallFlowers(_ f:Front,_ x:Double,reach:Double,depth z:Double,top:Double,rim h:Double,seed:UInt32) {
+        let depth=z+0.28
+        for side in [-1.0,1.0] {
+            let centre=x+side*reach, start=f.m.vert.count
+            let tip=f.pos(centre,z,top), hook=f.pos(centre,depth,top)
+            f.rod(tip,hook,0.016,0x26272b,6)
+            f.rod(hook,f.pos(centre,depth,top-0.09),0.009,0x26272b,5)
+            f.hangingBowl(f.pos(centre,depth,top-0.09),centre,depth,h)
+            hallDetails.append(CornerPart(f.m,start,.metal))
+            f.petunias(at:f.pos(centre,depth,h),seed:seed+(side<0 ? 0:93),
+                        whiteFraction:0.17,stems:46)
         }
     }
 
@@ -807,6 +829,19 @@ func checkHall() {
     let point=Hall.point
     let level=world.survey.height(.zero)
     func ray(_ x:Double,_ z:Double,_ y:Double)->V {v(point(x,z),level+y)}
+    for side in [-1.0,1.0] {
+        for arm in [-1.0,1.0] {
+            let x=side*3.16+arm*0.412
+            let market=world.contact(ray(x,-12.62,3.80),ray(x,-11.6,3.80))
+            precondition(market?.material == .metal && distance(market!.point,ray(x,-12.233,3.80))<0.005)
+            let z=(Hall.rear-Hall.end)/2+side*5.865+arm*0.46
+            let corn=world.contact(ray(-6.2,z,3.53),ray(-5.3,z,3.53))
+            precondition(corn?.material == .metal && distance(corn!.point,ray(-5.805,z,3.53))<0.005)
+            // Below the bowl, trailing flowers leave the ray unobstructed.
+            precondition(world.contact(ray(x,-12.62,3.61),ray(x,-11.6,3.61))==nil)
+        }
+    }
+    print("Validated eight hanging bowls and open space beneath the Town Hall baskets")
     // Fire from just outside each reveal, clear of the shelter and racks.
     for side in [-1.0,1.0] {
         func strike(_ along:Double,_ h:Double,_ depth:Double,_ kind:SurfaceKind) {
