@@ -934,6 +934,7 @@ if CommandLine.arguments.contains("--test") {
             ("double-goffe",P(869.83,8.15),P(860.30,16.99),0.198,53.0),
             ("double-chestnut",P(-553.15,164.09),P(-548.66,151.88),0.129,46.0),
             ("double-queens",P(989.38,267.53),P(1002.34,268.54),0.16,46.0),
+            ("bank-roofs",Bank.point(-4.2,-17.8),Bank.point(0,-2.6),-0.49,46.0),
             ("blake-street",P(668.75,-160.20),P(643.14,-160.80),0.085,44.0),
             ("blake-centre",P(653.30,-174.46),P(643.14,-160.80),0.152,46.0),
             ("blake-roofs",P(658.57,-179.18),P(643.14,-160.80),-0.53,54.0),
@@ -975,7 +976,7 @@ if CommandLine.arguments.contains("--test") {
             }
             if name=="chinnor-deck" {camera.position=sc(v(eye,RoadBridge.chinnor.deck-world.survey.datum+1.72))}
             if name=="chinnor-down" {camera.position=sc(v(eye,79.54-world.survey.datum+1.67))}
-            if name=="hip-roofs" || name=="double-ridge" || name=="broad-garden" || name=="arnold-roofs" || name=="blake-roofs" {camera.position=sc(world.survey.point(eye,18))}
+            if name=="hip-roofs" || name=="double-ridge" || name=="broad-garden" || name=="arnold-roofs" || name=="blake-roofs" || name=="bank-roofs" {camera.position=sc(world.survey.point(eye,18))}
             if name=="works-air" {camera.position=sc(v(eye,world.survey.height(P(-273,114))+26.84))}
             camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0))
             camera.camera!.fieldOfView=fov

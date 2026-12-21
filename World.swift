@@ -366,7 +366,7 @@ final class Batch {
             float age=woodGrain.sample(reeds,uv*0.21).r;
             col*=float3(0.86,0.88,0.90)*(0.29+bundle.r+age*0.47+0.23*grit*fade);
         }
-        bool slate = all(paint==float3(73,55,51)) || all(paint==float3(78,80,86)) || all(paint==float3(81,79,87)) || all(paint==float3(69,68,81)) ||
+        bool slate = all(paint==float3(170,167,154)) || all(paint==float3(73,55,51)) || all(paint==float3(78,80,86)) || all(paint==float3(81,79,87)) || all(paint==float3(69,68,81)) ||
                      all(paint==float3(85,72,71)) || all(paint==float3(73,72,80)) || all(paint==float3(73,75,81));
         bool clay = all(paint==float3(133,77,61)) || all(paint==float3(119,71,54)) ||
                     all(paint==float3(112,71,57)) || all(paint==float3(89,58,48));
@@ -968,6 +968,13 @@ final class World {
             }
             fitted[b.id]=Roof(kind:roof.kind,base:roof.base,vertices:vertices,faces:roof.faces,edges:roof.edges)
         }
+        // The fitted rear ridge used to emerge through the bank's front
+        // slope. Drop only the three street-edge vertices under that pitch.
+        let bank=fitted[Bank.id]!
+        let covered=bank.vertices.map { pt -> V in
+            abs(dot(P(pt.x,pt.y)-Bank.centre,Bank.n))<0.001 ? V(pt.x,pt.y,0):pt
+        }
+        fitted[Bank.id]=Roof(kind:bank.kind,base:bank.base,vertices:covered,faces:bank.faces,edges:bank.edges)
         roofs=fitted
         sunlight.mirror.owner=self
         glazing.mirror=sunlight.mirror

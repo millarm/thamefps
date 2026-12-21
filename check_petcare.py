@@ -10,9 +10,10 @@ from check_windows import read
 from national_grid import registration
 
 
-def roofs():
+def frontage_cells(a, b):
+    """EA surface above ground in local metres for a short Cornmarket frontage."""
     origin = json.loads(Path('town.json').read_text())['origin']
-    a, b = np.array([[50.35, 91.8], [45.46, 87.03]])
+    a, b = np.array([a, b])
     centre = (a+b)/2
     along = (b-a)/np.linalg.norm(b-a)
     back = along[::-1]*[1, -1]
@@ -26,7 +27,11 @@ def roofs():
         lon, lat = tx.transform(e, n, direction='INVERSE')
         q = (np.stack([lon, lat], axis=-1)-origin)*[69060, -111260]-centre
         z = (top.read(1)-ground.read(1))[y, x]
-    offset, depth = q@along, q@back
+    return q@back, q@along, z
+
+
+def roofs():
+    depth, offset, z = frontage_cells([50.35, 91.8], [45.46, 87.03])
     data = np.loadtxt('build/pet-roof.csv', delimiter=',', skiprows=1).reshape(57, 69, 3)
     sample = RegularGridInterpolator((data[:, 0, 1], data[0, :, 0]), data[:, :, 2])
     for name, left, right, count in [('upper', -3.4, 1.52, 28), ('lower', 1.52, 3.4, 12)]:

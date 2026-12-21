@@ -60,15 +60,27 @@ extension World {
         }
         for x in [c-r,c+r] {m.wall(f.point(x,0),f.point(x-c+back,end),-0.42,spring,0x773f31)}
         rect(back-r,back+r,end,-0.52,4.1,0x25231f)
-        // Transverse ridge and full-width front slope above the older fitted hip.
-        let ridge=10.96
-        for s in [-1.0,1.0] {
-            let z=s<0 ? -6.48:0.0
-            m.quad(p(-span,z,8.05),p(span,z,8.05),p(span,-3.22,ridge),p(-span,-3.22,ridge),0x514f57)
-            m.tri(p(s*span,0,8.05),p(s*span,-3.22,ridge),p(s*span,-6.48,8.05),red)
-            m.wall(f.point(s*span,0),f.point(s*span,-6.48),6.87,8.05,red)
+        // Fit the front and back slopes separately. The eastern edge follows
+        // the skew party wall beside No. 15 instead of crossing its roof.
+        let ridge=10.65, crest = -2.60, lip=7.85, rear = -6.48
+        let slate=0xaaa79a
+        func edge(_ side:Double,_ z:Double)->Double {
+            side<0 ? -span:span+min(0,z)*0.136
         }
-        rect(-span,span,-6.48,6.88,8.05,red)
+        let lc=p(-span,crest,ridge), rc=p(edge(1,crest),crest,ridge)
+        m.quad(p(-span,0.2,lip),p(span,0.2,lip),rc,lc,slate)
+        m.quad(lc,rc,p(edge(1,rear),rear,7.36),p(-span,rear,7.36),0x514f57)
+        for s in [-1.0,1.0] {
+            let x=s*span, mid=edge(s,crest), end=edge(s,rear)
+            // The fall at the back meets the older longitudinal range.
+            m.quad(p(x,0,8.05),p(mid,crest,ridge),p(mid,crest,5.63),p(x,0,5.63),red)
+            m.quad(p(mid,crest,ridge),p(end,rear,7.36),p(end,rear,5.63),p(mid,crest,5.63),red)
+        }
+        rect(-span,edge(1,rear),rear,5.63,7.36,red)
+        for (lo,hi) in [(-span,-6.12),(-0.96,1.04),(6.24,span)] {
+            f.box((lo+hi)/2,0.124,hi-lo,0.19,7.71,lip,0x594b41)
+            f.rod(p(lo,0.234,7.747),p(hi,0.234,7.747),0.066,0x2a292c,10)
+        }
         for x in Bank.gables {
             let profile:[P]=[P(0,11.86),P(0.84,11.42),P(0.73,11.30),P(0.73,10.72),P(0.89,10.53),P(1.47,10.53),P(1.47,10.19),P(1.69,10.17),P(1.84,10.12),P(1.96,10.03),P(2.04,9.91),P(2.13,9.72),P(2.24,9.57),P(2.37,9.48),P(2.49,9.44),P(2.61,9.43),P(2.61,8.03)]
             for s in [-1.0,1.0] {
@@ -81,7 +93,9 @@ extension World {
                     m.quad(p(ax,0.108,a.y+0.078),p(bx,0.108,b.y+0.078),p(bx,-0.33,b.y+0.078),p(ax,-0.33,a.y+0.078),stone)
                     m.quad(p(ax,0.108,a.y),p(bx,0.108,b.y),p(bx,0.108,b.y+0.078),p(ax,0.108,a.y+0.078),buff)
                 }
-                m.quad(p(x+s*2.52,0,8.19),p(x,0,11.20),p(x,-3.38,11.20),p(x+s*2.52,-3.38,8.19),0x514f57)
+                // Let the two short ridges fall into the transverse ridge
+                // so their backs never leave an open triangular end.
+                m.quad(p(x+s*2.52,0,8.19),p(x,0,11.20),p(x,crest,ridge),p(x+s*2.52,crest,7.64),slate)
             }
         }
         for i in stride(from:start,to:m.vert.count,by:3) {
@@ -252,9 +266,6 @@ extension World {
                 f.box(x+Double(k)*0.086,0.254,0.041,0.037,8.119,eye-0.565,0x826a56)
             }
             f.box(x,0.205,0.407,0.168,8.016,8.122,buff)
-            f.box(s*5.96,-3.02,0.562,0.84,8.16,11.73,red)
-            f.box(s*5.96,-3.02,0.67,0.96,11.59,11.83,deep)
-            for k in [-0.19,0.19] {f.box(s*5.96,-3.02+k,0.218,0.202,11.81,12.19,0x924e39)}
             // The right downpipe runs to the left of the plaque, with
             // the bend above the fascia. Keep its barrel clear of the sign.
             let pipe=m.vert.count, x=s>0 ? 1.153:-0.9, upper=0.19+s*0.82
@@ -269,6 +280,35 @@ extension World {
             }
             bankDetails.append(CornerPart(m,pipe,.metal))
             f.box(s*(span-0.065),0.103,0.111,0.127,0,8.0,dark)
+        }
+        // The small openings in the ridge cresting show sky between the
+        // gables. Keep the caps and pot rims in the impact geometry too.
+        let caps=m.vert.count
+        f.rod(lc,rc,0.094,0x594f4b,10)
+        for i in -10...6 {
+            let x=Double(i)*0.21
+            f.box(x,crest,0.202,0.097,ridge+0.18,ridge+0.231,0x675349)
+            for s in [-1.0,1.0] {
+                f.rod(p(x+s*0.095,crest,ridge+0.073),p(x+s*0.05,crest,ridge+0.19),0.025,0x534743,5)
+            }
+        }
+        bankDetails.append(CornerPart(m,caps,.stone))
+        for (x,d,top) in [(-6.19,1.63,12.08),(6.20,1.75,12.19)] {
+            let stack=m.vert.count
+            let z = -d
+            f.box(x,z,0.51,0.81,8.17,top-0.39,red)
+            for (width,depth,low,high,tint) in [(0.594,0.89,0.74,0.65,deep),(0.639,0.95,0.65,0.51,brick),
+                                                (0.672,0.99,0.51,0.405,deep),(0.49,0.80,0.405,0.36,stone)] {
+                f.box(x,z,width,depth,top-low,top-high,tint)
+            }
+            for k in [-0.20,0.20] {
+                func pot(_ h:Double)->V {p(x,z+k,top-h)}
+                f.rod(pot(0.39),pot(0.27),0.133,0x894637,12)
+                f.rod(pot(0.28),pot(0.044),0.105,0x99533d,12)
+                f.rod(pot(0.067),pot(0),0.124,0x743c30,12)
+                f.rod(pot(0),pot(-0.003),0.083,0x272120,12)
+            }
+            bankDetails.append(CornerPart(m,stack,.stone))
         }
         let ribs=m.vert.count
         func lining(_ x:Double,_ z:Double,_ width:Double,_ depth:Double,_ y:Double,_ top:Double,_ tint:Int) {
@@ -623,6 +663,28 @@ func checkBank() {
     precondition(world.bankPlan.count==12 && world.bankShell.count>150)
     precondition(Bank.east+0.324<=Bank.half && Bank.west-Bank.arches[3]>1.4)
     let level=world.survey.height(Bank.centre), door=Bank.arches[3]
+    for (x,d,y) in [(-6.19,1.43,12.083),(6.20,1.55,12.193),(0,1.20,9.25),
+                    (0,2.60,10.881),(0,3.57,9.8275),(-3.55,1.95,10.7875),(3.64,1.95,10.7875)] {
+        let p=Bank.point(x,-d)
+        let hit=world.contact(v(p,level+15),v(p,level+6))!
+        if abs(hit.point.y-level-y)>0.012 {
+            print("Unexpected bank skyline",x,d,hit.point.y-level,y)
+            preconditionFailure()
+        }
+    }
+    print("Verified bank chimney pots, cresting, both cross-gables and front and rear pitches")
+    if CommandLine.arguments.contains("--render") {
+        var rows=["x,depth,height"]
+        for j in 0..<65 {
+            for i in -66...66 {
+                let x=Double(i)/10, d=(Double(j)+0.5)/10
+                let p=Bank.point(x,-d)
+                let hit=world.contact(v(p,level+15),v(p,level+1))!
+                rows.append("\(x),\(d),\(hit.point.y-level)")
+            }
+        }
+        try! rows.joined(separator:"\n").write(toFile:"build/bank-heights.csv",atomically:true,encoding:.utf8)
+    }
     func impact(_ x:Double,_ h:Double,_ finish:SurfaceKind,_ depth:Double) {
         let hit=world.contact(v(Bank.point(x,0.81),level+h),v(Bank.point(x,-0.1),level+h))!
         let offset=dot(P(hit.point.x,hit.point.z)-Bank.centre,Bank.n)
