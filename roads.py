@@ -165,6 +165,18 @@ for bid,plan in plans.items():
         passages[bid]=dict(runs=runs,solids=[list(p.exterior.coords[:-1]) for p in plan.geoms])
     blockers.append(plan)
 assert len(passages)==5 and sum(len(p['runs']) for p in passages.values())==6
+# Paved postbox approaches on Upper High Street and at Brook Lane.
+# Connect the mapped wall segments to the existing walk, then apply
+# the usual road, building and parking exclusions.
+for bid, a, b, depth, node in [
+    (1035876430,(108.89,134.91),(118.97,143.07),5.35,1394735919),
+    (154070342,(-288.16,-213.40),(-278.63,-207.52),2.95,491471339),
+]:
+    wall=sh.LineString([a,b])
+    assert plans[bid].boundary.covers(wall)
+    extension=wall.buffer(-depth,single_sided=True)
+    assert extension.contains(sh.Point(nodes[str(node)]))
+    outer=outer.union(extension.difference(plans[bid]))
 # Clip both layers together, avoiding raised strips inside thresholds.
 occupied=sh.union_all(blockers)
 road=road.difference(occupied)

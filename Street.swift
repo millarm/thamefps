@@ -92,6 +92,7 @@ extension World {
             m.offset=0
             obstacles.append((p,radius))
         }
+        for box in Postbox.sites {box.install(self)}
         townHallStop()
         busBay(HallStop.bay)
         busBay(Cooperative.bay)

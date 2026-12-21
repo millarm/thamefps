@@ -89,6 +89,23 @@ extension World {
         let stock=[0xbba073,0xb7c7c9,0x365466,0xd4c0a3,0x88564a,0x9aaba1,0x7d8555,0xb3a99b]
         for j in 0..<bays {
             let x = -half+0.19+(Double(j)+0.5)*step
+            // The sorting office has two slots below a sash in the end
+            // bay. Leave the letter doors exposed against the rendered wall.
+            if b.id==1038773725, let site=Postbox.sites.first(where:{$0.form == .sorting}),
+               distance(f.point(x,0),site.p)<step/2 {
+                let centre=dot(site.p-f.origin,f.u)
+                let y=survey.height(site.p)+streetRise(site.p)-ground
+                f.box(x,-0.04,step,0.12,base-0.26,lintel,0xe9dfc9)
+                f.box(x,0.022,step,0.009,base-0.23,y+0.21,0x29282a)
+                f.box(centre,0.073,1.14,0.19,y+1.383,lintel,0xd4cbb9)
+                f.panel(centre,0.17,0.99,y+1.44,lintel-0.08,0x36333a)
+                glazing.pane(probe,f,centre,0.985,y+1.44,lintel-0.08)
+                for dx in [-0.253,0.0,0.253] {
+                    f.box(centre+dx,0.187,0.025,0.034,y+1.439,lintel-0.078,cream)
+                }
+                f.box(centre,0.187,1.0,0.034,y+1.94,y+1.967,cream)
+                continue
+            }
             let door=j==bays/2
             let low=door ? base+0.17:sill
             let w=step-0.16

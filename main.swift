@@ -973,6 +973,15 @@ if CommandLine.arguments.contains("--test") {
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
         // Church-local camera fits to Geograph 3877459 and 3877470.
+        for box in Postbox.sites {
+            let eye=box.p+box.face*2.35+box.along*0.35
+            let look=box.p-eye
+            camera.position=sc(v(eye,world.survey.height(box.p)+world.streetRise(box.p)+1.4))
+            camera.eulerAngles=sc(V(-0.219,atan2(-look.x,-look.y),0))
+            camera.camera!.fieldOfView=47
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:896,height:896),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/postbox-\(box.name).png"))
+        }
         let parish=world.town.buildings.first{$0.id==StMary.id}!
         let level=world.survey.height(parish.points.reduce(P.zero,+)/Double(parish.points.count))
         for (name,x,z,height,yaw,pitch,fov) in [

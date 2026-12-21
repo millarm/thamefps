@@ -170,6 +170,7 @@ func checkRetail() {
         precondition(!world.unobstructed(a,b))
     }
     for i in -28...28 {precondition(world.clear(Crossing.point(Double(i)*0.2,0)))}
+    Postbox.check(world)
     HighStreet.check(world)
     print("Validated \(panes.paneCount) panes, \(panes.probes.count) capture points, both supermarket ridges, dropped kerbs and signal posts")
 }

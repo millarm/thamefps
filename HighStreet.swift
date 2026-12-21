@@ -82,11 +82,11 @@ enum HighStreet {
         let post=lawWidth+dailyWidth/2-2.48
         precondition(!world.clear(point(post,1.22)) && world.clear(point(post,2.25)))
         for (x,y,depth) in [(lawWidth/2+2.56,1.36,-0.6375),(lawWidth/2-1.97,5.25,0.624),
-                            (lawWidth/2+1.97,7.44,0.624),(post,0.83,1.443)] {
-            let level=world.survey.height(point(x,0))+y
+                            (lawWidth/2+1.97,7.44,0.624),(post,1.18,1.46)] {
+            let level=x==post ? world.survey.height(point(post,1.22))+world.streetRise(point(post,1.22))+y:world.survey.height(point(x,0))+y
             let hit=world.contact(v(point(x,2.19),level),v(point(x,-1),level))!
             let distance=dot(P(hit.point.x,hit.point.z)-origin,n)
-            precondition(abs(distance-depth)<0.003)
+            precondition(abs(distance-depth)<0.003,"High Street hit at \(x) measured \(distance), expected \(depth)")
         }
         print("Validated High Street roof ridges, party walls, both projecting bays, entrance recess and postbox")
     }
@@ -524,24 +524,7 @@ private struct ShopRange {
             let y=1.008+Double(j)*0.164
             f.panel(4.845,0.137,0.36,y,y+0.056,j==5 ? red:green)
         }
-        let x = -2.48, z=1.22, p=f.point(x,z)
-        world.barrier(p,p,0.236)
-        world.parkMesh(f.origin,f.u){g in
-            for (lo,hi,r,tint) in [(0.01,0.47,0.238,charcoal),(0.47,1.682,0.223,red),(1.682,1.733,0.288,red),(1.733,1.788,0.243,red)] {
-                func point(_ i:Int,_ y:Double)->V {
-                    let t=Double(i)*Double.pi/12
-                    return v(g.point(x+r*cos(t),z+r*sin(t)),y)
-                }
-                for j in 0..<24 {
-                    g.m.quad(point(j,lo),point(j,hi),point(j+1,hi),point(j+1,lo),tint)
-                    g.m.tri(point(j,hi),point(j+1,hi),v(p,hi+0.056),tint)
-                }
-            }
-            g.box(x,z+0.214,0.298,0.067,1.332,1.498,red)
-            g.panel(x,z+0.252,0.257,1.357,1.414,charcoal)
-            g.panel(x,z+0.227,0.169,1.027,1.251,white)
-            for i in 0..<4 {g.panel(x,z+0.231,0.124,1.06+Double(i)*0.046,1.07+Double(i)*0.046,lead)}
-        }
+
     }
     func chemist(_ h:Double) {
         let blue=0x203e84, red=0xb97861
