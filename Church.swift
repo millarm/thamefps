@@ -130,13 +130,78 @@ extension World {
         for dir in [f.u,-f.u,f.n,-f.n] {
             let face=Front(m,centre,dir)
             bells(face)
-            if abs(dir.x)>0.9 {face.circle(0,4.729,17.24,1.655,0x222431)}
+            if dir.x>0.9 || dir.y < -0.9 {face.circle(0,4.729,17.24,1.655,0x222431)}
             for i in -2...2 {
                 let x=Double(i)*2.02
                 face.box(x,4.43,1.05,0.42,25.9,26.8,stone)
                 face.box(x,4.43,1.15,0.51,26.8,26.92,trim)
             }
         }
+        // North-east stair turret. The octagon overlaps the crossing and
+        // the two roofs at its foot. Dimensions estimated from two east views.
+        let stair=f.point(5.10,-5.34)
+        func octagon(_ j:Int,_ r:Double,_ h:Double)->V {
+            let a=(Double(j)+0.5)*Double.pi/4
+            return v(stair+(f.u*cos(a)+f.n*sin(a))*r,h)
+        }
+        let courses:[(Double,Double,Int)]=[
+            (-0.8,1.92,stone),(9.65,1.92,trim),(9.77,1.99,trim),(9.87,1.87,stone),
+            (13.58,1.87,trim),(13.69,1.93,trim),(13.81,1.81,stone),
+            (18.87,1.81,trim),(19.00,1.87,trim),(19.10,1.74,stone),
+            (21.95,1.74,trim),(22.10,1.83,0x897d6d),(22.19,1.84,stone),
+            (22.68,1.84,trim),(22.77,1.87,trim)]
+        for j in 0..<8 {
+            for (p,q) in zip(courses,courses.dropFirst()) {
+                m.quad(octagon(j,p.1,p.0),octagon(j+1,p.1,p.0),octagon(j+1,q.1,q.0),octagon(j,q.1,q.0),p.2)
+            }
+            m.tri(octagon(j,1.87,22.77),octagon(j+1,1.87,22.77),v(stair,22.77),lead)
+            let a=Double(j)*Double.pi/4
+            let side=Front(m,stair,f.u*sin(a)-f.n*cos(a))
+            side.box(0,1.51,0.82,0.39,22.74,23.28,stone)
+            side.box(0,1.51,0.90,0.47,23.28,23.40,trim)
+            if j==0 || j==7 {
+                for (y,r) in [(5.1,1.92),(11.3,1.87),(14.6,1.81),(17.65,1.81),(20.95,1.74)] {
+                    let z=r*cos(Double.pi/8)
+                    side.panel(0,z+0.013,0.142,y-0.42,y+0.42,0x292621)
+                    side.box(0,z,0.33,0.115,y-0.495,y-0.42,trim)
+                    side.box(0,z,0.33,0.115,y+0.42,y+0.49,trim)
+                }
+            }
+        }
+        registerChurchCover(stair,1.86)
+        // The narrow metal cross stands behind the eastern merlons.
+        let east=Front(m,f.point(21.85,-0.33),-f.n)
+        f.box(0.13,0.20,0.134,0.134,25.86,31.91,0x444749)
+        f.box(0.13,0.20,0.124,1.58,31.11,31.24,0x444749)
+        // Plain chancel parapet with a raking string course, coping and
+        // two offset stages of corner buttressing below the window.
+        for s in [-1.0,1.0] {
+            for (h,w,d,tint) in [(8.39,0.12,0.36,0x897f6e),(8.51,0.37,0.27,stone),(8.88,0.11,0.39,trim)] {
+                f.box(13.71,-0.33+s*4.24,16.58,d,h,h+w,tint)
+                func edge(_ x:Double,_ z:Double,_ y:Double)->V {
+                    v(east.point(s*x,z),y+(4.24-x)*(1.05/4.24))
+                }
+                let a=d/2
+                m.quad(edge(0,a,h),edge(4.24,a,h),edge(4.24,a,h+w),edge(0,a,h+w),tint)
+                m.quad(edge(0,a,h+w),edge(4.24,a,h+w),edge(4.24,-a,h+w),edge(0,-a,h+w),tint)
+                m.quad(edge(0,-a,h),edge(4.24,-a,h),edge(4.24,-a,h+w),edge(0,-a,h+w),tint)
+            }
+            let x=s*3.90
+            for (y,h,w,d) in [(-0.85,3.04,0.88,0.88),(3.04,6.11,0.75,0.69)] {
+                east.box(x,d*0.5,w,d,y,h,stone)
+                east.box(x,d*0.5,w+0.10,d+0.10,h,h+0.09,0xbfb198)
+                let l=v(east.point(x-w/2,d),h+0.09),r=v(east.point(x+w/2,d),h+0.09)
+                let rise=v(-f.u*d,h>4 ? 0.72:0.21)
+                m.quad(l,r,r+rise,l+rise,0x9b907e)
+                for p in [l,r] {m.tri(p,p+rise,p-v(f.u*d,0),stone)}
+                f.box(21.47,-0.33+s*(4.24+d*0.33),0.77,d*0.66,y,h,stone)
+                f.box(21.47,-0.33+s*(4.24+d*0.33),0.86,d*0.66+0.10,h,h+0.09,trim)
+            }
+            registerChurchCover(east.point(x,0.44),0.54)
+            registerChurchCover(east.point(s*4.55,-0.38),0.47)
+        }
+        east.box(0,0.04,0.126,0.16,9.98,10.93,trim)
+        east.box(0,0.04,0.52,0.16,10.53,10.65,trim)
         // Keep the structural triangles for sightlines and impacts. Fine tracery is cosmetic.
         for i in stride(from:first,to:m.vert.count,by:3) {
             churchShell.append((V(m.vert[i].pos),V(m.vert[i+1].pos),V(m.vert[i+2].pos)))
@@ -293,6 +358,55 @@ extension World {
             }
         }
         for s in [-1.0,1.0] {window(f,c+s*1.14,14.6,4.36,5.25,0.21,1)}
+        // Five pointed lights, a central wheel with ten petals, and paired
+        // quatrefoils on the east wall. All profiles use the local wall plane.
+        let sill=3.31, spring=5.86, radius=2.025, rise=2.48
+        east.panel(0,0.038,2*radius,sill,spring,glass)
+        for i in 0..<24 {
+            m.tri(v(east.point(0,0.038),spring),curve(east,0,0.038,spring,radius,rise,i),
+                  curve(east,0,0.038,spring,radius,rise,i+1),glass)
+        }
+        for (z,w,depth,tint) in [(0.064,0.0,0.081,0x978668),(0.094,0.081,0.094,trim),(0.132,0.175,0.052,0xb7a58b)] {
+            mould(east,0,z,spring,radius+w,rise+w,depth,tint)
+            for s in [-1.0,1.0] {east.box(s*(radius+w+depth/2),z*0.5,depth,z,sill,spring,tint)}
+        }
+        east.box(0,0.083,4.62,0.35,sill-0.18,sill,trim)
+        east.box(0,0.043,7.40,0.17,sill-0.31,sill-0.18,0xa29680)
+        for j in -2...2 {
+            let x=0.81*Double(j)
+            let top=spring-0.19
+            let peak=j==0 ? 0.488:(abs(j)==1 ? 0.785:0.681)
+            mould(east,x,0.113,top,0.35,peak,0.101,0xcbb998)
+            if j<2 {
+                east.box(x+0.405,0.089,0.116,0.107,sill,top,0xc2b194)
+                east.box(x+0.405,0.151,0.048,0.032,sill,top,trim)
+            }
+            for i in 1...4 {
+                let h=sill+Double(i)*0.51
+                east.panel(x,0.047,0.704,h,h+0.019,0x202126)
+            }
+        }
+        func rosette(_ x:Double,_ h:Double,_ r:Double,_ petals:Int) {
+            func point(_ a:Double,_ d:Double,_ z:Double)->V {
+                v(east.point(x+d*cos(a),z),h+d*sin(a))
+            }
+            for i in 0..<120 {
+                let a=Double(i)*Double.pi/60,b=Double(i+1)*Double.pi/60
+                func ring(_ u:Double,_ w:Double,_ z:Double,_ colour:Int) {
+                    m.quad(point(a,u,z),point(b,u,z),point(b,u+w,z),point(a,u+w,z),colour)
+                }
+                ring(r,0.085,0.13,0xb4a287)
+                ring(r+0.019,0.036,0.153,trim)
+                func lobe(_ angle:Double,_ extra:Double)->V {
+                    let k=pow(abs(cos(Double(petals)*angle/2)),0.72)
+                    return point(angle,r*(0.62+0.38*k)+extra,0.145)
+                }
+                m.quad(lobe(a,0),lobe(b,0),lobe(b,0.033),lobe(a,0.033),0xd2c3a9)
+                if petals>4 {ring(r*0.48,0.024,0.15,0xb5ab96)}
+            }
+        }
+        rosette(0,7.18,0.916,10)
+        for s in [-1.0,1.0] {rosette(s*1.309,6.77,0.391,4)}
         // Draw the dial in its own radial coordinates. Stroke widths stay
         // constant as the letters rotate around the dial.
         func dial(_ face:Front) {
@@ -355,8 +469,8 @@ extension World {
             }
             face.box(0,4.46,9.22,0.27,25.87,25.98,trim)
             window(face,0,4.56,12.76,13.97,1.09,3)
+            if dir.x>0.9 || dir.y < -0.9 {dial(face)}
             if abs(dir.x)>0.9 {
-                dial(face)
                 let s=dir.x>0 ? 1.0 : -1.0
                 let end=s>0 ? 12.33:12.77, dx=s>0 ? 0.885:0.615
                 window(face,dx,end,2.18,6.83,2.13,5)
@@ -379,8 +493,16 @@ extension World {
                 for x in (s>0 ? [8.05,12.95,17.85]:[7.6,11.6,15.6,19.6]) {
                     window(face,s*x,s>0 ? 3.91:4.57,2.18,5.48,s>0 ? 1.03:0.48,s>0 ? 3:1)
                 }
+            } else if dir.y>0 {
+                window(face,0,25.22,2.2,6.53,2.12,5)
             } else {
-                window(face,dir.y>0 ? 0:0.33,dir.y>0 ? 25.22:21.85,2.2,6.53,2.12,5)
+                window(face,-8.56,5.77,2.2,6.27,2.21,5)
+                window(face,9.34,4.12,2.2,6.27,2.04,5)
+                for (x,z,w) in [(-8.1,5.77,8.52),(8.64,4.12,8.29)] {
+                    face.box(x,z,w,0.28,9.80,9.98,0x897d6d)
+                    face.box(x,z,w,0.32,9.98,10.16,trim)
+                    face.box(x,z+0.07,w,0.13,7.44,7.56,0xaa9b85)
+                }
             }
         }
         // Roadside stretch of the west churchyard boundary, ending before the gate.
@@ -471,6 +593,17 @@ extension World {
             if close.contains(where:{distance_squared(p,$0)<1.44}) {continue}
             markers.append((p,seed,abs(i+j),abs(3*i+7*j)%6,0.75+0.3*cos(seed)))
         }}
+        // Continue the rows seen on both sides of the eastern path.
+        // Leave the church perimeter and the path junctions accessible.
+        for i in 0..<13 {for j in -9...5 {
+            let seed=Double(i*173+j*61+42)
+            if sin(seed) < -0.47 {continue}
+            let x=12.4+Double(i)*2.86+0.27*cos(seed)
+            let z=Double(j)*2.73+0.31*sin(seed)
+            if x<25.5 && abs(z)<8.5 {continue}
+            let p=f.point(x,z)
+            markers.append((p,seed,abs(i+j),abs(i*5+j*3)%6,0.772+0.252*cos(seed)))
+        }}
         for (p,seed,index,kind,h) in markers {
             guard inside(p,town.churchyard) && distance(p,viewpoints[1].p)>2 else {continue}
             if stems.contains(where:{distance_squared(p,$0)<1.21}) {continue}
@@ -557,6 +690,23 @@ func checkChurch() {
     }
     precondition(abs(depthAt(0,26.51)-4.64)<0.002)
     precondition(world.unobstructed(v(StMary.point(1,7),datum+26.51),v(StMary.point(1,3.5),datum+26.51)))
+    func eastHit(_ x:Double,_ z:Double,_ y:Double)->Double {
+        let start=v(StMary.point(x,z),datum+y)
+        let hit=world.contact(start,v(StMary.point(0,z),datum+y))!
+        return dot(P(hit.point.x,hit.point.z)-StMary.centre,StMary.axis)
+    }
+    precondition(abs(eastHit(8,0,17.24)-4.729)<0.002)
+    precondition(abs(eastHit(9,-5.34,16)-(5.1+1.81*cos(Double.pi/8)))<0.003)
+    precondition(!world.clear(StMary.point(6.75,-5.34)))
+    for s in [-1.0,1.0] {
+        let z = -0.33+s*3.90
+        precondition(abs(eastHit(25,z,1.87)-22.73)<0.003)
+        precondition(abs(eastHit(25,z,4.71)-22.54)<0.003)
+        precondition(!world.clear(StMary.point(22.8,z)))
+    }
+    let north=world.contact(v(StMary.point(0,-8),datum+17.24),v(StMary.point(0,0),datum+17.24))!
+    precondition(abs(dot(P(north.point.x,north.point.z)-StMary.centre,StMary.south)+4.55)<0.002)
+    print("Verified east dial, north wall, stair turret and both chancel buttresses")
     print("Validated south dial, recessed belfry, mullions, transoms and battlements")
     let wall=(world.town.churchyard.last!+world.town.churchyard[0])/2
     precondition(!world.clear(wall) && world.clear(StMary.point(-18.9,47.5)))
@@ -587,5 +737,28 @@ func checkChurch() {
             if distance_squared(marker,wall)>110 {precondition(distance_squared(marker,p)>=1.21)}
         }
     }
+    var eastern=Set<P>()
+    for group in world.churchCover.values {
+        for (p,_) in group {
+            let d=p-StMary.centre
+            if dot(d,StMary.axis)>24 && dot(d,StMary.south)<14.1 {eastern.insert(p)}
+        }
+    }
+    precondition(eastern.count>45)
+    var pathChecks=0
+    for road in world.town.roads {
+        for (a,b) in zip(road.points,road.points.dropFirst()) {
+            let n=max(1,Int(ceil(distance(a,b)*4)))
+            for i in 0..<n {
+                let p=a+(b-a)*Double(i)/Double(n), d=p-StMary.centre
+                if (25...46).contains(dot(d,StMary.axis)) && abs(dot(d,StMary.south))<22 {
+                    precondition(world.clear(p))
+                    pathChecks+=1
+                }
+            }
+        }
+    }
+    precondition(pathChecks>100)
+    print("Verified",eastern.count,"eastern markers and",pathChecks,"churchyard path samples")
     print("Validated St Mary’s porch route, bench, jamb, door, vault, tower, roadside wall and marker spacing")
 }

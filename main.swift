@@ -972,6 +972,22 @@ if CommandLine.arguments.contains("--test") {
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:road ? 1340:tower ? 1280:1100,height:road ? 1304:tower ? 960:name=="church-photo" ? 1072:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
+        // Church-local camera fits to Geograph 3877459 and 3877470.
+        let parish=world.town.buildings.first{$0.id==StMary.id}!
+        let level=world.survey.height(parish.points.reduce(P.zero,+)/Double(parish.points.count))
+        for (name,x,z,height,yaw,pitch,fov) in [
+            ("chancel-se",48.00818,21.04657,1.65041,-63.23905,11.97091,51.10888),
+            ("chancel-ne",53.24707,-17.95076,2.74000,-109.07725,6.38483,55.13002),
+            ("east-window",33.5,-0.33,1.75,-90.0,20.0,48.0),
+            ("east-clock",51.0,-0.33,1.70,-90.0,24.0,23.0)] {
+            let angle=yaw*Double.pi/180
+            let facing=StMary.axis*sin(angle)-StMary.south*cos(angle)
+            camera.position=sc(v(StMary.point(x,z),level+height))
+            camera.eulerAngles=sc(V(pitch*Double.pi/180,atan2(-facing.x,-facing.y),0))
+            camera.camera!.fieldOfView=fov
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1440,height:1080),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
         let clock=SceneClock(origin:8_315_985)
         let next=clock.origin+1.0/60
         precondition(Float(clock.origin)==Float(next) && abs(clock.elapsed(next)-1.0/60)<1e-8)

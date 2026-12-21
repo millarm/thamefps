@@ -379,10 +379,16 @@ extension World {
                 // Pollarded trees flank the diagonal churchyard path in design-code figure 55.
                 let local=p-StMary.centre
                 let east=dot(local,StMary.axis), south=dot(local,StMary.south)
-                let pollard=surveyedHeight<5 && (31...41).contains(east+south) && (21...53).contains(south)
+                let westRow=(31...41).contains(east+south) && (21...53).contains(south)
+                // Geograph 3877459 and 3877470 show the eastern path rows
+                // as pollards too. Use the measured bases and the same
+                // in-leaf season as the approach from Church Road.
+                let eastRow=(6...46).contains(east) && ((south<21 && (31...52).contains(east+south) && south>3) ||
+                    (south < -0.5 && (26...43).contains(east*0.78-south)))
+                let pollard=surveyedHeight<5 && (westRow || eastRow)
                 // The freshly cut skyline in figure 55 is lower than the
                 // lidar envelope. Retain the measured variation between trees.
-                let cut=east < -11 ? 2.78:(east < -6 ? 2.92:2.39)
+                let cut=eastRow ? 2.90:(east < -11 ? 2.78:(east < -6 ? 2.92:2.39))
                 let h=pollard ? cut+(surveyedHeight-3.7)*0.43:surveyedHeight
                 let radius=pollard ? min(east < -11 ? 0.91:1.04,t.w*0.85):t.w
                 audibleCrowns.append((crown,radius))
