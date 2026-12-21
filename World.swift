@@ -337,7 +337,7 @@ final class Batch {
             float age=woodGrain.sample(reeds,uv*0.21).r;
             col*=float3(0.86,0.88,0.90)*(0.29+bundle.r+age*0.47+0.23*grit*fade);
         }
-        bool slate = all(paint==float3(78,80,86)) || all(paint==float3(81,79,87)) || all(paint==float3(69,68,81)) ||
+        bool slate = all(paint==float3(73,55,51)) || all(paint==float3(78,80,86)) || all(paint==float3(81,79,87)) || all(paint==float3(69,68,81)) ||
                      all(paint==float3(85,72,71)) || all(paint==float3(73,72,80)) || all(paint==float3(73,75,81));
         bool clay = all(paint==float3(133,77,61)) || all(paint==float3(119,71,54)) ||
                     all(paint==float3(112,71,57)) || all(paint==float3(89,58,48));
@@ -401,6 +401,18 @@ final class Batch {
                 base*=color*(1.0+fired*float3(0.78,0.47,0.34));
             }
             col=base*mix(float3(1),clamp(tint,0.16,2.4),strength*(clay ? 0.87:0.91));
+            if (all(paint==float3(112,71,57))) {
+                // Six Bells. Damp patches cross tile boundaries. Use a
+                // continuous world projection to keep the stain stable
+                // where the pitch changes across the historic frontage.
+                float damp=ashlarColor.sample(tileSampler,p.xz*0.135,
+                    gradient2d(dpdx.xz*0.135,dpdy.xz*0.135)).r;
+                float fibre=lawnColor.sample(tileSampler,p.xz*0.57,
+                    gradient2d(dpdx.xz*0.57,dpdy.xz*0.57)).g;
+                float moss=smoothstep(0.18,0.32,damp+fibre*0.55+(1.0-value)*0.07);
+                float3 tuft=float3(0.088,0.080,0.024)*clamp(fibre*6.2,0.45,1.8);
+                col=mix(col*float3(1.37,1.12,1.02),tuft,moss*0.75*strength);
+            }
             float2 slope=(relief*2.0-1.0)*strength;
             masonryBump=(across*slope.x+down*slope.y)*0.82;
         }

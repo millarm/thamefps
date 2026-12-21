@@ -112,10 +112,10 @@ bells=next(b['points'] for b in town['buildings'] if b['id']==1120521237)
 along=np.subtract(bells[1],bells[2])
 along=along/np.linalg.norm(along)
 out=np.array([-along[1],along[0]])
-far=bells[2]+along*39.8-out*1.8
+far=bells[2]+along*38.96-out*0.43
 edge=sh.LineString([bells[2],bells[1],far])
-party=bells[1]+np.subtract(bells[0],bells[1])*9.1/37.37
-terrace=sh.Polygon([bells[1],far,bells[2]+along*39.3-out*10.4,party])
+party=bells[1]+np.subtract(bells[0],bells[1])*7.75/37.37
+terrace=sh.Polygon([bells[1],far,bells[2]+along*38.44-out*9.04,party])
 road=road.difference(terrace)
 outer=outer.union(edge.buffer(3.35,single_sided=True)).difference(terrace)
 # Follow both street walls around the mouth of Church Road.

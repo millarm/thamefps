@@ -992,6 +992,7 @@ if CommandLine.arguments.contains("--test") {
         do {
             let origin=P(-290.3,-215.1), u=normalize(P(-305.28,-226.13)-origin), n=P(-u.y,u.x)
             for (name,x,z,target,depth,pitch,fov) in [
+                ("bells-photo",2.098994,11.5,6.8752,0.0,0.0813483,56.196068),
                 ("bells-row",29.1,10.52,29.1,-1.1,0.17,68.0),
                 ("bells-front",9.30,10.38,9.30,0.0,0.181,67.0),
                 ("bells-east",-5.1,9.1,6.51,-0.4,0.155,52.0),
@@ -1001,9 +1002,13 @@ if CommandLine.arguments.contains("--test") {
                 let p=origin+u*x+n*z, d=u*(target-x)+n*(depth-z)
                 precondition(world.clear(p))
                 camera.position=sc(world.survey.point(p,1.67+world.streetRise(p)))
+                let reference=name=="bells-photo"
+                if reference {
+                    camera.position=sc(v(p,world.survey.height(SixBells.at(SixBells.width/2,0))+2.369664))
+                }
                 camera.eulerAngles=sc(V(pitch,atan2(-d.x,-d.y),0))
                 camera.camera!.fieldOfView=fov
-                let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+                let shot=renderer.daylightShot(atTime:0,with:reference ? CGSize(width:1000,height:750):CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
                 let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
                 try png.write(to:URL(fileURLWithPath:"build/"+name+".png"))
             }
