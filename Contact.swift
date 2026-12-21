@@ -143,6 +143,12 @@ extension World {
                         continue
                     }
                     if let shell=bellShell[b.id] {for (a,c,d) in shell {cast(a,c,d)}}
+                    if b.id==Bertie.north {
+                        let lo=simd_min(from,to), hi=simd_max(from,to)
+                        for part in loadingParts where part.intersects(lo,hi) {
+                            for (a,c,d,kind) in part.faces {cast(a,c,d,kind)}
+                        }
+                    }
                     if b.id==BellsRow.id {
                         for (a,c,d,finish) in rowShell {cast(a,c,d,finish)}
                     }

@@ -126,6 +126,7 @@ if CommandLine.arguments.contains("--test") {
     try ChurchCorner.check(world)
     try Barns.check(world)
     try BellsRow.check(world)
+    try Bertie.check(world)
     try Birdcage.check(world)
     checkPassages(world)
     checkBellLane()
@@ -391,6 +392,17 @@ if CommandLine.arguments.contains("--test") {
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1280,height:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
+        for (name,x,z,target,pitch) in [("bertie-unit",14.6,10.6,14.6,0.158),
+                                        ("bertie-west",106.3,12.7,79.8,0.106),
+                                        ("bertie-east",74.2,9.3,96.4,0.106)] {
+            let p=Bertie.at(x,z), d=Bertie.at(target,0)-p
+            precondition(world.clear(p))
+            camera.position=sc(world.survey.point(p,1.67))
+            camera.eulerAngles=sc(V(pitch,atan2(-d.x,-d.y),0))
+            camera.camera!.fieldOfView=51
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1280,height:800),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
         // Matched views on the same opening, for parallax checks.
         let row=world.homes[766732854]!
         for (id,name,shift,z) in [(9000000464,"lea-entry",1.24,2.77),(9000000464,"lea-door",0.0,1.6),
@@ -431,12 +443,10 @@ if CommandLine.arguments.contains("--test") {
         // A 32 px sideways step at the target wall. These surfaces are
         // vertical and oblique to both grid axes, with three finishes.
         let laneAxis=normalize(SixBells.left-P(-295.92,-206.27))
-        let loadingAxis=normalize(P(140.11,33.49))
-        let loadingNormal=P(-loadingAxis.y,loadingAxis.x)
         for (label,face,axis) in [
             ("pub",SixBells.left-laneAxis*1.6,laneAxis),
             ("terrace",BellsRow.start+BellsRow.u*3.97,BellsRow.u),
-            ("loading",P(608.03,786.99)+loadingAxis*8.15+loadingNormal*0.023,loadingAxis),
+            ("loading",Bertie.at(82.4,0.023),Bertie.u),
             ("old",Hall.point(-4.85,-1.4375),Hall.along),
             ("house",row.point(row.splits[0]/2,0.009),row.u),
             ("render",BellLane.point(5.96,0),BellLane.axis)] {

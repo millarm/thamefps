@@ -322,7 +322,29 @@ final class Batch {
                 masonryBump=float3(tangent.x*slope.x,-slope.y,tangent.y*slope.x);
             }
         }
-        if (all(paint==float3(183,189,190)) || all(paint==float3(156,166,168))) {
+        if (all(paint==float3(184,189,190)) || all(paint==float3(184,190,190))) {
+            // Bertie Road. The lights stop short of the eaves and ridge.
+            // Alternate long and short runs on the two-span northern roof.
+            bool north=paint.g==189.0;
+            float2 anchor=north ? float2(608.35,784.42):float2(587.19,826.52);
+            float2 axis=normalize(north ? float2(138.63,32.33):float2(94.63,22.02));
+            float2 local=p.xz-anchor;
+            float along=dot(local,axis);
+            float depth=dot(local,float2(-axis.y,axis.x))*(north ? -1.0:1.0);
+            float ridge=north ? (along<99.7 ? 13.93:17.66):22.254;
+            float delta=abs(depth-ridge);
+            float period=north ? (along<99.7 ? 99.7/16.0:42.65/6.0):6.08;
+            float bay=(along-(north && along>=99.7 ? 99.7:0.0))/period;
+            float end=north && fract(floor(bay)*0.25)<0.5 ? 0.50:0.87;
+            float across=abs(fract(bay)-0.5)*period;
+            float aa=clamp(abs(dot(dpdx.xz,axis))+abs(dot(dpdy.xz,axis)),0.015,0.8);
+            float strip=1.0-smoothstep(0.52-aa*0.5,0.52+aa*0.5,across);
+            float edge=north ? 1.0:smoothstep(0.0,0.16,min(along,97.16-along)-14.0+delta*0.62);
+            strip*=edge*smoothstep(1.0,1.3,delta)*(1.0-smoothstep(end*ridge,end*ridge+0.21,delta));
+            float rib=abs(fract(along*4.2)-0.5);
+            col*=1.0-0.18*fade*smoothstep(0.29,0.46,rib);
+            col*=mix(float3(1.22),float3(0.32,0.35,0.31),strip);
+        } else if (all(paint==float3(183,189,190)) || all(paint==float3(156,166,168))) {
             float along = dot(p.xz,float2(0.9726,0.2325));
             float across = dot(p.xz,float2(-0.2325,0.9726));
             float run = normal.y>0.8 ? (abs(wNormal.x)>abs(wNormal.z) ? across:along) : (normal.x>normal.z ? across:along);
@@ -768,6 +790,7 @@ final class World {
     var audibleCrowns=[(P,Double)]()
     var trunks=[PKey:[(P,Double)]]()
     var parkEdges=[PKey:[ParkBarrier]]()
+    var loadingParts=[CornerPart]()
     var cycleParts=[CyclePart]()
     var cycleCeiling = -Double.infinity
     var parkShell=[PKey:[(V,V,V,SurfaceKind)]]()
@@ -878,6 +901,7 @@ final class World {
         let previous=fitted[Mend.id]!
         fitted[Mend.id]=previous.fitting(mend.points,Mend.left,Mend.right,previous.base,
             [P(0,5.84),P(3.55,8.24),P(6.48,5.64),P(8.5,0)],survey)
+        Bertie.fit(&mapped,&fitted,survey)
         SouthernWorks.fit(&mapped,&fitted)
         town=mapped
         perimeter=TownEdge(mapped)
@@ -1112,7 +1136,7 @@ final class World {
         let gabledHome=home != nil && roofs[b.id]?.kind=="gable"
         let rowShop=SwanRow.shops[b.id]
         let brick=rowShop?.paint ?? home?.brick(b.id) ?? (office ? 0xe1c296:flats ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][b.id%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6])
-        let roof=home?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? 0xb7bdbe:[0x554847,0x494850,0x854d3d][b.id%3]
+        let roof=home?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? (b.id==Bertie.north ? 0xb8bdbe:b.id==Bertie.south ? 0xb8bebe:0xb7bdbe):[0x554847,0x494850,0x854d3d][b.id%3]
         if b.id==Mend.id {
             roofs[b.id]!.draw(m,h,0x854d3d,0x9e503d)
         } else if Bazaar.contains(b.id) {
