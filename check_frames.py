@@ -179,11 +179,23 @@ def presentation_modes(path, rows):
         print('  Synthetic acquisition probe, exclude from normal gameplay measurements')
         if any(rows[i]['busy_acquisition'] != 'true' for i in range(8, 65, 8)):
             raise ValueError(f'{path}: missing controlled busy acquisition')
-    window = streak = switch = None
+    window = streak = switch = opening_trigger = None
+    opening_waits = []
+    previous_open = after_open = False
     recent = 0
     for i, row in enumerate(rows):
         if any(row[key] not in ('true', 'false') for key in ('busy_acquisition', 'direct_presentation')):
             raise ValueError(f'{path}: invalid presentation mode data at {i}')
+        if 'map_visible' in row:
+            if row['map_visible'] not in ('true', 'false'):
+                raise ValueError(f'{path}: invalid map visibility at {i}')
+            if after_open and row['direct_presentation'] == 'false':
+                opening_waits.append(row['busy_acquisition'] == 'true')
+                if opening_trigger is None and sum(opening_waits[-3:]) >= 2:
+                    opening_trigger = i+1
+            visible = row['map_visible'] == 'true'
+            after_open = visible and not previous_open
+            previous_open = visible
         if row['direct_presentation'] == 'true':
             if switch is None:
                 switch = i
@@ -195,6 +207,9 @@ def presentation_modes(path, rows):
             streak = i
         recent = ((recent << 1) | (row['busy_acquisition'] == 'true')) & ((1 << 64)-1)
     print(f'  first direct frame {switch}, observed window trigger {window}, streak trigger {streak}')
+    if opening_waits:
+        print(f'  shared map openings followed by busy waits {sum(opening_waits)}/{len(opening_waits)}, '
+              f'observed opening trigger {opening_trigger}')
     for label, group in [('shared', rows[:switch]), ('direct', rows[switch:] if switch is not None else [])]:
         if not group:
             continue

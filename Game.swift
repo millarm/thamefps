@@ -15,8 +15,20 @@ struct SceneClock {
 struct DrawableCadence {
     private var recent:UInt64=0
     private(set) var missed=false, direct=false
+    private var lastMap=false, followingOpening=false
+    private(set) var openingWaits=0
+    // A slow opening holds one of the two drawables. The next acquisition
+    // spans a tick. Count that wait only once, even if the player immediately
+    // closes the map or the display link fires several times while pending.
+    mutating func submitted(mapOpen:Bool) {
+        if followingOpening && !direct {
+            openingWaits=((openingWaits<<1) | (missed ? 1:0)) & 7
+        }
+        followingOpening=mapOpen && !lastMap
+        lastMap=mapOpen
+    }
     mutating func busy() {missed=true}
-    mutating func begin(streakOnly:Bool=false)->Bool {
+    mutating func begin(streakOnly:Bool=false,windowOnly:Bool=false)->Bool {
         guard !direct else {missed=false;return false}
         recent=(recent<<1) | (missed ? 1:0)
         missed=false
@@ -24,11 +36,26 @@ struct DrawableCadence {
         // Several short bursts also cost refreshes, even if they rarely
         // span eight acquisitions in a row. Expire old observations.
         let delayed=streakOnly ? (recent & 255)==255:recent.nonzeroBitCount>=8
-        guard delayed else {return false}
+        let openings = !windowOnly && !streakOnly && openingWaits.nonzeroBitCount>=2
+        guard delayed || openings else {return false}
         direct=true
         return true
     }
     static func check() {
+        // Unlike a long GPU stall, independent slow openings may be many
+        // seconds apart. Also exercise a fast close during the second wait.
+        var map=DrawableCadence(), old=DrawableCadence()
+        for (i,slow) in [true,false,false,false,true,false,true].enumerated() {
+            for j in 0..<90 {
+                if j==1 && slow {for _ in 0..<4 {map.busy();old.busy()}}
+                if j==11 {map.busy();old.busy()}
+                map.submitted(mapOpen:j==0 || (j<20 && i<6))
+                old.submitted(mapOpen:j==0 || (j<20 && i<6))
+                precondition(map.begin()==(i==6 && j==1))
+                precondition(!old.begin(windowOnly:true))
+            }
+        }
+        precondition(map.direct && map.openingWaits==5 && !old.direct)
         var test=DrawableCadence()
         for _ in 0..<20 {test.busy()}
         precondition(!test.begin())
@@ -59,7 +86,7 @@ final class Game: MTKView {
     private var heldForProbe:(()->Void)?
     private var outstanding=0, poolGeneration=0
     private var resizeSince:Double?
-    private var inlineWait=false, keepTransaction=false, streakOnly=false
+    private var inlineWait=false, keepTransaction=false, streakOnly=false, windowOnly=false
     private var cadence=DrawableCadence()
     private var clock:CADisplayLink!
     private var lighting:ContactLight!
@@ -100,6 +127,7 @@ final class Game: MTKView {
         hud.installMapBackdrop(in:self)
         if profileMode {
             inlineWait=CommandLine.arguments.contains("--inline-wait")
+            windowOnly=CommandLine.arguments.contains("--window-only")
             streakOnly=CommandLine.arguments.contains("--streak-only")
             profile=LiveProfile(hud)
             if profile!.verifyFrame {framebufferOnly=false}
@@ -195,9 +223,13 @@ final class Game: MTKView {
         // repeatedly holds a drawable past the next refresh. Change the
         // presentation path only between waits and keep display sync on.
         if keepTransaction {cadence=DrawableCadence()}
-        else if cadence.begin(streakOnly:streakOnly) {
+        else if cadence.begin(streakOnly:streakOnly,windowOnly:windowOnly) {
             surface.presentsWithTransaction=false
-            if profile != nil {print("Switched to direct Metal presentation after eight busy acquisitions")}
+            if profile != nil {
+                let reason=cadence.openingWaits.nonzeroBitCount>=2 && !windowOnly && !streakOnly
+                    ? "two delayed map openings":"eight busy acquisitions"
+                print("Switched to direct Metal presentation after "+reason)
+            }
         }
         if inlineWait {renderFrame(surface.nextDrawable(),now);return}
         pending=true
@@ -257,6 +289,7 @@ final class Game: MTKView {
                 }
             }
         }
+        cadence.submitted(mapOpen:hud.mapOpen)
         profile?.record(now,sampled,run,buffer,drawable,cadence)
         defer {world.sunlight.prefetch()}
         if cadence.direct {

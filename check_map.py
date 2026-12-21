@@ -20,6 +20,11 @@ def timing(path):
     with path.open(newline="") as stream:
         rows = list(csv.DictReader(stream))
     assert len(rows)==48*(STOPS+1)
+    if 'map_visible' in rows[0]:
+        for i,row in enumerate(rows):
+            stop,step=divmod(i,48)
+            visible=5<=step<28 or (stop==STOPS and (32<=step<36 or 41<=step<45))
+            assert row['map_visible']==str(visible).lower(), (i,row['map_visible'])
     first=rows[5]
     cpu=float(first['encode_ms'])-float(first['acquire_ms'])
     print('First opening after drawable acquisition, CPU and GPU ms',
@@ -31,6 +36,7 @@ def timing(path):
         updates=[int(r['sunlight_updates']) for r in block]
         assert updates[27]>updates[4] and updates[28]==updates[27]
     for label,indices in [('open',[48*i+5 for i in range(STOPS+1)]),
+                          ('reopen for waypoint',[48*STOPS+32,48*STOPS+41]),
                           ('browse',[48*i+12 for i in range(STOPS+1)]+[18]),
                           ('confirm',[48*i+28 for i in range(STOPS)]),
                           ('cancel',[48*STOPS+28]),
