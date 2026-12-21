@@ -518,6 +518,25 @@ extension World {
         f.panel(0,0.453,2.76,3.854,4.541,0x937963)
         f.panel(0,0.465,2.68,3.903,4.488,0xd8c8ac)
         f.sign("THAME TOWN HALL",2.4,0.201,0.472,4.19,0x655643)
+        // Removable inclined flagstaffs in the summer frontage view.
+        // Leave the sockets occupied but the poles undressed.
+        for side in [-1.0,1.0] {
+            let start=f.m.vert.count, x=1.56*side
+            let foot=pos(x,0.39,4.68), tip=pos(x,2.77,5.73)
+            let axis=normalize(tip-foot)
+            f.box(x,0.41,0.19,0.20,4.68,4.76,iron)
+            f.rod(foot,foot+axis*0.31,0.061,iron,10)
+            f.rod(foot+axis*0.29,tip,0.032,iron,10)
+            f.rod(tip-axis*0.073,tip,0.042,0x897e68,10)
+            f.rod(tip,tip+axis*0.056,0.051,0xe3dcc4,10)
+            hallDetails.append(CornerPart(f.m,start,.metal))
+        }
+        let light=f.m.vert.count
+        f.box(3.16,0.114,0.23,0.24,7.66,7.81,iron)
+        f.box(3.16,0.25,0.664,0.196,7.64,7.865,0x333333)
+        f.panel(3.16,0.35,0.576,7.705,7.837,0x9ca5a1)
+        f.box(3.16,0.281,0.693,0.252,7.85,7.882,0x504f4a)
+        hallDetails.append(CornerPart(f.m,light,.metal))
         // Recessed fan head, stepped archivolt and radial brick relieving arch.
         ring(0,2.37,0.745,0.124,0.078,0.194,cream)
         ring(0,2.37,0.823,0.202,0.051,0.139,drip)
@@ -895,7 +914,13 @@ func checkHall() {
             precondition(hit != nil && distance(hit!.point,ray(x,z,Hall.roofHeight(x)))<0.003)
         }
     }
-    print("Validated both Town Hall pitches at 57 slate contacts")
+    for x in [-1.56,1.56] {
+        let y=4.68+1.05*0.5, z = -11.35-1.58
+        precondition(world.contact(ray(x-0.17,z,y),ray(x+0.17,z,y))?.material == .metal)
+        precondition(world.unobstructed(ray(x-0.17,z,y-0.18),ray(x+0.17,z,y-0.18)))
+    }
+    precondition(world.contact(ray(-3.16,-12,7.75),ray(-3.16,-11.4,7.75))?.material == .metal)
+    print("Validated Town Hall flagstaffs, upper light and both pitches at 57 slate contacts")
     for side in [-1.0,1.0] {
         for arm in [-1.0,1.0] {
             let x=side*3.16+arm*0.412

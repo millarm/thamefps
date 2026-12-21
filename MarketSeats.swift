@@ -10,7 +10,11 @@ enum MarketSeats {
     // Face drivers looking back up the one-way cobbled section.
     static let face=normalize(P(18.9,5.4)-P(27.62,5.42))
     static let tangent=P(face.y,-face.x)
-    static let seats=[(first,normalize(Bazaar.u+Bazaar.n*0.39)),
+    // OSM 5604270650 and 5604270649. The Town Hall apron is separate
+    // from the two seats in the curved return by the jeweller.
+    static let hallSeat=P(-14.29,-16.38), hallBin=P(-12.63,-17.63)
+    static let hallSigns=[P(-15.8,-14.5),P(-21.4,-8.0)]
+    static let seats=[(hallSeat,-Hall.across),(first,normalize(Bazaar.u+Bazaar.n*0.39)),
                       (Bazaar.at(2.175,6.12),normalize(Bazaar.u-Bazaar.n*0.53))]
     static let arm=0.559
     static let iron=0x202129
@@ -39,6 +43,17 @@ enum MarketSeats {
             let hit=world.contact(v(p+Bazaar.n*0.51,y),v(p,y))!
             precondition(abs(distance(P(hit.point.x,hit.point.z),p)-r)<0.007 && !world.clear(p))
         }
+        let base=world.walkingHeight(hallBin)
+        precondition(!world.clear(hallBin))
+        let rim=world.contact(v(hallBin-Hall.along*0.52,base+0.48),v(hallBin,base+0.48))
+        precondition(rim?.material == .metal)
+        for p in hallSigns {
+            let y=world.survey.height(p)+world.streetRise(p)
+            precondition(!world.clear(p))
+            let q=p+Hall.across*0.21
+            precondition(world.contact(v(q-Hall.along*0.5,y+2.49),v(q,y+2.49))?.material == .metal)
+            precondition(world.unobstructed(v(q-Hall.along*0.5,y+2.1),v(q,y+2.1)))
+        }
         let ground=world.survey.height(sign)+world.streetRise(sign)
         precondition(!world.clear(sign) && world.streetRise(sign)==0.161)
         for dx in [-0.235,0.235] {
@@ -48,7 +63,7 @@ enum MarketSeats {
             precondition(world.unobstructed(v(p+face*0.52,ground+2.17),v(p-face*0.18,ground+2.17)))
         }
         print("Validated Buttermarket sign face and open space underneath")
-        print("Validated both market seats, open ironwork, basket stand and litter bin")
+        print("Validated three cast seats, open ironwork, basket stand, bins and Town Hall signs")
     }
 }
 
@@ -62,18 +77,21 @@ extension World {
                 f.castSeat()
             }
         }
-        let sign=MarketSeats.sign
-        barrier(sign,sign,0.093)
-        parkMesh(sign,MarketSeats.tangent,material:.metal) { f in
-            f.m.offset+=streetRise(sign)
-            f.noEntry()
+        for (p,dir) in [(MarketSeats.sign,MarketSeats.tangent)]+MarketSeats.hallSigns.map({($0,-Hall.across)}) {
+            barrier(p,p,0.093)
+            parkMesh(p,dir,material:.metal) { f in
+                f.m.offset+=streetRise(p)
+                f.noEntry()
+            }
         }
-        let bin=MarketSeats.bin, stand=MarketSeats.stand
-        barrier(bin-u*0.105,bin+u*0.105,0.275)
-        parkMesh(bin,u,material:.metal) { f in
-            f.m.offset+=streetRise(bin)
-            f.litterBin()
+        for (p,dir) in [(MarketSeats.bin,u),(MarketSeats.hallBin,-Hall.across)] {
+            barrier(p-dir*0.105,p+dir*0.105,0.275)
+            parkMesh(p,dir,material:.metal) { f in
+                f.m.offset+=streetRise(p)
+                f.litterBin()
+            }
         }
+        let stand=MarketSeats.stand
         barrier(stand,stand,0.092)
         parkMesh(stand,u,material:.metal) { f in
             f.m.offset+=streetRise(stand)

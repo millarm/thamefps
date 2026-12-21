@@ -630,6 +630,7 @@ if CommandLine.arguments.contains("--test") {
         for (name,p,look,rise,pitch) in [
             ("high-stop",Cooperative.point(3.13,6.12),Cooperative.point(8.64,2.88),1.69,0.028),
             ("buttermarket-turn",MarketSeats.sign+MarketSeats.face*5.73+Bazaar.n*2.7,MarketSeats.sign,1.67,0.04),
+            ("hall-seat",MarketSeats.hallSeat-Hall.along*2.7-Hall.across*0.82,MarketSeats.hallSeat,1.28,-0.25),
             ("iron-seats",Bazaar.at(2.78,10.36),Bazaar.at(0.9,5.63),1.57,-0.047),
             ("baskets",Bazaar.at(-0.46,7.63),MarketSeats.stand,1.58,0.33),
             ("seat-detail",Bazaar.at(0.95,8.48),MarketSeats.first,1.24,-0.426),
@@ -738,7 +739,7 @@ if CommandLine.arguments.contains("--test") {
             ("upper-high",P(121.91,132.55),P(89,105),1.67,-0.083),
             ("refuge",P(171.5,165.96),P(166.63,167.79),1.67,-0.235),
             ("southern-road",P(-135,173),P(-144.71,157.56),1.67,-0.12)] {
-            if (name.hasPrefix("pearce") && rise<5) || (name.hasPrefix("bays-") && rise<5) || name.hasPrefix("cycle-") || name.hasPrefix("east-") || ["glorias","cafe-return","cammack","hall-entry","hall-capital","buttermarket-turn","iron-seats","baskets","seat-detail"].contains(name) {precondition(world.clear(p))}
+            if (name.hasPrefix("pearce") && rise<5) || (name.hasPrefix("bays-") && rise<5) || name.hasPrefix("cycle-") || name.hasPrefix("east-") || ["glorias","cafe-return","cammack","hall-entry","hall-capital","buttermarket-turn","hall-seat","iron-seats","baskets","seat-detail"].contains(name) {precondition(world.clear(p))}
             let dir=normalize(look-p)
             camera.position=sc(v(p,world.walkingHeight(p)+rise))
             camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0));camera.camera!.fieldOfView=name=="east-row" ? 76.3:(name=="play-castle" ? 49:(rise>5 ? 54:57))

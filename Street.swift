@@ -84,14 +84,6 @@ struct Front {
 
 extension World {
     func furniture(){
-        let axis=normalize(P(0.68,0.73))
-        func place(_ p:P,_ dir:P,_ radius:Double,_ draw:(Front)->Void){
-            let m=tile(p)
-            m.offset=survey.height(p)+streetRise(p)
-            draw(Front(m,p,dir))
-            m.offset=0
-            obstacles.append((p,radius))
-        }
         for board in BrookBoard.sites {board.install(self)}
         for column in streetLights {column.install(self)}
         for stop in busStops {stop.install(self)}
@@ -102,24 +94,7 @@ extension World {
         paradeStop()
         townHallKiosk()
         cycleParking()
-        place(P(-14.29,-16.38),P(-0.7,0.71),0.45){$0.bench(0,0)}
         marketSeats()
-        do {
-            let p=P(-12.63,-17.63)
-            place(p,axis,0.32){f in
-                f.box(0,0,0.56,0.56,0.02,0.99,0x222728)
-                for h in [0.12,0.8,0.95] {f.box(0,0,0.58,0.58,h,h+0.025,0xd3b56c)}
-                f.panel(0,0.29,0.39,0.64,0.77,0x07090a)
-            }
-        }
-        for p in [P(-15.8,-14.5),P(-21.4,-8.0)] {
-            place(p,P(-0.68,0.73),0.08){f in
-                f.box(0,0,0.075,0.075,0,2.72,0x83837e)
-                f.circle(0,0.05,2.48,0.345,0xf2eee3)
-                f.circle(0,0.06,2.48,0.316,0xc5272c)
-                f.panel(0,0.07,0.47,2.42,2.54,0xfff8ee)
-            }
-        }
     }
 }
 

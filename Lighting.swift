@@ -25,6 +25,17 @@ extension World {
         for (p,r) in obstacles where r>0 {
             ctx.fillEllipse(in:CGRect(x:p.x-r,y:p.y-r,width:2*r,height:2*r))
         }
+        // Keep contact darkening under the actual footplates. There is
+        // open pavement under the centre of each backless seat.
+        for (p,u) in MarketSeats.seats {
+            for s in [-0.78,0.78] {
+                let foot=p+u*s
+                ctx.fillEllipse(in:CGRect(x:foot.x-0.15,y:foot.y-0.15,width:0.30,height:0.30))
+            }
+        }
+        for p in [MarketSeats.hallBin,MarketSeats.bin] {
+            ctx.fillEllipse(in:CGRect(x:p.x-0.31,y:p.y-0.31,width:0.62,height:0.62))
+        }
         for car in vehicles.cars {
             for x in MotorCar.centres {
                 let p=car.p+x*car.u
