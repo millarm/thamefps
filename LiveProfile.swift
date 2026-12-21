@@ -50,6 +50,8 @@ final class LiveProfile {
     private let controller=CommandLine.arguments.contains("--controller-replay") ? ControllerReplay():nil
     private let tapOnly=CommandLine.arguments.contains("--tap-replay")
     let keyReplay=CommandLine.arguments.contains("--key-replay")
+    private let crouchReplay=CommandLine.arguments.contains("--crouch-replay")
+    private var crouchDown=false, sawCrouch=false, stoodUp=false
     private var forwardDown=false
     private var keyChanges=0
     private let flick=CommandLine.arguments.contains("--flick-replay")
@@ -83,7 +85,7 @@ final class LiveProfile {
     // The opening sidestep begins and ends inside a single physics tick.
     func driveKeys(_ keys:WalkingKeys,_ input:inout Controls,from start:Double,to end:Double) {
         func send(_ key:UInt16,_ down:Bool,_ time:Double) {
-            let text=key==2 ? "d":"w"
+            let text=key==8 ? "c":key==2 ? "d":"w"
             let event=NSEvent.keyEvent(with:down ? .keyDown:.keyUp,location:.zero,
                 modifierFlags:[],timestamp:time,windowNumber:0,context:nil,
                 characters:text,charactersIgnoringModifiers:text,isARepeat:false,keyCode:key)!
@@ -97,6 +99,11 @@ final class LiveProfile {
             forwardDown.toggle()
             send(13,forwardDown,(start+end)/2)
         }
+        if crouchDown != input.crouch {
+            crouchDown.toggle()
+            send(8,crouchDown,(start+end)/2)
+        }
+        input.crouch=false
         input.move = .zero
     }
     func controls(_ run:inout Run)->Controls {
@@ -104,6 +111,12 @@ final class LiveProfile {
             if frames.isEmpty && courseID != 0 {
                 run=Run.challenge(courseID)
                 print("Live course",run.course.name)
+            }
+            let low=crouchReplay && run.elapsed>=0.13 && run.elapsed<0.73
+            if crouchReplay {
+                if run.stance==1 {sawCrouch=true}
+                if sawCrouch && run.stance==0 {stoodUp=true}
+                controller?.pad.leftShoulder.setValue(low ? 1:0)
             }
             if let controller {
                 if tapOnly {
@@ -113,6 +126,7 @@ final class LiveProfile {
                 return controller.input(run,tapOnly:tapOnly)
             }
             var input=replayInput(&run)
+            input.crouch=low
             if flick && input.fire {
                 input.fire=false
                 if run.cooldown<=0 && run.reload<=0 && run.ammo>0 && !run.pendingFire {
@@ -190,6 +204,8 @@ final class LiveProfile {
             print("Synthetic acquisition probe active. Exclude this run from normal gameplay measurements.")
         }
         precondition(!mapTour || !tour)
+        precondition(!crouchReplay || ((keyReplay || controller != nil) && !mapTour && !tour),
+                     "Use --crouch-replay with --key-replay or --controller-replay on a combat course")
         precondition(!keyReplay || (controller==nil && !tour && !mapTour),
                      "Use --key-replay on a mouse combat course")
         precondition(!flick || (controller==nil && !tour && !mapTour),
@@ -434,6 +450,10 @@ final class LiveProfile {
             summary("Probe to display",total)
         }
         if let activity {ProcessInfo.processInfo.endActivity(activity)}
+        if crouchReplay {
+            precondition(sawCrouch && stoodUp && run.stance==0)
+            print("Verified crouch and return to standing during live play")
+        }
         if keyReplay {
             precondition(keyChanges>2 && run.result == .clear)
             print("Verified opening half-tick sidestep and",keyChanges,"timed key events")

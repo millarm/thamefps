@@ -171,7 +171,7 @@ final class HUD:NSView {
             label("← →   COURSE",left+183,54,14,white)
             label("E / Y   "+(r.exploring ? "CHALLENGE":"EXPLORE"),left+335,54,14,white)
             if browsing {label("ESC / B   BACK",left+512,54,14,orange)}
-            label("WASD  Move     Shift  Sprint     RMB  Aim     LMB  Fire     R  Reload     Esc  Pause",left,22,11,white)
+            label("WASD  Move    Shift  Sprint    C  Crouch    RMB  Aim    LMB  Fire    R  Reload    Esc  Pause",left,22,11,white)
             if !r.exploring {
                 let box=NSRect(x:w-268,y:h-242,width:238,height:212)
                 fill(box.minX,box.minY,box.width,box.height,dark,0.86)
@@ -240,6 +240,12 @@ final class HUD:NSView {
                 label("\(course.minimumShots) HITS",box.midX+10,box.minY+12,12,accent,false,0.5)
             }
         } else {
+            if r.stance>0.15 {
+                let y=r.exploring ? 30.0:85.0
+                fill(25,y,103,23,dark,0.82)
+                fill(25,y,3,23*r.lowered,accent)
+                label("CROUCHED",40,y+5,12,accent,true)
+            }
             if r.hurt>0 {
                 for i in 0..<18 {
                     let inset=Double(i)*3

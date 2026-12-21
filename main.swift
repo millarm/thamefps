@@ -95,6 +95,7 @@ if CommandLine.arguments.contains("--test") {
     world.sunlight.moving.checkMotion()
     world.sunlight.flags.checkMotion()
     checkClearance()
+    checkStance()
     let stems=world.trunks.values.flatMap{$0}
     precondition(stems.count>2000)
     for (p,_) in stems {precondition(!world.clear(p))}

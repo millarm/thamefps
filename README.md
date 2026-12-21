@@ -38,6 +38,7 @@ The result shows time, shots and accuracy. The game stores the fastest successfu
 |---|---|---|
 | Move and look | WASD and mouse | Left and right sticks |
 | Sprint | Shift | Press left stick |
+| Crouch | Hold C | Hold left shoulder |
 | Aim and fire | Right and left mouse buttons | Left and right triggers |
 | Reload | R | X |
 | Start, resume or retry | Click or Return | A |
@@ -51,6 +52,10 @@ The game uses the first connected controller with an extended gamepad profile. M
 During combat, a quick right-trigger or X press can start and finish between two input polls. The game listens for these presses and carries one tap per action to the next physics step. Holding the trigger still gives continuous fire. Multiple taps of the same button within one poll interval merge. A shot denied by cover, cooldown or recharge expires on that step. Pausing discards pending combat actions and detaches the handlers. The map and menus retain their normal button polling.
 
 ## First-person animation and cover
+
+Hold **C** or the **left shoulder button** to duck behind parked cars. The camera drops 64 cm over 0.20 seconds and rises over 0.24 seconds on release. A drone loses charge while it cannot see you. A pulse already in flight keeps going, so duck early. If the sight says **OBSTRUCTED** after you stand, step back or move towards the bonnet to give the weapon room. A blocked tap spends no ammunition. Holding fire shoots as soon as the barrel clears.
+
+Crouching works in Explore too. Steps are shorter and quieter, head movement is smaller, and sprint resumes only once you stand. Full crouch limits movement to 2.15 m/s or 1.4 m/s while aiming. It changes eye height and the shield position. The ground collision radius and walkable passages stay the same.
 
 Hold aim to bring the four cyan arcs around the target. The central dot stays on the firing ray through recoil. A confirmed hit replaces the arcs with diagonal marks. The strip beneath the sight shows one illuminated segment per remaining shot and turns red at three or fewer. During recharge it fills as the power cell reseats.
 
@@ -167,6 +172,22 @@ Run `bash check_courses.sh` after building to exercise all six courses consecuti
 [Equipment.swift](Equipment.swift) computes the same pose for the rendered weapon and the start of the shot, including the view model scale, sprint, aim, movement and recoil. The simulation saves both ends in world coordinates before the first draw. The near end moves down the line in metres, independently of target range. The trace is an afterimage of an instantaneous hit. The weapon flash stays on the gun.
 
 Run `build/Thame.app/Contents/MacOS/Thame --test --render` followed by `build/geo/bin/python -B check_tracer.py`. The native test checks the launch point against the SceneKit barrel and verifies both beam ends across 84 moving poses at seven aim levels. The image test uses `build/tracer-left-0.png` and `build/tracer-right-0.png` plus the views two, four and six ticks later. Each shows a road strike followed by a turn through about 18° before the first draw. It checks for a shrinking cyan trace, a separate muzzle flash and a clear gap between them. The previous effect put 505 and 856 bright cyan pixels in those gaps. The new views have zero in both.
+
+### Low cover on High Street
+
+[Clearance.swift](Clearance.swift) tests a parked car near the last High Street drone at 30, 60, 120 and 144 Hz. It compares standing and ducking as a pulse launches, checks that crouching interrupts the charge and blocks firing into the car, then checks that standing restores aim. The five `stance-*.png` captures follow a second sequence through the return shot.
+
+```sh
+app=build/Thame.app/Contents/MacOS/Thame
+"$app" --test --render
+build/geo/bin/python -B check_stance.py
+for input in --key-replay --controller-replay; do
+    "$app" --live-profile --full-hd --course 1 "$input" --crouch-replay
+    python3 -B check_frames.py build/live.csv
+done
+```
+
+On the M4 at 1920 × 1080, the timed key replay presented all 900 frames at 52.41 fps with five intervals over 25 ms. The virtual gamepad replay presented all 904 frames at 52.65 fps with one interval over 25 ms. Both reached full crouch, stood up, and cleared six drones in six shots with 60 shield remaining. These runs test software input paths only.
 
 ### Short keyboard movements
 

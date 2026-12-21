@@ -3,7 +3,7 @@ import simd
 
 struct Controls {
     var move=P.zero, look=P.zero
-    var sprint=false, aim=false, fire=false, reload=false
+    var sprint=false, aim=false, fire=false, reload=false, crouch=false
     static func stick(_ x:Float?,_ y:Float?,curve:Double)->P {
         let v=P(Double(x ?? 0),Double(y ?? 0)), radius=length(v)
         guard radius>0.13 else { return .zero }
@@ -17,28 +17,28 @@ struct Controls {
 final class WalkingKeys {
     private struct Edge {
         let time:Double
-        let movement:P
+        let movement:P, crouch:Bool
     }
     private var held=Set<UInt16>()
     private var edges=[Edge]()
-    private var movement=P.zero
+    private var movement=P.zero, crouch=false
 
     func clear() {
         held.removeAll()
         edges.removeAll(keepingCapacity:true)
-        movement = .zero
+        movement = .zero;crouch=false
     }
     func change(_ key:UInt16,_ down:Bool,at time:Double) {
-        guard key==0 || key==1 || key==2 || key==13 else {return}
+        guard key==0 || key==1 || key==2 || key==13 || key==8 else {return}
         guard held.contains(key) != down else {return}
         if down {held.insert(key)} else {held.remove(key)}
         func value(_ code:UInt16)->Double {held.contains(code) ? 1:0}
         let vector=P(value(2)-value(0),value(13)-value(1))
-        edges.append(Edge(time:max(edges.last?.time ?? time,time),movement:vector))
+        edges.append(Edge(time:max(edges.last?.time ?? time,time),movement:vector,crouch:held.contains(8)))
     }
     func controls(_ pad:Controls,ending end:Double,duration:Double,consume:Bool)->Controls {
         var result=pad
-        var state=movement
+        var state=movement, low=crouch
         if let first=edges.first,first.time<=end,duration>0 {
             var cursor=end-duration, total=P.zero, count=0
             // Normalise each interval separately. A short diagonal must
@@ -52,15 +52,16 @@ final class WalkingKeys {
                 let next=max(cursor,edge.time)
                 total+=direction(state)*(next-cursor)
                 cursor=next
-                state=edge.movement
+                state=edge.movement;low=edge.crouch
                 count+=1
             }
             result.move=(total+direction(state)*(end-cursor))/duration
             if consume {
-                movement=state
+                movement=state;crouch=low
                 edges.removeFirst(count)
             }
         } else {result.move+=state}
+        result.crouch=pad.crouch || low
         return result
     }
 }
@@ -172,7 +173,9 @@ struct Run {
     var forward:P {P(-sin(yaw),-cos(yaw))}
     var right:P {P(cos(yaw),-sin(yaw))}
     var floorOffset=0.016
-    var eye:V {v(position,walkingBase+1.67+floorOffset+sin(bob*2)*0.023*min(1,length(velocity)/4))}
+    private(set) var stance=0.0
+    var lowered:Double {stance*stance*(3-2*stance)}
+    var eye:V {v(position,walkingBase+1.67+floorOffset-lowered*0.64+sin(bob*2)*0.023*(1-0.56*lowered)*min(1,length(velocity)/4))}
     var direction:V {v(forward*cos(pitch),sin(pitch))}
     var target:V {course.target(index,elapsed)}
     var damageWarning:Bool {lock>=1.55}
@@ -208,6 +211,7 @@ struct Run {
         pose.pitch=pitch+(pose.pitch-pitch)*fraction
         pose.floorOffset=floorOffset+(pose.floorOffset-floorOffset)*fraction
         pose.zoom=zoom+(pose.zoom-zoom)*fraction
+        pose.stance=stance+(pose.stance-stance)*fraction
         pose.sprinting=sprinting+(pose.sprinting-sprinting)*fraction
         pose.bob=bob+(pose.bob-bob)*fraction
         pose.elapsed+=remainder
@@ -232,7 +236,11 @@ struct Run {
         zoom+=(desiredZoom-zoom)*(1-exp(-dt*21))
         turn(input.look*(dt*(2.9-1.6*zoom)))
         let requested=forward*input.move.y+right*input.move.x
-        let speed=(input.sprint ? 7.3:4.6)*(1-zoom)+2.4*zoom
+        // The same continuous pose drives aiming, cover and incoming shots.
+        stance=input.crouch ? min(1,stance+dt/0.20):max(0,stance-dt/0.24)
+        let sprint=input.sprint && stance==0 && !input.crouch
+        let walk=(sprint ? 7.3:4.6)*(1-zoom)+2.4*zoom
+        let speed=walk+lowered*((2.15-0.75*zoom)-walk)
         let desired=requested/max(1,length(requested))*speed
         velocity+=(desired-velocity)*(1-exp(-dt*(length(desired)<0.01 ? 26:18)))
         if length_squared(velocity)<0.00001 {velocity = .zero}
@@ -250,9 +258,9 @@ struct Run {
         let rise=elevated.map {abs($0.local(position).x)>$0.kerb ? Streets.raised:0.05} ?? world.streetRise(position)
         floorOffset+=(rise-0.05-floorOffset)*(1-exp(-dt*20))
         let metres=distance(position,before)
-        let running=input.sprint && !input.aim && !input.fire && !pendingFire && reload<=0 && cooldown<=0 && metres/dt>4.65
+        let running=sprint && !input.aim && !input.fire && !pendingFire && reload<=0 && cooldown<=0 && metres/dt>4.65
         sprinting+=((running ? 1.0:0.0)-sprinting)*(1-exp(-dt*(running ? 9:25)))
-        bob+=metres*1.95
+        bob+=metres*1.95*(1+0.38*lowered)
         return metres
     }
     private mutating func update(_ input:Controls,_ cues:inout [Cue]) {
@@ -260,13 +268,13 @@ struct Run {
         elapsed+=dt
         let previousEye=incoming==nil ? V.zero:eye
         let metres=move(input)
-        strideDistance+=metres
+        strideDistance+=metres*(1+0.38*lowered)
         if strideDistance>=1.58 {
             strideDistance-=1.58
             // Alternate around the body centre, at the exact simulation
             // tick that crosses the stride threshold, including in Explore.
             let foot=position+right*(footIndex%2==0 ? -0.105:0.105)
-            let gain=Float(min(1,0.31+metres/dt*0.095))
+            let gain=Float(min(1,0.31+metres/dt*0.095)*(1-0.36*lowered))
             cues.append(.step(elevated != nil ? .asphalt:world.footing(foot),footIndex,gain))
             footIndex=(footIndex+1)%6
         }

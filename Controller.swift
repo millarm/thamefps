@@ -8,7 +8,7 @@ extension Controls {
         let left=stick(pad.leftThumbstick.xAxis.value,pad.leftThumbstick.yAxis.value,curve:1.15)
         let right=stick(pad.rightThumbstick.xAxis.value,pad.rightThumbstick.yAxis.value,curve:1.65)
         return Controls(move:left,look:right,sprint:pad.leftThumbstickButton?.isPressed==true,
-                        aim:pad.leftTrigger.isPressed,fire:pad.rightTrigger.isPressed,reload:pad.buttonX.isPressed)
+                        aim:pad.leftTrigger.isPressed,fire:pad.rightTrigger.isPressed,reload:pad.buttonX.isPressed,crouch:pad.leftShoulder.isPressed)
     }
 }
 
@@ -183,6 +183,10 @@ func checkController() {
     CombatTaps.check()
     let driver=ControllerReplay(),pad=driver.pad
     pad.leftThumbstick.setValueForXAxis(0.06,yAxis:0.03)
+    pad.leftShoulder.setValue(1)
+    precondition(Controls.gamepad(pad).crouch)
+    pad.leftShoulder.setValue(0)
+    precondition(!Controls.gamepad(pad).crouch)
     pad.rightThumbstick.setValueForXAxis(-0.02,yAxis:0.11)
     let rest=Controls.gamepad(pad)
     precondition(rest.move == .zero && rest.look == .zero && !rest.fire && !rest.aim)

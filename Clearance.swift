@@ -99,9 +99,79 @@ func renderClearance(_ renderer:SCNRenderer,_ hud:HUD) throws {
         let shot=renderer.daylightShot(atTime:run.elapsed,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling4X)
         try hud.snapshot(shot,name)
     }
+    var low=carCover()
+    for frame in 0...110 {
+        let input=Controls(aim:frame>=60,fire:frame==43 || frame==110,crouch:frame>0 && frame<60)
+        if frame>0 {
+            if frame>=60 {
+                let d=low.target-low.eye
+                low.yaw=atan2(-d.x,-d.z);low.pitch=atan2(d.y,hypot(d.x,d.z))
+            }
+            _=low.advance(Run.step,input)
+        }
+        guard let label=[0:"stand",12:"half",43:"low",107:"peek",110:"fire"][frame] else {continue}
+        camera.position=sc(low.eye);camera.eulerAngles=sc(V(low.pitch,low.yaw,0))
+        camera.camera!.fieldOfView=67-24*low.zoom
+        equipment.apply(low)
+        hud.state=low;hud.street=streetName(low.position)
+        let shot=renderer.daylightShot(atTime:low.elapsed,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling4X)
+        try hud.snapshot(shot,"stance-"+label)
+    }
+    precondition(low.shots==1 && low.result == .clear)
     hud.street=streetName(spawn)
     camera.position=sc(Run().eye)
     camera.eulerAngles=sc(V(0,Run().yaw,0))
     camera.camera!.fieldOfView=67
     equipment.apply(Run())
+}
+
+private func carCover() -> Run {
+    let car=world.vehicles.cars[3]
+    var run=Run()
+    run.index=5
+    run.position=car.p+car.n*1.48+car.u*0.35
+    run.floorOffset=world.streetRise(run.position)-0.05
+    let d=run.target-run.eye
+    run.yaw=atan2(-d.x,-d.z);run.pitch=atan2(d.y,hypot(d.x,d.z))
+    return run
+}
+
+func checkStance() {
+    let start=carCover()
+    precondition(world.clear(start.position) && confirmedHit(start.eye,start.direction,start.target))
+    for hz in [30,60,120,144] {
+        let dt=1/Double(hz)
+        var run=start
+        run.lock=1.6
+        for _ in 0..<hz {_=run.advance(dt,Controls(aim:true,crouch:true))}
+        precondition(run.lock==0 && run.barrelBlocked && run.shield==100)
+        precondition(abs(start.eye.y-run.eye.y-0.64)<1e-6 && world.contact(run.eye,run.target) != nil)
+        _=run.advance(dt,Controls(fire:true,crouch:true))
+        for _ in 0..<hz {_=run.advance(dt,Controls(aim:true))}
+        precondition(run.shots==0 && run.ammo==12 && run.zoom>0.99 && !run.barrelBlocked)
+        precondition(run.lock>0 && run.stance==0 && abs(run.eye.y-start.eye.y)<1e-6)
+        var shot=start,duck=start
+        shot.lock=2.449;duck.lock=2.449
+        for _ in 0..<hz {
+            _=shot.advance(dt,Controls())
+            _=duck.advance(dt,Controls(crouch:true))
+        }
+        precondition(shot.shield==80 && duck.shield==100 && duck.incoming==nil)
+    }
+    let keys=WalkingKeys()
+    keys.change(8,true,at:1.04);keys.change(8,false,at:1.10)
+    precondition(!keys.controls(Controls(),ending:1.03,duration:0.03,consume:true).crouch)
+    precondition(keys.controls(Controls(),ending:1.06,duration:0.03,consume:false).crouch)
+    precondition(keys.controls(Controls(),ending:1.06,duration:0.03,consume:true).crouch)
+    precondition(!keys.controls(Controls(),ending:1.12,duration:0.06,consume:true).crouch)
+    keys.change(8,true,at:2);keys.clear()
+    precondition(!keys.controls(Controls(),ending:2.1,duration:0.1,consume:true).crouch)
+    var walk=Run(exploring:true)
+    walk.position=Field.rugby.centre
+    let low=Controls(move:P(0,1),sprint:true,crouch:true)
+    _=walk.advance(Run.step*0.5,low)
+    precondition(walk.stance==0 && walk.view(low).stance>0)
+    for _ in 0..<120 {_=walk.advance(Run.step,low)}
+    precondition(abs(length(walk.velocity)-2.15)<0.001 && walk.sprinting==0 && walk.lowered==1)
+    print("Verified crouch cover, pulse dodge, sprint exclusion and keyboard timing")
 }
