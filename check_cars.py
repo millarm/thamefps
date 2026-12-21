@@ -261,3 +261,36 @@ rotor=(wheel[0]-wheel[2]>4)&annulus
 spokes=(wheel.mean(axis=0)>135)&annulus
 print('Exposed brake disc and bright spoke pixels',rotor.sum(),spokes.sum())
 assert rotor.sum()>8000 and spokes.sum()>6000
+
+# The first car must read OY18 DQV from both directions. Check the sizes,
+# open and enclosed counters and orientation on actual shaded bumper panels.
+from scipy.ndimage import label as components
+masks=[]
+for face,centre in [('front',356),('rear',386)]:
+    panel=image('build/plate-'+face+'.png')[:,centre-44:centre+44,390:810]
+    r,g,b=panel[:,20:64,:7].mean(axis=(1,2))
+    if face=='front':
+        assert min(r,g,b)>110 and max(r,g,b)-min(r,g,b)<25
+    else:
+        assert r>185 and g>130 and b<80
+    mask=panel[0]<72
+    runs=np.flatnonzero(np.diff(np.r_[False,mask.sum(axis=0)>5,False])).reshape(-1,2)
+    assert len(runs)==7
+    widths=runs[:,1]-runs[:,0]
+    gaps=runs[1:,0]-runs[:-1,1]
+    assert 20<=widths[2]<=29 and np.all((np.delete(widths,2)>=39)&(np.delete(widths,2)<=49))
+    assert 28<=gaps[3]<=36 and np.all((np.delete(gaps,3)>=7)&(np.delete(gaps,3)<=16))
+    holes=[]
+    for left,right in runs:
+        glyph=np.pad(mask[:,left:right],1)
+        regions,n=components(~glyph)
+        holes.append(int((np.bincount(regions.ravel())[2:]>30).sum()))
+    print(face,'plate holes',holes,'widths',widths,'gaps',gaps)
+    assert holes==[1,0,0,2,1,1,0]
+    # The Y must fork at the top, with a single stem below it.
+    left,right=runs[1]
+    stem=mask[:,left+16:right-16]
+    assert stem[53:69].mean()>.8 and stem[13:23].mean()<.15
+    masks.append(mask)
+assert max(np.corrcoef(masks[0].ravel(),np.roll(masks[1],dy,axis=0).ravel())[0,1]
+           for dy in range(-5,6))>.84

@@ -433,6 +433,77 @@ final class MotorCar {
 
 }
 
+/// Original fleet markings. A Q in the final group distinguishes these
+/// fictional identifiers from ordinary contemporary British registrations.
+private enum Fleet {
+    static func mark(_ id:Int)->String {
+        let letters=Array("ABCDEFGHJKLMNPRSTUVWXYZ")
+        let prefixes=["OY","OU","KM","OV","VX","HN","OX","RK","GU","BF","OW","LD","RE"]
+        let age=12+(id*9+6)%14+((id/3+id)%2==1 ? 50:0)
+        let pair=(id*137+87)%(letters.count*letters.count)
+        var suffix=[letters[pair/letters.count],letters[pair%letters.count]]
+        suffix.insert("Q",at:(id*5+1+id/4)%3)
+        return prefixes[(id*11+id/7)%prefixes.count]+String(age)+" "+String(suffix)
+    }
+
+    // One grey coverage mask per car, shared by both bumpers. The 520 by
+    // 111 mm panel sits inside a padded cell to isolate lower mip levels.
+    static func texture(_ gpu:MTLDevice,_ count:Int)->MTLTexture {
+        let width=8*512,height=((count+7)/8)*128
+        let ctx=CGContext(data:nil,width:width,height:height,bitsPerComponent:8,bytesPerRow:width,
+                          space:CGColorSpaceCreateDeviceGray(),bitmapInfo:CGImageAlphaInfo.none.rawValue)!
+        // Bitmap contexts start at the bottom. Match Metal row zero and
+        // keep the first vehicle in the first row of the sampled texture.
+        ctx.translateBy(x:0,y:CGFloat(height))
+        ctx.scaleBy(x:1,y:-1)
+        let font=CTFontCreateWithName("HelveticaNeue-Bold" as CFString,100,nil)
+        var paths=[Character:CGPath]()
+        for id in 0..<count {
+            ctx.saveGState()
+            ctx.translateBy(x:CGFloat(id%8*512+256),y:CGFloat(id/8*128+64))
+            ctx.scaleBy(x:0.9,y:-0.9)
+            ctx.setFillColor(gray:1,alpha:1)
+            let chars=Array(mark(id).filter{$0 != " "})
+            let widths:[CGFloat]=chars.map{$0=="1" ? 27:50}
+            var x = -(widths.reduce(0,+)+88)/2
+            for (i,c) in chars.enumerated() {
+                if paths[c]==nil {
+                    var value=UniChar(c.asciiValue!),glyph=CGGlyph()
+                    precondition(CTFontGetGlyphsForCharacters(font,&value,&glyph,1))
+                    paths[c]=CTFontCreatePathForGlyph(font,glyph,nil)!
+                }
+                let path=paths[c]!, b=path.boundingBoxOfPath
+                ctx.saveGState()
+                ctx.translateBy(x:x,y:-39.5)
+                ctx.scaleBy(x:widths[i]/b.width,y:79/b.height)
+                ctx.translateBy(x:-b.minX,y:-b.minY)
+                ctx.addPath(path);ctx.fillPath()
+                ctx.restoreGState()
+                x+=widths[i]+(i==3 ? 33:11)
+            }
+            for side:CGFloat in [-1,1] {
+                let x=side*235
+                ctx.setFillColor(gray:0.76,alpha:1)
+                ctx.fillEllipse(in:CGRect(x:x-5,y:-5,width:10,height:10))
+                ctx.setFillColor(gray:0.23,alpha:1)
+                ctx.fillEllipse(in:CGRect(x:x-4,y:-3,width:8,height:7))
+            }
+            ctx.restoreGState()
+        }
+        let d=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.r8Unorm,width:width,height:height,mipmapped:true)
+        d.usage = .shaderRead
+        let texture=gpu.makeTexture(descriptor:d)!
+        texture.label="Vehicle registration lettering"
+        texture.replace(region:MTLRegionMake2D(0,0,width,height),mipmapLevel:0,withBytes:ctx.data!,bytesPerRow:width)
+        let work=gpu.makeCommandQueue()!.makeCommandBuffer()!
+        let blit=work.makeBlitCommandEncoder()!
+        blit.generateMipmaps(for:texture);blit.endEncoding()
+        work.commit();work.waitUntilCompleted()
+        precondition(work.status == .completed)
+        return texture
+    }
+}
+
 final class Vehicles {
     var cars=[MotorCar]()
     var index=[PKey:[MotorCar]]()
@@ -501,6 +572,7 @@ final class Vehicles {
         m.lightingModel = .constant
         m.setValue(SCNMaterialProperty(contents:atlas),forKey:"street")
         m.setValue(SCNMaterialProperty(contents:origins),forKey:"origins")
+        m.setValue(SCNMaterialProperty(contents:Fleet.texture(gpu,cars.count)),forKey:"lettering")
         sun.bind(m)
         m.shaderModifiers=[.surface:Self.shader]
         return count
@@ -509,6 +581,7 @@ final class Vehicles {
     #pragma arguments
     texture2d<float> street;
     texture2d<float> origins;
+    texture2d<float> lettering;
     texture2d<float> sunNear;
     texture2d<float> sunFar;
     #pragma declaration
@@ -516,13 +589,6 @@ final class Vehicles {
         constexpr sampler s(coord::normalized,filter::nearest,address::repeat);
         float4 shadow=tex.gather(s,q,int2(0),component::x);
         return dot(smoothstep(0.02*scale,0.07*scale,shadow-y),float4(0.25));
-    }
-    // Tiny fictional fleet marks. Three columns of five dots per glyph.
-    float glyph(int digit,float2 xy) {
-        if(any(xy<0.0) || xy.x>=3.0 || xy.y>=5.0) return 0.0;
-        const int bits[12]={0x7b6f,0x749a,0x73e7,0x79e7,0x49ed,0x79cf,0x7bcf,0x4927,0x7bef,0x79ef,0x2497,0x5bed};
-        int bit=int(xy.x)+3*int(xy.y);
-        return float((bits[digit]>>bit)&1);
     }
     #pragma body
     float3 p=(scn_frame.inverseViewTransform*float4(_surface.position,1)).xyz;
@@ -560,11 +626,13 @@ final class Vehicles {
             col*=0.89+0.16*machining+0.37*abs(delta.x)/max(radius,0.001);
         }
     } else if(kind==5.0) {
-        float2 pos=(_surface.diffuseTexcoord-station)/float2(0.019,0.015)+float2(9.5,2.5);
-        int i=int(floor(pos.x/4.0));
-        int code=int(station.y)+101;
-        int digit=i==0 ? 10:(i==1 ? 11:(i==2 ? 1:(i==3 ? (code/10)%10:code%10)));
-        float mark=i>=0 && i<5 ? glyph(digit,float2(pos.x-4.0*float(i),pos.y)):0.0;
+        float2 local=_surface.diffuseTexcoord-station;
+        float2 cell=float2(fmod(station.y,8.0),floor(station.y/8.0));
+        float2 pixels=(cell+0.5)*float2(512,128)+local*900.0;
+        float2 uv=pixels/float2(lettering.get_width(),lettering.get_height());
+        constexpr sampler ink(filter::linear,mip_filter::linear);
+        float pitch=900.0*max(length(dfdx(local)),length(dfdy(local)));
+        float mark=lettering.sample(ink,uv,level(clamp(log2(max(1.0,pitch)),0.0,4.0))).r;
         col=mix(col,float3(0.009),mark);
     } else if(kind>0.5) {
         float3 r=reflect(ray,N);
@@ -603,6 +671,11 @@ final class Vehicles {
 func checkCars() {
     let cars=world.vehicles.cars
     precondition(cars.count==150+ChurchCorner.cars.count+BertieCourt.occupied.count)
+    let marks=cars.map{Fleet.mark($0.id)}
+    precondition(cars.map{$0.id}==Array(cars.indices) && Set(marks).count==cars.count)
+    precondition(Set(marks.map{$0.dropFirst(2).prefix(2)}).count==28)
+    precondition(marks.allSatisfy{$0.count==8 && $0.suffix(3).contains("Q")})
+    print("Validated unique vehicle marks",marks.count,marks[0],marks[100])
     for car in cars {
         func point(_ x:Double,_ y:Double,_ z:Double)->V {car.world(V(x,y,z))}
         precondition(length(car.grade)<0.06)
