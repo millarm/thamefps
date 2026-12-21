@@ -1,12 +1,37 @@
 import Foundation
 import simd
 
-/// Local east/south metres. Each entry is an anchor on a mapped road or playing field.
+/// Local east/south metres. Each entry anchors a drone on a street, playing field or park route.
 /// Drones weave across the incoming segment, never along world axes.
 struct Course {
     let name:String, briefing:String
     let start:P, anchors:[P], armour:[Int], rate:Double, sway:Double
     var pitch:Field?=nil
+    var garden=false
+    /// Distances along the same park paths used in Explore. Only
+    /// the two targets on the return across open grass sit off the paths.
+    static func crescentCircuit(_ town:Town)->Course {
+        let routes=Dictionary(uniqueKeysWithValues:town.roads.compactMap { road in
+            road.parkWalk.map{($0,road.points)}
+        })
+        func at(_ name:String,_ metres:Double)->P {
+            let path=routes[name]!
+            var remaining=metres
+            for (a,b) in zip(path,path.dropFirst()) {
+                let d=distance(a,b)
+                if remaining<=d {return a+(b-a)*(remaining/d)}
+                remaining-=d
+            }
+            preconditionFailure("Station outside park path: \(name) \(metres)")
+        }
+        let west=routes["west"]!, east=routes["east"]!
+        return Course(name:"Crescent Circuit",briefing:"Follow the path to the pavilion. Turn right and sweep back across the lawn.",
+                      start:west.first!,anchors:[at("west",21),at("west",42),at("west",63),west.last!,
+                          at("lawn",21),at("terrace",12),at("north",19),P(183,285),P(195,307),
+                          at("east",59),at("east",39),at("east",19),east.first!],
+                      armour:[1,2,2,2,2,3,2,2,3,2,2,2,3],rate:1.55,sway:2.68,garden:true)
+    }
+
     var simpleFlight:Bool {armour.allSatisfy{$0==1}}
     var distanceMetres:Int {
         Int(zip([start]+anchors,anchors).reduce(0.0){$0+distance($1.0,$1.1)}.rounded())
@@ -16,6 +41,17 @@ struct Course {
         let j=min(i,anchors.count-1)
         let phase=seconds*rate+Double(j)*1.13
         let travel=normalize(anchors[j]-(j==0 ? start:anchors[j-1]))
+        if garden {
+            // Fly a vertical figure eight. Keep the low points near the
+            // lane centre until the course opens onto the park.
+            let open=(3...10).contains(j)
+            let side=sin(phase)*(j%2==0 ? 1.0:-1.0)
+            let rise=sin(phase*2)
+            let depth=cos(phase)*(open ? 1.1:0.46)
+            let lateral=P(-travel.y,travel.x)
+            let p=anchors[j]+lateral*(side*(open ? sway:1.34))+travel*depth
+            return world.survey.point(p,open ? 3.48+1.54*rise:2.52+0.78*rise)
+        }
         if pitch != nil {
             // Alternating bank directions. The drone rises through the centre,
             // then returns low on the other side of a tilted oval.
@@ -56,7 +92,8 @@ let courses=[
            start:Field.rugby.at(-43,-19),
            anchors:[P(-21,-20),P(1,-16),P(24,-20),P(42,-8),P(39,15),P(17,21),
                     P(-5,17),P(-27,21),P(-42,5),P(-21,0),P(1,-1),P(23,1)].map{Field.rugby.at($0.x,$0.y)},
-           armour:[1,2,2,3,2,2,2,3,2,2,2,3],rate:1.48,sway:2.46,pitch:.rugby)
+           armour:[1,2,2,3,2,2,2,3,2,2,2,3],rate:1.48,sway:2.46,pitch:.rugby),
+    Course.crescentCircuit(world.town)
 ]
 
 extension Run {
@@ -103,7 +140,7 @@ func checkCourses() {
     let cues=paused.advance(Run.step,Controls(fire:true))
     precondition(cues.contains(.armour) && !cues.contains(.hit) && paused.core==1)
     precondition(paused.index==0 && paused.damageWarning && paused.ammo==11 && !records.record(paused))
-    precondition(picker.browse(1,from:paused).courseID==5 && picker.browse(1,from:paused).courseID==0)
+    for id in [5,6,0] {precondition(picker.browse(1,from:paused).courseID==id)}
     picker.cancel()
     let resumed=picker.start(paused,explore:false)
     precondition(resumed.core==1 && resumed.lock==paused.lock && resumed.time==paused.time)
@@ -166,6 +203,9 @@ func checkCourses() {
                 if events.contains(.hit) {hits+=1}
                 precondition(world.clear(run.position))
                 if run.result != .playing {break}
+            }
+            if c.garden {
+                print("Crescent replay",hz,run.result,run.index,run.position,run.shots,run.shield,c.distanceMetres,"m",launches,"launches",dodges,"dodged")
             }
             if c.pitch != nil {
                 print("Pitch run",hz,run.result,run.index,run.shots,run.shield,c.distanceMetres,"m",launches,"launches",dodges,"dodged")

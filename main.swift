@@ -250,18 +250,25 @@ if CommandLine.arguments.contains("--test") {
                 }
                 menu.state=r
             }
-            if id==4 || r.course.pitch != nil {
-                let prefix=id==4 ? "course-":"touchline-"
+            if id==4 || r.course.pitch != nil || r.course.garden {
+                let prefix=id==4 ? "course-":r.course.garden ? "circuit-":"touchline-"
                 let compact=HUD(frame:NSRect(x:0,y:0,width:800,height:540))
                 compact.state=r;compact.browsing=true
                 try compact.snapshot(shot,prefix+"compact")
                 var run=r
                 let driver=ControllerReplay()
                 var frames=Set<String>()
-                while run.result == .playing && run.time<42 {
+                while run.result == .playing && run.time<58 {
                     let input=driver.input(run)
                     let events=run.advance(1.0/60,input)
-                    let frame=events.contains(.armour) ? "armour":run.reload>0.48 && run.reload<0.54 ? "recharge":run.result == .clear ? "win":run.index==4 && run.zoom>0.79 ? "turn":""
+                    let frame:String
+                    if run.result == .clear {frame="win"}
+                    else if r.course.garden && run.zoom>0.79,
+                            let site=[5:"pavilion",8:"lawn",12:"finish"][run.index], !frames.contains(site) {frame=site}
+                    else if events.contains(.armour) {frame="armour"}
+                    else if run.reload>0.48 && run.reload<0.54 {frame="recharge"}
+                    else if run.index==4 && run.zoom>0.79 {frame="turn"}
+                    else {continue}
                     if frame.isEmpty || !frames.insert(frame).inserted {continue}
                     camera.position=sc(run.eye)
                     camera.eulerAngles=sc(V(run.pitch,run.yaw,0))

@@ -251,7 +251,7 @@ final class LiveProfile {
         precondition(!verifyOverlay || mapTour,"Overlay capture requires --map-tour")
         if controller != nil && !tour {print("Using a writable extended gamepad snapshot for combat")}
         activity=ProcessInfo.processInfo.beginActivity(options:[.userInitiated,.latencyCritical],reason:"Thame frame timing")
-        let timeout=tour ? Double(sites.count)*sweep+12:45
+        let timeout=tour ? Double(sites.count)*sweep+12:(courses[courseID].garden ? 65:45)
         DispatchQueue.main.asyncAfter(deadline:.now()+timeout) {[weak self] in
             guard let self, !self.finished else {return}
             print("Live profile did not finish in \(timeout) seconds. Submitted \(self.frames.count) frames.")

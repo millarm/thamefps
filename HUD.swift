@@ -223,6 +223,28 @@ final class HUD:NSView {
                 NSGraphicsContext.saveGraphicsState()
                 NSBezierPath(rect:map).addClip()
                 fill(map.minX,map.minY,map.width,map.height,color(0x1e333d))
+                if course.garden {
+                    for i in world.town.rough {
+                        let lawn=world.town.greens[i]
+                        guard inside(Crescent.centre,lawn) else {continue}
+                        let extent=path(lawn)
+                        extent.close();color(0x30574d).setFill();extent.fill()
+                    }
+                    color(0x93aa97).setStroke()
+                    for road in world.town.roads where road.parkWalk != nil {
+                        let walk=path(road.points)
+                        walk.lineWidth=max(1,road.width*scale)
+                        walk.lineJoinStyle = .round
+                        walk.stroke()
+                    }
+                    color(0x1e433a).setFill()
+                    for (t,radius) in zip(world.survey.trees,world.survey.radii) {
+                        let p=P(t.x,t.y)
+                        guard distance_squared(p,mid)<25000 else {continue}
+                        let q=project(p), r=radius*scale
+                        NSBezierPath(ovalIn:NSRect(x:q.x-r,y:q.y-r,width:2*r,height:2*r)).fill()
+                    }
+                }
                 color(0x3e5259).setFill()
                 for b in world.town.buildings+world.survey.buildings where distance_squared(mid,b.points[0])<170000 {
                     let shape=path(b.points);shape.close();shape.fill()

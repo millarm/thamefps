@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 app=build/Thame.app/Contents/MacOS/Thame
 if [[ ! -x "$app" ]]; then bash build.sh; fi
-for id in 1 2 3 4 5 6; do
+for id in 1 2 3 4 5 6 7; do
     "$app" --live-profile --full-hd --controller-replay --course "$id" |
         tee "build/course-$id.log"
     cp build/live.csv "build/course-$id.csv"
