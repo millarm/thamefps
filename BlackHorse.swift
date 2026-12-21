@@ -286,6 +286,9 @@ private extension Front {
         stroke([P(0.15,0),P(0.191,-0.138),P(0.265,-0.266)],0.02)
         stroke([P(0.13,0.032),P(0.239,0.061),P(0.301,-0.058),P(0.366,-0.098)],0.026)
     }
+}
+
+extension Front {
     func flowers(_ x:Double,_ z:Double,_ y:Double,_ seed:Int) {
         for j in 0..<23 {
             let a=Double(j+seed)*2.39996, d=v(u*sin(a)+n*cos(a),0)

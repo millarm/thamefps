@@ -753,6 +753,8 @@ final class World {
     var greyhoundPlans=[[P]]()
     var bellShell=[Int:[(V,V,V)]]()
     var bankPlan=[P]()
+    var rowShell=[(V,V,V,SurfaceKind)]()
+    var bellsShell=[(V,V,V,SurfaceKind)]()
     var birdShell=[(V,V,V,SurfaceKind)]()
     var horseShell=[(V,V,V,SurfaceKind)]()
     var mendShell=[(V,V,V,SurfaceKind)]()
@@ -774,6 +776,8 @@ final class World {
         EastRow.fit(mapped,&fitted,survey)
         SwanRow.fit(mapped,&fitted,survey)
         Bazaar.fit(mapped,&fitted,survey)
+        BellsRow.fit(&mapped,&fitted,survey)
+        SixBells.fit(mapped,&fitted,survey)
         Birdcage.fit(mapped,&fitted,survey)
         BlackHorse.fit(mapped,&fitted,survey)
         let mend=mapped.buildings.first{$0.id==Mend.id}!
@@ -946,7 +950,7 @@ final class World {
         }
     }
     func wallHeight(_ b:Building)->Double {
-        if b.id==Birdcage.id {return roofs[b.id]!.base}
+        if b.id==Birdcage.id || b.id==SixBells.id || b.id==BellsRow.id {return roofs[b.id]!.base}
         if Bazaar.contains(b.id) {return roofs[b.id]!.base}
         if b.id==EastRow.optician || SwanRow.shops[b.id] != nil {return roofs[b.id]!.base}
         if Cooperative.contains(b.id) {return b.id==Cooperative.store ? 5.85:b.height}
@@ -982,6 +986,8 @@ final class World {
         if b.id==SouthernWorks.scouts {scoutHall(b,m,h);return}
         if let plan=garages[b.id] {garage(plan,b,m,h);return}
         if b.id==Swan.hotel || b.id==Swan.rear {swan(b,m,h);return}
+        if b.id==BellsRow.id {bellsRow(b,m,h);return}
+        if b.id==SixBells.id {sixBells(b,m,h);return}
         if b.id==Birdcage.id {birdcage(b,m,h);return}
         if b.id==BlackHorse.id {blackHorse(b,m,h);return}
         if b.id==Greyhound.id {greyhound(b,m,h);return}

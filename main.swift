@@ -122,6 +122,8 @@ if CommandLine.arguments.contains("--test") {
     checkBank()
     Mend.check(world)
     try BlackHorse.check(world)
+    try SixBells.check(world)
+    try BellsRow.check(world)
     try Birdcage.check(world)
     checkPassages(world)
     checkBellLane()
@@ -879,6 +881,25 @@ if CommandLine.arguments.contains("--test") {
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
             try png.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
+        do {
+            let origin=P(-290.3,-215.1), u=normalize(P(-305.28,-226.13)-origin), n=P(-u.y,u.x)
+            for (name,x,z,target,depth,pitch,fov) in [
+                ("bells-row",29.1,10.52,29.1,-1.1,0.17,68.0),
+                ("bells-front",9.30,10.38,9.30,0.0,0.181,67.0),
+                ("bells-east",-5.1,9.1,6.51,-0.4,0.155,52.0),
+                ("bells-west",22.2,8.0,12.5,0.0,0.155,55.0),
+                ("bells-sign",8.65,4.2,11.44,0.0,0.35,57.0),
+                ("bells-lane",-1.38,-6.57,-0.16,-2.36,0.39,74.0)] {
+                let p=origin+u*x+n*z, d=u*(target-x)+n*(depth-z)
+                precondition(world.clear(p))
+                camera.position=sc(world.survey.point(p,1.67+world.streetRise(p)))
+                camera.eulerAngles=sc(V(pitch,atan2(-d.x,-d.y),0))
+                camera.camera!.fieldOfView=fov
+                let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+                let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+                try png.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+            }
         }
         do {
             let origin=P(47.31,52.43), u=normalize(P(52.05,55.79)-origin), n=P(-u.y,u.x)

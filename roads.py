@@ -106,6 +106,18 @@ margin=sh.Polygon([horse(.14,0),horse(-1.33,0),horse(-.67,-12),
 road=road.difference(margin.union(sh.Polygon(pub)))
 outer=outer.union(pubWalk).union(lane.buffer(-1.48,single_sided=True)).union(margin)
 assert road.intersection(sh.Polygon(pub)).area<.001
+# Close the grass seam at the Six Bells and adjoining OpenMap terrace.
+# The shared corner and far end match the fitted plan in SixBells.swift.
+bells=next(b['points'] for b in town['buildings'] if b['id']==1120521237)
+along=np.subtract(bells[1],bells[2])
+along=along/np.linalg.norm(along)
+out=np.array([-along[1],along[0]])
+far=bells[2]+along*39.8-out*1.8
+edge=sh.LineString([bells[2],bells[1],far])
+party=bells[1]+np.subtract(bells[0],bells[1])*9.1/37.37
+terrace=sh.Polygon([bells[1],far,bells[2]+along*39.3-out*10.4,party])
+road=road.difference(terrace)
+outer=outer.union(edge.buffer(3.35,single_sided=True)).difference(terrace)
 # Keep each mapped drive through a building open. Both portals are shared
 # road and building vertices. Widths are estimates, narrower at the pair
 # of opposing one-way drives to leave a supporting pier between them.

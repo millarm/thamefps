@@ -127,6 +127,12 @@ extension World {
                         continue
                     }
                     if let shell=bellShell[b.id] {for (a,c,d) in shell {cast(a,c,d)}}
+                    if b.id==BellsRow.id {
+                        for (a,c,d,finish) in rowShell {cast(a,c,d,finish)}
+                    }
+                    if b.id==SixBells.id {
+                        for (a,c,d,finish) in bellsShell {cast(a,c,d,finish)}
+                    }
                     if b.id==Birdcage.id {
                         for (a,c,d,finish) in birdShell {cast(a,c,d,finish)}
                     }
