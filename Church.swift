@@ -390,9 +390,23 @@ extension World {
         for i in 0..<count {
             let x=(Double(i)+0.5)*step, p=wall.point(x,0)
             let base=survey.height(p)-m.offset
-            wall.box(x,0,step+0.002,0.36,base-0.18,base+0.84,stone)
             m.weathered=true
-            wall.box(x,0,step-0.007,0.42,base+0.84,base+0.95,[0x894e3d,0x90614e,0x764c40,0x915c4c][i%4])
+            wall.box(x,0,step+0.002,0.36,base-0.18,base+0.84,0x837369)
+            // Individual worn coping bricks over a continuous mortar bed.
+            wall.box(x,0,step+0.002,0.398,base+0.83,base+0.926,0x998e7e)
+            let wear=sin(43.1*Double(i))
+            let depth=0.212+0.004*wear, top=base+0.949+0.005*wear
+            let clay=[0x894e3d,0x90614e,0x764c40,0x915c4c,0x834f41,0x835949][i%6]
+            let half=step*0.5-0.004
+            let profile=[(-depth,base+0.84),(-depth,top-0.019),(-depth+0.018,top),
+                         (depth-0.019,top),(depth,top-0.015),(depth,base+0.84)]
+            for (a,b) in zip(profile,profile.dropFirst()) {
+                let l=v(wall.point(x-half,a.0),a.1), r=v(wall.point(x+half,a.0),a.1)
+                let j=v(wall.point(x-half,b.0),b.1), k=v(wall.point(x+half,b.0),b.1)
+                m.quad(l,j,k,r,clay)
+                m.tri(v(wall.point(x-half,0),base+0.84),j,l,clay)
+                m.tri(v(wall.point(x+half,0),base+0.84),r,k,clay)
+            }
             m.weathered=false
             if i%2==0 {registerChurchCover(p,0.2,0.95)}
         }
@@ -468,7 +482,7 @@ extension World {
             }) {continue}
             let radius=0.26+0.05*sin(seed*3.1)
             parkMesh(p,f.n+f.u*0.21*sin(seed)) {marker in
-                let m=marker.m
+                let m=marker.m, first=marker.m.vert.count
                 m.weathered=true
                 let tint=[0x86847d,0x93806a,0xb7b2a7,0x706f6b][index%4]
                 marker.box(0,0,radius*2,0.16,-0.16,h,tint)
@@ -487,6 +501,18 @@ extension World {
                     marker.box(0,0,radius*2.35,0.34,-0.09,0.12,tint)
                 }
                 m.weathered=false
+                // Subtle settlement about the foot. parkMesh indexes the
+                // rotated triangles for impacts after this closure returns.
+                let pivot=v(p,m.offset)
+                let tilt=simd_quatd(angle:0.115*sin(seed*1.73),axis:v(marker.u,0))
+                let list=simd_quatd(angle:0.063*sin(seed*2.7),axis:v(marker.n,0))
+                let rotation=tilt*list
+                for i in first..<m.vert.count {
+                    let old=m.vert[i]
+                    let pt=pivot+rotation.act(V(old.pos)-pivot)
+                    let n=rotation.act(V(old.normal))
+                    m.vert[i]=Vertex(pos:SIMD3<Float>(pt),normal:SIMD3<Float>(n),rgb:old.rgb,uv:old.uv)
+                }
             }
             registerChurchCover(p,kind<4 ? radius:radius*1.175)
         }

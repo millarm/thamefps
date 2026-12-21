@@ -92,6 +92,44 @@ extension World {
         }
     }
 
+    // Figure 55 shows pruned heads on stout forks, with daylight between
+    // them. Keep the lower forks clear of the path.
+    private func pollardedTree(_ m:Batch,_ head:V,_ height:Double,_ radius:Double,
+                               _ colour:SIMD3<Float>,_ phase:Double,_ rng:inout RandomStream,
+                               _ near:inout Sprays,_ far:inout Sprays) {
+        let lift=height*0.36, vertical=V(0,1,0)
+        let tint=colour*SIMD3<Float>(0.73,0.86,0.86)
+        let crotch=head-vertical*0.12
+        stem(m,phase,7,crotch-vertical*0.16,head,0.082,0.145)
+        for i in 0..<5 {
+            let a=phase+Double(i)*2*Double.pi/5+rng.next()*0.32
+            let out=V(cos(a),0,sin(a)), side=V(-out.z,0,out.x)
+            let reach=radius*(0.47+0.21*rng.next())
+            let elbow=head+out*reach*0.6+vertical*lift*0.13
+            let knuckle=head+out*reach+vertical*lift*(0.24+0.16*rng.next())
+            stem(m,a,6,crotch,elbow,0.094,0.065)
+            stem(m,a,6,elbow-0.045*out,knuckle,0.067,0.102)
+            stem(m,a,6,knuckle,knuckle+vertical*0.11,0.102,0.056)
+            let top=head+vertical*lift*(0.72+0.3*rng.next())
+            let half=(top.y-knuckle.y)*0.5
+            let mid=knuckle+vertical*half
+            let light=Float(0.82-0.18*out.x+0.1*out.z)
+            let across=side*radius*0.61
+            far.add(mid,across,vertical*half,tint*light)
+            near.add(mid,across,vertical*half,tint*light*0.68)
+            for j in -1...1 {
+                let d=out*(j==0 ? -0.65:0.42)+side*Double(j)*0.58
+                let tip=knuckle+d*radius*0.35+vertical*half*(0.52+0.35*rng.next())
+                stem(m,a,4,knuckle,tip,0.032,0.012)
+                let axis=normalize(cross(d,vertical))*radius*0.37
+                let up=vertical*((top.y-tip.y)*0.51)+d*0.125
+                let tone=tint*light*Float(0.85+0.41*rng.next())
+                near.add(tip+up*0.92,axis,up,tone)
+                near.add(tip,axis*1.04,vertical*half*1.12+d*0.18,tone*0.68)
+            }
+        }
+    }
+
     // Broadleaf clumps occupy lidar gaps between the dominant crowns.
     // A shared stool forks into uneven, outward leaning stems. The sprays
     // wrap the terminal twigs rather than crossing at one flat centre.
@@ -315,7 +353,7 @@ extension World {
             let trees=patches[key] ?? []
             var near=Sprays(), far=Sprays()
             for t in trees {
-                let crown=P(t.x,t.y), h=t.z
+                let crown=P(t.x,t.y), surveyedHeight=t.z
                 if SouthernWorks.contains(crown) {continue}
                 if let bridge=RoadBridge.nearby(crown) {
                     let q=bridge.local(crown)
@@ -340,8 +378,12 @@ extension World {
                 // Pollarded trees flank the diagonal churchyard path in design-code figure 55.
                 let local=p-StMary.centre
                 let east=dot(local,StMary.axis), south=dot(local,StMary.south)
-                let pollard=h<5 && (31...41).contains(east+south) && (21...53).contains(south)
-                let radius=pollard ? min(0.94,t.w*0.68):t.w
+                let pollard=surveyedHeight<5 && (31...41).contains(east+south) && (21...53).contains(south)
+                // The freshly cut skyline in figure 55 is lower than the
+                // lidar envelope. Retain the measured variation between trees.
+                let cut=east < -11 ? 2.78:(east < -6 ? 2.92:2.39)
+                let h=pollard ? cut+(surveyedHeight-3.7)*0.43:surveyedHeight
+                let radius=pollard ? min(east < -11 ? 0.91:1.04,t.w*0.85):t.w
                 audibleCrowns.append((crown,radius))
                 let trunkWidth=pollard ? 0.14:min(0.33,h*0.018)
                 if pollard {registerTrunk(p,trunkWidth,height:h*0.64)}
@@ -359,14 +401,18 @@ extension World {
                     m.quad(base+q*1.52-V(0,0.16,0),collar+q,collar+r,base+r*1.52-V(0,0.16,0),bark)
                     m.quad(collar+q,head+q*0.44,head+r*0.44,collar+r,bark)
                 }
+                if pollard {
+                    pollardedTree(m,head,h,radius,tint,angle,&rng,&near,&far)
+                    continue
+                }
                 // Keep the measured tree and its crown above the shopping walk.
                 let walk=distance_squared(p,P(12.44,-48.89))<0.01
-                if !walk && !pollard,let profile=shapes[t] {
+                if !walk,let profile=shapes[t] {
                     matureTree(profile,m,base,lean,h,radius,trunkWidth,tint,&rng,&near,&far)
                     mature+=1
                     continue
                 }
-                let half=h*(pollard ? 0.185:(walk ? 0.32:(h<7 ? 0.56:0.43)))
+                let half=h*(walk ? 0.32:(h<7 ? 0.56:0.43))
                 let centre=base+lean+V(0,h-half*0.91,0)
                 for j in 0..<3 {
                     let a=angle+Double(j)*Double.pi/3

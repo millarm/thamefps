@@ -79,6 +79,14 @@ def foliage(rgb):
                      green[360:440, 310:542].mean(), green[355:445, :542].mean()])
 
 
+def crown_rows(rgb):
+    """Median row of green pixels on either side of the tall central trees."""
+    r, g, b = rgb
+    green = (g-r > 5) & (g-b > 8)
+    return np.array([330 + np.median(np.nonzero(green[330:440, x:end])[0])
+                     for x, end in [(44, 124), (316, 511)]])
+
+
 def rendered():
     # Compare the real Metal frame with the photograph at the latter's scale.
     rgb = read('build/church-road.png')
@@ -89,7 +97,16 @@ def rendered():
     measured = foliage((r, g, b))
     print('Green fraction at porch, transept, chancel and across path', measured.round(3))
     assert np.max(abs(measured-reference)) < .12
-    clay = (r-g > 15) & (r-b > 20) & (r > 65)
+    # The same foliage fraction can hide a different row of windows.
+    crowns = crown_rows((r, g, b))
+    print('Median pollard rows at porch and chancel', crowns)
+    assert np.max(abs(crowns-[391, 410])) < 12
+    # The wall face itself is warm rubble, about 20 levels redder than
+    # green. Separate the stronger brick colour from the masonry beneath.
+    face = np.array([r, g, b])[:, 589:620, 49:90].mean(axis=(1, 2))
+    print('Wall face RGB', face.round(1))
+    assert np.max(abs(face-[146, 126, 114])) < 16
+    clay = (r-g > 30) & (r-b > 32) & (r > 65)
     left, right = np.array([x for side, x in edges])
     for y, lo, hi in zip(rows, left, right):
         xs = np.flatnonzero(clay[y, :hi+30])
