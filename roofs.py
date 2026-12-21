@@ -3,17 +3,17 @@ from collections import Counter
 import json
 import mapbox_earcut as ear
 import numpy as np
-from pyproj import Transformer
+from national_grid import registration
 import rasterio
 import shapely as sh
 
 CUSTOM={220669954,97558663,1355446716}
 
 
-def samples(poly):
+def samples(poly, transform):
     # Work in the one-metre survey grid. Avoid mixed pixels near façades.
     x,y=np.array(poly.exterior.coords).T
-    e,n=to_grid.transform(lon+x/69060,lat-y/111260)
+    e,n=transform.transform(lon+x/69060,lat-y/111260)
     px,py=~grid*(e,n)
     inset=sh.Polygon(np.column_stack((px,py))).buffer(-0.74)
     if inset.is_empty:return None
@@ -26,7 +26,7 @@ def samples(poly):
     train=(xx+2*yy)%5!=0
     if train.sum()<10:return None
     e,n=grid*(xx+0.5,yy+0.5)
-    x,y=from_grid.transform(e,n)
+    x,y=transform.transform(e,n,direction='INVERSE')
     return np.column_stack(((x-lon)*69060,(lat-y)*111260)),z,train
 
 
@@ -244,8 +244,8 @@ if __name__=='__main__':
     town=json.load(open('town.json'))
     survey=json.load(open('survey.json'))
     lon,lat=town['origin']
-    to_grid=Transformer.from_crs(4326,27700,always_xy=True)
-    from_grid=Transformer.from_crs(27700,4326,always_xy=True)
+    osm=registration()
+    derived=registration(legacy=True)
     with rasterio.open('build/ground.tif') as ground,rasterio.open('build/surface.tif') as top:
         assert top.transform==ground.transform and top.crs.to_epsg()==27700
         grid=top.transform
@@ -254,12 +254,23 @@ if __name__=='__main__':
     homes=json.load(open("homes.json"))
     changed=[]
     results=[]
+    retained=[]
+    osm_ids={b['id'] for b in town['buildings']}
     for b in town['buildings']+survey['buildings']:
         key=b['id']
         if key in CUSTOM:continue
         poly=sh.Polygon(b['points'])
-        data=samples(poly)
+        data=samples(poly,osm if key in osm_ids else derived)
         model=fit(poly,b,data)
+        # Small outbuildings and plots with a mixed skyline can fail the
+        # minimum coverage test. Prefer a measured range from the previous
+        # registration to inventing a generic two-storey gable there.
+        if key in osm_ids and model[0]=='estimated':
+            alternate=samples(poly,derived)
+            previous=fit(poly,b,alternate)
+            if previous[0]!='estimated':
+                retained.append(key)
+                data,model=alternate,previous
         home=homes.get(str(key))
         if home and home['splits']:
             updated=street_gable(np.array(home['a']),np.array(home['b']),data,model)
@@ -285,6 +296,7 @@ if __name__=='__main__':
         expected=model[2]+model[3]*shape(pts[test],model[1])
         assert np.allclose(after,expected,rtol=0,atol=0.001),key
         results.append(np.column_stack((abs(before-z[test]),abs(after-z[test]))))
+    print("Retained measured fallback roofs",len(retained),retained)
     if changed:
         e=np.concatenate(changed)
         print(len(changed),'street gables,',len(e),'reserved pixels, mean errors',e.mean(axis=0),'medians',np.median(e,axis=0))

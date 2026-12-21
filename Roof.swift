@@ -174,7 +174,7 @@ func checkRoofs() {
         precondition(abs(perimeter-rim)<0.005,"Roof perimeter mismatch \(b.id)")
         count+=1;area+=projected;types[mesh.kind,default:0]+=1
     }
-    precondition(gables==1019 && caps==1020)
+    precondition(gables==1058 && caps==1059,"Unexpected roof inventory: \(gables) gables and \(caps) caps")
     print("Verified \(caps) separate ridge caps and mitred boards on \(gables) residential gables")
     precondition(count==world.roofs.count && types.count==5)
     print("Validated \(count) roof meshes covering \(Int(area)) m² with complete perimeter checks")

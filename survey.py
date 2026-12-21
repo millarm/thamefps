@@ -3,17 +3,16 @@ import io, json, zipfile
 import numpy as np
 from scipy.ndimage import gaussian_filter, maximum_filter
 import rasterio, shapefile, shapely as sh
-from pyproj import Transformer
+from national_grid import registration
 from crowns import profiles
 import marston
 import weldon
 
 town=json.load(open('town.json'))
 lon,lat=town['origin']
-to_grid=Transformer.from_crs(4326,27700,always_xy=True)
-from_grid=Transformer.from_crs(27700,4326,always_xy=True)
+to_grid=registration(legacy=True)
 def local(x,y):
-    a,b=from_grid.transform(x,y)
+    a,b=to_grid.transform(x,y,direction='INVERSE')
     return (a-lon)*69060,(lat-b)*111260
 def pixel(x,y):
     a,b=to_grid.transform(lon+x/69060,lat-y/111260)

@@ -13,5 +13,6 @@ build/geo/bin/python woodland.py
 build/geo/bin/python verges.py
 build/geo/bin/python trail.py
 bash fetch-homes.sh
+bash fetch-grid.sh
 build/geo/bin/python roofs.py
 build/geo/bin/python gardens.py

@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from pyproj import Transformer
+from national_grid import registration
 import rasterio
 import shapely as sh
 
@@ -22,13 +22,14 @@ def compare():
     grid = np.array(json.loads(Path('survey.json').read_text())['elevation']).reshape(-1,311)/100
     origin = np.array(town['origin'])
     scale = np.array([69060, -111260])
+    transform = registration()
     with rasterio.open('build/surface.tif') as dsm:
         assert dsm.crs.to_epsg() == 27700
         centre = origin+np.array([153, 102])/scale
-        i,j = dsm.index(*Transformer.from_crs(4326,27700,always_xy=True).transform(*centre))
+        i,j = dsm.index(*transform.transform(*centre))
         rows,cols = np.mgrid[i-46:i+46,j-46:j+46]
         east,north = dsm.transform*(cols.ravel()+.5,rows.ravel()+.5)
-        geo = Transformer.from_crs(27700,4326,always_xy=True).transform(east,north)
+        geo = transform.transform(east,north,direction="INVERSE")
         samples = (np.column_stack(geo)-origin)*scale
         returns = dsm.read(1,window=((i-46,i+46),(j-46,j+46))).ravel()
     errors = []

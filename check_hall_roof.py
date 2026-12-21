@@ -5,7 +5,7 @@ from pathlib import Path
 import zipfile
 
 import numpy as np
-from pyproj import Transformer
+from national_grid import registration
 import rasterio
 from rasterio.windows import Window
 from scipy.optimize import least_squares
@@ -23,11 +23,11 @@ def survey():
     along = np.array([16.06, 15.66])
     along /= np.linalg.norm(along)
     axes = np.stack(([along[1], -along[0]], along))
-    centre = Transformer.from_crs(4326,27700,always_xy=True).transform(*origin)
-    to_geo = Transformer.from_crs(27700,4326,always_xy=True)
+    grid = registration()
+    centre = grid.transform(*origin)
 
     def hall(x, y):
-        geo = np.column_stack(to_geo.transform(x,y))
+        geo = np.column_stack(grid.transform(x,y,direction='INVERSE'))
         return ((geo-origin)*[69060,-111260]+[1.99,1.94]) @ axes.T
 
     # OS omits the low annex. Compare just the main pitched block.
@@ -57,9 +57,9 @@ def survey():
     fit = least_squares(residual,[axis,12,.7],loss='soft_l1',f_scale=.1).x
     print(len(h),"cells, fitted axis, ridge and pitch in degrees",*fit[:2],np.degrees(np.arctan(fit[2])))
     assert len(h)>50 and abs(fit[0]-axis)<.08
+    assert max(abs(axis),abs(fit[0])) < .10
     for label,offset in [("world",0),("registered",axis)]:
         def errors(eave,ridge):
-            # A western return is 22 mm beyond the in-game overhang.
             return abs(residual([offset,ridge,(ridge-eave)/HALF]))[abs(x-offset)<=HALF]
         old,new = errors(8.45,12.65),errors(EAVE,RIDGE)
         print(label,len(new),"mean absolute height error (m)",old.mean(),new.mean(),

@@ -10,27 +10,31 @@ struct SwanRow {
     }
     static let shops:[Int:SwanRow]=[
         950078084:SwanRow(5,P(125.19,74.02),P(132.62,81.49),0xf2e9d7,
-            [P(0,6.25),P(1.48,7.44),P(4.29,5.1),P(7.5,4.87),P(10,0)]),
+            [P(0,5.91),P(1.2,5.93),P(3.04,7.68),P(5.93,5.02),P(8.3,4.87),P(10,0)]),
         1035876509:SwanRow(6,P(132.62,81.49),P(136.14,85.10),0xe9e5d9,
-            [P(0,6.22),P(1.37,7.35),P(3.83,5.21),P(6.4,0)]),
+            [P(0,5.84),P(1.15,5.98),P(2.8,7.46),P(5.22,5.46),P(7,0)]),
         1035876498:SwanRow(7,P(136.14,85.1),P(139.72,88.38),0xe8e5da,
-            [P(0,6.14),P(1.34,7.24),P(3.81,5.78),P(7,0)]),
+            [P(0,5.8),P(1.12,5.82),P(2.79,7.39),P(5.05,5.86),P(7,0)]),
         1035876484:SwanRow(8,P(139.72,88.38),P(146.96,95.03),0xa56145,
-            [P(0,6.9),P(1.54,8.52),P(3.85,6.14),P(6.11,7.1),P(9.6,0)]),
+            [P(0,6.51),P(1.14,6.7),P(2.93,8.76),P(5.22,6.09),P(7.4,7.26),P(9.6,0)]),
         1035876505:SwanRow(10,P(160.28,108.06),P(167.60,115.36),0xe6dac4,
-            [P(0,6.58),P(1.45,8.18),P(3.88,5.83),P(6.5,0)]),
+            [P(0,6.05),P(1.2,6.48),P(2.77,8.32),P(5.44,5.38),P(7.2,0)]),
         1035876490:SwanRow(12,P(167.60,115.36),P(172.28,120.02),0x964f3a,
-            [P(0,8.88),P(2.76,10.72),P(5.96,8.51),P(7.8,0)]),
+            [P(0,8.44),P(1.2,8.83),P(4.13,10.81),P(7.32,8.51),P(8.6,0)]),
         1035876437:SwanRow(13,P(172.28,120.02),P(181.61,129.33),0x9b5137,
-            [P(0,8.42),P(1.6,9.7),P(4.08,7.76),P(6.25,0)])
+            [P(0,8.29),P(0.95,7.79),P(2.91,9.66),P(5.22,7.48),P(6.25,0)])
     ]
     static func fit(_ town:Town,_ roofs:inout [Int:Roof],_ survey:Survey) {
         for (id,s) in shops {
             let plan=town.buildings.first{$0.id==id}!.points
             precondition(edges(plan).contains{($0==s.a && $1==s.b) || ($1==s.a && $0==s.b)})
             let old=roofs[id]!
-            // The front valley of No. 13 dips below its flat rear range.
-            let base=s.number==13 ? 7.52:old.base
+            // The street valley can dip below the rear range. Make room
+            // for the lowest surveyed point without clipping it to the
+            // new eave height or lowering the roof behind the shopfront.
+            let ground=survey.height(plan.reduce(P.zero,+)/Double(plan.count))
+            let low=s.profile.dropLast().map(\.y).min()!+survey.height((s.a+s.b)/2)-ground
+            let base=min(s.number==13 ? 7.52:old.base,low-0.01)
             roofs[id]=old.fitting(plan,s.a,s.b,base,s.profile,survey)
         }
     }
@@ -138,7 +142,7 @@ extension World {
             display(3.4,2.62,grey,1)
             fascia(grey,"M I N T   V E L V E T",3.42,white)
         case 6:
-            for x in [-2.37,-1.15,1.16,2.34] {f.box(x,0.05,0.105,0.11,3.05,6.14,ink)}
+            for x in [-2.37,-1.15,1.16,2.34] {f.box(x,0.05,0.105,0.11,3.05,h-0.08,ink)}
             e.window(0,0.057,1.28,3.57,5.36,3,4,ink,ink)
             display(-1.04,2.33,ink,2)
             entrance(0.79,ink)
