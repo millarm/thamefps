@@ -866,6 +866,7 @@ final class World {
     var cabinParts=[CornerPart](), endParts=[CornerPart]()
     var loadingParts=[CornerPart](), terraceParts=[CornerPart](), parkFronts=[CornerPart](), collegeFronts=[CornerPart]()
     var crossingParts=[CornerPart]()
+    var lodgeParts=[CornerPart]()
     var officeParts=[CornerPart](), oxfordParts=[CornerPart](), summerParts=[CornerPart](), windmillParts=[CornerPart]()
     var grocerBracket:CornerPart?
     var cycleParts=[CyclePart]()
@@ -977,6 +978,7 @@ final class World {
         try Crescent.fit(url,&mapped,&fitted,&localSurvey)
         ParkStreet.fit(&mapped,&fitted,&localSurvey)
         College.fit(&mapped,&fitted)
+        Lodges.fit(&mapped,&fitted)
         Oxford.fit(&mapped,&fitted)
         Summersbee.fit(&mapped,&fitted)
         Windmill.fit(&localSurvey,&fitted)
@@ -1078,6 +1080,7 @@ final class World {
         streets(network)
         parkStreetPaving()
         collegePaths()
+        unionCourt()
         oxfordCourt()
         pearcePaths()
         summerGarden()
@@ -1226,6 +1229,8 @@ final class World {
         if ParkStreet.ranges.indices.contains(b.id-ParkStreet.first) {parkStreet(b,m);return}
         if Windmill.sections.indices.contains(b.id-Windmill.first) {windmillFlats(b,m);return}
         if Summersbee.wings.indices.contains(b.id-Summersbee.first) {pearceCourt(b,m);return}
+        if Lodges.centres.indices.contains(b.id-Lodges.first) {entranceLodge(b,m);return}
+        if Lodges.ranges.indices.contains(b.id-Lodges.first-2) {unionRange(b,m);return}
         if b.id==Oxford.id {oxfordHouse(m);return}
         if College.blocks.indices.contains(b.id-College.first) {college(b,m);return}
         if b.id==Crescent.pavilion {gardenRoom(b,m,h);return}

@@ -102,6 +102,7 @@ if CommandLine.arguments.contains("--test") {
     try College.check(world)
     try Oxford.check(world)
     try Summersbee.check(world)
+    try Lodges.check(world)
     try Windmill.check(world)
     precondition(streetName(P(210,391))=="MAYS FIELD")
     checkRail()
@@ -818,6 +819,12 @@ if CommandLine.arguments.contains("--test") {
             ("play-hop",PlayArea.at(27.32,2.1),PlayArea.at(27.32,4.4),1.62,-0.609),
             ("play-climb",PlayArea.at(10.43,8.35),PlayArea.at(8.67,16.9),1.67,0.07),
             ("play-gate",PlayArea.at(27.32,-2.16),PlayArea.at(27.32,13.8),1.67,0.027),
+            ("lodge-photo",Lodges.at(130.62,30.96),Lodges.centres[1],1.62,0.125),
+            ("lodge-left",Lodges.at(131.25,29.28),Lodges.centres[0],1.62,0.125),
+            ("lodge-pair",Lodges.at(145.7,30),Lodges.at(132,30),1.68,0.102),
+            ("union-east",Lodges.at(64.4,64.6),Lodges.at(79,70),1.68,0.19),
+            ("priest-court",Lodges.at(142.2,76.4),Lodges.at(128,76.4),1.68,0.15),
+            ("priest-roofs",Lodges.at(150,47),Lodges.at(101,74),49,-0.68),
             ("windmill-front",Windmill.at(24.1,-5.7),Windmill.at(35.3,-1.2),1.68,0.158),
             ("windmill-garden",Windmill.at(42.175,29.089),Windmill.at(47.614,18.393),1.98,0.113),
             ("windmill-road",Windmill.at(67.28,-7.3),Windmill.at(62.1,7.93),1.68,0.135),
