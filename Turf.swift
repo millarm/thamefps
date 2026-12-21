@@ -25,6 +25,12 @@ final class Turf {
             c.beginPath();c.addLines(between:pts.map{CGPoint(x:$0.x,y:$0.y)})
             c.closePath();c.fillPath()
         }
+        // Lay down longer grass before road and footpath exclusions.
+        c.setStrokeColor(gray:0.58,alpha:1)
+        c.setLineWidth(20)
+        c.beginPath()
+        c.addLines(between:WesternBypass.route(town).map{CGPoint(x:$0.x,y:$0.y)})
+        c.strokePath()
         c.setFillColor(gray:1,alpha:1)
         for t in crowns {
             let r=t.w*0.78
@@ -73,6 +79,7 @@ final class Turf {
         }
         let targets=[spawn,P(-18,-5),Elms.pitch(8,3),PlayArea.at(26.1,13.8),Elms.footway[2],Elms.gate(0,-3),Rail.point(Rail.centre(-6),-6),Rail.point(Rail.stair(-8),-8),P(-488.35,377.83)]
         for p in targets {precondition(sample(p)==0,"Grass on hard surface or water at \(p)")}
+        precondition(sample(P(-1400,75))==0 && sample(P(-1394,75))==148)
         let meadow=sample(P(178,378)), lawn=sample(P(405,431))
         print("Meadow and park lawn mask samples",meadow,lawn)
         precondition(meadow==148 && lawn==64)

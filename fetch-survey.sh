@@ -10,6 +10,7 @@ python3 -m venv build/geo
 build/geo/bin/pip install numpy rasterio pyproj shapely pyshp scipy 'mapbox-earcut==1.0.3'
 build/geo/bin/python survey.py
 build/geo/bin/python woodland.py
+build/geo/bin/python verges.py
 build/geo/bin/python trail.py
 bash fetch-homes.sh
 build/geo/bin/python roofs.py

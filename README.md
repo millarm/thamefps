@@ -423,7 +423,7 @@ With these finishes and the rebuilt window reflections, one 1080p run on the M4 
 
 ## Elevation and building coverage
 
-[survey.json](survey.json), [woodland.json](woodland.json), [trail.json](trail.json), [homes.json](homes.json), [gardens.json](gardens.json) and [roofs.json](roofs.json) are packaged alongside town.json. Run `bash fetch-survey.sh` to refresh them using Python 3 and the public source services. A normal build needs no Python packages or network. Source editions can change, so the checked-in JSON is the reproducible game input.
+[survey.json](survey.json), [woodland.json](woodland.json), [verges.json](verges.json), [trail.json](trail.json), [homes.json](homes.json), [gardens.json](gardens.json) and [roofs.json](roofs.json) are packaged alongside town.json. Run `bash fetch-survey.sh` to refresh them using Python 3 and the public source services. A normal build needs no Python packages or network. Source editions can change, so the checked-in JSON is the reproducible game input.
 
 - The [Environment Agency ground model](https://www.data.gov.uk/dataset/01b3ee39-da3f-47b6-83da-dc98e73a461f/lidar-composite-dtm-2022-1m) and [surface model](https://www.data.gov.uk/dataset/cf3f1137-c12b-44a1-a835-e80fe4a60b92/lidar-composite-dsm-2022-1m) are 2022 one-metre composites. © Environment Agency copyright and/or database right 2022. All rights reserved.
 - [OS OpenMap Local](https://api.os.uk/downloads/v1/products/OpenMapLocal) grid SP, October 2026 edition. Contains Ordnance Survey data © Crown copyright and database right 2026. See the [Open Government Licence](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
@@ -569,6 +569,23 @@ Run `build/geo/bin/python -B check-canopy.py` with the three survey rasters. It 
 These figures measure fit to the same data used to estimate the crowns. They do not measure rendered pixels or validate individual trees. Branch structure, leaf colour, species and clearance below each crown remain estimates. Overlapping crowns can contribute to one another’s size and height. The test includes all fitted survey profiles and woodland clusters before the renderer applies local placement rules.
 
 The static mesh upload increased from 502,494,282 to 539,750,994 bytes. The revised sunlight index has 42,781 draws for 53,918 references in 3,818 occupied squares. Both GPU projections matched the full scan at all 21 test positions. The 1080p M4 tour presented 2,665 frames at 52.67 fps with two intervals over 25 ms. All 127 frames at Southern Road Rec and all 127 in the brook woodland presented at 18.97 ms intervals. The map replay presented all 816 frames at 52.58 fps. A simulated controller cleared Business Park in 20 shots with 60 shield remaining. The combat replay presented 1,481 frames at 52.67 fps with one interval over 25 ms. These timings describe individual runs.
+
+### Western Bypass and ring road verges
+
+The A418 has two continuous white margins over about 1.77 km between the approaches to the Oxford Road and Aylesbury Road roundabouts. The 120 mm paint width, 390 mm inset, line ends and extent of longer grass are estimates. The lines follow the mapped carriageway with up to 17 cm of smoothing at bends. The playable boundary stays on the original centreline.
+
+Compare the following test renders with the two Geograph photographs, both licensed under [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/). The photos are references only and are not bundled with the game.
+
+| Render | Reference | Camera distance from recorded location |
+|---|---|---|
+| `build/bypass-4097009.png` | [Steve Daniels, The Thame Bypass (A418), 25 May 2014](https://commons.wikimedia.org/wiki/File:The_Thame_Bypass_(A418)_-_geograph.org.uk_-_4097009.jpg) | 3.4 m |
+| `build/bypass-3021386.png` | [Peter Whatley, Rush hour on the Thame bypass (A418), 19 June 2012](https://commons.wikimedia.org/wiki/File:Rush_hour_on_the_Thame_bypass_(A418)_-_geograph.org.uk_-_3021386.jpg) | 6.2 m |
+
+Both views face southwest. I moved the cameras into the left lane and fitted lateral position, eye height, pitch, yaw and field of view to the left stripe at 5% image-height intervals starting at 60%. On six intervening rows per image, the median horizontal error was 0.38% of image width in both views. The maximum was 1.30% and 1.66% respectively. This checks a single line using the same photographs as the fit. The verge still looks too short in the distance, the field horizon is sparse and the moving traffic in the older photographs is absent.
+
+[verges.py](verges.py) uses the Environment Agency 2022 one-metre ground and first and last surface composites cited above, plus the OpenStreetMap-derived road geometry. [verges.json](verges.json) stores 1,944 estimated sections of hedgerow and scrub, with 1,009 roots inside the boundary and 935 just outside. The fitter samples both sides of the major roads at 2.2 m intervals and looks for vegetation 6–16 m from the centreline. Returns must exceed ground by 85 cm and have nearby evidence of laser penetration. It rejects overlaps with mapped road and path surfaces, building footprints and parking areas, and skips centres close to existing tree crowns. A section represents a patch of foliage. Individual stems and species are illustrative. Only its central woody stem blocks movement and shots inside play.
+
+Run `build/geo/bin/python -B verges.py` after regenerating the woodland data. After a test render, run `build/geo/bin/python -B check_verges.py` with the survey downloads present. The checker repeats the fit, checks clearance, compares the photographs’ stripe coordinates with the rendered pixels and samples halfway between the original stations. Of 18,180 samples with vegetation evidence, estimated plan coverage rises from 53.6% to 79.3%. For 5,723 samples below 3 m, it rises from 13.5% to 62.4%. Of newly covered samples, 82.1% have vegetation evidence. These figures use simplified crown footprints and share the same one-metre source cells as the fit.
 
 ### Lawns, meadows and woodland
 

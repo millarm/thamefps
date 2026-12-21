@@ -186,6 +186,43 @@ extension World {
         }
     }
 
+    // Broad sprays along and across the hedge carry its silhouette in both
+    // LODs. Near the player, break the outline into uneven, forked shoots.
+    private func roadside(_ hedge:Verge,_ near:inout Sprays,_ far:inout Sprays) {
+        let p=hedge.p, h=hedge.height, r=hedge.radius
+        let along=v(hedge.axis,0), across=V(-along.z,0,along.x)
+        let base=survey.point(p,0)
+        var rng=RandomStream(state:UInt64(abs(Int(p.x*8911+p.y*391))))
+        let tint=SIMD3<Float>(0.72,0.82,0.58)*Float(0.78+0.38*rng.next())
+        let up=V(0,h*0.56,0), centre=base+V(0,h*0.46,0)
+        for axis in [along*1.52,across*r*1.08,(along*1.45+across*r)*0.74] {
+            near.add(centre,axis,up,tint*0.65)
+            far.add(centre,axis,up,tint*0.88)
+        }
+        let wood=tile(p)
+        let width=min(0.09,h*0.026)
+        let fork=base+V(0,h*0.28,0)
+        stem(wood,0,4,base-V(0,0.18,0),fork,width,width*0.58)
+        for k in 0..<8 {
+            let angle=(Double(k)+rng.next()*0.45)*Double.pi/4
+            let offset=along*cos(angle)*1.02+across*sin(angle)*r*0.71
+            let rise=0.25+rng.next()*0.27+(k%2==0 ? 0.23:0)
+            let tip=base+offset+V(0,h*rise,0)
+            let side=across*cos(angle)*r-along*sin(angle)*1.37
+            let light=Float(0.44+rise*0.81-0.18*offset.x+0.09*offset.z)
+            let spray=offset*0.22+V(0,h*(0.25+0.09*rng.next()),0)
+            near.add(tip,side*0.66,spray,tint*light)
+            near.add(tip,offset*0.57,spray,tint*light*0.87)
+            if k%2==0 {
+                stem(wood,angle,3,fork,tip,width*0.58,0.008)
+                far.add(tip,side*0.72,spray,tint*light)
+            }
+        }
+        if inside(p,town.boundary) {
+            registerTrunk(p,width,height:h*0.34)
+        }
+    }
+
     func vegetation(){
         let leaves=SCNMaterial()
         leaves.lightingModel = .constant;leaves.isDoubleSided=true
@@ -237,7 +274,9 @@ extension World {
         var mature=0
         var clumps=0
         let patches=Dictionary(grouping:all){PKey(floor(P($0.x,$0.y)/54))}
-        for (key,trees) in patches {
+        let strips=Dictionary(grouping:verges){PKey(floor($0.p/54))}
+        for key in Set(patches.keys).union(strips.keys) {
+            let trees=patches[key] ?? []
             var near=Sprays(), far=Sprays()
             for t in trees {
                 let crown=P(t.x,t.y), h=t.z
@@ -308,6 +347,9 @@ extension World {
                     near.add(tip,side*radius*(0.48+0.22*rng.next()),(dir*0.46+V(0,1,0))*half*0.48,tint*light)
                 }
             }
+            for hedge in strips[key] ?? [] {
+                roadside(hedge,&near,&far)
+            }
             if near.vertices.isEmpty {continue}
             let origin=v(P(key)*54+27,0)
             let g=near.mesh(leaves,at:origin,sunlight:sunlight)
@@ -326,8 +368,8 @@ extension World {
 extension World {
     // Shared local obstacle index. Duplicate trunks into neighbouring cells
     // only where the player's radius can reach across the cell boundary.
-    func registerTrunk(_ p:P,_ radius:Double) {
-        addCover(p,radius,3.8,material:.wood)
+    func registerTrunk(_ p:P,_ radius:Double,height:Double=3.8) {
+        addCover(p,radius,height,material:.wood)
         let reach=radius+0.32
         let lo=PKey(floor((p-reach)/20)), hi=PKey(floor((p+reach)/20))
         for x in lo.x...hi.x {for y in lo.y...hi.y {

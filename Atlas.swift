@@ -423,4 +423,25 @@ func renderLimits(_ renderer:SCNRenderer) throws {
         let image=renderer.daylightShot(atTime:0,with:hud.bounds.size,antialiasingMode:.multisampling4X)
         try hud.snapshot(image,"edge-"+name)
     }
+    // Approximate views looking back along the left lane at the two
+    // Geograph stations. The supplied grid references are off the road.
+    let poses:[(String,Int,Double,Double,Double,Double,Double,CGFloat,CGFloat)]=[
+        ("4097009",21,0.17,1.392,1.362,0.08026,0.03281,27.754,900),
+        ("3021386",24,0.145,1.943,1.409,-0.10479,-0.02489,35.543,800)
+    ]
+    for (name,i,t,lateral,eye,yaw,pitch,fov,width) in poses {
+        let forward=normalize(ring[i]-ring[i+1]), left=P(forward.y,-forward.x)
+        let p=ring[i]+(ring[i+1]-ring[i])*t+left*lateral
+        precondition(world.clear(p))
+        var view=Run(exploring:true)
+        view.position=p;view.yaw=atan2(-forward.x,-forward.y)+yaw
+        view.floorOffset=eye-1.67
+        camera.position=sc(view.eye)
+        camera.eulerAngles=sc(V(pitch,view.yaw,0))
+        camera.camera!.fieldOfView=fov
+        equipment.apply(view)
+        let shot=renderer.daylightShot(atTime:0,with:CGSize(width:width,height:600),antialiasingMode:.multisampling4X)
+        let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+        try png.write(to:URL(fileURLWithPath:"build/bypass-"+name+".png"))
+    }
 }

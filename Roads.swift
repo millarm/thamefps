@@ -109,6 +109,11 @@ extension World {
                 ribbon(p,q,line.count==2 && distance(p,q)<0.4 ? 0.162:0.105,0.058,0xece7d7)
             }
         }
+        for margin in WesternBypass.margins(town) {
+            for (p,q) in zip(margin,margin.dropFirst()) {
+                ribbon(p,q,0.12,0.058,0xe6e1d1)
+            }
+        }
         for p in data.minis {miniRoundabout(p)}
     }
 
@@ -223,6 +228,47 @@ extension World {
             m.offset=0
             obstacles.append((base,0.24))
             addCover(base,0.24,1.34)
+        }
+    }
+}
+
+// A418 between the Oxford Road and Aylesbury Road approaches. The
+// photographed rural section ends before the painted roundabout entries.
+enum WesternBypass {
+    static func route(_ town:Town)->[P] {
+        let line=Array(town.boundary[0...44])
+        precondition(line.first==P(-1400.88,94.49) && line.last==P(-55.25,-865.16))
+        return line
+    }
+    static func margins(_ town:Town)->[[P]] {
+        var line=route(town)
+        line[0]+=normalize(line[1]-line[0])*32
+        let last=line.count-1
+        line[last]+=normalize(line[last-1]-line[last])*35
+        let normals=zip(line,line.dropFirst()).map { a,b -> P in
+            let u=normalize(b-a)
+            return P(-u.y,u.x)
+        }
+        let joins=line.indices.map { i -> P in
+            let a=normals[max(0,i-1)], b=normals[min(i,last-1)]
+            return (a+b)/(1+dot(a,b))
+        }
+        return [-3.61,3.61].map { offset in
+            let points=zip(line,joins).map { point,n in point+n*offset }
+            var rounded=[points[0]]
+            for i in 1..<last {
+                let b=points[i], a=points[i-1]-b, c=points[i+1]-b
+                let l=normalize(a), r=normalize(c)
+                // Quadratic fillets deviate by at most 17 cm at the
+                // midpoint, leaving the full stripe on the eight-metre road.
+                let d=min(length(a)*0.44,length(c)*0.44,0.68/max(0.001,length(l+r)))
+                for j in 0...6 {
+                    let t=Double(j)/6, s=1-t
+                    rounded.append(b+l*(d*s*s)+r*(d*t*t))
+                }
+            }
+            rounded.append(points[last])
+            return rounded
         }
     }
 }

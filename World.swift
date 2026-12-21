@@ -593,6 +593,15 @@ final class World {
     let town:Town
     let perimeter:TownEdge
     let garages:[Int:Garage]
+    struct Verge {
+        let p,axis:P, height,radius:Double
+        init(_ row:[Double]){
+            precondition(row.count==6)
+            p=P(row[0],row[1]);height=row[2];radius=row[3];axis=normalize(P(row[4],row[5]))
+        }
+        var shade:SIMD4<Double> {SIMD4(p.x,p.y,height,sqrt(radius*1.45))}
+    }
+    let verges:[Verge]
     let woodland:[SIMD4<Double>]
     struct GardenReturn: Decodable {
         let x,z,height,radius,gap:Double
@@ -680,6 +689,7 @@ final class World {
         garages=try JSONDecoder().decode([Int:Garage].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("garages.json")))
         var mapped=try JSONDecoder().decode(Town.self,from:Data(contentsOf:url))
         gardenReturns=try JSONDecoder().decode([GardenReturn].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("gardens.json")))
+        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)
         woodland=try JSONDecoder().decode([SIMD4<Double>].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("woodland.json")))
         survey=try JSONDecoder().decode(Survey.self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("survey.json")))
         homes=try JSONDecoder().decode([Int:Home].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("homes.json")))
@@ -718,7 +728,7 @@ final class World {
         let sky=SCNNode(); sky.light=SCNLight(); sky.light!.type = .ambient
         sky.light!.color=color(0xdce9ff); sky.light!.intensity=500; root.addChildNode(sky)
         let buildings=town.buildings+survey.buildings+highStreetInfill()
-        turf.begin(town,canopySamples+woodland,buildings)
+        turf.begin(town,canopySamples+woodland+verges.map(\.shade),buildings)
         terrain()
         watercourses()
         phoenixBridge()
