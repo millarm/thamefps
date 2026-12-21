@@ -5,7 +5,7 @@ import simd
 typealias P = SIMD2<Double>
 typealias V = SIMD3<Double>
 struct Building: Decodable { let id: Int, name: String, points: [P], height: Double }
-struct Road: Decodable { let name: String, points: [P], width: Double, grass: Bool? }
+struct Road: Decodable { let name: String, points: [P], width: Double, grass: Bool?, fittedFootway,pavedPath:Int? }
 struct Town: Decodable { let boundary: [P], rough:[Int], industrial:[Int], closure:[Int], greens:[[P]], churchyard:[P], streams:[[P]]; var buildings: [Building]; let roads: [Road], trees: [P], lots:[[P]], bays:[[P]]; let bayIDs,charging:[Int] }
 func v(_ p:P,_ h:Double)->V { V(p.x,h,p.y) }
 func sc(_ p:V)->SCNVector3 { SCNVector3(p.x,p.y,p.z) }
@@ -802,7 +802,7 @@ final class World {
         chinnorStairs()
         // Approximate central paved envelope pending measured kerb lines.
         ribbon(P(-146,-132),P(85,99),53,0.012,0xb7afa4)
-        for road in town.roads where road.width<3.5 && road.grass != true {
+        for road in town.roads where road.width<3.5 && road.grass != true && road.pavedPath==nil {
             for (a,b) in zip(road.points,road.points.dropFirst()) where distance(a,b)>0.05 {
                 if a==Chinnor.street && b==Chinnor.turn {
                     ribbon(Chinnor.upper.point(8.7),Chinnor.upper.point(9.75),1.8,0.04,0x9b9589)

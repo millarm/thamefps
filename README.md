@@ -497,6 +497,16 @@ The processor transforms the game grid to British National Grid, smooths ground 
 
 1,373 supplemental footprints passed overlap and roof checks, giving 2,554 initial footprints. Refining four outlines at Marston Road and the group at Glenham Road brings the packaged count to 2,565. OS outlines can represent groups of buildings. The initial height estimates use the 20th and 93rd percentiles of interior surface height above ground, with limits to reject outliers. There are initial estimates for 981 original footprints, including the Town Hall which retains custom vertical geometry. The turret was moved to the northwestern end based on the observed high point. Collision covers building footprints, the ground, selected street props and trunks of trees at least 6 m tall. Tree crowns and most decorative roof details are visual only. The new terrace chimney meshes also take part in impact tests.
 
+### Footways between residential streets
+
+[map.py](map.py) adjusts 13 footways totalling 1,185.8 m to clear mapped walls. The largest displacement is 2.13 m. Outer connections stay fixed. The bend shared by ways 106381599 and 106381600 moves as one junction, 0.85 m towards the open ground. The narrowest centreline-to-wall gap along the adjusted paths is 0.97 m between Fleetwood Way and Lambert Walk. The game exercises each path in both directions on the centreline and 46 cm either side, using the Explore movement and collision code.
+
+On the [link to Cavalier Road](https://www.openstreetmap.org/way/40745252), the source line ran through 12.26 m of a supplemental OS terrace outline. The revised path passes west of the end wall. Sampling the Environment Agency surface minus terrain at 20 cm intervals gives roughly 9 m of returns above 3 m on the old line and a maximum of 1.20 m on the new one. The rasters have 1 m cells and include vegetation. On the [Fleetwood Way link](https://www.openstreetmap.org/way/98145562), roughly 17.6 m of the adjusted line still has returns higher than 3 m, up from 16.6 m. The fitted path follows the gap between the mapped buildings there. The ground alignment beneath these returns remains uncertain.
+
+[roads.py](roads.py) joins 193 ordinary footways before rounding the inside of bends and cutting the edging. The mesh covers 13.95 km of centrelines within the boundary. The 1.80 m width, weathered asphalt where material is unspecified, 78 mm concrete edging and 24 mm joints are estimates. Bespoke bridge decks, steps, market paving and grass routes keep their own treatment. Outside the central lighting map, [Lighting.swift](Lighting.swift) shades the ground around wall bases using the outlines of the separate wings at covered drives.
+
+Run `build/geo/bin/python -B check_footways.py --survey --renders` after rendering to compare the exported triangles, the source ways, mapped walls and surface heights. Six fixed views in `build/path-<way>.png` show the links near Cavalier Road, Hazel Avenue, Berkeley Road, Fleetwood Way, Wellington Street and Overton Drive. The checker measures the path surface and edging in those views. These measurements check game geometry and rendering, and do not establish the real paving finish.
+
 ### Glenham Road, Parliament Road and Phoenix Court
 
 The [69.10 m link to Kingsey Road](https://www.openstreetmap.org/way/98029994) retains all its mapped vertices. The original generalised footprint blocked 11.64 m of the route. [survey.py](survey.py) uses the bearings of that outline and the Environment Agency’s one-metre surface returns to model three staggered gabled houses, including one missing to the southwest. Each contains one distinct OS Open UPRN position. Door locations, finishes and planting remain estimates. See `build/glenham-path.png`, `build/glenham-back.png` and `build/glenham-west.png` after rendering.
@@ -870,12 +880,13 @@ Run `build/geo/bin/python -B check_cycles.py` after `--test --render` with the l
 
 ### Streets, junctions and pedestrian refuges
 
-[streets.json](streets.json) is derived from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Use the same `thame.osm` extract as `map.py`. After rebuilding town.json and paving.json, run the commands below. The checker uses the OS OpenMap Local archive supplied by `fetch-survey.sh`. Offline game builds use the checked-in geometry.
+[streets.json](streets.json) is derived from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Use the same `thame.osm` extract as `map.py`. After rebuilding town.json, survey.json and paving.json, run the commands below. The checker uses the OS OpenMap Local archive supplied by `fetch-survey.sh`. Offline game builds use the checked-in geometry.
 
 ```sh
 build/geo/bin/python roads.py
 build/geo/bin/python check_roads.py
 build/geo/bin/python check_passages.py
+build/geo/bin/python check_footways.py
 bash build.sh --bake-cars
 bash build.sh --bake-water
 bash build.sh --bake-glass
@@ -886,7 +897,7 @@ After rendering, the checker also reads `build/courses.json`, exported from the 
 
 The generator omits centre dashes on ways marked `lane_markings=no`, including [Park Street at Elms Park](https://www.openstreetmap.org/way/72455473). The short double yellow lines here follow the entrance photograph. Their extents are estimated.
 
-The generator joins 815 motor-road ways, rounds corners and subtracts carriageways, parking and detailed market paving from raised footways. It uses 65 explicit sidewalk tags, including changes of side, and estimates the rest from road class. The 313,029 m² of road and 115,894 m² of raised footway include scenery beyond the play boundary. Path ribbons remain separate. Widths, entrances, line lengths and pavement edges are approximate. The southern terrain grid extends to 1,140 m from the origin to cover the full Wenman Road edge. The play boundary is unchanged.
+The generator joins 815 motor-road ways, rounds corners and subtracts carriageways, parking and detailed market paving from raised footways. It uses 65 explicit sidewalk tags, including changes of side, and estimates the rest from road class. The 313,029 m² of road and 115,894 m² of raised footway include scenery beyond the play boundary. The joined pedestrian paths are measured separately. Widths, entrances, line lengths and pavement edges are approximate. The southern terrain grid extends to 1,140 m from the origin to cover the full Wenman Road edge. The play boundary is unchanged.
 
 The asphalt mesh originally overlapped 88 mapped building footprints inside the boundary. Trimming road buffers against the walls removes about 208 m². The remaining 139 m² runs through six covered drives in five buildings. The source is the bundled OpenStreetMap extract, specifically ways [1035876453](https://www.openstreetmap.org/way/1035876453), [1035876461](https://www.openstreetmap.org/way/1035876461), [1035876510](https://www.openstreetmap.org/way/1035876510), [1038748874](https://www.openstreetmap.org/way/1038748874), [1038773716](https://www.openstreetmap.org/way/1038773716) and [1236327645](https://www.openstreetmap.org/way/1236327645). The last three carry private access or vehicle restrictions. In-game traversal implies no right of access.
 

@@ -49,6 +49,24 @@ assert boundary.pop()==boundary[0]
 def inside(point):
     x,y=point
     return sum((b>y)!=(d>y) and x<a+(c-a)*(y-b)/(d-b) for (a,b),(c,d) in zip(boundary,boundary[1:]+boundary[:1]))%2==1
+# Fit the walking strip outside the measured building returns. Keys are
+# way IDs and source vertex indices, values replace that vertex with one
+# or more local points. Both ways at the shared bend move together.
+footways={
+40412764:{1:[(294.4,643.29),(301.03,630.69),(305.53,622.71)]},
+40471638:{2:[(-491.43,15.38),(-496.76,17.63),(-502.9,23.1)]},
+40745249:{1:[(535.91,-436.51),(531.27,-437.94)]},
+40745250:{2:[(641.12,-329.16),(637.13,-329.03)],3:[(635.81,-330.71)],7:[(635.53,-362.64)]},
+40745252:{1:[(603.39,-354.85),(600.24,-358.95)],2:[(600.17,-373.08)]},
+98029311:{0:[(1114.53,126.64),(1105.11,99.13),(1102.89,90.88)],1:[(1102.29,87.14),(1084.01,28.28),(1080.91,17.78)]},
+98030900:{0:[(885.95,-158.54),(893.99,-150.19)],4:[(924.94,-126.22),(946.87,-113.71),(953.28,-110.98)]},
+98145562:{1:[(148.49,-672.43),(149.24,-652.94),(149.56,-643.17)]},
+98157797:{3:[(445.92,210.8),(437.46,221.34)],4:[(428.96,232.94),(423.8,240.33),(415.6,252.01)]},
+106381599:{0:[(-255.08,-378.12),(-251.37,-377.94)]},
+106381600:{1:[(-255.08,-378.12)]},
+1062618086:{0:[(1149.6,745.33),(1140.53,760.36),(1136.93,767.02)]},
+1120133309:{0:[(490.72,-336.8),(503.2,-335.8),(515.04,-336.13)]},
+}
 buildings=[]
 roads=[]
 trees=[]
@@ -98,7 +116,19 @@ for key,t,raw in ways:
         if key=='40405024':
             assert pts==[(991.78,783.52),(1005.32,790.84),(1008.02,805.19)]
             pts[1]=(1003.7,794.0)
+        changes=footways.get(int(key))
+        if changes:
+            assert kind=='footway' and max(changes)<len(pts)
+            pts=[p for j,q in enumerate(pts) for p in changes.get(j,[q])]
         roads.append(dict(name='Phoenix Trail' if trail else t.get('name',''),points=pts,width=2.8 if trail else width))
+        if changes:roads[-1]['fittedFootway']=int(key)
+        # Keep the market paving, trail stairs and multilayer crossings
+        # on their dedicated surfaces. Ordinary paths share a joined mesh.
+        if (kind=='footway' and t.get('surface') in (None,'asphalt','paved')
+                and not any(k in t for k in ('bridge','area','tunnel','layer','footway'))
+                and key!='40405024' and min(map(lambda p:math.hypot(*p),pts))>180
+                and (-663.68,501.38) not in pts):
+            roads[-1]['pavedPath']=int(key)
         if t.get('surface')=='grass': roads[-1]['grass']=True
 for n in r.findall('node'):
     if n.find("tag[@v='tree']") is not None:

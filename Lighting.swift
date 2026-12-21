@@ -78,6 +78,32 @@ extension World {
         ctx.fill(CGRect(x:0,y:0,width:w,height:h))
         ctx.translateBy(x:Double(w)/2,y:Double(h)/2)
         ctx.scaleBy(x:2,y:-2)
+        // The large map has two samples per metre. Overlapping antialiased
+        // strokes approximate the short and wide falloff of the market map
+        // without blurring the whole 6400 × 4608 texture. Use closed
+        // outlines to carry the contact shadow around recessed doors.
+        ctx.saveGState()
+        ctx.setLineJoin(.round)
+        for b in town.buildings+survey.buildings+highStreetInfill() {
+            let plans:[[P]]
+            if let drive=drivePlans[b.id] {plans=drive.solids}
+            else if let wings=swanPlans[b.id] {plans=wings}
+            else if b.id==Greyhound.id {plans=greyhoundPlans}
+            else if b.id==StMary.id {plans=[churchPlan]}
+            else {plans=[homePlans[b.id] ?? b.points]}
+            for plan in plans where plan.count>=3 {
+                let outline=CGMutablePath()
+                outline.addLines(between:plan.map{CGPoint(x:$0.x,y:$0.y)})
+                outline.closeSubpath()
+                for (width,loss) in [(3.9,0.038),(2.32,0.057),(1.32,0.086),(0.64,0.165),(0.19,0.24)] {
+                    ctx.addPath(outline)
+                    ctx.setLineWidth(width)
+                    ctx.setStrokeColor(gray:0,alpha:loss)
+                    ctx.strokePath()
+                }
+            }
+        }
+        ctx.restoreGState()
         // Outside the central contact map, soften the transition from
         // daylight to the shaded ground under each parked vehicle.
         for car in vehicles.cars {

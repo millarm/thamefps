@@ -83,6 +83,7 @@ if CommandLine.arguments.contains("--test") {
     checkHomes()
     checkMarston()
     checkFootpathLinks()
+    checkFittedFootways()
     checkGarages()
     world.turf.check(world)
     checkContacts()
@@ -871,6 +872,26 @@ if CommandLine.arguments.contains("--test") {
                 let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
                 try png.write(to:URL(fileURLWithPath:"build/drive-\(run.way).png"))
             }
+        }
+        for road in world.town.roads {
+            guard let id=road.fittedFootway else {continue}
+            let i:Int
+            switch id {
+            case 40745252:i=1
+            case 40471638:i=2
+            case 1120133309:i=0
+            case 98145562:i=1
+            case 98157797:i=3
+            case 98030900:i=4
+            default:continue
+            }
+            let p=road.points[i],dir=road.points[i+1]-p
+            camera.position=sc(world.survey.point(p,1.67))
+            camera.eulerAngles=sc(V(-0.109,atan2(-dir.x,-dir.y),0))
+            camera.camera!.fieldOfView=61
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+            let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+            try png.write(to:URL(fileURLWithPath:"build/path-\(id).png"))
         }
         let drive=world.drivePlans[1038773717]!.runs[0]
         let approach=drive.b+drive.axis*6

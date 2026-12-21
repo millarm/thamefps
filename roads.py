@@ -183,19 +183,42 @@ def chunks(g):
         y=(t+b)/2
         boxes=[(l-1,t-1,r+1,y),(l-1,y,r+1,b+1)]
     for box in boxes:yield from chunks(g.intersection(sh.box(*box)))
-def mesh(g):
+def mesh(g,precision=5):
     triangles=[]
     for p in chunks(g):
         rings=[p.exterior,*p.interiors]
         xy=np.concatenate([np.array(r.coords[:-1]) for r in rings])
         end=np.cumsum([len(r.coords)-1 for r in rings],dtype=np.uint32)
         ids=ear.triangulate_float64(xy,end).reshape(-1,3)
-        triangles.extend(xy[ids].round(5).tolist())
+        triangles.extend(xy[ids].round(precision).tolist())
     tri=np.array(triangles)
     a,b=(tri[:,1]-tri[:,0]),(tri[:,2]-tri[:,0])
     area=(a[:,0]*b[:,1]-a[:,1]*b[:,0])/2
     assert area.min()>-.001 and abs(area.sum()-g.area)<.1,(area.min(),area.sum(),g.area)
     return tri[area>1e-6].tolist()
+
+# Join ordinary footways before offsetting the edging. This keeps junctions
+# open and the edging continuous around turns. Keep the centre and bespoke
+# bridge approaches separate. Surface tags are sparse outside the centre.
+links=[sh.LineString(r['points']) for r in town['roads'] if r.get('pavedPath')]
+envelope=sh.union_all([p.buffer(.9,quad_segs=5) for p in links],grid_size=.001)
+envelope=envelope.intersection(domain).simplify(.008)
+# Round the inside of junctions, avoiding sharp turf spikes at shallow forks.
+envelope=envelope.buffer(.44,quad_segs=4).buffer(-.44,quad_segs=4).simplify(.009)
+# The higher road and pavement surfaces cover the ends. Stop edging short
+# of these joins so no strip crosses a flush exit. Clip all three layers
+# against solid buildings, including any intrusions at the play perimeter.
+curb=envelope.buffer(-.078,quad_segs=4)
+core=envelope.buffer(-.102,quad_segs=4)
+touch=road.union(walk).buffer(.04)
+border=envelope.difference(curb).difference(touch)
+joint=curb.difference(core).difference(touch)
+solids=sh.union_all([p for p in plans.values() if p.intersects(envelope)])
+bed=envelope.difference(sh.union_all([border,joint,solids]))
+# Separate chunk cuts share long edges. Retain two more decimal places
+# here to keep the cumulative rounding overlap below a square centimetre per km.
+paths=dict(bed=mesh(bed,7),edge=mesh(border.difference(solids),7),joint=mesh(joint.difference(solids),7))
+print('Footways',len(links),'length',round(sum(p.length for p in links)),'m, triangles',sum(map(len,paths.values())))
 
 # Centre lines retain their phase across every vertex. Leave junction mouths
 # and one-way links unpainted. The market has independent zigzag markings.
@@ -233,7 +256,7 @@ paint=[np.round(a,4).tolist() for a in paint if valid.contains(sh.LineString(a))
 bars=[np.round(a,4).tolist() for a in bars if valid.contains(sh.LineString(a))]
 print('Ways',len(motor),'minis',len(minis),'roundabout ways',len(circles),'road m²',round(road.area),'walk m²',round(walk.area))
 print('Centre dashes',len(paint),'entry bars',len(bars),'edge metres',round(walk.length))
-data=dict(passages=passages,road=mesh(road)+mesh(apron),walk=mesh(walk),walls=walls,kerbs=kerbs,paint=paint,bars=bars,
+data=dict(paths=paths,passages=passages,road=mesh(road)+mesh(apron),walk=mesh(walk),walls=walls,kerbs=kerbs,paint=paint,bars=bars,
           refuges=refuges,minis=list(minis),source=list(minis.values()),attribution=town['attribution'])
 print('Road triangles',len(data['road']),'walk triangles',len(data['walk']),'wall points',sum(map(len,walls)))
 with open('streets.json','w') as f:json.dump(data,f,separators=(',',':'))

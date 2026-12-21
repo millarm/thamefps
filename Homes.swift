@@ -603,3 +603,38 @@ func checkFootpathLinks() {
     }
     print("Validated three Glenham gables, wall hits and 18 end-to-end walks at Glenham, Parliament and Phoenix Court")
 }
+
+/// Verify that the player fits beside the wall, including the turns into
+/// each narrow section. Use the same fixed-step movement as Explore.
+func checkFittedFootways() {
+    var count=0
+    for road in world.town.roads {
+        guard let id=road.fittedFootway else {continue}
+        precondition(road.pavedPath==id)
+        count+=1
+        for route in [road.points,Array(road.points.reversed())] {
+            for shift in [-0.46,0,0.46] {
+                var walk=Run(exploring:true)
+                func offset(_ i:Int)->P {
+                    let axis=normalize(route[min(i+1,route.count-1)]-route[max(0,i-1)])
+                    return route[i]+shift*P(-axis.y,axis.x)
+                }
+                walk.position=offset(0)
+                precondition(world.clear(walk.position))
+                for j in 1..<route.count {
+                    let goal=offset(j)
+                    for _ in 0..<Int(120+distance(walk.position,goal)*60) {
+                        let d=goal-walk.position
+                        if length(d)<0.12 {break}
+                        walk.yaw=atan2(-d.x,-d.y)
+                        _=walk.advance(Run.step,Controls(move:P(0,1)))
+                    }
+                    precondition(distance(walk.position,goal)<0.12 && world.clear(walk.position),
+                                 "Footway \(id) blocked at \(walk.position) toward \(goal)")
+                }
+            }
+        }
+    }
+    precondition(count==13)
+    print("Validated 78 bidirectional centre and offset walks on 13 fitted footways")
+}

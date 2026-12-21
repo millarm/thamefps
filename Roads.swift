@@ -32,6 +32,8 @@ struct Refuge:Decodable {
 }
 
 struct Streets:Decodable {
+    struct Paths:Decodable {let bed,edge,joint:[[P]]}
+    let paths:Paths
     let passages:[Int:DrivePlan]
     let refuges:[Refuge]
     let road,walk,walls,paint,bars:[[P]]
@@ -58,6 +60,11 @@ extension World {
     func streets(_ data:Streets) {
         // The custom market surfaces have priority in the height grid. Elsewhere
         // carriageways use the default 50 mm road layer above the terrain.
+        // Joined footpaths sit below road and pavement overlays. Match the
+        // terrain cuts and ground mask of the other surfaced strips.
+        for (triangles,tint) in [(data.paths.bed,0x88847e),(data.paths.edge,0xb2aba0),(data.paths.joint,0x3e3b39)] {
+            for t in triangles {surface([t[0],t[2],t[1]],0.04,tint)}
+        }
         for t in data.road {surface([t[0],t[2],t[1]],0.05,0x505054,road:true)}
         for t in data.walk {
             let lo=PKey(floor(t.reduce(t[0],simd_min)/8)),hi=PKey(floor(t.reduce(t[0],simd_max)/8))
