@@ -45,7 +45,7 @@ final class Batch {
              0x928678,0x947968,0xb97861,0x985a43,0xe1c296: return 2
         // Business Park loading bays, the Elms, Six Bells row and house plinths.
         case 0x9a583f,0xa76145,0xa96045,0x754632: return 2
-        case 0xb6a993: return 4 // St Mary’s stonework
+        case 0xb6a993,0xc39d69,0xa98b65: return 4 // St Mary’s and Lightfoots
         // Painted render, including the jettied frontage at No. 24.
         case 0xf2e9d7,0xbe9f76,0xe9e5d9,0xe6dac4,0xd6b777,0xe6d9c0,0xe3dac4,0xe8e5da,0xc9c4b4,
              0xeedbc0,0xe0d5bc,0xc0ad90,0xeae3d5,0xeddcc0,0xe1c4a4,0xd4b68b: return 3
@@ -809,6 +809,7 @@ final class World {
     var cabinParts=[CornerPart](), endParts=[CornerPart]()
     var loadingParts=[CornerPart]()
     var crossingParts=[CornerPart]()
+    var officeParts=[CornerPart]()
     var grocerBracket:CornerPart?
     var cycleParts=[CyclePart]()
     var cycleCeiling = -Double.infinity

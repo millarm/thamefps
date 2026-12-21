@@ -666,6 +666,9 @@ if CommandLine.arguments.contains("--test") {
             ("dormers",Cooperative.point(5.23,12.41),Cooperative.point(5.23,0),1.67,0.302),
             ("alley",Cooperative.point(32.914,9.3),Cooperative.point(32.914,-1),1.67,0.197),
             ("co-op",Cooperative.point(-0.74,4.76),Cooperative.point(11.2,0),1.67,0.241),
+            ("lightfoots",HighStreet.point(HighStreet.lawWidth/2,5.87),HighStreet.point(HighStreet.lawWidth/2,0),1.67,0.0),
+            ("office-door",HighStreet.point(6.32,2.25),HighStreet.point(6.42,0),1.51,-0.048),
+            ("office-stone",HighStreet.point(3.63,2.31),HighStreet.point(4.62,0),1.21,-0.195),
             ("oriels",HighStreet.point(3.9,12.4),HighStreet.point(3.9,0),1.67,0.218),
             ("chemist",HighStreet.point(25.57,15.1),HighStreet.point(25.57,0),1.67,0.244),
             ("daily",HighStreet.point(13.45,11.6),HighStreet.point(13.45,0),1.67,0.161),
@@ -752,7 +755,7 @@ if CommandLine.arguments.contains("--test") {
             ("upper-high",P(121.91,132.55),P(89,105),1.67,-0.083),
             ("refuge",P(171.5,165.96),P(166.63,167.79),1.67,-0.235),
             ("southern-road",P(-135,173),P(-144.71,157.56),1.67,-0.12)] {
-            if (name.hasPrefix("pearce") && rise<5) || (name.hasPrefix("bays-") && rise<5) || name.hasPrefix("cycle-") || name.hasPrefix("east-") || ["glorias","cafe-return","cammack","hall-entry","hall-capital","buttermarket-turn","hall-seat","iron-seats","baskets","seat-detail"].contains(name) {precondition(world.clear(p))}
+            if (name.hasPrefix("pearce") && rise<5) || (name.hasPrefix("bays-") && rise<5) || name.hasPrefix("cycle-") || name.hasPrefix("east-") || ["lightfoots","office-door","office-stone","glorias","cafe-return","cammack","hall-entry","hall-capital","buttermarket-turn","hall-seat","iron-seats","baskets","seat-detail"].contains(name) {precondition(world.clear(p))}
             let dir=normalize(look-p)
             if ["wood-flare","wood-bole","wood-fork"].contains(name) {try sampleBark(name,p,rise,pitch)}
             camera.position=sc(v(p,world.walkingHeight(p)+rise))

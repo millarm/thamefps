@@ -107,6 +107,9 @@ extension World {
         for part in crossingParts where part.intersects(rayMin,rayMax) {
             for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
         }
+        for part in officeParts where part.intersects(rayMin,rayMax) {
+            for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
+        }
         if let part=grocerBracket, part.intersects(rayMin,rayMax) {
             for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
         }

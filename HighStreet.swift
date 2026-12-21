@@ -81,13 +81,26 @@ enum HighStreet {
         print("Validated the grocer’s bracket, metal finials and open gaps in both directions")
         let post=lawWidth+dailyWidth/2-2.48
         precondition(!world.clear(point(post,1.22)) && world.clear(point(post,2.25)))
-        for (x,y,depth) in [(lawWidth/2+2.56,1.36,-0.6375),(lawWidth/2-1.97,5.25,0.624),
+        for (x,y,depth) in [(lawWidth/2+2.56,1.36,-0.484),(lawWidth/2-1.97,5.25,0.624),
                             (lawWidth/2+1.97,7.44,0.624),(post,1.18,1.46)] {
             let level=x==post ? world.survey.height(point(post,1.22))+world.streetRise(point(post,1.22))+y:world.survey.height(point(x,0))+y
             let hit=world.contact(v(point(x,2.19),level),v(point(x,-1),level))!
             let distance=dot(P(hit.point.x,hit.point.z)-origin,n)
             precondition(abs(distance-depth)<0.003,"High Street hit at \(x) measured \(distance), expected \(depth)")
         }
+        let street=world.survey.height(point(lawWidth/2,0))
+        for (x,y,z,kind) in [(1.912,1.17,-0.3825,SurfaceKind.metal),(2.304,0.69,-0.484,.glass),
+                             (2.304,1.08,-0.486,.wood),(1.075,1.05,0.256,.metal),
+                             (1.795,3.70,0.804,.metal),(-0.385,1.9,0.174,.glass),
+                             (-3.26,1.56,0.174,.glass),(-2.31,0.77,0.1965,.stone)] {
+            let from=v(point(lawWidth/2+x,1.25),street+y)
+            let hit=world.contact(from,from-v(n*2,0))!
+            if hit.material != kind || abs(distance(hit.point,from)-(1.25-z))>=0.003 {
+                print("Office contact mismatch",x,y,z,kind,hit)
+                preconditionFailure()
+            }
+        }
+        print("Verified Lightfoots entrance, window glass, metal fittings and stone plinth")
         print("Validated High Street roof ridges, party walls, both projecting bays, entrance recess and postbox")
     }
     static func shop(_ id:Int)->Bool {id==grocer || id==law || id==daily || id==chemist}
@@ -396,53 +409,137 @@ private struct ShopRange {
             f.box(x,z,0.065,0.039,y-0.036,y+0.036,0x423e3d)
         }
     }
+    // Ground floor at 1–3 High Street. The five lights alternate narrow
+    // display cases with round-headed windows. The door is offset in the arch.
+    func office() {
+        let buff=0xc39d69, base=0xa98b65, dark=0x392e24
+        let first = -w/2, entrance=2.56
+        func part(_ kind:SurfaceKind,_ draw:()->Void) {
+            let start=f.m.vert.count
+            draw()
+            world.officeParts.append(CornerPart(f.m,start,kind))
+        }
+        func pane(_ x:Double,_ z:Double,_ width:Double,_ low:Double,_ high:Double) {
+            let face=Front(f.m,f.point(0,z-0.174),f.u)
+            world.glazing.pane(probe,face,x,width,low,high,lowGlare:true)
+            let a=pt(x-width/2,z,low+f.m.offset), b=pt(x+width/2,z,low+f.m.offset)
+            world.officeParts.append(CornerPart(glassFrom:a,to:b,height:high-low))
+        }
+        let lights=[(-3.26,0.54),(-2.31,1.04),(-1.35,0.55),(-0.385,1.06),(0.605,0.61)]
+        part(.stone) {
+            f.box(-1.11,0.067,w-2.22,0.259,-0.23,1.31,buff)
+            f.box(-1.11,0.199,w-2.22,0.037,-0.22,0.495,base)
+            f.box(-1.11,0.208,w-2.22,0.053,0.474,0.513,stone)
+            f.box(-1.21,0.154,5.39,0.211,1.228,1.322,buff)
+            f.box(-1.21,0.178,5.39,0.209,1.322,1.364,ivory)
+            var left=first
+            for (x,width) in lights {
+                let edge=x-width/2
+                f.box((left+edge)/2,0.06,edge-left,0.326,1.30,3.16,buff)
+                left=x+width/2
+            }
+            f.box((left+1.65)/2,0.051,1.65-left,0.32,-0.22,3.19,buff)
+            f.box((3.47-first)/2,0.044,-first-3.47,0.33,-0.22,3.19,buff)
+            f.box(-1.11,0.057,w-2.22,0.29,2.994,3.238,buff)
+            f.box(entrance,0.02,2.06,0.21,3.035,3.23,buff)
+            // Individual wedge stones and the barrel soffit of the recess.
+            for i in 0..<24 {
+                func arc(_ t:Double,_ dr:Double,_ z:Double)->V {
+                    let a=t*Double.pi/24
+                    return pt(entrance+(0.91+dr)*cos(a),z,2.19+(0.853+dr)*sin(a))
+                }
+                let j=Double(i)
+                let a=arc(j,0,0.15), b=arc(j+1,0,0.15)
+                f.m.quad(a,b,V(b.x,3.16,b.z),V(a.x,3.16,a.z),buff)
+                f.m.quad(a,b,arc(j+1,0,-0.67),arc(j,0,-0.67),stone)
+                let r=j+0.013, s=j+0.987
+                f.m.quad(arc(r,0,0.219),arc(s,0,0.219),arc(s,0.141,0.219),arc(r,0.141,0.219),i%3==0 ? base:buff)
+                f.m.quad(arc(r,0,0.219),arc(s,0,0.219),b,a,base)
+            }
+        }
+        for (x,width) in lights {
+            let wide=width>0.8
+            f.panel(x,-0.032,width+0.02,1.31,3.015,0x211c23)
+            if wide {
+                // A frosted band obscures the lower half of the two offices.
+                f.panel(x,0.012,width,1.36,1.942,0x9b9b8e)
+                for i in 0..<4 {
+                    let y=1.433+Double(i)*0.064
+                    f.panel(x,0.017,width,y,y+0.01,0xd3cfc0)
+                }
+                f.panel(x,0.021,width,2.257,2.328,0x685346)
+            } else {
+                for i in 0...1 {
+                    let y=1.46+Double(i)*0.441
+                    f.panel(x,0.062,width*0.57,y,y+0.353,0x55483b)
+                    f.panel(x,0.065,width*0.51,y+0.018,y+0.335,i==0 ? 0xddd4bd:0xb6afa4)
+                    f.panel(x,0.069,width*0.38,y+0.213,y+0.301,0x555458)
+                    for j in 0..<4 {
+                        let bottom=y+0.071+Double(j)*0.031
+                        f.panel(x,0.071,width*0.35,bottom,bottom+0.009,0x635a59)
+                    }
+                }
+            }
+            pane(x,0.174,width,1.34,3.002)
+            part(.wood) {
+                for sign in [-1.0,1.0] {
+                    f.box(x+sign*(width/2-0.022),0.178,0.045,0.064,1.347,3.018,wide ? white:ivory)
+                }
+                f.box(x,0.176,width,0.08,1.35,1.395,white)
+                f.box(x,0.177,width,0.071,2.97,3.012,dark)
+                if wide {
+                    f.arch(x,0.212,2.554,width/2-0.066,0.41,0.061,buff)
+                    f.box(x,0.184,width,0.052,2.252,2.289,stone)
+                } else {
+                    f.box(x,0.183,width,0.069,2.376,2.438,white)
+                    f.box(x,0.197,width,0.071,2.445,2.556,buff)
+                    f.box(x,0.174,width,0.041,2.562,2.601,ivory)
+                }
+            }
+        }
+        part(.metal) {
+            // Recessed grille, brass nameplate and the blue triangular bell box.
+            f.panel(-0.29,0.223,0.573,0.202,0.457,0x201e20)
+            for i in 0..<5 {f.box(-0.506+Double(i)*0.108,0.235,0.034,0.031,0.211,0.457,stone)}
+            f.box(-0.29,0.24,0.615,0.074,0.45,0.484,base)
+            f.box(1.075,0.229,0.577,0.044,0.884,1.134,0x765633)
+            f.box(1.075,0.252,0.526,0.008,0.908,1.112,0x624528)
+            for s in [-1.0,1.0] {for t in [-1.0,1.0] {f.circle(1.075+s*0.261,0.258,1.01+t*0.102,0.009,ivory)}}
+            f.sign("LIGHTFOOTS",0.47,0.08,0.26,1.024,0xf1d599,1.075)
+            f.sign("S O L I C I T O R S",0.32,0.037,0.26,0.958,0xe2c194,1.075)
+            let x=1.795, bay=0.624
+            f.box(x,bay+0.097,0.36,0.17,3.525,3.595,0x222836)
+            let shape=[P(x-0.18,3.584),P(x+0.18,3.584),P(x,3.895)]
+            for j in 0..<3 {
+                let a=shape[j], b=shape[(j+1)%3]
+                f.m.quad(pt(a.x,bay+0.015,a.y),pt(b.x,bay+0.015,b.y),pt(b.x,bay+0.18,b.y),pt(a.x,bay+0.18,a.y),0x182b6d)
+            }
+            f.m.tri(pt(x-0.18,bay+0.18,3.584),pt(x,bay+0.18,3.895),pt(x+0.18,bay+0.18,3.584),0x2257c7)
+            f.panel(x,bay+0.182,0.214,3.615,3.641,0x779be7)
+        }
+        let door=2.304
+        part(.wood) {
+            f.box(entrance,-0.609,1.76,0.066,0.23,2.414,white)
+            f.box(door,-0.553,0.964,0.064,0.268,2.31,ivory)
+            for (low,top) in [(0.498,0.968),(1.182,2.12)] {
+                f.box(door,-0.514,0.672,0.035,low-0.044,top+0.044,white)
+                f.panel(door,-0.493,0.593,low,top,0x372f23)
+                f.panel(door,-0.49,0.548,low+0.023,top-0.023,0x494435)
+                pane(door,-0.484,0.595,low,top)
+            }
+            f.box(door,-0.505,0.937,0.038,1,1.15,white)
+        }
+        part(.metal) {
+            f.box(1.912,-0.481,0.124,0.027,0.974,1.368,0x34363a)
+            for y in [1.01,1.33] {f.box(1.912,-0.439,0.043,0.079,y,y+0.027,0xad9776)}
+            f.box(1.912,-0.398,0.033,0.031,1.01,1.357,0xd1b47e)
+            f.box(door,-0.511,0.928,0.023,0.268,0.37,0x777375)
+        }
+    }
     func oriels(_ h:Double) {
-        let buff=0xbe9f76, entrance=2.56
+        let entrance=2.56
         f.panel(0,0.008,w,3.15,h,ivory)
-        f.box(-1.11,0,w-2.22,0.17,-0.22,1.31,buff)
-        f.box(-1.11,0.092,w-2.22,0.169,1.21,1.33,stone)
-        f.box(-1.11,0.02,w-2.22,0.16,2.96,3.24,buff)
-        for (x,width) in [(-3.76,0.34),(-2.87,0.19),(-1.55,0.21),(-0.74,0.19),(0.59,0.21),(1.4,0.55),(3.72,0.47)] {
-            f.box(x,0,width,0.34,-0.22,3.22,buff)
-        }
-        for i in 0..<5 {
-            let x = -3.27+Double(i)*1.063, wide=i%2==1, width=wide ? 1.07:0.59
-            f.panel(x,-0.032,width+0.083,1.28,3.012,0x292124)
-            f.panel(x,0.027,width,1.36,2.322,0x545450)
-            for j in 0..<7 {
-                let y=1.456+Double(j)*0.063
-                f.panel(x,0.041,width,y,y+0.037,0x94897b)
-            }
-            world.glazing.pane(probe,f,x,width,1.32,2.99)
-            for s in [-1.0,1.0] {f.box(x+s*width/2,0.163,0.069,0.096,1.31,2.99,white)}
-            f.box(x,0.18,width,0.081,2.38,2.449,white)
-            f.box(x,0.176,width,0.056,1.31,1.37,white)
-            if wide {f.arch(x,0.222,2.5,0.494,0.447,0.093,buff)}
-        }
-        f.box(-1.1,0.2,5.08,0.08,-0.24,1.217,buff)
-        f.box(-1.1,0.217,5.17,0.084,1.21,1.329,stone)
-        f.panel(-0.32,0.246,0.54,0.315,0.6,charcoal)
-        for i in 0..<5 {f.panel(-0.51+Double(i)*0.094,0.251,0.028,0.32,0.6,stone)}
-        f.panel(1.11,0.248,0.559,0.87,1.13,0x806444)
-        f.sign("LIGHTFOOTS",0.48,0.074,0.26,1.01,ivory,1.11)
-        f.arch(entrance,0.18,2.19,0.91,0.853,0.159,buff)
-        f.box(entrance,0.02,2.06,0.21,3.035,3.23,buff)
-        for i in 0..<24 {
-            func rim(_ j:Int)->P {
-                let t=Double(j)*Double.pi/24
-                return P(entrance+0.91*cos(t),2.19+0.853*sin(t))
-            }
-            let a=rim(i), b=rim(i+1)
-            f.m.quad(pt(a.x,0.15,a.y),pt(b.x,0.15,b.y),pt(b.x,0.15,3.16),pt(a.x,0.15,3.16),buff)
-            f.m.quad(pt(a.x,0.15,a.y),pt(b.x,0.15,b.y),pt(b.x,-0.67,b.y),pt(a.x,-0.67,a.y),stone)
-        }
-        f.box(entrance,-0.61,1.428,0.069,0.227,2.302,white)
-        for side in [-1.0,1.0] {
-            let x=entrance+side*0.341
-            f.panel(x,-0.553,0.502,0.824,2.147,0x423e38)
-            f.panel(x,-0.55,0.514,0.837,0.924,stone)
-            f.box(x-side*0.27,-0.525,0.035,0.061,1.021,1.363,0x9c896a)
-        }
+        office()
         band(0,w,3.23,0.48,white)
         pediment(0,0.573,1.55,3.35,0.57)
         for x in [-1.97,1.97] {
