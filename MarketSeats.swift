@@ -211,7 +211,7 @@ extension Front {
                  whiteFraction:side<0 ? 0.52:0.25)
     }
 
-    func petunias(at base:V,seed initial:UInt32,whiteFraction:Double,stems:Int=82) {
+    func petunias(at base:V,seed initial:UInt32,whiteFraction:Double,stems:Int=82,scale:Double=1) {
         var seed=initial
         func sample()->Double {
             seed=1664525 &* seed &+ 1013904223
@@ -223,7 +223,7 @@ extension Front {
         let white=[0xfff9df,0xe9e9dc,0xfffcfa,0xe8c5ed]
         func bloom(_ centre:V,_ axis:V,_ pale:Bool) {
             let right=normalize(cross(axis,up)),top=cross(right,axis)
-            let r=0.026+0.023*sample(), phase=sample()*6
+            let r=(0.026+0.023*sample())*scale, phase=sample()*6
             let ink=(pale ? white:pink)[Int(4*sample())]
             let throat=pale ? 0xb59537:0x620d3c
             for i in 0..<5 {
@@ -244,28 +244,28 @@ extension Front {
             let length=0.073+0.313*sample()
             let drop=i<stems*5/7, reach=drop ? 0.276+0.096*sample():0.24*sample()
             let pale=sample()<whiteFraction
-            var last=base+d*(drop ? 0.208:0.01)
+            var last=base+d*((drop ? 0.208:0.01)*scale)
             for k in 1...7 {
                 let t=Double(k)/7
                 let radius=drop ? 0.214+(reach-0.214)*sin(t*2.08):t*reach
                 let h=drop ? 0.085*sin(t*4.2)-length*t*t : (0.25-reach*0.41)*t
-                let centre=base+d*radius+w*(sample()-0.5)*0.073+up*h
-                let stem=w*0.006
+                let centre=base+d*(radius*scale)+w*(sample()-0.5)*0.073*scale+up*(h*scale)
+                let stem=w*(0.006*scale)
                 m.quad(last-stem,last+stem,centre+stem,centre-stem,0x394327)
                 // Paired leaves fan off a thin stem. Fold each blade along
                 // its midrib to give it a lit and a shaded face.
                 for side in [-1.0,1.0] {
-                    let tip=centre+w*side*(0.039+0.054*sample())+d*0.045+up*(sample()-0.57)*0.103
-                    let mid=(centre+tip)*0.5+d*0.023
-                    let width=up*(0.016+0.024*sample())+w*0.008
+                    let tip=centre+(w*side*(0.039+0.054*sample())+d*0.045+up*(sample()-0.57)*0.103)*scale
+                    let mid=(centre+tip)*0.5+d*(0.023*scale)
+                    let width=(up*(0.016+0.024*sample())+w*0.008)*scale
                     let ink=leaves[Int(5*sample())]
                     m.tri(centre,mid+width,tip,ink)
                     m.tri(centre,tip,mid-width,ink)
                 }
                 if k>=2 && sample()<0.65 {
                     let axis=normalize(d+w*(sample()-0.5)+up*(drop ? 0.49-t:1.75))
-                    let bud=centre+axis*(0.05+0.024*sample())
-                    let stalk=w*0.003
+                    let bud=centre+axis*((0.05+0.024*sample())*scale)
+                    let stalk=w*(0.003*scale)
                     m.quad(centre-stalk,centre+stalk,bud+stalk,bud-stalk,0x405523)
                     bloom(bud,axis,pale)
                 }

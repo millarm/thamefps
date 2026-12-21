@@ -122,7 +122,8 @@ def check():
     assert sum(key.startswith('bell/') for key in atlas) == 9
     garages = load('garages')
     streets = [key for key in atlas if key.startswith('street/')]
-    assert {k for k in atlas if k.startswith('bird/')} == {'bird/front','bird/lane','bird/door'}
+    assert {k for k in atlas if k.startswith('bird/')} == {'bird/front','bird/lane','bird/door',
+        'bird/oriel-0-rear','bird/oriel-0-square','bird/oriel-1-rear','bird/oriel-1-square'}
     assert {k for k in atlas if k.startswith('bells/')} == {
         'bells/gable','bells/front','bells/lane','bells/west','bells/court','bells/row','bells/garden'}
     assert {k for k in atlas if k.startswith('corner/')} == {
@@ -145,7 +146,7 @@ def check():
     assert {key for key in atlas if key.startswith('horse/')} == {'horse/front','horse/lane'}
     hall = {f'hall/{side}/{bay}' for side in ('cornmarket', 'buttermarket') for bay in range(5)}
     assert {key for key in atlas if key.startswith('hall/')} == hall
-    assert len(atlas) == len(names)+len(streets)+64+24+len(backs)+len(hall)
+    assert len(atlas) == len(names)+len(streets)+68+24+len(backs)+len(hall)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():
@@ -162,7 +163,7 @@ def check():
                     assert contrast[1] > 8 and max(contrast) > 18, (key, contrast)
                     if key.startswith('bell/'):
                         assert min(contrast) > 22, (key, contrast)
-    print(f'Checked {len(streets)+64} town-centre, 13 Marston rear and 24 office captures in three directions each')
+    print(f'Checked {len(streets)+68} town-centre, 13 Marston rear and 24 office captures in three directions each')
     elevation = np.array(survey['elevation']).reshape(-1, 311)/100
     check_kiosk(elevation)
     key = '766732854'

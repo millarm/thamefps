@@ -6,7 +6,12 @@ import simd
 enum Birdcage {
     static let id=950078075
     static let origin=P(47.31,52.43), u=normalize(P(52.05,55.79)-origin), n=P(-u.y,u.x)
-    static let width=11.618, tower=4.64, ridge=2.32, cut=1.18
+    static let width=11.618, tower=4.64, ridge=1.91, cut=1.18
+    static let jetty=0.42, eave=8.44, peak=11.48
+    static func roofHeight(_ x:Double)->Double {
+        let span=x<ridge ? ridge+jetty:tower-ridge
+        return peak-abs(x-ridge)*(peak-eave)/span
+    }
     static func at(_ x:Double,_ z:Double)->P {origin+u*x+n*z}
 
     static func fit(_ town:Town,_ roofs:inout [Int:Roof],_ survey:Survey) {
@@ -17,15 +22,21 @@ enum Birdcage {
         let base=3.15+survey.height(at(width/2,0))-ground, datum = -3.15
         // Split the actual plan, including the widened rear range. Narrow
         // transition faces form the steps between the three roof heights.
-        let mesh=roofs[id]!.sectioned([ridge,tower,tower+0.02,8.94,8.96],axis:{dot(P($0.x,$0.y)-origin,u)})
-            .sectioned([0.82,3.96,7.36,7.49,8.45,11.02],axis:{dot(origin-P($0.x,$0.y),n)})
+        let mesh=roofs[id]!.sectioned([ridge,2.88,3.8,tower,tower+0.02,8.94,8.96],axis:{dot(P($0.x,$0.y)-origin,u)})
+            .sectioned([0.82,3.96,7.36,7.49,8.45,9.64,9.98,11.02],axis:{dot(origin-P($0.x,$0.y),n)})
         let vertices=mesh.vertices.map { p -> V in
             let q=P(p.x,p.y)-origin, x=dot(q,u), d=dot(-q,n)
             let top:Double
             if d>11.02 {top=3.23+(d-11.02)*0.625}
+            else if d>7.48 && d<9.98 && x<3.8 {
+                // Short lean-to behind the tower, tapering to the low link.
+                let shed=7.92-(d-7.49)*1.12-max(0,x-2.88)*1.26
+                let link=3.23+max(0,8.45-d)*0.93
+                top=link+max(0,shed-link)*min(1,(3.8-x)/0.92)*min(1,(9.98-d)/0.34)
+            }
             else if d>8.45 {top=3.23}
             else if d>7.48 {top=3.23+(8.45-d)*0.93}
-            else if x<tower+0.01 {top=11.52-abs(x-ridge)*1.15}
+            else if x<tower+0.01 {top=roofHeight(x)}
             else {
                 let higher=x<8.95
                 top=(higher ? 8.46:7.45)-abs(max(0.82,d)-3.96)*(higher ? 0.96:0.80)
@@ -75,20 +86,24 @@ extension World {
         func upright(_ face:Front,_ x:Double,_ z:Double,_ low:Double,_ top:Double,_ size:Double=0.14) {
             beam(face,P(x,low),P(x,top),z,size)
         }
-        let eave=11.52-r*1.15, jet=0.42
-        f.box(r-jet/2,jet/2-3.68,g+jet,7.36+jet,6.01,eave,render)
-        let l=f.pos(-jet,jet,eave), apex=f.pos(r,jet,11.52), right=f.pos(g,jet,eave)
+        let eave=Birdcage.eave, jet=Birdcage.jetty, peak=Birdcage.peak
+        f.box((g-jet)/2,jet/2-3.68,g+jet,7.36+jet,6.01,eave,render)
+        let l=f.pos(-jet,jet,eave), apex=f.pos(r,jet,peak), right=f.pos(g,jet,eave)
         m.tri(l,apex,right,render)
         for (a,b) in [(l,apex),(apex,right)] {
             let back=v(f.n*jet,0)
             m.quad(a,b,b-back,a-back,0x854d3d)
             m.quad(a,b,b+v(f.n*0.15,0),a+v(f.n*0.15,0),0x854d3d)
         }
-        // The mapped roof ends at x=0. Only add the strip over the jetty.
-        let outer=f.pos(-jet,0,eave), inner=f.pos(0,0,eave), run=v(f.n*7.36,0)
-        m.quad(outer,inner,inner-run,outer-run,0x854d3d)
-        m.tri(outer,inner,f.pos(r,0,11.52),0x854d3d)
-        f.rod(f.pos(r,0.61,11.52),f.pos(r,-7.42,11.52),0.096,0x804d3f,9)
+        // Continue the plane of the surveyed roof past the mapped wall
+        // over the jetty. The lane edge of that wall is slightly skewed.
+        let backWall=dot(b.points[1]-f.origin,f.u)*7.36/dot(f.origin-b.points[1],f.n)
+        let outer=f.pos(-jet,0,eave), inner=f.pos(0,0,Birdcage.roofHeight(0))
+        let far=f.pos(backWall,-7.36,Birdcage.roofHeight(backWall))
+        let end=f.pos(-jet,-7.36,eave)
+        m.quad(outer,inner,far,end,0x854d3d)
+        m.tri(end,far,f.pos(backWall,-7.36,eave),render)
+        f.rod(f.pos(r,0.61,peak),f.pos(r,-7.42,peak),0.096,0x804d3f,9)
         for (a,b,y,peak) in [(g,8.95,5.4456,8.46),(8.95,w,4.938,7.45)] {
             // Small street overhang below the two transverse roof pitches.
             m.quad(f.pos(a,-0.82,y+0.008),f.pos(b,-0.82,y+0.008),f.pos(b,0.21,y-0.09),f.pos(a,0.21,y-0.09),0x854d3d)
@@ -107,6 +122,12 @@ extension World {
             m.quad(a,b,b-down,a-down,iron)
             m.quad(a-down,b-down,upper[i+1]-down,upper[i]-down,oak)
             f.rod(a-down,b-down,0.069,iron)
+            if i==1 {
+                // Folded lead flashing on both hips of the entrance canopy.
+                for (toe,head) in [(a,upper[i]),(b,upper[i+1])] {
+                    f.rod(toe,head,0.029,0x979594,7)
+                }
+            }
         }
         // Close the soffit across the diagonal between the two returns.
         m.tri(f.pos(0,0,3.12),f.pos(c,0,3.12),f.pos(0,-c,3.12),oak)
@@ -141,14 +162,21 @@ extension World {
             beam(f,P(b,3.29),P(a,5.87),0.034,0.19)
         }
         for x in [-jet+0.09,0.28,1.32,3.29,4.02,g-0.09] {upright(f,x,jet,6.08,eave)}
-        rail(f,1.3,3.32,jet,7.25)
-        upright(f,2.27,jet,6.13,7.26)
+        rail(f,1.3,3.32,jet,7.02)
+        upright(f,2.27,jet,6.13,7.03)
         beam(f,P(1.33,6.08),P(-0.17,eave),jet+0.008,0.205)
         beam(f,P(3.3,6.08),P(4.54,eave),jet+0.008,0.205)
-        beam(f,P(-jet-0.06,eave-0.05),P(r,11.56),jet+0.05,0.196)
-        beam(f,P(r,11.56),P(g+0.06,eave-0.05),jet+0.05,0.196)
-        upright(f,r,jet,eave,11.44,0.175)
-        for dx in [-1.22,1.12] {beam(f,P(r,eave),P(r+dx,10.15),jet+0.01,0.174)}
+        beam(f,P(-jet-0.06,eave-0.05),P(r,peak+0.04),jet+0.05,0.196)
+        beam(f,P(r,peak+0.04),P(g+0.06,eave-0.05),jet+0.05,0.196)
+        upright(f,r,jet,eave,peak-0.08,0.175)
+        // Curving wind braces meet the rafters partway up each pitch.
+        for dx in [-1.12,1.31] {
+            func brace(_ i:Int)->P {
+                let t=Double(i)/8
+                return P(r+dx*t,eave+(Birdcage.roofHeight(r+dx)-eave)*t+0.17*sin(t*Double.pi))
+            }
+            for i in 0..<8 {beam(f,brace(i),brace(i+1),jet+0.01,0.174)}
+        }
         for x in [-7.21,-6.14,-4.43,-3.54,-1.89,-1.27,-0.12] {upright(side,x,0.045,3.24,5.93,0.17)}
         for x in [-7.23,-6.2,-4.14,-3.0,-0.84,0.31] {upright(side,x,jet,6.12,eave)}
         for (a,b) in [(-7.23,-6.2),(-4.14,-3.0),(-0.84,0.31)] {
@@ -218,8 +246,8 @@ extension World {
         light(front,2.31,0.066,1.74,3.54,5.72,2,2)
         lead(f,2.31,0.098,1.74,3.57,5.67)
         f.box(2.31,0.137,1.81,0.086,4.59,4.69,oak)
-        light(front,2.29,jet+0.035,1.89,7.28,8.61,2,2)
-        lead(f,2.29,jet+0.068,1.89,7.31,8.56)
+        light(front,2.29,jet+0.035,1.89,7.05,8.24,2,2)
+        lead(f,2.29,jet+0.068,1.89,7.08,8.20)
         light(front,6.83,0.072,2.16,3.72,5.05,4,3)
         light(front,10.26,0.078,1.63,3.56,4.57,4,3)
         for x in [-5.28,-2.71] {
@@ -230,7 +258,19 @@ extension World {
                 side.arch(mid,0.538,5.03,0.173,0.32,0.039,oak)
             }
         }
-        for x in [-5.17,-1.92] {light(lane,x,jet+0.017,1.76,7.22,8.53,4,2)}
+        // Leaded return lights face up and down the lane. Each looks
+        // past the other oriel at a different angle to the main glass.
+        for (i,x) in [-5.28,-2.71].enumerated() {
+            for sign in [-1.0,1.0] {
+                let cheek=Front(m,side.point(x+sign*0.695,0.239),-side.n*sign)
+                let name="bird/oriel-\(i)-"+(sign<0 ? "rear":"square")
+                let probe=residential.register(cheek,4.56,name)
+                light(Elevation(f:cheek,world:self,probe:probe),0,0.008,0.344,3.69,5.43,1,2)
+                lead(cheek,0,0.04,0.40,3.73,5.37)
+                cheek.arch(0,0.069,5.14,0.142,0.238,0.026,oak)
+            }
+        }
+        for x in [-5.17,-1.92] {light(lane,x,jet+0.017,1.76,7.04,8.19,4,2)}
         light(angle,0,0.114,0.80,1.01,2.17,2,3)
         light(front,6.32,0.131,0.86,1.01,2.29,2,3)
         for (x,width) in [(3.38,2.74),(9.26,3.15)] {
@@ -248,6 +288,35 @@ extension World {
             for i in [-1.0,1.0] {upright(f,x+i*width/6,0.095,0.91,2.55,0.073)}
             collect(.wood)
         }
+        // Two wrought brackets flanking the corner door. Petals and
+        // trailing stems are permeable. The hooks, stays and bowls are not.
+        for (face,x,seed) in [(f,1.54,UInt32(323)),(side,-1.78,UInt32(692))] {
+            let hook=face.pos(x,0.43,2.43)
+            face.box(x,0.035,0.065,0.079,2.12,2.53,iron)
+            face.rod(face.pos(x,0.04,2.49),face.pos(x,0.46,2.49),0.017,iron)
+            face.rod(face.pos(x,0.43,2.49),hook,0.014,iron)
+            face.rod(face.pos(x,0.04,2.15),face.pos(x,0.39,2.49),0.013,iron)
+            face.hangingBowl(hook,x,0.43,2.02)
+            collect(.metal)
+            face.petunias(at:face.pos(x,0.43,2.02),seed:seed,whiteFraction:0.21,stems:43)
+            start=m.vert.count
+        }
+        // Low oak planter along the first sill. Keep clear of the
+        // chamfered threshold and the projecting downpipe.
+        f.box(3.38,0.19,2.58,0.29,0.76,0.99,0x966437)
+        f.box(3.38,0.19,2.64,0.32,0.95,1.01,0xb47d43)
+        f.box(3.38,0.19,2.55,0.268,1.01,1.015,0x403628)
+        collect(.wood)
+        for x in [2.28,3.38,4.48] {
+            f.box(x,0.197,0.042,0.312,0.735,0.95,iron)
+            f.rod(f.pos(x,0.027,0.56),f.pos(x,0.31,0.74),0.019,iron)
+        }
+        collect(.metal)
+        for i in 0..<8 {
+            f.petunias(at:f.pos(2.26+Double(i)*0.32,0.203,1.02),seed:UInt32(882+i*79),
+                       whiteFraction:0.29,stems:17,scale:0.51)
+        }
+        start=m.vert.count
         // Pub sign hung perpendicular to the street, readable on both
         // approaches. The brass bars suggest the cage without a logo.
         f.rod(f.pos(4.85,0,5.39),f.pos(4.85,1.39,5.39),0.045,iron)
@@ -276,7 +345,7 @@ extension Birdcage {
         let profile=Profile(vertices:model.vertices,faces:model.faces,base:floor+model.base)
         try JSONEncoder().encode(profile).write(to:URL(fileURLWithPath:"build/bird-roof.json"))
         let y=world.survey.height(at(width/2,0))
-        for (x,d,expected) in [(ridge,2.4,11.52),(7.13,3.96,8.46),(10.42,3.96,7.45),(7.42,9.3,3.23)] {
+        for (x,d,expected) in [(ridge,2.4,peak),(1.72,8.45,6.845),(0.52,3.2,roofHeight(0.52)),(7.13,3.96,8.46),(10.42,3.96,7.45),(7.42,9.3,3.23)] {
             let p=at(x,-d)
             let hit=world.contact(v(p,y+14),v(p,y+1))!
             precondition(abs(hit.point.y-y-expected)<0.12)
@@ -286,6 +355,20 @@ extension Birdcage {
         }
         precondition(hit(3.13,1.52) == .glass && hit(2.31,4.27) == .wood)
         precondition(world.contact(v(at(3,0.81),y+4.4),v(at(6,0.81),y+4.4))?.material == .metal)
+        for (centre,normal) in [(at(1.54,0.43),n),(at(-0.43,-1.78),-u)] {
+            let p=centre+normal*0.68
+            let bowl=world.contact(v(p,y+1.94),v(centre,y+1.94))
+            precondition(bowl?.material == .metal)
+            precondition(world.contact(v(p,y+1.72),v(centre,y+1.72))==nil)
+            precondition(world.clear(p))
+        }
+        precondition(hit(3.04,0.88) == .wood)
+        for centre in [-5.28,-2.71] {
+            for sign in [-1.0,1.0] {
+                let a=at(-0.239,centre+sign*1.03), b=at(-0.239,centre+sign*0.62)
+                precondition(world.contact(v(a,y+4.23),v(b,y+4.23))?.material == .glass)
+            }
+        }
         let door=at(cut/2,-cut/2), out=normalize(n-u)
         precondition(world.clear(origin) && !world.clear(door))
         for j in 0...27 {
