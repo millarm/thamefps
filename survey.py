@@ -8,6 +8,7 @@ from crowns import profiles
 import marston
 import weldon
 import broadwaters
+import arnold
 
 town=json.load(open('town.json'))
 lon,lat=town['origin']
@@ -126,6 +127,7 @@ def cromwell():
 cromwell()
 weldon.rebuild(extra,heights,roof)
 broadwaters.rebuild(extra,heights)
+arnold.rebuild(extra,heights)
 print('Additional OS footprints',len(extra))
 # First returns see more of the crown than the last returns used for roofs.
 # Require penetration nearby to suppress roofs, then sample in descending

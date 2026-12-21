@@ -2,6 +2,7 @@
 from collections import Counter
 import json
 import broadwaters
+import arnold
 import mapbox_earcut as ear
 import numpy as np
 from national_grid import registration
@@ -327,6 +328,7 @@ if __name__=='__main__':
                 changed.append(np.column_stack((error(model),error(updated))))
                 model=updated
         if key in broadwaters.HEIGHTS:model=broadwaters.roof(key,candidates(poly))
+        if key in arnold.ranges:model=arnold.roof(key,poly)
         models[key]=clinic_roof(b["points"]) if key==98168987 else mesh(poly,model)
         verts=np.array(models[key]['vertices'])
         faces=np.reshape(models[key]['faces'],(-1,3))
@@ -335,7 +337,7 @@ if __name__=='__main__':
         assert poly.symmetric_difference(outline).area<0.001,key
         assert abs(poly.area-sh.area(projected).sum())<0.001,key
         old=survey['roofs'].get(str(key))
-        if old is None or model[0]=='estimated' or key==98168987:continue
+        if data is None or old is None or model[0]=='estimated' or key==98168987:continue
         pts,z,train=data
         test=~train
         if test.sum()<3:continue

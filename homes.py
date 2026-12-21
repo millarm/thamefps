@@ -7,6 +7,7 @@ from collections import Counter, defaultdict
 import json
 import marston
 import weldon
+import arnold
 import xml.etree.ElementTree as ET
 import numpy as np
 import shapely as sh
@@ -142,6 +143,8 @@ for j in range(6):
 weldon.frontages(buildings,town['roads'],plans)
 for key,*_ in weldon.houses:names[key]='Weldon Way'
 marston.frontages(buildings,town['roads'],plans)
+arnold.frontages(buildings,town["roads"],plans)
+for key in (arnold.WEST,arnold.MIDDLE,arnold.EAST):names[key]="Arnold Way"
 for _,key,_ in marston.sections():names[key]='Marston Road'
 print(len(plans),'frontages,',sum(len(p['splits'])+1 for p in plans.values()),'bays')
 print(Counter(p['style'] for p in plans.values()),Counter(len(p['splits'])+1 for p in plans.values()))

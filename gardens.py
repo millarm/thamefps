@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 
+import arnold
 import numpy as np
 from pyproj import Transformer
 import rasterio
@@ -18,6 +19,13 @@ def geometry():
     boundary=sh.Polygon(town['boundary']).buffer(0)
     plots=[]
     obstacles=[sh.Polygon(b['points']).buffer(0) for b in town['buildings']+survey['buildings']]
+    for b in survey['buildings']:
+        if b['id'] not in (arnold.CENTRAL_SIDE, arnold.EAST_SIDE):continue
+        a,c=np.array(b['points'][:2])
+        u=(c-a)/np.linalg.norm(c-a)
+        n=u[::-1]*[-1,1]
+        run=6.43 if b['id']==arnold.CENTRAL_SIDE else 6.66
+        obstacles.append(sh.LineString([(a+c)/2,(a+c)/2+n*run]).buffer(1.28,cap_style='flat'))
     for key,h in homes.items():
         a=np.array(h['a'])
         u=np.array(h['b'])-a

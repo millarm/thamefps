@@ -86,6 +86,7 @@ if CommandLine.arguments.contains("--test") {
     checkMarston()
     Cromwell.check(world)
     Weldon.check(world)
+    Arnold.check(world)
     checkFootpathLinks()
     checkFittedFootways()
     checkGarages()
@@ -930,6 +931,9 @@ if CommandLine.arguments.contains("--test") {
             ("double-goffe",P(869.83,8.15),P(860.30,16.99),0.198,53.0),
             ("double-chestnut",P(-553.15,164.09),P(-548.66,151.88),0.129,46.0),
             ("double-queens",P(989.38,267.53),P(1002.34,268.54),0.16,46.0),
+            ("arnold-street",P(-140.65,424),P(-119,418),0.11,49.0),
+            ("arnold-centre",P(-126.38,428.73),P(-121.1,415.76),0.18,53.0),
+            ("arnold-roofs",P(-132,440),P(-121.1,415.76),-0.53,51.0),
             ("broad-front",P(197,532),P(201.48,520.50),0.15,47.0),
             ("broad-garden",P(211.6,494.0),P(204.5,513.0),-0.66,44.0),
             ("double-ridge",P(227,539),P(201.48,520.50),-0.37,36.0),
@@ -965,7 +969,7 @@ if CommandLine.arguments.contains("--test") {
             }
             if name=="chinnor-deck" {camera.position=sc(v(eye,RoadBridge.chinnor.deck-world.survey.datum+1.72))}
             if name=="chinnor-down" {camera.position=sc(v(eye,79.54-world.survey.datum+1.67))}
-            if name=="hip-roofs" || name=="double-ridge" || name=="broad-garden" {camera.position=sc(world.survey.point(eye,18))}
+            if name=="hip-roofs" || name=="double-ridge" || name=="broad-garden" || name=="arnold-roofs" {camera.position=sc(world.survey.point(eye,18))}
             if name=="works-air" {camera.position=sc(v(eye,world.survey.height(P(-273,114))+26.84))}
             camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0))
             camera.camera!.fieldOfView=fov
