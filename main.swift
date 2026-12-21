@@ -976,6 +976,18 @@ if CommandLine.arguments.contains("--test") {
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:road ? 1340:tower ? 1280:1100,height:road ? 1304:tower ? 960:name=="church-photo" ? 1072:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
+        for (site,car) in zip(world.driveCars,world.vehicles.cars.suffix(world.driveCars.count)) {
+            let home=world.homes[site.home]!
+            let eye=car.p+home.n*(home.runs[site.bay]-site.depth+1.75)+home.u*(site.side*3.42)
+            let delta=car.p-eye
+            let y=world.survey.height(eye)+1.67
+            camera.position=sc(v(eye,y))
+            camera.eulerAngles=sc(V(atan2(car.base+1.31-y,length(delta)),atan2(-delta.x,-delta.y),0))
+            camera.camera!.fieldOfView=49
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:768),antialiasingMode:.multisampling4X)
+            let path="build/drive-car-\(car.id).png"
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:path))
+        }
         for i in [0,1,3,10,26,34,48,59,65,75,92,109] {
             let light=world.streetLights[i]
             for detail in [false,true] {

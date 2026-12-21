@@ -857,7 +857,8 @@ final class Vehicles {
 
 func checkCars() {
     let cars=world.vehicles.cars
-    precondition(cars.count==150+ChurchCorner.cars.count+BertieCourt.occupied.count)
+    precondition(cars.count==150+ChurchCorner.cars.count+BertieCourt.occupied.count+world.driveCars.count)
+    DriveCar.check(world)
     precondition(world.vehicles.cabins.count==cars.count)
     world.vehicles.checkGlassOrder()
     let marks=cars.map{Fleet.mark($0.id)}

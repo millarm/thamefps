@@ -28,7 +28,8 @@ def lighting():
             ways[tuple(points[n.get('ref')] for n in way.findall('nd'))] = int(way.get('id'))
     obstacles = [sh.Polygon(b['points']).buffer(1.3) for b in town['buildings']+survey['buildings']]
     obstacles += [sh.Point(s['p']).buffer(3) for s in load('stops')]
-    obstacles += [sh.Point(x,z).buffer(3.2) for x,_,z in load('Vehicles')]
+    # Driveway cars are fitted after the posts and already avoid them.
+    obstacles += [sh.Point(x,z).buffer(3.2) for x,_,z in load('Vehicles')[:160]]
     obstacles += [sh.Point(t[:2]).buffer(2.8) for t in survey['trees']+load('woodland')]
     obstacles += [sh.Point(t[:2]).buffer(t[3]+.3) for t in load('verges')+load('scrub')]
     obstacles += [sh.Point(g['x'],g['z']).buffer(g['radius']+.45) for g in load('gardens')]

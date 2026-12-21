@@ -761,6 +761,7 @@ final class World {
         var shade:SIMD4<Double> {SIMD4(p.x,p.y,height,sqrt(radius*1.45))}
     }
     let verges:[Verge]
+    let driveCars:[DriveCar]
     let streetLights:[StreetLight]
     let busStops:[BusStop]
     let woodland:[SIMD4<Double>]
@@ -900,6 +901,7 @@ final class World {
         var mapped=try JSONDecoder().decode(Town.self,from:Data(contentsOf:url))
         gardenReturns=try JSONDecoder().decode([GardenReturn].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("gardens.json")))
         let boarding=try JSONDecoder().decode([BusStop].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("stops.json")))
+        driveCars=try JSONDecoder().decode([DriveCar].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("drive_cars.json")))
         streetLights=try JSONDecoder().decode([StreetLight].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("lamps.json")))
         busStops=boarding
         let clinic=boarding.first{$0.clinic}!
@@ -1019,6 +1021,7 @@ final class World {
         upperHighParking()
         churchParking()
         bertieCourt()
+        for car in driveCars {car.install(self)}
         furniture()
         cornmarketCrossing()
         for r in refuges {crossingIsland(r)}

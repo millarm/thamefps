@@ -23,7 +23,8 @@ def heights(grid,x,z):
 
 town=json.load(open('town.json'))
 probes=np.array(json.load(open('Vehicles.json')))
-assert probes.shape==(160,3) and np.isfinite(probes).all()
+drives=json.load(open('drive_cars.json'))
+assert probes.shape==(160+len(drives),3) and np.isfinite(probes).all()
 centres=probes[:,[0,2]]
 bays=dict(zip(town['bayIDs'],np.array(town['bays'])))
 assert len(bays)==27 and set(town['charging'])==set(range(1559129773,1559129785))
@@ -124,7 +125,7 @@ across = along[::-1]*[-1,1]
 roads = [(LineString(r['points']),r['width']/2) for r in town['roads']
          if len(r['points'])>=2 and LineString(r['points']).distance(Point(corner))<55]
 margins = []
-for slot,p in zip([0,2,6,9,10,14],centres[154:]):
+for slot,p in zip([0,2,6,9,10,14],centres[154:160]):
     expected = corner+(2.2+(slot+.5)*2.54)*along+4.56*across
     assert np.linalg.norm(p-expected)<.001
     body = Polygon([p+i*2.144*across+j*1.101*along for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]])
