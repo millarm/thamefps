@@ -132,7 +132,28 @@ def check_corner_reflection():
     assert np.count_nonzero((abs(measured-predicted) < 1.5) & (strength > 2)) >= 7
 
 
+def check_joins():
+    # Test the production materials with a red / green / blue panorama.
+    # Both sides must survive, with multiple samples between their plateaux.
+    for kind in ('home', 'shop'):
+        stem = f'build/join-{kind}-'
+        for side, expected in [('left', (1, 0)), ('right', (2, 1))]:
+            for distance in ('near', 'middle', 'far'):
+                name = f'{side}-{distance}'
+                strip = read(stem + name + '.png')[:, 28:36, 160:352].mean(axis=1)
+                before, after = strip[:, 0], strip[:, -1]
+                assert (before.argmax(), after.argmax()) == expected
+                contrast = np.abs(after - before).max()
+                peak = np.abs(np.diff(strip, axis=1)).max()
+                centre = np.abs(strip[:, 95] - strip[:, 96]).max()
+                print(kind, name, 'range', contrast, 'largest step', peak, 'centre', centre)
+                assert contrast > 50 and peak < 0.30 * contrast and centre < 0.14 * contrast
+        black, magenta = [read(f'{stem}border-{i}.png') for i in range(2)]
+        assert black[1].mean() > 95 and np.array_equal(black, magenta), kind
+
+
 def check():
+    check_joins()
     check_displays()
     # A probe between two walls previously returned a near-uniform grey
     # square (4.5 levels RMS contrast). Read one row of frontages at a time.

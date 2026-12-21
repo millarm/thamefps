@@ -59,15 +59,19 @@ final class HouseWindows {
         }
         count+=1
     }
-    func install(_ scene:SCNScene,_ url:URL,_ probes:Int) throws {
-        let texture=try ReflectionAtlas.load(url)
-        precondition(texture.width==72*96 && texture.height==((probes+23)/24)*96)
+    static func material(_ texture:MTLTexture)->SCNMaterial {
         let material=SCNMaterial()
         material.lightingModel = .constant
         let atlas=SCNMaterialProperty(contents:texture)
         atlas.mipFilter = .linear
         material.setValue(atlas,forKey:"neighbourhood")
         material.shaderModifiers=[.surface:Self.shader]
+        return material
+    }
+    func install(_ scene:SCNScene,_ url:URL,_ probes:Int) throws {
+        let texture=try ReflectionAtlas.load(url)
+        precondition(texture.width==72*96 && texture.height==((probes+23)/24)*96)
+        let material=Self.material(texture)
         for (key,vertices) in cells {
             let g=StaticMesh.geometry(vertices)
             g.materials=[material]
@@ -94,18 +98,11 @@ final class HouseWindows {
     // use the same basis as the three shopfront captures.
     float3 ray=normalize(reflected*19.0+T*offset.x+float3(0,offset.y,0));
     float x=-dot(ray,T), z=dot(ray,N);
-    float face=1.0;
-    float2 screen=float2(x,ray.y)/max(z,0.001);
-    if (abs(x)>z) {
-        face=x<0.0 ? 0.0:2.0;
-        screen=float2(-sign(x)*z,ray.y)/max(abs(x),0.001);
-    }
-    float2 cell=float2(fmod(index,24.0)*3.0+face,floor(index/24.0));
-    float2 tiles=float2(72.0,float(neighbourhood.get_height())/96.0);
+    float columns=24.0, tileSize=96.0;
+    float2 tiles=float2(3.0*columns,float(neighbourhood.get_height())/tileSize);
     float dist=length(_surface.position);
     float lod=clamp(log2(max(1.0,dist/19.0)),0.0,2.0);
-    float pad=exp2(ceil(lod))*0.006;
-    float2 st=clamp(0.5+screen*float2(0.5,-0.5),float2(pad),float2(1.0-pad));
+    \(ReflectionAtlas.streetUV)
     constexpr sampler filtering(coord::normalized,filter::linear,mip_filter::linear);
     float3 street=neighbourhood.sample(filtering,(cell+st)/tiles,level(lod)).rgb;
     street=mix(street,float3(0.30,0.49,0.73),smoothstep(0.88,1.28,screen.y));
@@ -250,7 +247,8 @@ final class HouseWindows {
         float2 grain=point*258.0;
         float fade=1.0-smoothstep(0.55,1.8,length(fwidth(grain)));
         float speck=fract(sin(dot(floor(grain),float2(31.3,17.1)))*4531.2);
-        float3 blur=neighbourhood.sample(filtering,(cell+st)/tiles,level(2.0)).rgb;
+        float2 blurUV=clamp(st,float2(0.021),float2(2.979,0.979));
+        float3 blur=neighbourhood.sample(filtering,(cell+blurUV)/tiles,level(2.0)).rgb;
         colour=mix(float3(0.115,0.124,0.12),blur,0.16)*(1.0+fade*(speck-0.5)*0.68);
         colour*=0.69+0.31*smoothstep(0.0,0.04,min(edge.x,edge.y));
     }
@@ -260,7 +258,7 @@ final class HouseWindows {
         float ridge=point.x*62.0;
         float cutoff=1.0-smoothstep(0.16,0.5,fwidth(ridge));
         float facet=sin(6.2831853*ridge)*cutoff;
-        float2 samplePoint=clamp(st+float2(0.019*facet,0.0),float2(0.026),float2(0.974));
+        float2 samplePoint=clamp(st+float2(0.019*facet,0.0),float2(0.026),float2(2.974,0.974));
         float3 soft=neighbourhood.sample(filtering,(cell+samplePoint)/tiles,level(1.65)).rgb;
         float3 obscured=mix(float3(0.049,0.076,0.082),float3(0.139,0.125,0.096),warm);
         float glint=0.16+0.38*pow(1.0-facing,3.0);

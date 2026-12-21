@@ -157,6 +157,7 @@ if CommandLine.arguments.contains("--test") {
     precondition(!world.unobstructed(world.survey.point(spawn,1.7),world.survey.point(route[0],-1)))
     print("Validated shots, misses, occlusion, spawn, target positions, boundary, Town Hall collision and \(world.triangles) triangles")
     if CommandLine.arguments.contains("--render") {
+        try ReflectionAtlas.checkJoins()
         try SwanRow.export(world)
         let hotel=world.swanShell[Swan.hotel]!.map {a,b,c in [a,b,c].map {V($0.x,$0.z,$0.y+world.survey.datum)}}
         try JSONEncoder().encode(hotel).write(to:URL(fileURLWithPath:"build/swan-shell.json"))

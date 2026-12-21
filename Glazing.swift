@@ -64,11 +64,7 @@ final class Glazing {
         try jpeg.write(to:URL(fileURLWithPath:file),options:.atomic)
         print("Baked \(probes.count*3) street views in \(file)")
     }
-    func install(_ scene:SCNScene,_ url:URL) throws {
-        let img=try ReflectionAtlas.load(url)
-        precondition(img.width==3072 && img.height==((probes.count+3)/4)*256)
-        let g=SCNGeometry(sources:[SCNGeometrySource(vertices:points),SCNGeometrySource(normals:normals),SCNGeometrySource(textureCoordinates:uv)],
-                          elements:[SCNGeometryElement(data:nil,primitiveType:.triangles,primitiveCount:points.count/3,bytesPerIndex:4)])
+    static func material(_ img:MTLTexture)->SCNMaterial {
         let material=SCNMaterial()
         material.lightingModel = .constant
         material.blendMode = .alpha
@@ -90,25 +86,27 @@ final class Glazing {
         float3 R = reflect(eyeRay,N);
         float3 T = float3(-N.z,0.0,N.x);
         // Approximate translation of the reflection across a long display.
-        float3 dir = normalize(R*22.0 - T*offset + float3(0,packedUV.y,0));
-        float x=dot(dir,T), z=dot(dir,N);
-        float face=1.0;
-        float2 screen=float2(x,dir.y)/max(z,0.001);
-        if (abs(x)>z) {
-            face=x<0.0 ? 0.0:2.0;
-            screen=float2(-sign(x)*z,dir.y)/max(abs(x),0.001);
-        }
-        float2 cell=float2(fmod(index,4.0)*3.0+face,floor(index/4.0));
-        float2 st=clamp(0.5+screen*float2(0.5,-0.5),float2(0.006),float2(0.994));
+        float3 ray = normalize(R*22.0 - T*offset + float3(0,packedUV.y,0));
+        float x=dot(ray,T), z=dot(ray,N);
         constexpr sampler streetSampler(coord::normalized,filter::linear,mip_filter::linear);
-        float2 tileCount=float2(12.0,float(streetMap.get_height())/256.0);
+        float columns=4.0, tileSize=256.0;
+        float2 tileCount=float2(3.0*columns,float(streetMap.get_height())/tileSize);
         float lod=clamp(log2(max(1.0,length(_surface.position)/11.0)),0.0,2.0);
+        \(ReflectionAtlas.streetUV)
         float3 sampleRGB=streetMap.sample(streetSampler,(cell+st)/tileCount,level(lod)).rgb;
         float sky=smoothstep(0.88,1.3,screen.y);
         float3 glass=mix(sampleRGB*float3(0.76,0.9,0.97),float3(0.35,0.53,0.71),sky);
         float alpha=0.27+0.59*pow(1.0-abs(dot(eyeRay,N)),3.0);
         _output.color=float4((glass+float3(0.012,0.021,0.029))*alpha,alpha);
         """]
+        return material
+    }
+    func install(_ scene:SCNScene,_ url:URL) throws {
+        let img=try ReflectionAtlas.load(url)
+        precondition(img.width==3072 && img.height==((probes.count+3)/4)*256)
+        let g=SCNGeometry(sources:[SCNGeometrySource(vertices:points),SCNGeometrySource(normals:normals),SCNGeometrySource(textureCoordinates:uv)],
+                          elements:[SCNGeometryElement(data:nil,primitiveType:.triangles,primitiveCount:points.count/3,bytesPerIndex:4)])
+        let material=Self.material(img)
         g.materials=[material]
         let node=SCNNode(geometry:g)
         node.castsShadow=false;node.renderingOrder=8
