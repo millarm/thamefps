@@ -89,9 +89,84 @@ extension Roof {
         }
     }
 
+    var pitchedHome:Bool {kind=="gable" || kind=="hip" || kind=="double" || kind=="estimated"}
+
+    // A diagonal inside a triangulated slope is not a hip. A real fold
+    // has two incident planes with different normals. Walk in face order
+    // so the emitted geometry does not depend on dictionary iteration.
+    struct Fold {
+        let start:Int, end:Int, left:V, right:V
+    }
+    func folds(_ points:[V])->[Fold] {
+        guard kind=="hip" || kind=="double" else {return []}
+        var seen=[SIMD2<Int>:V](), result=[Fold]()
+        for i in stride(from:0,to:faces.count,by:3) {
+            let a=points[faces[i]], b=points[faces[i+1]], c=points[faces[i+2]]
+            let n=cross(b-a,c-a)
+            guard abs(n.y)>1e-10 else {continue}
+            let normal=normalize(n.y<0 ? -n:n)
+            for j in 0..<3 {
+                let p=faces[i+j], q=faces[i+(j+1)%3]
+                if kind=="double" {
+                    // Only the low shared edge is a valley. The roof rim
+                    // also has zero rise but has no second incident face.
+                    if vertices[p].z != 0 || vertices[q].z != 0 {continue}
+                } else if abs(points[p].y-points[q].y)<0.025*distance(points[p],points[q]) {
+                    // Almost horizontal edges follow the level courses.
+                    // A tiny clipped neighbour can give one a noisy normal.
+                    continue
+                }
+                let key=SIMD2(min(p,q),max(p,q))
+                guard let other=seen[key] else {seen[key]=normal;continue}
+                // Ignore slivers introduced by clipping and rounding.
+                if dot(normal,other)>0.995 || distance(points[p],points[q])<0.015 {continue}
+                result.append(Fold(start:p,end:q,left:other,right:normal))
+            }
+        }
+        return result
+    }
+
+    private func dressFolds(_ f:Front,_ points:[V],_ outer:[V],_ cap:Int) {
+        for fold in folds(points) {
+            let i=fold.start, j=fold.end
+            let a=outer[i], b=outer[j]
+            if kind=="hip" {
+                // A short collar at each tile lap interrupts the silhouette.
+                f.rod(a,b,0.091,cap,8)
+                let count=Int(ceil(distance(a,b)/0.38))
+                if count>1 {
+                    // Only the top half of each lap is exposed. Use the
+                    // same angular divisions as the continuous barrel.
+                    let step=(b-a)/Double(count), axis=normalize(step), lip=axis*0.014
+                    let side=normalize(cross(axis,V(0,1,0))), up=cross(side,axis)
+                    let corners=[side,(side+up)*sqrt(0.5),up,(up-side)*sqrt(0.5),-side].map{$0*0.098}
+                    for k in 1..<count {
+                        let p=a+step*Double(k)
+                        for j in 0..<4 {
+                            let l=p+corners[j], r=p+corners[j+1]
+                            f.m.quad(l-lip,l+lip,r+lip,r-lip,0x89746a)
+                        }
+                    }
+                }
+            } else {
+                // Lead lining follows both actual slopes, including when
+                // the trough exits through an oblique end wall.
+                let axis=normalize(points[j]-points[i])
+                let up=V(0,0.014,0)
+                for n in [fold.left,fold.right] {
+                    let across=normalize(cross(axis,n))
+                    let side=across*(across.y<0 ? -0.155:0.155)
+                    f.m.quad(a+up,b+up,b+up+side,a+up+side,0x55575c)
+                    f.m.quad(a+up+side,b+up+side,b+side+up*2,a+side+up*2,0x73767a)
+                }
+            }
+        }
+    }
+
     func trim(_ f:Front,_ height:Double,_ tile:Int,_ detail:Bool) {
         let points=positions(height,height), outer=overhang(points)
         let cap=tile==0x854d3d ? 0x874e3b:tile==0x554847 ? 0x695048:0x55545a
+        dressFolds(f,points,outer,cap)
         for (start,end) in ridgeRuns() {
             let a=outer[start], b=outer[end]
             f.rod(a,b,0.095,cap,detail ? 10:7)
@@ -124,7 +199,10 @@ extension Roof {
 }
 
 func checkRoofs() {
-    var gables=0, caps=0
+    var gables=0, caps=0, extra=0, ridges=0, hips=0, valleys=0
+    var hipMetres=0.0, valleyMetres=0.0
+    var seams=["building,x1,z1,y1,x2,z2,y2"]
+    let export=CommandLine.arguments.contains("--render")
     var count=0, area=0.0
     var types=[String:Int]()
     for b in world.town.buildings+world.survey.buildings {
@@ -135,12 +213,31 @@ func checkRoofs() {
         // gable in one surface. Its rise is measured from the link datum.
         let maxRise=b.id==Birdcage.id ? 8.38:6.51
         precondition(mesh.vertices.allSatisfy{$0.x.isFinite && $0.y.isFinite && $0.z>=0 && $0.z<=maxRise})
-        if world.homes[b.id] != nil && mesh.kind=="gable" {
+        if world.homes[b.id] != nil && mesh.pitchedHome {
             let runs=mesh.ridgeRuns(), points=mesh.positions(mesh.base,mesh.base)
             let outer=mesh.overhang(points)
             precondition(!runs.isEmpty)
-            gables+=1
-            caps+=runs.count
+            if mesh.kind=="gable" {gables+=1;caps+=runs.count}
+            else {
+                extra+=1
+                ridges+=runs.count
+                let folds=mesh.folds(points)
+                if mesh.kind=="hip" {precondition(folds.count>=4);hips+=1}
+                if mesh.kind=="double" {precondition(!folds.isEmpty && runs.count>=2);valleys+=1}
+                for fold in folds {
+                    let a=points[fold.start], end=points[fold.end], axis=normalize(end-a)
+                    if export {seams.append("\(b.id),\(a.x),\(a.z),\(a.y),\(end.x),\(end.z),\(end.y)")}
+                    precondition(abs(dot(axis,fold.left))<1e-6 && abs(dot(axis,fold.right))<1e-6)
+                    precondition(distance(outer[fold.start],outer[fold.end])>0.001)
+                    if mesh.kind=="hip" {
+                        precondition(abs(a.y-end.y)>0)
+                        hipMetres+=distance(a,end)
+                    } else {
+                        precondition(a.y==mesh.base && end.y==mesh.base)
+                        valleyMetres+=distance(a,end)
+                    }
+                }
+            }
             for i in Set(mesh.edges) {
                 let offset=distance(outer[i],points[i])
                 precondition(offset.isFinite && offset>0 && offset<0.24)
@@ -174,6 +271,9 @@ func checkRoofs() {
         precondition(abs(perimeter-rim)<0.005,"Roof perimeter mismatch \(b.id)")
         count+=1;area+=projected;types[mesh.kind,default:0]+=1
     }
+    if export {try! seams.joined(separator:"\n").write(toFile:"build/roof-folds.csv",atomically:true,encoding:.utf8)}
+    print("Additional pitched homes",extra,"ridge runs",ridges,"hip roofs",hips,hipMetres,"m, double roofs",valleys,valleyMetres,"m")
+    precondition(extra==130 && hips==77 && valleys==46 && ridges==177 && abs(hipMetres-2219.632)<0.01 && abs(valleyMetres-498.608)<0.01)
     precondition(gables==1058 && caps==1059,"Unexpected roof inventory: \(gables) gables and \(caps) caps")
     print("Verified \(caps) separate ridge caps and mitred boards on \(gables) residential gables")
     precondition(count==world.roofs.count && types.count==6 && types["clinic"]==1 && world.roofs[98168987]?.kind=="clinic")

@@ -922,6 +922,16 @@ if CommandLine.arguments.contains("--test") {
             ("swan-court",P(159.21,95.23),P(170,75),0.09,71.0),
             ("swan-rear",P(181.2,65.5),P(171.76,73.17),0.07,67.0),
             ("swan-inside",P(155.68,99.69),P(162,91),0.01,70.0),
+            ("hip-broad",P(135.63,497.41),P(144.84,488.24),0.21,48.0),
+            ("hip-pair",P(166,512),P(171,535),0.14,43.0),
+            ("hip-hampden",P(65.64,562.75),P(64,549.85),0.245,47.0),
+            ("hip-wykeham",P(518.8,329.52),P(507.94,336.67),0.14,45.0),
+            ("hip-mercian",P(-1109.33,-97.62),P(-1117.76,-107.52),0.105,48.0),
+            ("double-goffe",P(869.83,8.15),P(860.30,16.99),0.198,53.0),
+            ("double-chestnut",P(-553.15,164.09),P(-548.66,151.88),0.129,46.0),
+            ("double-queens",P(989.38,267.53),P(1002.34,268.54),0.16,46.0),
+            ("double-ridge",P(227,539),P(201.48,520.50),-0.37,36.0),
+            ("hip-roofs",P(132,506),P(161,530),-0.32,38.0),
             ("glenham-path",P(1215.73,25.7),P(1224.45,39.4),0.105,57.0),
             ("glenham-back",P(1234.2,53.48),P(1224.45,39.4),0.084,59.0),
             ("glenham-west",P(1209.8,30.2),P(1220,41),0.104,58.0),
@@ -953,6 +963,7 @@ if CommandLine.arguments.contains("--test") {
             }
             if name=="chinnor-deck" {camera.position=sc(v(eye,RoadBridge.chinnor.deck-world.survey.datum+1.72))}
             if name=="chinnor-down" {camera.position=sc(v(eye,79.54-world.survey.datum+1.67))}
+            if name=="hip-roofs" || name=="double-ridge" {camera.position=sc(world.survey.point(eye,18))}
             if name=="works-air" {camera.position=sc(v(eye,world.survey.height(P(-273,114))+26.84))}
             camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0))
             camera.camera!.fieldOfView=fov

@@ -186,7 +186,7 @@ extension World {
         let fraction=home.wing != nil ? (id%2==0 ? 0.763:0.237):(home.garageRun==nil ? 0.5:0.25)
         let centre=home.point(span*fraction,0)
         let probe=residential.register(Front(m,centre,home.u),survey.height(centre)-ground+2.67,String(id))
-        if let roof=roofs[id], roof.kind=="gable" {
+        if let roof=roofs[id], roof.pitchedHome {
             roof.trim(wall,height,tile,home.garageRun != nil || home.wing != nil)
         } else {
             wall.box(span/2,0.097,span+0.07,0.204,height-0.155,height-0.052,cream)

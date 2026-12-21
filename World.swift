@@ -1174,7 +1174,7 @@ final class World {
         let flats=[220455263,729714144,729714172].contains(b.id)
         let home=homes[b.id]
         let peak=home==nil ? 0:roofs[b.id]?.vertices.map(\.z).max() ?? 0
-        let gabledHome=home != nil && roofs[b.id]?.kind=="gable"
+        let pitchedHome=home != nil && roofs[b.id]?.pitchedHome==true
         let rowShop=SwanRow.shops[b.id]
         let brick=b.id==98168987 ? 0x9e503d:rowShop?.paint ?? home?.brick(b.id) ?? (office ? 0xe1c296:flats ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][b.id%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6])
         let roof=home?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? (b.id==Bertie.north ? 0xb8bdbe:b.id==Bertie.south ? 0xb8bebe:0xb7bdbe):[0x554847,0x494850,0x854d3d][b.id%3]
@@ -1184,7 +1184,7 @@ final class World {
             let jewels=b.id==Bazaar.jewels
             roofs[b.id]!.draw(m,h,jewels ? 0x854d3d:0x514f57,jewels ? 0xe9e5d9:0x928678)
             bazaar(b,m,h)
-        } else if let model=roofs[b.id] {model.draw(m,h,rowShop == nil ? roof:0x854d3d,EastRow.ids.contains(b.id) ? EastRow.brick(b.id):brick,concealedFront:b.id==Bank.id,customEaves:gabledHome)}
+        } else if let model=roofs[b.id] {model.draw(m,h,rowShop == nil ? roof:0x854d3d,EastRow.ids.contains(b.id) ? EastRow.brick(b.id):brick,concealedFront:b.id==Bank.id,customEaves:pitchedHome)}
         else if HighStreet.shop(b.id) {streetRoof(b,h){a,c,d,t in m.tri(a,c,d,t)}}
         else if !Cooperative.contains(b.id) {infillRoof(pts,m,h,roof,brick)}
         if b.id==158796971 {marketRoof(b,h){a,c,d,t in m.tri(a,c,d,t)}}
@@ -1274,7 +1274,7 @@ final class World {
                 if b.id==950078059 {petFront(front,len,h,ground);continue}
                 shop(b,front,len,h,ground)
             }
-            if !gabledHome {m.wall(a+n*0.09,c+n*0.09,h-0.19,h+0.05,0x423833)}
+            if !pitchedHome {m.wall(a+n*0.09,c+n*0.09,h-0.19,h+0.05,0x423833)}
             if len<2.1 || h<3 {continue}
             let count=max(1,Int(len/3.2))
             let floors=max(1,Int((h+0.4)/3))
