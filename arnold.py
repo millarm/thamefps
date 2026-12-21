@@ -40,6 +40,10 @@ def roof(key, poly):
     # Express both roof slopes in the street frame, including on the short
     # returns whose long axis would otherwise give a perpendicular ridge.
     _, _, front, back, base, peak = ranges[key]
+    return street_roof(poly, front, back, base, peak, 6.18 if key == EAST_SIDE else None)
+
+
+def street_roof(poly, front, back, base, peak, crest=None):
     if base == peak:
         return 'flat', [np.array([[0., 0., 1.]])], base, 0
     a, b = np.array(poly.exterior.coords)[:2]
@@ -49,7 +53,8 @@ def roof(key, poly):
     # of skew cannot split one of the exported perimeter vertices.
     d = np.array(poly.exterior.coords)@n
     slope = np.r_[n, -d.min()+1e-7]
-    crest = (back-front)/2 if key != EAST_SIDE else 6.18
+    if crest is None:
+        crest = (back-front)/2
     opposite = (np.array([0., 0., np.ptp(d)+2e-7])-slope)/(back-front-crest)
     return 'gable', [np.array([slope/crest, opposite])], base, peak-base
 

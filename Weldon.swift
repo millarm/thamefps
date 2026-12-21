@@ -2,6 +2,7 @@ import simd
 
 struct WeldonWing:Decodable {
     let x,half,depth,peak:Double
+    let mono:Bool?
     let garage:Bool
     let driveEnd:P?
     func plan(_ h:Home)->[P] {
@@ -24,7 +25,7 @@ extension World {
             ribbon(turn,P(826.71,66.02),0.97,0.042,0xa29785)
         }
         frontGable(home,id,mouth,wing.depth,wing.half,wing.peak,
-                   paint:id%2==0 ? 0x51727e:0x753e33,bayProbe:wing.garage ? nil:probe)
+                   paint:id%2==0 ? 0x51727e:0x753e33,bayProbe:wing.garage ? nil:probe,mono:wing.mono==true)
     }
 
     func weldonWindow(_ f:Front,_ id:Int,_ probe:Int,_ brick:Int,_ frame:Int) {
@@ -88,4 +89,43 @@ enum Weldon {
         }
         print("Verified six Weldon Way ridges, roof and frontage impacts, door approaches and five gaps")
     }
+}
+
+func checkBlake(_ world:World) {
+    var previous:Home?
+    for id in [9100006481,9000000648,9100006483,9100006484,9100006486] {
+        let home=world.homes[id]!, wing=home.wing!
+        precondition(wing.mono==true)
+        let mouth=home.point(wing.x,wing.depth)
+        let ground=world.survey.height(mouth)
+        let eye=v(mouth+home.n*2,ground+1.36)
+        let hit=world.contact(eye,eye-v(home.n,0)*3)!
+        precondition(hit.material == .metal && distance(P(hit.point.x,hit.point.z),mouth)<0.08)
+        for t in [0.1,0.5,0.9] {
+            let p=mouth-home.n*(t*wing.depth)
+            let top=world.contact(v(p,ground+8),v(p,ground+1))!
+            precondition(!world.clear(p) && abs(top.point.y-ground-2.54-t*(wing.peak-2.54))<0.035)
+        }
+        let door=distance(home.a,home.b)*(id%2==0 ? 0.763:0.237)
+        for j in 1...20 {
+            let t=Double(j)/20
+            precondition(world.clear(home.point(door,t*home.runs[0])))
+            precondition(world.clear(mouth+(wing.driveEnd!-mouth)*t))
+        }
+        if let prev=previous {
+            let mid=(prev.b+home.a)/2
+            var player=Run(exploring:true)
+            player.position=mid+home.n*5
+            player.yaw=atan2(home.n.x,home.n.y)
+            let end=mid-home.n*10
+            precondition(world.contact(world.survey.point(player.position,1.6),world.survey.point(end,1.6))==nil)
+            for _ in 0..<750 {
+                if distance(player.position,end)<0.1 {break}
+                _=player.advance(Run.step,Controls(move:P(0,1)))
+            }
+            precondition(distance(player.position,end)<0.1)
+        }
+        previous=home
+    }
+    print("Verified five Blake Way roof slopes, shutter impacts, approaches and four traversable side gaps")
 }

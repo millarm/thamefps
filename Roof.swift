@@ -292,7 +292,7 @@ func checkRoofs() {
     if export {try! seams.joined(separator:"\n").write(toFile:"build/roof-folds.csv",atomically:true,encoding:.utf8)}
     print("Additional pitched homes",extra,"ridge runs",ridges,"hip roofs",hips,hipMetres,"m, double roofs",valleys,valleyMetres,"m")
     precondition(extra==129 && hips==77 && valleys==45 && ridges==175 && abs(hipMetres-2219.632)<0.01 && abs(valleyMetres-484.767)<0.01)
-    precondition(gables==1061 && caps==1062,"Unexpected roof inventory: \(gables) gables and \(caps) caps")
+    precondition(gables==1065 && caps==1066,"Unexpected roof inventory: \(gables) gables and \(caps) caps")
     print("Verified \(caps) separate ridge caps and mitred boards on \(gables) residential gables")
     precondition(count==world.roofs.count && types.count==6 && types["clinic"]==1 && world.roofs[98168987]?.kind=="clinic")
     print("Validated \(count) roof meshes covering \(Int(area)) m² with complete perimeter checks")

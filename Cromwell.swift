@@ -73,7 +73,7 @@ extension World {
     /// The two nearby streets use the same brick returns and tiled verges.
     /// A living-room bay takes the place of the steel door on shorter returns.
     func frontGable(_ home:Home,_ id:Int,_ mouth:P,_ depth:Double,_ half:Double,_ peak:Double,
-                    paint:Int, bayProbe:Int?=nil) {
+                    paint:Int, bayProbe:Int?=nil, mono:Bool=false) {
         let low=peak<3
         let wall=home.brick(id), iron=0x332f2c, board=0xe6e1d3
         parkMesh(mouth,home.u) { f in
@@ -91,24 +91,46 @@ extension World {
             f.box(0,-0.09,2*half,0.18,2.22,eave,wall)
             f.box(0,0.014,2.80,0.13,2.18,2.26,0xafa38d)
             f.box(0,0,2.82,0.25,-0.24,0.105,0x91887c)
-            m.tri(f.pos(-half,0,eave),f.pos(half,0,eave),f.pos(0,0,peak),wall)
-            let pitch=(peak-eave)/half
-            for s in [-1.0,1.0] {
-                let x=s*(half+0.125), y=eave-pitch*0.125
-                let a=f.pos(x,0.17,y), b=f.pos(0,0.17,peak)
-                let d=v(f.n*(back-0.17),0)
-                let p=s<0 ? a:b, q=s<0 ? b:a
-                m.quad(p,q,q+d,p+d,tile)
-                let drop=V(0,0.135,0)
-                m.quad(p-drop,q-drop,q,p,iron)
-                m.quad(p+d-drop,q+d-drop,q-drop,p-drop,0x665747)
-                f.rod(a,b,0.047,0x8e7962)
-                f.rod(a,a+d,0.072,iron)
-                let spout=f.pos(s*(half+0.048),-0.13,y)
-                f.rod(spout,spout-V(0,y+0.1,0),0.047,iron)
-                for h in [0.42,1.94] {f.box(s*(half+0.04),-0.13,0.118,0.115,h,h+0.038,0x5e5853)}
+            if mono {
+                // A single tiled pitch rising from the gutter to the house.
+                let reach=half+0.105, fall=(peak-eave)/depth
+                let lip=eave-0.16*fall
+                let a=f.pos(-reach,0.16,lip), b=f.pos(reach,0.16,lip)
+                let c=f.pos(reach,back,peak), d=f.pos(-reach,back,peak)
+                let drop=V(0,0.115,0)
+                m.quad(a,b,c,d,tile)
+                m.quad(a-drop,b-drop,b,a,board)
+                f.rod(a-drop,b-drop,0.069,iron)
+                f.rod(c,d,0.064,0x756b62)
+                for side in [-1.0,1.0] {
+                    let x=side*half
+                    m.tri(f.pos(x,0,eave),f.pos(x,back,eave),f.pos(x,back,peak),wall)
+                    let p=side<0 ? a:b, q=side<0 ? d:c
+                    m.quad(p-drop,q-drop,q,p,board)
+                    f.rod(p,q,0.039,0x806253)
+                }
+                let pipe=f.pos(half-0.095,0.103,lip-0.11)
+                f.rod(pipe,pipe-V(0,lip,0),0.047,iron)
+            } else {
+                m.tri(f.pos(-half,0,eave),f.pos(half,0,eave),f.pos(0,0,peak),wall)
+                let pitch=(peak-eave)/half
+                for s in [-1.0,1.0] {
+                    let x=s*(half+0.125), y=eave-pitch*0.125
+                    let a=f.pos(x,0.17,y), b=f.pos(0,0.17,peak)
+                    let d=v(f.n*(back-0.17),0)
+                    let p=s<0 ? a:b, q=s<0 ? b:a
+                    m.quad(p,q,q+d,p+d,tile)
+                    let drop=V(0,0.135,0)
+                    m.quad(p-drop,q-drop,q,p,iron)
+                    m.quad(p+d-drop,q+d-drop,q-drop,p-drop,0x665747)
+                    f.rod(a,b,0.047,0x8e7962)
+                    f.rod(a,a+d,0.072,iron)
+                    let spout=f.pos(s*(half+0.048),-0.13,y)
+                    f.rod(spout,spout-V(0,y+0.1,0),0.047,iron)
+                    for h in [0.42,1.94] {f.box(s*(half+0.04),-0.13,0.118,0.115,h,h+0.038,0x5e5853)}
+                }
+                f.rod(f.pos(0,back,peak),f.pos(0,0.19,peak),0.084,0x6a5046)
             }
-            f.rod(f.pos(0,back,peak),f.pos(0,0.19,peak),0.084,0x6a5046)
             if let probe=bayProbe {
                 weldonWindow(f,id,probe,wall,board)
                 return

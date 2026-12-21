@@ -3,6 +3,7 @@ from collections import Counter
 import json
 import broadwaters
 import arnold
+import blake
 import mapbox_earcut as ear
 import numpy as np
 from national_grid import registration
@@ -329,6 +330,7 @@ if __name__=='__main__':
                 model=updated
         if key in broadwaters.HEIGHTS:model=broadwaters.roof(key,candidates(poly))
         if key in arnold.ranges:model=arnold.roof(key,poly)
+        if key in blake.houses:model=arnold.street_roof(poly,*blake.houses[key][2:6])
         models[key]=clinic_roof(b["points"]) if key==98168987 else mesh(poly,model)
         verts=np.array(models[key]['vertices'])
         faces=np.reshape(models[key]['faces'],(-1,3))

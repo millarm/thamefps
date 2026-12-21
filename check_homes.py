@@ -1,5 +1,6 @@
 """Audit the packaged frontages using the actual game strip sizes."""
 import json
+import blake
 from marston import sections
 import numpy as np
 import shapely as sh
@@ -15,7 +16,7 @@ roads = [r for r in town['roads'] if r['width'] >= 3.5]
 lines = [sh.LineString(r['points']) for r in roads]
 streets = sh.STRtree(lines)
 
-pedestrian = {str(k) for _, k, _ in sections()}
+pedestrian = {str(k) for _, k, _ in sections()} | {str(blake.first)}
 network = sh.STRtree([sh.LineString(r['points']) for r in town['roads']])
 paths = drives = 0
 for key, home in homes.items():
