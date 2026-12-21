@@ -317,9 +317,10 @@ extension World {
             for t in trees {
                 let crown=P(t.x,t.y), h=t.z
                 if SouthernWorks.contains(crown) {continue}
-                if Chinnor.near(crown) {
-                    let q=Chinnor.local(crown)
+                if let bridge=RoadBridge.nearby(crown) {
+                    let q=bridge.local(crown)
                     // Returns on the elevated road include parapets and poles.
+                    if bridge.origin==RoadBridge.parkRoad.origin && abs(q.x)<5.1+t.w*0.85 {continue}
                     if abs(q.x)<5.2 || (q.y>3 && q.y<13 && abs(q.x)<5.1+t.w*0.84) {continue}
                 }
                 let p=Rec.root(Banks.local.root(crown)), ground=survey.height(p)
@@ -713,10 +714,19 @@ extension World {
         for _ in 0..<2300 {
             let x=(5.65+cutting.next()*16.0)*(cutting.next()>0.5 ? 1:-1)
             let z=(2.32+cutting.next()*4.6)*(cutting.next()>0.5 ? 1:-1)
-            let p=Chinnor.at(x,z)
+            let p=RoadBridge.chinnor.at(x,z)
             if x>0 && z<0 && abs(dot(p-Chinnor.turn,Chinnor.lower.side))<1.9 {continue}
             let h=(0.24+cutting.next()*0.87)*(1+0.25*sin(x*1.5+z))
             sprayAt(p,survey.point(p,h*0.36),0.33+h*0.38,h*0.63)
+        }
+        var bank=RandomStream(state:105280857)
+        for _ in 0..<2650 {
+            let x=(5.48+bank.next()*17)*(bank.next()>0.5 ? 1:-1)
+            let z=(2.54+bank.next()*5.4)*(bank.next()>0.5 ? 1:-1)
+            // Keep the south-eastern spur out of the brambles.
+            if x>17 && z>0 {continue}
+            let p=RoadBridge.parkRoad.at(x,z), h=0.36+bank.next()*1.04
+            sprayAt(p,survey.point(p,h*0.38),0.34+h*0.37,h*0.64)
         }
         for (key,var patch) in cover {
             let origin=v(P(key)*42+21,0)

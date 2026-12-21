@@ -57,7 +57,7 @@ struct Run {
     var sprinting=0.0, obstruction=0.0
     var barrelBlocked=false
     static let step=1.0/120.0
-    var onChinnor=false
+    var elevated:RoadBridge?
     var exploring=false
     var waypoint:Int?
     var courseID=0, damage=0
@@ -145,7 +145,7 @@ struct Run {
                 if takeStep(next) {position=next} else {velocity[axis]=0}
             }
         }
-        let rise=onChinnor ? (abs(Chinnor.local(position).x)>3.5 ? Streets.raised:0.05):world.streetRise(position)
+        let rise=elevated.map {abs($0.local(position).x)>$0.kerb ? Streets.raised:0.05} ?? world.streetRise(position)
         floorOffset+=(rise-0.05-floorOffset)*(1-exp(-dt*20))
         let metres=distance(position,before)
         let running=input.sprint && !input.aim && !input.fire && !pendingFire && reload<=0 && cooldown<=0 && metres/dt>4.65
@@ -165,7 +165,7 @@ struct Run {
             // tick that crosses the stride threshold, including in Explore.
             let foot=position+right*(footIndex%2==0 ? -0.105:0.105)
             let gain=Float(min(1,0.31+metres/dt*0.095))
-            cues.append(.step(onChinnor ? .asphalt:world.footing(foot),footIndex,gain))
+            cues.append(.step(elevated != nil ? .asphalt:world.footing(foot),footIndex,gain))
             footIndex=(footIndex+1)%6
         }
         if exploring {

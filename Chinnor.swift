@@ -1,30 +1,43 @@
 import Foundation
 import simd
 
-/// Two independent surfaces at the B4445 crossing. Horizontal coordinates
-/// are perpendicular distance from the road and station along it, measured
-/// from the line of the Phoenix Trail. Elevations here are metres ODN.
-enum Chinnor {
-    static let origin=P(995.93054622,802.25289902)
-    static let road=normalize(P(2.54,16.41)), across=P(road.y,-road.x)
-    static let trail=normalize(P(71.25,17.31)), skew=trail/dot(trail,across)
-    static let deck=79.46, north = -12.5, south=9.5, half=5.1
-    static let street=P(991.78,783.52), turn=P(1003.7,794), foot=P(1008.02,805.19)
-    static func near(_ p:P)->Bool {distance_squared(p,origin)<650}
-    static func at(_ x:Double,_ z:Double)->P {origin+skew*x+road*z}
-    static func local(_ p:P)->P {
+/// Station runs along the road from the trail axis. X measures perpendicular
+/// distance from the road. Deck and vault elevations are metres ODN.
+struct RoadBridge {
+    let origin,road,trail:P
+    let deck,north,south,half,middle,radius,spring,crown:Double
+    var across:P {P(road.y,-road.x)}
+    var skew:P {trail/dot(trail,across)}
+    var kerb:Double {half-1.6}
+    static let chinnor=RoadBridge(origin:P(995.93054622,802.25289902),road:normalize(P(2.54,16.41)),
+        trail:normalize(P(71.25,17.31)),deck:79.46,north:-12.5,south:9.5,half:5.1,
+        middle:-1.18,radius:4.94,spring:76.24,crown:78.48)
+    static let parkRoad=RoadBridge(origin:P(586.53363564,722.15555172),road:normalize(P(-4.08,20.34)),
+        trail:normalize(P(93.57,22.19)),deck:78.47,north:-9.08,south:11.66,half:5.0,
+        middle:1.28,radius:4.98,spring:75.24,crown:77.49)
+    static func nearby(_ p:P)->RoadBridge? {
+        if chinnor.near(p) {return chinnor}
+        if parkRoad.near(p) {return parkRoad}
+        return nil
+    }
+    func near(_ p:P)->Bool {distance_squared(p,origin)<650}
+    func at(_ x:Double,_ z:Double)->P {origin+skew*x+road*z}
+    func local(_ p:P)->P {
         let q=p-origin, x=dot(q,across)
         return P(x,dot(q-skew*x,road))
     }
-    static func over(_ q:P)->Bool {abs(q.x)<5.55 && q.y>=north && q.y<=south}
-    static func roadHeight(_ p:P,_ ground:Double,_ datum:Double)->Double {
-        guard near(p) else {return ground}
+    func over(_ q:P)->Bool {abs(q.x)<half+0.45 && q.y>=north && q.y<=south}
+    func roadHeight(_ p:P,_ ground:Double,_ datum:Double)->Double {
         let q=local(p)
         guard abs(q.x)<5.8 else {return ground}
         let t=max(0,min(1,q.y-north+1,south-q.y+1))
         return ground+t*(deck-datum-ground)
     }
 
+}
+
+enum Chinnor {
+    static let street=P(991.78,783.52), turn=P(1003.7,794), foot=P(1008.02,805.19)
     struct Flight {
         let a:P, u:P, side:P
         let first,last,top,bottom:Double
@@ -40,7 +53,7 @@ enum Chinnor {
     static let lower=Flight(turn,foot,1.15,8.30,77.20,73.36,21)
     static let bend=distance(street,turn)
     static func stairs(_ p:P)->Double? {
-        guard near(p) else {return nil}
+        guard RoadBridge.chinnor.near(p) else {return nil}
         if distance_squared(p,turn)<0.55 {return 77.20}
         for f in [upper,lower] {
             let d=dot(p-f.a,f.u)
@@ -53,12 +66,12 @@ enum Chinnor {
 }
 
 extension Survey {
-    func roadPoint(_ p:P,_ rise:Double)->V {v(p,Chinnor.roadHeight(p,height(p),datum)+rise)}
+    func roadPoint(_ p:P,_ rise:Double)->V {v(p,(RoadBridge.nearby(p)?.roadHeight(p,height(p),datum) ?? height(p))+rise)}
 }
 
 extension Run {
     var walkingBase:Double {
-        if onChinnor {return Chinnor.deck-world.survey.datum}
+        if let elevated {return elevated.deck-world.survey.datum}
         if let h=Chinnor.stairs(position) {return h-world.survey.datum-0.05}
         return world.walkingHeight(position)
     }
@@ -67,24 +80,21 @@ extension Run {
     /// deck. Crossing the same plan position on the trail keeps the lower level.
     mutating func takeStep(_ next:P)->Bool {
         guard world.clear(next) else {return false}
-        if Chinnor.near(next) {
-            let a=Chinnor.local(position), b=Chinnor.local(next)
-            if Chinnor.over(b) {
-                if onChinnor || a.y<Chinnor.north || a.y>Chinnor.south {
-                    guard abs(b.x)<4.68 else {return false}
-                    onChinnor=true
-                } else if b.y < -5.68 || b.y>3.32 {return false}
-            } else {onChinnor=false}
-        } else {onChinnor=false}
+        if let bridge=RoadBridge.nearby(next),bridge.over(bridge.local(next)) {
+            let a=bridge.local(position), b=bridge.local(next)
+            if elevated != nil || a.y<bridge.north || a.y>bridge.south {
+                guard abs(b.x)<bridge.half-0.42 else {return false}
+                elevated=bridge
+            } else if abs(b.y-bridge.middle)>bridge.radius-0.44 {return false}
+        } else {elevated=nil}
         return true
     }
 }
 
 extension World {
-    func chinnorBridge() {
-        typealias C=Chinnor
+    func roadBridge(_ C:RoadBridge) {
         let brick=0x93553e, ring=0x78483c, dark=0x493935, cap=0x9e9381
-        let half=C.half, middle = -1.18, radius=4.94, spring=76.24, crown=78.48
+        let half=C.half, middle=C.middle, radius=C.radius, spring=C.spring, crown=C.crown
         parkMesh(C.origin,C.across) { f in
             let m=f.m, datum=survey.datum+m.offset
             func pt(_ x:Double,_ z:Double,_ y:Double)->V {v(C.at(x,z),y-datum)}
@@ -124,24 +134,24 @@ extension World {
                        pt(half,z-0.055*s,spring),pt(-half,z-0.055*s,spring),dark)
                 for x in [-half,half] {side(x,z,end,71,C.deck,brick)}
                 let x=half*s
-                band(x,-s*0.34,C.north,C.south,79.44,80.52,brick)
-                band(x+s*0.065,-s*0.45,C.north,C.south,79.21,79.39,ring)
-                for i in 0..<22 {
-                    let l=C.north+Double(i)
-                    band(x+s*0.06,-s*0.47,l,l+0.993,80.52,80.66,cap)
+                band(x,-s*0.34,C.north,C.south,C.deck-0.02,C.deck+1.06,brick)
+                band(x+s*0.065,-s*0.45,C.north,C.south,C.deck-0.25,C.deck-0.07,ring)
+                let count=ceil(C.south-C.north), width=(C.south-C.north)/count
+                for i in 0..<Int(count) {
+                    let l=C.north+Double(i)*width
+                    band(x+s*0.06,-s*0.47,l,l+width-0.007,C.deck+1.06,C.deck+1.20,cap)
                 }
                 for z in [C.north+0.25,C.south-0.25] {
-                    band(x+s*0.11,-s*0.61,z-0.28,z+0.28,79.4,80.67,brick)
-                    band(x+s*0.15,-s*0.69,z-0.34,z+0.34,80.67,80.81,cap)
+                    band(x+s*0.11,-s*0.61,z-0.28,z+0.28,C.deck-0.06,C.deck+1.21,brick)
+                    band(x+s*0.15,-s*0.69,z-0.34,z+0.34,C.deck+1.21,C.deck+1.35,cap)
                 }
             }
             m.quad(pt(-half,C.north,C.deck),pt(-half,C.south,C.deck),
                    pt(half,C.south,C.deck),pt(half,C.north,C.deck),0x514c4a)
         }
-        chinnorStairs()
     }
 
-    private func chinnorStairs() {
+    func chinnorStairs() {
         typealias C=Chinnor
         let stone=0x998e7c, edge=0xc6bda8, iron=0x384239
         for flight in [C.upper,C.lower] {
@@ -193,7 +203,7 @@ extension World {
 }
 
 func checkChinnor() {
-    typealias C=Chinnor
+    let C=RoadBridge.chinnor
     let datum=world.survey.datum
     let low=v(C.origin,75-datum)
     let underside=world.contact(low,low+V(0,8,0))!
@@ -204,7 +214,7 @@ func checkChinnor() {
     precondition(surface.material == .asphalt && underside.material == .stone)
     let hit=world.contact(v(C.origin,81-datum),v(C.at(9,0),80-datum))!
     precondition((4.74...4.81).contains(C.local(P(hit.point.x,hit.point.z)).x))
-    for f in [C.upper,C.lower] {
+    for f in [Chinnor.upper,Chinnor.lower] {
         for j in 0..<f.count {
             let d=f.first+(Double(j)+0.5)*(f.last-f.first)/Double(f.count)
             let top=world.contact(v(f.point(d),81-datum),v(f.point(d),72-datum))!
@@ -213,6 +223,18 @@ func checkChinnor() {
             precondition(world.footing(f.point(d)) == .stone)
         }
     }
+    checkCrossing(C,[Chinnor.street,Chinnor.turn,Chinnor.foot,C.at(-12,0)])
+    let park=RoadBridge.parkRoad
+    let below=v(park.origin,74-datum), above=v(park.origin,82-datum)
+    let vault=world.contact(below,above)!, asphalt=world.contact(above,below)!
+    precondition(vault.material == .stone && abs(vault.point.y+datum-77.41)<0.02)
+    precondition(asphalt.material == .asphalt && abs(asphalt.point.y+datum-78.52)<0.001)
+    checkCrossing(park,[P(599.76,759.12),P(602.63,751.44),P(604.76,734.35),P(605.57,726.67),park.at(-12,0)])
+    print("Validated 28 walks at both Phoenix Trail bridges, four parapets, 34 tread heights, arch clearance and separate road impacts")
+}
+
+private func checkCrossing(_ C:RoadBridge,_ connector:[P]) {
+    let datum=world.survey.datum
     func walk(_ route:[P],_ upper:Bool,_ sprint:Bool=false) {
         var run=Run(exploring:true)
         run.position=route[0]
@@ -228,17 +250,17 @@ func checkChinnor() {
                 let q=C.local(run.position)
                 if abs(q.x)<1.5 && abs(q.y)<1.5 || upper && abs(q.y)<1.5 {
                     crossed=true
-                    precondition(run.onChinnor==upper)
-                    precondition(upper ? run.eye.y+datum>80.9:run.eye.y+datum<75.6)
+                    precondition((run.elevated != nil)==upper)
+                    precondition(upper ? run.eye.y+datum>C.deck+1.4:run.eye.y+datum<C.deck-3.8)
                 }
             }
-            precondition(distance(run.position,goal)<0.12,"Chinnor stopped at \(run.position) en route to \(goal)")
+            precondition(distance(run.position,goal)<0.12,"Bridge walk stopped at \(run.position) en route to \(goal)")
         }
-        precondition(crossed && !run.onChinnor && worst<0.24,"Chinnor level discontinuity \(worst)")
+        precondition(crossed && run.elevated==nil && worst<0.24,"Bridge level discontinuity \(worst)")
     }
     for sign in [-1.0,1.0] {
         for x in [-4.02,0,4.02] {
-            let route=[C.at(x,-15),C.at(x,12)]
+            let route=[C.at(x,C.north-2.5),C.at(x,C.south+2.5)]
             walk(sign>0 ? route:Array(route.reversed()),true,x==0)
         }
         for z in [-0.85,0,0.85] {
@@ -246,13 +268,11 @@ func checkChinnor() {
             precondition(world.unobstructed(v(a,75-datum),v(b,75-datum)))
             walk([a,b],false,z==0)
         }
-        let route=[C.street,C.turn,C.foot,C.at(-12,0)]
-        walk(sign>0 ? route:Array(route.reversed()),false)
+        walk(sign>0 ? connector:Array(connector.reversed()),false)
         var atRail=Run(exploring:true)
-        atRail.position=C.origin; atRail.onChinnor=true
+        atRail.position=C.origin; atRail.elevated=C
         atRail.yaw=atan2(-C.across.x*sign,-C.across.y*sign)
         for _ in 0..<260 {_=atRail.advance(Run.step,Controls(move:P(0,1)))}
-        precondition(atRail.onChinnor && abs(C.local(atRail.position).x)<4.69)
+        precondition(atRail.elevated != nil && abs(C.local(atRail.position).x)<C.half-0.41)
     }
-    print("Validated 14 Chinnor walks, both parapets, 34 tread heights, arch clearance and separate road impacts")
 }

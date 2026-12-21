@@ -50,12 +50,12 @@ extension World {
             accept(dot(w,q)/divisor,cross(u,w),material)
         }
         // Intersect the two road finishes separately from the trail below.
-        if abs(delta.y)>1e-9 && distance_squared(simd_clamp(Chinnor.origin,simd_min(origin,end),simd_max(origin,end)),Chinnor.origin)<400 {
+        for bridge in [RoadBridge.chinnor,.parkRoad] where abs(delta.y)>1e-9 && distance_squared(simd_clamp(bridge.origin,simd_min(origin,end),simd_max(origin,end)),bridge.origin)<400 {
             for rise in [0.05,Streets.raised] {
-                let t=(Chinnor.deck+rise-survey.datum-from.y)/delta.y
+                let t=(bridge.deck+rise-survey.datum-from.y)/delta.y
                 guard t>=0 && t<=1 else {continue}
-                let q=Chinnor.local(origin+t*ray)
-                if Chinnor.over(q) && abs(q.x)<5.1 && (abs(q.x)>3.5)==(rise==Streets.raised) {
+                let q=bridge.local(origin+t*ray)
+                if bridge.over(q) && abs(q.x)<bridge.half && (abs(q.x)>bridge.kerb)==(rise==Streets.raised) {
                     accept(t,V(0,1,0),.asphalt)
                 }
             }

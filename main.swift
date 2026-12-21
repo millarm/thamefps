@@ -666,6 +666,11 @@ if CommandLine.arguments.contains("--test") {
             ("glenham-back",P(1234.2,53.48),P(1224.45,39.4),0.084,59.0),
             ("glenham-west",P(1209.8,30.2),P(1220,41),0.104,58.0),
             ("parliament-path",P(268,-176.54),P(287,-174),0.077,57.0),
+            ("parkroad-east",P(605.57,726.67),P(586.53,722.16),0.076,53.0),
+            ("parkroad-west",P(566.1,717.31),P(586.53,722.16),0.08,53.0),
+            ("parkroad-arch",P(589.45,722.85),P(566.1,717.31),0.17,71.0),
+            ("parkroad-deck",P(589.65,706.23),P(584.24,733.59),-0.085,60.0),
+            ("parkroad-path",P(604.76,734.35),P(598.53,725.1),0.05,64.0),
             ("chinnor-east",P(1015.79,806.66),P(995.93,802.25),0.066,52.0),
             ("chinnor-west",P(976.22,797.46),P(995.93,802.25),0.074,52.0),
             ("chinnor-arch",P(998.72,802.93),P(988.1,800.35),0.17,71.0),
@@ -682,7 +687,7 @@ if CommandLine.arguments.contains("--test") {
         ] {
             let dir=normalize(aim-eye)
             camera.position=sc(world.survey.point(eye,1.67+world.streetRise(eye)))
-            if name=="chinnor-deck" {camera.position=sc(v(eye,Chinnor.deck-world.survey.datum+1.72))}
+            if name=="chinnor-deck" {camera.position=sc(v(eye,RoadBridge.chinnor.deck-world.survey.datum+1.72))}
             if name=="chinnor-down" {camera.position=sc(v(eye,79.54-world.survey.datum+1.67))}
             if name=="works-air" {camera.position=sc(v(eye,world.survey.height(P(-273,114))+26.84))}
             camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0))

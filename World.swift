@@ -771,7 +771,13 @@ final class World {
         outskirts()
         watercourses()
         phoenixBridge()
-        chinnorBridge()
+        roadBridge(.chinnor)
+        let bridge=RoadBridge.parkRoad
+        roadBridge(bridge)
+        for x in [-3.21,-3.04,3.04,3.21] {
+            ribbon(bridge.at(x,bridge.north),bridge.at(x,bridge.south),0.091,0.058,0xd4b85d,road:true)
+        }
+        chinnorStairs()
         // Approximate central paved envelope pending measured kerb lines.
         ribbon(P(-146,-132),P(85,99),53,0.012,0xb7afa4)
         for road in town.roads where road.width<3.5 && road.grass != true {

@@ -711,6 +711,16 @@ Before refining the banks, one 1080p M4 tour presented all 2,017 frames at 52.24
 
 With the fitted channel, a 1080p M4 tour presented 2,023 frames at 52.42 fps. The Cuttle Brook and Phoenix Trail camera turns held 18.97 ms between frames after a 37.95 ms arrival at each site. Seven of the tour’s nine intervals over 25 ms occurred on arrival at a new site. The longest was 75.89 ms on Chinnor Road. Peak footprint was 2.59 GB. Museum Run with simulated controller input presented 1,507 frames at 52.39 fps and cleared eight drones in 15 shots with 80 shield remaining. Eight intervals exceeded 25 ms. Median input sampling to presentation was 55.70 ms on that run.
 
+### Thame Park Road over the Phoenix Trail
+
+From **17 Chinnor Bridge** in Explore, continue west on the Phoenix Trail for about 420 m to pass under Thame Park Road. The [footpath](https://www.openstreetmap.org/way/105280854) joins on the left just before the bridge. To cross above the trail, follow Thame Park Road south from the High Street end of town. The deck carries the road and two pavements. The parapets stop movement and shots, and firing upwards from underneath hits the vault.
+
+The [bridge endpoints](https://www.openstreetmap.org/way/105280857) and [trail centreline](https://www.openstreetmap.org/way/40467390) set the axes in [Chinnor.swift](Chinnor.swift). At their intersection the old ground mesh was at 75.01 m ODN. The new trail bed is at 72.19 m, with 40 mm of paving. The road surface is at 78.52 m, compared with a median of 78.51 m across 39 surface returns. Over 38 m of trail the median absolute difference between the bed and the ground survey is 4 mm and the largest is 5 cm. These are checks against the source grids. They do not measure real-world survey accuracy.
+
+[Roger Templeman’s Geograph record of the western parapet](https://www.geograph.org.uk/photo/3691297) identifies brickwork and double yellow lines in October 2013. No photograph is bundled. The arch profile, masonry details, exact extent of paint, vegetation and 77.49 m crown height are estimates based on the cutting, nearby railway architecture and space below the deck. The airborne survey does not show the soffit.
+
+Regenerate the half-metre terrain inset with `build/geo/bin/python -B parkroad.py`. After running the game with `--test --render`, use `build/geo/bin/python -B check_parkroad.py` to check the source ways, terrain seams, levels and west arch silhouette. Inspect `build/parkroad-west.png`, `build/parkroad-east.png`, `build/parkroad-arch.png`, `build/parkroad-path.png` and `build/parkroad-deck.png` for the two approaches, lining, footpath junction and road. The movement replay covers both directions on each pavement, the carriageway, three tracks beneath the arch and the footpath junction.
+
 ### Chinnor Road bridge and Phoenix Court steps
 
 In Explore, select **17 Chinnor Bridge** on the map for the west approach along the trail. For the upper route, follow Chinnor Road southeast to Phoenix Court. The pavement on the left leads to the steps. At the bottom turn right onto the Phoenix Trail to go under the road. Staying on Chinnor Road instead takes you over the trail to Garden City. The Phoenix Trail map stop is at the other crossing, near Cuttle Brook.
