@@ -57,11 +57,11 @@ extension World {
     func streets(_ data:Streets) {
         // The custom market surfaces have priority in the height grid. Elsewhere
         // carriageways use the default 50 mm road layer above the terrain.
-        for t in data.road {surface([t[0],t[2],t[1]],0.05,0x505054)}
+        for t in data.road {surface([t[0],t[2],t[1]],0.05,0x505054,road:true)}
         for t in data.walk {
             let lo=PKey(floor(t.reduce(t[0],simd_min)/8)),hi=PKey(floor(t.reduce(t[0],simd_max)/8))
             for x in lo.x...hi.x {for y in lo.y...hi.y {streetGrid[PKey(x,y),default:[]].append((t,Streets.raised,.asphalt))}}
-            surface([t[0],t[2],t[1]],Streets.raised,0x88847e,footway:true)
+            surface([t[0],t[2],t[1]],Streets.raised,0x88847e,footway:true,road:true)
         }
         for (ring,kerb) in zip(data.walls,data.kerbs) {
             let count=ring.count-1
@@ -93,12 +93,12 @@ extension World {
                 for (u,w) in zip(cuts,cuts.dropFirst()) where w-u>1e-7 {
                     let p=a+d*u, q=a+d*w, m=tile(p)
                     let top=kerb[i] ? cap:Streets.raised
-                    let v0=survey.point(p,footwayRise(p,top)), v1=survey.point(q,footwayRise(q,top))
+                    let v0=survey.roadPoint(p,footwayRise(p,top)), v1=survey.roadPoint(q,footwayRise(q,top))
                     m.pavement=true
-                    m.quad(survey.point(p,-0.01),survey.point(q,-0.01),v1,v0,kerb[i] ? 0x746e64:0x605e58)
+                    m.quad(survey.roadPoint(p,-0.01),survey.roadPoint(q,-0.01),v1,v0,kerb[i] ? 0x746e64:0x605e58)
                     if kerb[i] {
                         let pIn=p+(n+(t-n)*u)*0.156, qIn=q+(n+(t-n)*w)*0.156
-                        m.quad(v0,v1,survey.point(qIn,footwayRise(qIn,cap)),survey.point(pIn,footwayRise(pIn,cap)),0xb2aba0)
+                        m.quad(v0,v1,survey.roadPoint(qIn,footwayRise(qIn,cap)),survey.roadPoint(pIn,footwayRise(pIn,cap)),0xb2aba0)
                     }
                     m.pavement=false
                 }
@@ -106,7 +106,7 @@ extension World {
         }
         for line in data.paint+data.bars {
             for (p,q) in zip(line,line.dropFirst()) where distance_squared(p,q)>0.00001 {
-                ribbon(p,q,line.count==2 && distance(p,q)<0.4 ? 0.162:0.105,0.058,0xece7d7)
+                ribbon(p,q,line.count==2 && distance(p,q)<0.4 ? 0.162:0.105,0.058,0xece7d7,road:true)
             }
         }
         for margin in WesternBypass.margins(town) {

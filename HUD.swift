@@ -207,7 +207,7 @@ final class HUD:NSView {
             fill(25,h-73,245,48,dark,0.76)
             fill(25,h-73,3,48,accent)
             label(street,40,h-49,14,white,true)
-            let elevation=world.walkingHeight(r.position)+world.survey.datum
+            let elevation=r.walkingBase+world.survey.datum
             label("\(heading(r.yaw))    \(Int(elevation.rounded())) m ODN",40,h-65,11,accent)
             if let edge=world.perimeter.nearest(r.position) {
                 let bottom=h-(r.exploring ? 73:129), tint=edge.southwest ? orange:accent

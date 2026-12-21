@@ -106,6 +106,7 @@ final class Turf {
         mat.isDoubleSided=true;mat.lightingModel = .constant
         bind(mat)
         mat.setValue(SCNMaterialProperty(contents:elevations(survey,P(-1550,-1100),10,311,225)),forKey:"turfHeights")
+        mat.setValue(SCNMaterialProperty(contents:elevations(survey,P(960,770),0.5,141,121)),forKey:"chinnorHeights")
         mat.setValue(SCNMaterialProperty(contents:elevations(survey,P(-680,470),0.5,101,121)),forKey:"cutting")
         mat.setValue(SCNMaterialProperty(contents:sunlight.fine),forKey:"turfSun")
         mat.shaderModifiers=[.geometry:Self.blades]
@@ -130,6 +131,7 @@ final class Turf {
     texture2d<float> turfMap;
     texture2d<float> turfHeights;
     texture2d<float> cutting;
+    texture2d<float> chinnorHeights;
     texture2d<float> turfSun;
     #pragma declaration
     float turfY(texture2d<float> tex,float2 ij) {
@@ -157,6 +159,8 @@ final class Turf {
     } else {
         float2 fine=(root-float2(-680,470))*2.0;
         float y=all(fine>=0.0) && all(fine<float2(100,120)) ? turfY(cutting,fine):turfY(turfHeights,tc*0.05);
+        float2 bridge=(root-float2(960,770))*2.0;
+        if(all(bridge>=0.0) && all(bridge<float2(140,120))) y=turfY(chinnorHeights,bridge);
         float blade=floor(_geometry.position.y/3.0);
         float k=_geometry.position.y-blade*3.0;
         float tip=step(1.5,k);

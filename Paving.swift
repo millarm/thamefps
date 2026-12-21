@@ -42,6 +42,10 @@ extension World {
     }
     func streetRise(_ p:P)->Double {streetLayer(p).0}
     func streetLayer(_ p:P)->(Double,SurfaceKind?) {
+        if Chinnor.near(p) {
+            if Chinnor.stairs(p) != nil {return (0.05,.stone)}
+            if Chinnor.over(Chinnor.local(p)) {return (0.04,.asphalt)}
+        }
         if SouthernWorks.contains(p) {return (0.071,.stone)}
         if let court=museumApproach,distance_squared(p,court.origin)<60,
            let rise=court.rise(p,survey) {return (rise,.stone)}

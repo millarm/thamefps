@@ -57,6 +57,7 @@ struct Run {
     var sprinting=0.0, obstruction=0.0
     var barrelBlocked=false
     static let step=1.0/120.0
+    var onChinnor=false
     var exploring=false
     var waypoint:Int?
     var courseID=0, damage=0
@@ -76,7 +77,7 @@ struct Run {
     var forward:P {P(-sin(yaw),-cos(yaw))}
     var right:P {P(cos(yaw),-sin(yaw))}
     var floorOffset=0.016
-    var eye:V {v(position,world.walkingHeight(position)+1.67+floorOffset+sin(bob*2)*0.023*min(1,length(velocity)/4))}
+    var eye:V {v(position,walkingBase+1.67+floorOffset+sin(bob*2)*0.023*min(1,length(velocity)/4))}
     var direction:V {v(forward*cos(pitch),sin(pitch))}
     var target:V {course.target(index,elapsed)}
     var damageWarning:Bool {lock>=1.55}
@@ -135,16 +136,17 @@ struct Run {
         if length_squared(velocity)<0.00001 {velocity = .zero}
         let before=position
         if let slide=world.perimeter.slide(position,velocity,dt) {
-            if world.clear(slide.point) {position=slide.point;velocity=slide.velocity}
+            if takeStep(slide.point) {position=slide.point;velocity=slide.velocity}
             else {velocity = .zero}
         } else {
             for axis in 0...1 where velocity[axis] != 0 {
                 var next=position
                 next[axis]+=velocity[axis]*dt
-                if world.clear(next) {position=next} else {velocity[axis]=0}
+                if takeStep(next) {position=next} else {velocity[axis]=0}
             }
         }
-        floorOffset+=(world.streetRise(position)-0.05-floorOffset)*(1-exp(-dt*20))
+        let rise=onChinnor ? (abs(Chinnor.local(position).x)>3.5 ? Streets.raised:0.05):world.streetRise(position)
+        floorOffset+=(rise-0.05-floorOffset)*(1-exp(-dt*20))
         let metres=distance(position,before)
         let running=input.sprint && !input.aim && !input.fire && !pendingFire && reload<=0 && cooldown<=0 && metres/dt>4.65
         sprinting+=((running ? 1.0:0.0)-sprinting)*(1-exp(-dt*(running ? 9:25)))
@@ -163,7 +165,7 @@ struct Run {
             // tick that crosses the stride threshold, including in Explore.
             let foot=position+right*(footIndex%2==0 ? -0.105:0.105)
             let gain=Float(min(1,0.31+metres/dt*0.095))
-            cues.append(.step(world.footing(foot),footIndex,gain))
+            cues.append(.step(onChinnor ? .asphalt:world.footing(foot),footIndex,gain))
             footIndex=(footIndex+1)%6
         }
         if exploring {

@@ -68,6 +68,7 @@ if CommandLine.arguments.contains("--test") {
     checkPearce()
     checkPlayground()
     checkRail()
+    checkChinnor()
     checkWatkins()
     checkHall()
     CycleParking.check(world)
@@ -665,6 +666,12 @@ if CommandLine.arguments.contains("--test") {
             ("glenham-back",P(1234.2,53.48),P(1224.45,39.4),0.084,59.0),
             ("glenham-west",P(1209.8,30.2),P(1220,41),0.104,58.0),
             ("parliament-path",P(268,-176.54),P(287,-174),0.077,57.0),
+            ("chinnor-east",P(1015.79,806.66),P(995.93,802.25),0.066,52.0),
+            ("chinnor-west",P(976.22,797.46),P(995.93,802.25),0.074,52.0),
+            ("chinnor-arch",P(998.72,802.93),P(988.1,800.35),0.17,71.0),
+            ("chinnor-deck",P(994.01,789.85),P(997.7,813.72),-0.085,60.0),
+            ("chinnor-down",P(998.93,789.81),P(1003.7,794),-0.415,68.0),
+            ("chinnor-up",P(1007.91,804.92),P(1003.7,794),0.177,65.0),
             ("phoenix-steps",P(991.78,783.52),P(1003.7,794.0),0.005,65.0),
             ("marston-path",P(794.18,-208.68),P(812.69,-231.67),0.13,63.0),
             ("marston-return",P(812.69,-231.67),P(794.18,-208.68),0.10,61.0),
@@ -675,6 +682,8 @@ if CommandLine.arguments.contains("--test") {
         ] {
             let dir=normalize(aim-eye)
             camera.position=sc(world.survey.point(eye,1.67+world.streetRise(eye)))
+            if name=="chinnor-deck" {camera.position=sc(v(eye,Chinnor.deck-world.survey.datum+1.72))}
+            if name=="chinnor-down" {camera.position=sc(v(eye,79.54-world.survey.datum+1.67))}
             if name=="works-air" {camera.position=sc(v(eye,world.survey.height(P(-273,114))+26.84))}
             camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0))
             camera.camera!.fieldOfView=fov

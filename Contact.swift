@@ -49,6 +49,17 @@ extension World {
             if r < -tolerance || r+s>1+tolerance {return}
             accept(dot(w,q)/divisor,cross(u,w),material)
         }
+        // Intersect the two road finishes separately from the trail below.
+        if abs(delta.y)>1e-9 && distance_squared(simd_clamp(Chinnor.origin,simd_min(origin,end),simd_max(origin,end)),Chinnor.origin)<400 {
+            for rise in [0.05,Streets.raised] {
+                let t=(Chinnor.deck+rise-survey.datum-from.y)/delta.y
+                guard t>=0 && t<=1 else {continue}
+                let q=Chinnor.local(origin+t*ray)
+                if Chinnor.over(q) && abs(q.x)<5.1 && (abs(q.x)>3.5)==(rise==Streets.raised) {
+                    accept(t,V(0,1,0),.asphalt)
+                }
+            }
+        }
         // The racks are close to the start, but below most sightlines.
         // Cull each assembly before testing its open ironwork.
         if min(from.y,to.y)<cycleCeiling {

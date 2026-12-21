@@ -83,8 +83,14 @@ struct Survey: Decodable {
         precondition(samples.count==46*86)
         return samples
     }()
+    private static let chinnor:[Int] = {
+        let url=Bundle.main.url(forResource:"chinnor",withExtension:"json")!
+        let samples=try! JSONDecoder().decode([Int].self,from:Data(contentsOf:url))
+        precondition(samples.count==141*121)
+        return samples
+    }()
     static let patches=[(P(-680,470),P(-630,530),0.5),(P(-510,340),P(-450,420),0.5),
-                        (P(680,810),P(770,980),2.0)]
+                        (P(680,810),P(770,980),2.0),(P(960,770),P(1030,830),0.5)]
     static func patch(_ p:P)->Int? {
         for (i,pair) in patches.enumerated() {
             let (lo,hi,_)=pair
@@ -98,7 +104,7 @@ struct Survey: Decodable {
             let q=(p-lo)/step
             let i=Int(q.x), j=Int(q.y), k=j*width+i
             let x=q.x-Double(i), y=q.y-Double(j)
-            let h=id==0 ? Self.trail:(id==1 ? Banks.local.elevation:Self.yard)
+            let h=id==0 ? Self.trail:(id==1 ? Banks.local.elevation:(id==2 ? Self.yard:Self.chinnor))
             if x+y<=1 {return ((1-x-y)*Double(h[k])+x*Double(h[k+1])+y*Double(h[k+width]))/2000-datum}
             return ((x+y-1)*Double(h[k+width+1])+(1-x)*Double(h[k+width])+(1-y)*Double(h[k+1]))/2000-datum
         }
@@ -146,11 +152,11 @@ extension World {
 
     // Split planar ribbons on the terrain's grid lines, including its diagonals.
     // Vertices on opposite sides of a seam use identical interpolation.
-    func ribbon(_ a:P,_ b:P,_ width:Double,_ h:Double,_ tint:Int) {
+    func ribbon(_ a:P,_ b:P,_ width:Double,_ h:Double,_ tint:Int,road:Bool=false) {
         let u=normalize(b-a), side=P(-u.y,u.x)*width*0.5
-        surface([a-side,a+side,b+side,b-side],h,tint)
+        surface([a-side,a+side,b+side,b-side],h,tint,road:road)
     }
-    func surface(_ polygon:[P],_ h:Double,_ tint:Int,market:Bool=false,footway:Bool=false,extended:Bool=false,waterFace:((V,V,V)->Void)?=nil) {
+    func surface(_ polygon:[P],_ h:Double,_ tint:Int,market:Bool=false,footway:Bool=false,extended:Bool=false,road:Bool=false,waterFace:((V,V,V)->Void)?=nil) {
         turf.exclude(polygon)
         var pieces=[polygon]
         var planes=[(P,Double)]()
@@ -196,7 +202,10 @@ extension World {
             pieces=next
         }
         for poly in pieces where extended || (abs(poly[0].x)<1550 && poly[0].y > -1100 && poly[0].y<1140) {
-            let m=tile(poly[0]), p=poly.map{survey.point($0,market ? marketRise($0,h):(footway ? footwayRise($0,h):h))}
+            let m=tile(poly[0]), p=poly.map{q in
+                let rise=market ? marketRise(q,h):(footway ? footwayRise(q,h):h)
+                return road ? survey.roadPoint(q,rise):survey.point(q,rise)
+            }
             m.pavement=true
             for j in 2..<p.count {
                 m.tri(p[0],p[j-1],p[j],tint)
