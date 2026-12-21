@@ -106,6 +106,10 @@ final class Batch {
         texture2d<float> lawnRelief;
         texture2d<float> leafColor;
         texture2d<float> leafRelief;
+        texture2d<float> tileColor;
+        texture2d<float> tileRelief;
+        texture2d<float> slateColor;
+        texture2d<float> slateRelief;
         texture2d<float> woodGrain;
         texture2d<float> barkColor;
         texture2d<float> barkRelief;
@@ -334,31 +338,71 @@ final class Batch {
             col*=float3(0.86,0.88,0.90)*(0.29+bundle.r+age*0.47+0.23*grit*fade);
         }
         bool slate = all(paint==float3(78,80,86)) || all(paint==float3(81,79,87)) || all(paint==float3(69,68,81)) ||
-                     all(paint==float3(85,72,71)) || all(paint==float3(73,72,80));
-        bool clay = all(paint==float3(133,77,61));
+                     all(paint==float3(85,72,71)) || all(paint==float3(73,72,80)) || all(paint==float3(73,75,81));
+        bool clay = all(paint==float3(133,77,61)) || all(paint==float3(119,71,54)) ||
+                    all(paint==float3(112,71,57)) || all(paint==float3(89,58,48));
         if ((slate || clay) && normal.y>0.29 && normal.y<0.998) {
-            float2 tangent=normalize(float2(wNormal.z,-wNormal.x));
-            // Project the unwrapped derivatives before staggering rows.
-            // At a shallow angle one pixel can cover several tile courses.
-            float rise=length(wNormal.xz)*(clay ? 0.125:0.21);
-            float width=clay ? 0.174:0.275;
-            float2 module=float2(dot(p.xz,tangent)/width,p.y/rise);
-            float2 tx=float2(dot(dpdx.xz,tangent)/width,dpdx.y/rise);
-            float2 ty=float2(dot(dpdy.xz,tangent)/width,dpdy.y/rise);
-            float2 span=sqrt(tx*tx+ty*ty+0.000004);
-            float row=floor(module.y), offset=fract(module.y)-0.5;
-            float blend=saturate(0.5-(0.5-abs(offset))/span.y);
-            float tone=mix(rowTone(module.x,row,span.x),
-                           rowTone(module.x,row+sign(offset),span.x),blend);
-            module.x+=row*0.5;
-            // Keep the overlap slightly below the upper edge of the tile.
-            float2 edge=abs(fract(module+float2(0.48,0.547))-0.5);
-            float2 radii=float2(0.016,0.047);
-            float2 coverage=saturate(0.5+(radii-edge)/span)-saturate(0.5-(radii+edge)/span);
-            float2 resolve=1.0-smoothstep(0.46,1.08,span);
-            coverage=mix(2.0*radii,coverage,resolve*resolve.y);
-            float detail=1.0-smoothstep(25.0,68.0,length(_surface.position));
-            col *= 1.0+detail*((tone-0.5)*0.44*resolve.x*resolve.y-0.42*coverage.y-0.26*coverage.x);
+            // Derive metric axes from the upward face, including on the
+            // reversed triangles of two-sided roofs. +v runs down the pitch.
+            float3 up=wNormal.y<0.0 ? -wNormal:wNormal;
+            float3 across=normalize(float3(up.z,0,-up.x));
+            float3 down=cross(across,up);
+            float pitch=length(up.xz);
+            float2 metres=float2(dot(p,across),-p.y/pitch);
+            // Skip the ridge flashing present in both scans. Join at the
+            // trough of a lap and shift each run sideways to break repeats.
+            float2 strip=clay ? float2(591,1195):float2(278,1556);
+            float2 extent=clay ? float2(2.15,14.0*0.099):float2(4.81,22.0*0.207);
+            float2 st=metres/extent;
+            float run=fract(st.y);
+            st.x+=patchOffset(float2(floor(st.y),8.0)).x;
+            st.y=(strip.x+run*strip.y)/2048.0;
+            // Do not differentiate the jumps in the wrapped coordinates.
+            float2 density=float2(1.0,strip.y/2048.0)/extent;
+            float2 dx=float2(dot(dpdx,across),dot(dpdx,down))*density;
+            float2 dy=float2(dot(dpdy,across),dot(dpdy,down))*density;
+            constexpr sampler tileSampler(coord::normalized,filter::linear,mip_filter::linear,
+                                          address::repeat,max_anisotropy(8));
+            float3 scan;
+            float2 relief;
+            if (clay) {
+                scan=tileColor.sample(tileSampler,st,gradient2d(dx,dy)).rgb;
+                relief=tileRelief.sample(tileSampler,st,gradient2d(dx,dy)).rg;
+            } else {
+                scan=slateColor.sample(tileSampler,st,gradient2d(dx,dy)).rgb;
+                relief=slateRelief.sample(tileSampler,st,gradient2d(dx,dy)).rg;
+            }
+            float strength=1.0-smoothstep(42.0,114.0,length(_surface.position));
+            float3 reference=clay ? float3(0.321,0.28,0.119):float3(0.162,0.156,0.138);
+            // The first four courses of the clay scan darken towards
+            // the flashing. Remove that broad cast before repeating it.
+            if (clay) {
+                reference=mix(float3(0.236,0.204,0.126),float3(0.349,0.31,0.118),smoothstep(0.05,0.38,run));
+                reference+=float3(0.018,-0.017,0.005)*smoothstep(0.54,0.94,run);
+            }
+            float3 relative=scan/reference;
+            float value=dot(relative,float3(0.54,0.36,0.1));
+            float3 tint=mix(float3(value),relative,clay ? 0.29:0.72);
+            // Retain each local roof palette and the dark lines under the laps.
+            float3 base=_surface.diffuse.rgb;
+            if (clay) {
+                // Darker fired tiles and pale mineral staining vary independently
+                // of the photographed joints. Filter in metres before minification.
+                float2 local=metres/float2(0.169,0.099);
+                float2 span=sqrt(dx*dx+dy*dy)*float2(12.72,24.0);
+                float row=floor(local.y);
+                float tone=rowTone(local.x,row,max(span.x,0.001));
+                float amount=1.0-smoothstep(0.27,0.92,max(span.x,span.y));
+                float fired=(tone-0.5)*amount;
+                float2 stainUV=metres*0.21+float2(0.15,0.74);
+                float mineral=ashlarColor.sample(tileSampler,stainUV,gradient2d(dx*0.21/density,dy*0.21/density)).r;
+                float stain=smoothstep(0.095,0.22,mineral);
+                float3 color=mix(float3(0.81,1.10,1.15),float3(0.55,1.29,1.77),stain);
+                base*=color*(1.0+fired*float3(0.78,0.47,0.34));
+            }
+            col=base*mix(float3(1),clamp(tint,0.16,2.4),strength*(clay ? 0.87:0.91));
+            float2 slope=(relief*2.0-1.0)*strength;
+            masonryBump=(across*slope.x+down*slope.y)*0.82;
         }
         bool blocks=all(paint==float3(152,103,90));
         if (normal.y>0.95 && (blocks || all(paint==float3(171,161,142)))) {

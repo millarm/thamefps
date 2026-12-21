@@ -677,11 +677,21 @@ The fitter reserves every fifth raster sample in a staggered pattern. Across 67,
 
 The mesh can split a ridge at internal triangle edges. Following connected edges shared by the roof slopes gives 1,020 separate runs, including two on the concave footprint of building 766651957. A single cap between its outermost points would cross a gap. The native tests check the corner projections and sample each run against the footprint. After rendering, run `build/geo/bin/python -B check_eaves.py` to inspect the gable ends on Marston Road and Glenham Road.
 
-The slate and clay material in [World.swift](World.swift) estimates how many tiles each screen pixel covers before applying the half-tile offset on alternating rows. It blends the colour of adjacent tiles and averages unresolved joints. This reduces the curved bands that appeared on roofs viewed at a shallow angle. Individual courses lose contrast as their spacing approaches one pixel.
-
-The same checker compares 1,100 interior slate pixels in `build/glenham-west.png` against the corresponding 3 × 3 pixel averages from `build/glenham-supersample.png`. Each material was compared with its own higher-resolution render at the same camera pose. Mean absolute intensity error fell from 4.41 to 3.67 on a 0–255 scale. The 95th percentile fell from 12.35 to 8.93. This measures spatial aliasing in one view. It does not measure flicker during motion. The separate Croft Cottage check still reports a mean error of 0.6 courses against the reference photograph.
-
 The net increase for the roof geometry was 78,136 triangles and 10,336,976 bytes of static mesh storage compared with `dd3e962`. The higher-resolution comparison image is generated only during the offscreen render test.
+
+#### Roof surfaces at street level
+
+[Ground.swift](Ground.swift) loads Rob Tuytel’s [Roof Slates 03](https://polyhaven.com/a/roof_slates_03) and [Red Slate Roof Tiles 01](https://polyhaven.com/a/red_slate_roof_tiles_01) under [Poly Haven’s CC0 licence](https://polyhaven.com/license). The diffuse and DirectX normal JPEGs are the original 2K files. The latter scan is a visual proxy for the plain clay tiles in the game. The coverage, colour and weathering of individual roofs are estimates.
+
+[World.swift](World.swift) measures along the eave and down the slope. The normal maps perturb the lighting in those directions. A repeated band between two tile laps excludes each scan’s ridge flashing. The sampler uses gradients from the continuous roof plane, including where the next band starts at a different horizontal offset. The slate courses are spaced at 207 mm and the clay courses at 99 mm. The clay palette includes the darker variants at the Six Bells and Church Road. A separate sample of the stone texture varies the mineral staining. On the M4, the two extra colour and packed normal pairs add about 65 MiB of resident surface textures.
+
+Compare `build/barns-seat.png` with the [venue courtyard photograph](https://www.thamebarnscentre.co.uk/media/anfpzhjm/img_2126-2500x1875.jpg). In the unobstructed central roof band the mean red, green and blue values moved from (154, 91, 71) to (141, 98, 79). The photograph averages (136, 102, 85). Lighting, exposure and perspective differ. These figures describe the appearance of the images, not measured reflectance.
+
+After `--test --render`, run `build/geo/bin/python -B check_tiles.py`. The test takes four views along the eave at 45 mm intervals. It projects each row through the camera onto the measured slope to predict the shift. Across the three moves the weakest intensity correlation rose from 0.988 to 0.997. The number of visible horizontal laps in the fixed test band rose from 25 to 32. The standard deviation of intensity increased from 9.76 to 20.45 on a 0–255 scale. Mean absolute error against the corresponding 3 × 3 pixel averages from a higher-resolution render also increased, from 0.79 to 1.57 levels. The test checks one strafe at close range. It cannot rule out aliasing on other roof slopes.
+
+[check_eaves.py](check_eaves.py) compares 1,100 interior slate pixels in `build/glenham-west.png` against the corresponding 3 × 3 pixel averages from `build/glenham-supersample.png`. Each material is compared with its own higher-resolution render at the same camera pose. At this grazing angle mean absolute intensity error fell from 3.67 to 0.72 on a 0–255 scale. The 95th percentile fell from 8.93 to 2.04. The separate Croft Cottage check still reports a mean error of 0.6 courses against the reference photograph.
+
+With the new roof materials, the 1080p Museum Run replay (1,515 frames) and map tour (912 frames) both averaged 52.70 fps on the test Mac. Neither recorded a frame interval above 25 ms. Median time from software gamepad sampling to presentation was 36.18 ms during Museum Run. This excludes physical controller and display latency.
 
 ### Wenman Road
 

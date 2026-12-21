@@ -884,6 +884,23 @@ if CommandLine.arguments.contains("--test") {
             let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
             try png.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
+        // Strafe along the Barns Centre eave with fixed framing. At the
+        // centre of the frame a 45 mm step moves the roof about five pixels.
+        for j in 0...3 {
+            let p=Barns.at(31+0.045*Double(j),13.1), dir = -Barns.normal
+            precondition(world.clear(p))
+            camera.position=sc(v(p,world.survey.height(Barns.centre)+world.roofs[Barns.id]!.base-0.33))
+            camera.eulerAngles=sc(V(0.231,atan2(-dir.x,-dir.y),0))
+            camera.camera!.fieldOfView=38
+            for scale in j==0 ? [1,3]:[1] {
+                try autoreleasepool {
+                    let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200*scale,height:800*scale),
+                                                     antialiasingMode:scale==1 ? .multisampling4X:.none)
+                    let data=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+                    try data.write(to:URL(fileURLWithPath:"build/tile-\(j)-\(scale).png"))
+                }
+            }
+        }
         do {
             for (name,x,d,target,depth,pitch,fov) in [
                 ("barns-seat",25.51,8.42,24.20,18.42,-0.037,45.0),
