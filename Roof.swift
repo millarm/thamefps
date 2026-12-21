@@ -128,7 +128,7 @@ func checkRoofs() {
     var count=0, area=0.0
     var types=[String:Int]()
     for b in world.town.buildings+world.survey.buildings {
-        if [220669954,97558663,1355446716].contains(b.id) {continue}
+        if [220669954,97558663,1355446716,ChurchCorner.stand].contains(b.id) {continue}
         guard let mesh=world.roofs[b.id] else {preconditionFailure("Missing roof \(b.id)")}
         precondition(mesh.base.isFinite && mesh.base>0 && mesh.faces.count%3==0 && mesh.edges.count%2==0)
         // The Birdcage mesh includes its low rear link and three-storey

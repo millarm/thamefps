@@ -49,6 +49,12 @@ extension World {
             if r < -tolerance || r+s>1+tolerance {return}
             accept(dot(w,q)/divisor,cross(u,w),material)
         }
+        if distance_squared(ChurchCorner.a,simd_clamp(ChurchCorner.a,simd_min(origin,end),simd_max(origin,end)))<4900 {
+            let lo=simd_min(from,to), hi=simd_max(from,to)
+            for part in cornerParts where part.intersects(lo,hi) {
+                for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
+            }
+        }
         // Intersect the two road finishes separately from the trail below.
         for bridge in [RoadBridge.chinnor,.parkRoad] where abs(delta.y)>1e-9 && distance_squared(simd_clamp(bridge.origin,simd_min(origin,end),simd_max(origin,end)),bridge.origin)<400 {
             for rise in [0.05,Streets.raised] {
@@ -130,6 +136,7 @@ extension World {
                     if b.id==BellsRow.id {
                         for (a,c,d,finish) in rowShell {cast(a,c,d,finish)}
                     }
+                    if b.id==ChurchCorner.stand {continue}
                     if b.id==SixBells.id {
                         for (a,c,d,finish) in bellsShell {cast(a,c,d,finish)}
                     }

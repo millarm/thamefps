@@ -125,7 +125,9 @@ def check():
     assert {k for k in atlas if k.startswith('bird/')} == {'bird/front','bird/lane','bird/door'}
     assert {k for k in atlas if k.startswith('bells/')} == {
         'bells/gable','bells/front','bells/lane','bells/west','bells/court','bells/row','bells/garden'}
-    assert len(streets) == 729 and not any(k.split('/')[1] in garages for k in streets)
+    assert {k for k in atlas if k.startswith('corner/')} == {
+        'corner/garden','corner/road','corner/church','corner/gable','corner/brick','corner/back'}
+    assert len(streets) == 725 and not any(k.split('/')[1] in garages for k in streets)
     assert {key for key in atlas if key.startswith('east/')} == {'east/107', 'east/108', 'east/109'}
     assert {key for key in atlas if key.startswith('greyhound/')} == {'greyhound/upper', 'greyhound/court'}
     assert {key for key in atlas if key.startswith('bazaar/')} == {'bazaar/1038739039', 'bazaar/1038739040'}
@@ -139,7 +141,7 @@ def check():
     assert {key for key in atlas if key.startswith('upper/')} == {
         f'upper/{n}' for n in (5, 6, 7, 8, 10, 12, 13)}
     assert {key for key in atlas if key.startswith('horse/')} == {'horse/front','horse/lane'}
-    assert len(atlas) == len(names)+781+24+len(backs)
+    assert len(atlas) == len(names)+783+24+len(backs)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():
@@ -156,7 +158,7 @@ def check():
                     assert contrast[1] > 8 and max(contrast) > 18, (key, contrast)
                     if key.startswith('bell/'):
                         assert min(contrast) > 22, (key, contrast)
-    print('Checked 781 town-centre, 13 Marston rear and 24 office captures in three directions each')
+    print('Checked 783 town-centre, 13 Marston rear and 24 office captures in three directions each')
     elevation = np.array(survey['elevation']).reshape(-1, 311)/100
     check_kiosk(elevation)
     key = '766732854'

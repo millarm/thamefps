@@ -123,6 +123,7 @@ if CommandLine.arguments.contains("--test") {
     Mend.check(world)
     try BlackHorse.check(world)
     try SixBells.check(world)
+    try ChurchCorner.check(world)
     try BellsRow.check(world)
     try Birdcage.check(world)
     checkPassages(world)
@@ -881,6 +882,26 @@ if CommandLine.arguments.contains("--test") {
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
             try png.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
+        do {
+            let origin=ChurchCorner.a, u=ChurchCorner.u, n=ChurchCorner.n
+            for (name,x,d,target,depth,pitch,fov) in [
+                ("north-corner",15.48,-7.95,19.51,0.0,0.183,52.5),
+                ("north-gable",20.95,-9.6,20.95,0.0,0.210,48.0),
+                ("north-lane",12.2,3.8,5.1,14.4,0.11,65.0),
+                ("north-yard",27.5,2.4,21.8,12.3,0.129,54.0),
+                ("north-stand",28.6,14.7,28.7,26.2,0.123,49.0),
+                ("north-brick",4.0,-9.6,4.0,0.0,0.153,49.0),
+                ("north-street",-5.2,-6.8,11.0,0.5,0.093,51.0)] {
+                let p=origin+u*x-n*d, dir=u*(target-x)-n*(depth-d)
+                precondition(world.clear(p))
+                camera.position=sc(world.survey.point(p,1.67+world.streetRise(p)))
+                camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0))
+                camera.camera!.fieldOfView=fov
+                let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+                let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+                try png.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+            }
         }
         do {
             let origin=P(-290.3,-215.1), u=normalize(P(-305.28,-226.13)-origin), n=P(-u.y,u.x)

@@ -118,6 +118,12 @@ party=bells[1]+np.subtract(bells[0],bells[1])*9.1/37.37
 terrace=sh.Polygon([bells[1],far,bells[2]+along*39.3-out*10.4,party])
 road=road.difference(terrace)
 outer=outer.union(edge.buffer(3.35,single_sided=True)).difference(terrace)
+# Follow both street walls around the mouth of Church Road.
+plots={b['id']:b['points'] for b in json.load(open('survey.json'))['buildings']}
+brick=plots[9000000173]
+alms=plots[9000000174]
+for line in [brick[:3],alms[1:]+[plots[9000000259][2]]]:
+    outer=outer.union(sh.LineString(line).buffer(3.55,single_sided=True))
 # Keep each mapped drive through a building open. Both portals are shared
 # road and building vertices. Widths are estimates, narrower at the pair
 # of opposing one-way drives to leave a supporting pier between them.
