@@ -55,6 +55,36 @@ if let i=CommandLine.arguments.firstIndex(of:"--compare-motion") {
     exit(0)
 }
 
+// Paired native and supersampled views on the same daylight path as gameplay.
+if CommandLine.arguments.contains("--grain-study") {
+    let renderer=SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil)
+    renderer.scene=world.scene; renderer.pointOfView=camera
+    gun.isHidden=true;drone.isHidden=true
+    let mode=CommandLine.arguments.contains("--point-grain") ? "point":"filtered"
+    for (name,p,forward,rise,pitch) in [
+        ("mat",PlayArea.at(16.7,7),PlayArea.u,1.61,-0.57),
+        ("close",PlayArea.at(16.7,7),PlayArea.u,0.78,-1.34),
+        ("bank",Bank.point(2.2,5.4),-Bank.n,1.67,0.085),
+        ("park",PlayArea.at(20.37,4.91),normalize(PlayArea.at(24.39,13.8)-PlayArea.at(20.37,4.91)),1.4,-0.22)
+    ] {
+        for phase in 0...1 {
+            let at=p+P(-forward.y,forward.x)*(0.007*Double(phase))
+            camera.position=sc(world.survey.point(at,rise))
+            camera.eulerAngles=sc(V(pitch,atan2(-forward.x,-forward.y),0))
+            camera.camera!.fieldOfView=57
+            for scale in [1,3] {
+                try autoreleasepool {
+                    let size=CGSize(width:800*scale,height:480*scale)
+                    let image=renderer.daylightShot(atTime:0,with:size,antialiasingMode:.multisampling2X)
+                    let data=NSBitmapImageRep(data:image.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+                    try data.write(to:URL(fileURLWithPath:"build/grain-\(mode)-\(name)-\(phase)-\(scale).png"))
+                }
+            }
+        }
+    }
+    exit(0)
+}
+
 if CommandLine.arguments.contains("--test") {
     Synthesis.validate()
     checkAmbience()

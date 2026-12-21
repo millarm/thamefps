@@ -1969,6 +1969,35 @@ build/geo/bin/python -B check_contact_light.py build/contact-control
 
 On an M4 at 1920 × 1080 with 2× MSAA, a simulated controller replay of Museum Run presented all 1,513 frames at 52.67 fps. It cleared eight drones in 15 shots. One presentation interval reached 37.95 ms. Median GPU time was 7.00 ms against 5.74 ms in the preceding build on the same route. A separate 16-stop tour presented all 2,032 frames at 52.70 fps, with no presentation intervals over 25 ms. These are individual runs on a display refreshing at about 52.7 Hz.
 
+### Fine surface detail in motion
+
+The daylight shader in [World.swift](World.swift) samples a fixed pattern on the model. The general surface grain uses 48 cells per metre, the green flecks 13 and the Elms Park rubber 209. At close range the shader estimates how much of a screen pixel lies in each of up to four adjacent cells. Beyond a footprint of 0.85 cells along the larger axis, the result progressively approaches the average, reaching it at 2.25 cells. At grazing angles this approximation removes some detail along the shorter axis. It uses no previous frames.
+
+The rubber now uses integer coordinates to choose the brightness of each granule. The previous sine calculation had arguments above eight million at the park and the fine pattern was effectively absent on the test Mac. The dark base colour is separate from the granules so the surface keeps its tone as distance increases. These are illustrative material details. They do not measure the granule size or exact colour of the installed surface.
+
+Run these commands from the repository root after building.
+
+```sh
+build/Thame.app/Contents/MacOS/Thame --grain-study --point-grain
+build/Thame.app/Contents/MacOS/Thame --grain-study
+build/geo/bin/python -B check_grain.py
+```
+
+[check_grain.py](check_grain.py) compares 800 × 480 images with 2400 × 1440 images averaged in linear light. Both modes use the revised rubber material. The point sample tests the same material with the filter disabled. The reference averages nine point samples per pixel and retains the renderer’s 2× MSAA. The motion test measures the difference between the two frames after subtracting the change in the reference views, with the camera moving 7 mm sideways. Lower values indicate less error. These numbers include scenery and silhouettes across each whole frame.
+
+The M4 run measured these root mean square errors in brightness levels on a 0–255 scale. The still columns use the first frame of each pair.
+
+| View | Still, point | Still, filtered | Motion, point | Motion, filtered |
+|---|---:|---:|---:|---:|
+| Elms Park rubber close up | 1.665 | 0.771 | 2.349 | 1.072 |
+| Elms Park path | 3.967 | 3.367 | 5.111 | 4.130 |
+| Elms Park slide and tower | 6.195 | 5.629 | 6.496 | 5.337 |
+| Cornmarket bank entrance | 3.523 | 3.476 | 3.495 | 3.428 |
+
+The black path averaged 57.2, 56.6 and 57.8 at the near, middle and farther samples. Close up, the standard deviation of adjacent pixel differences was 2.87 against 3.34 in the reference. The filter softens some of the fine detail. The bank comparison shows a smaller improvement because much of its surface uses separate scans of brick and stone.
+
+The 1080p M4 Lea Park controller replay presented 1,790 frames at 52.56 fps. Five intervals exceeded 25 ms. Median GPU time was 8.39 ms, compared with 7.86 ms in the preceding build. These separate runs also include differences in system load. The map tour presented all 960 frames at 52.16 fps with ten intervals above 25 ms.
+
 ### Haze and distant foliage
 
 The game camera and reflection cameras share a 400 m far plane. The daytime atmosphere fades from 90 m to full haze at 370 m on a quadratic curve. The generated panorama uses the same pale blue as the fog below the horizon, with a gradual transition to cloud and sky above it. These settings are an artistic choice for visibility. They do not model local weather. The foliage shader applies its 0.43 coverage cutoff before fog and makes surviving samples opaque. This prevents translucent texture edges from leaving dark outlines around distant trees. Regenerate all four reflection atlases after changing the sky or atmospheric settings.

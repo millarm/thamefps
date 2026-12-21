@@ -89,6 +89,7 @@ final class Batch {
         sunlight.bind(m)
         sunlight.ground.bind(m)
         m.setValue(SCNMaterialProperty(contents:sunlight.sky),forKey:"streetSky")
+        let grainFilter=CommandLine.arguments.contains("--point-grain") ? "false":"true"
         let skyStrength=CommandLine.arguments.contains("--uniform-sky") ? "0.0":"0.56"
         m.setValue(SCNMaterialProperty(contents:sunlight.debris.texture),forKey:"debrisSun")
         m.setValue(SCNMaterialProperty(contents:sunlight.moving.texture),forKey:"droneSun")
@@ -134,6 +135,37 @@ final class Batch {
         // physical joint. These are metre distances before the row offset.
         float2 bandCoverage(float2 edge,float2 span,float radius) {
             return saturate(0.5+(radius-edge)/span)-saturate(0.5-(radius+edge)/span);
+        }
+        float grainValue(float2 id,float2 salt,float gain) {
+            // At 209 grains per metre the playground's sine arguments
+            // exceed eight million. Hash the integer coordinates instead.
+            if (gain==0.0) {
+                uint2 cells=as_type<uint2>(int2(id));
+                uint h=cells.x*0x9e3779b9u+cells.y*0x85ebca6bu;
+                h=(h^(h>>16))*0x7feb352du;
+                h=(h^(h>>15))*0x846ca68bu;
+                return float((h^(h>>16))>>8)*(1.0/16777216.0);
+            }
+            return fract(sin(dot(id,salt))*gain);
+        }
+        // A cell is constant over its area. Up to one cell per pixel,
+        // integrate the overlap with its three nearest neighbours. For
+        // broader footprints approach the expected mean instead of
+        // flickering as the pixel crosses many independent grains.
+        float grainCell(float2 pos,float2 width,float2 salt,float gain) {
+            float2 id=floor(pos);
+            float centre=grainValue(id,salt,gain);
+            if (!\(grainFilter)) return centre;
+            float span=max(width.x,width.y);
+            if (span>=2.25) return 0.5;
+            float2 q=fract(pos)-0.5;
+            float2 t=saturate(0.5-(0.5-abs(q))/clamp(width,0.0001,1.0));
+            float2 next=id+sign(q);
+            float a=grainValue(float2(next.x,id.y),salt,gain);
+            float b=grainValue(float2(id.x,next.y),salt,gain);
+            float c=grainValue(next,salt,gain);
+            float value=mix(mix(centre,a,t.x),mix(b,c,t.x),t.y);
+            return mix(value,0.5,smoothstep(0.85,2.25,span));
         }
         float flagTone(float2 id) {
             return fract(sin(dot(id,float2(68.3,17.1)))*2357.2);
@@ -196,8 +228,8 @@ final class Batch {
             (abs(paint.r-70.0)<1 && abs(paint.b-101.0)<1);
         float fade = 1.0 - smoothstep(9.0, 40.0, length(_surface.position));
         float2 uv = normal.y > 0.8 ? p.xz : float2(normal.x > normal.z ? p.z : p.x,p.y);
-        float2 cell = uv * 48.0;
-        float grit = fract(sin(dot(floor(cell),float2(12.9898,78.233)))*4375.5453);
+        float2 footprintUV=fwidth(uv);
+        float grit=grainCell(uv*48.0,footprintUV*48.0,float2(12.9898,78.233),4375.5453);
         col *= 1.0 + fade * (grit - 0.5) * 0.24;
         float3 wNormal = normalize((scn_frame.inverseViewTransform * float4(_surface.normal, 0.0)).xyz);
         float3 viewRay = normalize(p - scn_frame.inverseViewTransform[3].xyz);
@@ -208,7 +240,7 @@ final class Batch {
         }
         if (paint.g>paint.r+11.0 && paint.g>paint.b+24.0 && paint.g<140.0) {
             float dapple = sin(uv.x*8.6+sin(uv.y*13.0))*cos(uv.y*11.8+uv.x*7.0);
-            float leaves = fract(sin(dot(floor(uv*13.0),float2(23.79,37.22)))*3547.1);
+            float leaves=grainCell(uv*13.0,footprintUV*13.0,float2(23.79,37.22),3547.1);
             col *= 0.84+0.23*dapple+(leaves-0.5)*0.68;
         }
         if (normal.y < 0.15 && windowPane) {
@@ -722,8 +754,10 @@ final class Batch {
             col*=1.0+fibre*fade;
         }
         if (all(paint==float3(56,57,58)) || all(paint==float3(70,124,147)) || all(paint==float3(120,140,100))) {
-            float rubber=fract(sin(dot(floor(p.xz*209.0),float2(28.17,71.25)))*4728.7);
-            col*=1.0+0.55*(rubber-0.5)*(1.0-smoothstep(3.0,12.0,length(_surface.position)));
+            float rubber=grainCell(p.xz*209.0,(abs(dx)+abs(dy))*209.0,float2(0),0.0);
+            // Retain the former dark base independently of grain contrast.
+            float nearMat=1.0-smoothstep(3.0,12.0,length(_surface.position));
+            col*=mix(1.0,0.725*(1.0+0.55*(rubber-0.5)),nearMat);
         }
         float3 lit=col*daylight;
         if (all(paint==float3(169,175,182))) {
