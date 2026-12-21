@@ -8,7 +8,7 @@ private let jacket=0x384744, seam=0x59645b, safety=0xdb7836
 /// metres. Parallel-transport the section frame to avoid pinching at bends.
 @discardableResult
 private func sweep(_ parent:SCNNode,_ tint:Int,_ knots:[(V,Double,Double)],_ guide:V=V(0,1,0),_ fabric:Bool=false)->SCNNode {
-    let count=16
+    let count=fabric ? 40:16
     var points=[V](), normals=[V](), indices=[Int32]()
     // Duplicate the last column so the wrap never interpolates backwards.
     // Distance along the sweep keeps stitches the same size across joints.
@@ -24,11 +24,32 @@ private func sweep(_ parent:SCNNode,_ tint:Int,_ knots:[(V,Double,Double)],_ gui
             uv.append(CGPoint(x:Double(j)/Double(count),y:along))
             let angle=Double(j)*2*Double.pi/Double(count)
             let v=radial*cos(angle)*a+lateral*sin(angle)*b
-            points.append(p+v)
+            var fold=0.0
+            if fabric {
+                // Bias folds across the sleeve, with unequal gather on
+                // opposite sides. Leave the cuff and its rolled seam flush.
+                let gather=min(1,max(0,(p.z-0.085)/0.039))
+                let diagonal=p.z*103+2.7*sin(angle+4*p.z)+0.87*sin(3*angle-7*p.z)
+                let bunch=0.6+0.4*cos(2*angle-23*p.z)
+                fold=gather*(0.0032*cos(diagonal)*bunch+0.0013*sin(6*angle+28*p.z)
+                    - 0.003*pow(0.5+0.5*cos(diagonal+2.2),5))
+            }
+            points.append(p+v+normalize(v)*fold)
             normals.append(normalize(radial*cos(angle)/a+lateral*sin(angle)/b))
             if i>0 && j<count {
                 let x=Int32((i-1)*(count+1)+j), y=x+1, d=Int32(count+1)
                 indices += [x,y,x+d,y,y+d,x+d]
+            }
+        }
+    }
+    if fabric {
+        // Use the deformed cloth, including the wrap, for the light response.
+        let stride=count+1
+        for i in knots.indices {
+            for j in 0...count {
+                let left=i*stride+(j+count-1)%count, right=i*stride+(j+1)%count
+                let low=max(0,i-1)*stride+j, high=min(knots.count-1,i+1)*stride+j
+                normals[i*stride+j]=normalize(cross(points[right]-points[left],points[high]-points[low]))
             }
         }
     }
@@ -48,9 +69,20 @@ private func sweep(_ parent:SCNNode,_ tint:Int,_ knots:[(V,Double,Double)],_ gui
     if fabric {
         m.shaderModifiers=[.surface:"""
         #pragma body
-        float3 local = (scn_node.inverseModelViewTransform * float4(_surface.position,1)).xyz;
-        float weave = sin(2300.0*(local.x+local.z))*sin(2600.0*(local.y-local.z));
-        _surface.diffuse.rgb *= 1.0+0.12*weave;
+        float2 clothUV=_surface.diffuseTexcoord;
+        float2 st=float2(clothUV.x*0.34,clothUV.y);
+        float2 twill=float2(st.x+st.y,st.x-st.y)*540.0;
+        float2 atten=1.0-smoothstep(float2(0.15),float2(0.58),fwidth(twill));
+        float2 fibres=cos(twill*6.2831853)*atten;
+        float across=abs(fract(clothUV.x*2.0+0.32)-0.5)*0.17;
+        float aa=clamp(fwidth(across),0.0001,0.003);
+        float tape=1.0-smoothstep(0.004-aa,0.004+aa,across);
+        float edge=1.0-smoothstep(0.00015,0.00046+aa,abs(across-0.00265));
+        float dash=smoothstep(-0.15,0.26,cos(clothUV.y*1570.796));
+        float stitch=edge*mix(dash,0.5,smoothstep(0.001,0.003,fwidth(clothUV.y)));
+        float soft=cos(st.y*101.0+2.8*sin(clothUV.x*6.2831853+st.y*4.0));
+        float3 cloth=_surface.diffuse.rgb*(0.94+0.091*fibres.x+0.066*fibres.y+0.12*soft);
+        _surface.diffuse.rgb=cloth*(1.0-0.36*tape)+float3(0.078,0.082,0.063)*stitch;
         """]
     } else if tint==leather || tint==pad {
         m.shaderModifiers=[.surface:"""
@@ -191,7 +223,17 @@ private func glove(_ support:Bool)->SCNNode {
 private func sleeve()->SCNNode {
     let root=SCNNode()
     func ring(_ tint:Int,_ stations:[(Double,Double)],_ cloth:Bool=false) {
-        sweep(root,tint,stations.map{(V(0,0,$0.0),$0.1*0.90,$0.1)},V(0,1,0),cloth)
+        var profile=[(V,Double,Double)]()
+        for (a,b) in zip(stations,stations.dropFirst()) {
+            let steps=cloth ? Int(ceil((b.0-a.0)/0.004)):1
+            for i in 0..<steps {
+                let t=Double(i)/Double(steps), r=a.1+(b.1-a.1)*t
+                profile.append((V(0,0,a.0+(b.0-a.0)*t),r*0.9,r))
+            }
+        }
+        let end=stations.last!
+        profile.append((V(0,0,end.0),end.1*0.90,end.1))
+        sweep(root,tint,profile,V(0,1,0),cloth)
     }
     ring(jacket,[(0.034,0.039),(0.061,0.045),(0.085,0.049),(0.097,0.046),
                  (0.111,0.055),(0.126,0.05),(0.149,0.058),(0.165,0.053),

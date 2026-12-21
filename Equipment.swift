@@ -73,7 +73,7 @@ struct WeaponPose {
 
 final class Equipment {
     let pane=SCNNode()
-    private var gauge:SCNMaterial!
+    private var gauge:SCNMaterial!, cellDisplay:SCNMaterial!
     private(set) var displayedCharge = -1
     let weapon=SCNNode(), drone=SCNNode(), muzzle=SCNNode(), lens=SCNNode()
     let breakup=BreakupDisplay()
@@ -162,7 +162,6 @@ final class Equipment {
         box(V(0.055,0.146,0.082),V(0,-0.101,0.049),ink,weapon).eulerAngles.x = -0.22
         box(V(0.067,0.126,0.078),V(0,-0.105,-0.106),steel,battery).eulerAngles.x=0.17
         box(V(0.074,0.022,0.09),V(0,-0.168,-0.119),ink,battery).eulerAngles.x=0.17
-        box(V(0.069,0.053,0.076),V(0,-0.073,-0.10),cyan,battery,true).eulerAngles.x=0.17
         for j in 0..<4 {
             let y=Double(j)*0.014
             box(V(0.072,0.006,0.082),V(0,-0.056-y,-0.098-y*0.17),ink,battery).eulerAngles.x=0.17
@@ -187,10 +186,7 @@ final class Equipment {
                 let x=box(V(0.004,0.007,0.015),V(s*0.05,-0.005,-0.012-Double(i)*0.021),cyan,weapon,true)
                 cells.append(x)
             }
-            for z in [0.028,-0.133] {
-                let n=tube(0.0042,0.004,V(s*0.047,0.017,z),steel,weapon)
-                n.eulerAngles=SCNVector3(0,Double.pi/2,0)
-            }
+
         }
         box(V(0.059,0.017,0.33),V(0,0.031,-0.056),steel,weapon)
         for i in 0..<13 {
@@ -206,7 +202,9 @@ final class Equipment {
         box(V(0.071,0.025,0.135),V(0,0.017,0.164),0x212a32,weapon)
         box(V(0.046,0.006,0.104),V(0,0.031,0.175),ink,weapon)
         for i in 0..<6 {
-            box(V(0.043,0.004,0.004),V(0,0.035,0.133+Double(i)*0.015),steel,weapon)
+            for s in [-1.0,1.0] {
+                box(V(0.015,0.004,0.004),V(s*0.014,0.035,0.133+Double(i)*0.015),steel,weapon)
+            }
         }
         for s in [-1.0,1.0] {
             let knob=tube(0.012,0.014,V(s*0.037,0.067,0.009),ink,weapon)
@@ -220,6 +218,7 @@ final class Equipment {
             }
         }
         box(V(0.064,0.007,0.021),V(0,0.107,0.012),steel,weapon)
+        casework()
         sightHardware()
         finishReceiver()
         weapon.addChildNode(muzzle); muzzle.position=sc(WeaponPose.bore)
@@ -264,6 +263,7 @@ final class Equipment {
         world.sunlight.lightEquipment(weapon)
         installPane()
         installGauge()
+        installCellDisplay()
         world.sunlight.lightEquipment(drone)
         // Emissive indicators have no solid surface or shadow. Each cracked
         // armour layer extinguishes one ring around the exposed central lens.
@@ -274,6 +274,87 @@ final class Equipment {
         }
         apply(Run())
     }
+    // Keep the side plates, rail and captive fasteners in the same rigid
+    // batch as the receiver. The separate cell and slide move during cycling.
+    private func casework() {
+        let graphite=0x29343e, rim=0x667581, recess=0x0b1219
+        for sign in [-1.0,1.0] {
+            func strip(_ y:Double,_ z:Double,_ height:Double,_ length:Double,_ tint:Int,
+                       _ angle:Double=0,_ depth:Double=0.0473) {
+                box(V(0.0012,height,length),V(sign*depth,y,z),tint,weapon).eulerAngles.x=angle
+            }
+            // Inlaid stripes and a broken outline around the charge windows.
+            strip(0.019,-0.052,0.0017,0.131,graphite)
+            strip(0.014,-0.079,0.003,0.079,amber)
+            strip(-0.02,-0.062,0.0017,0.143,graphite)
+            for i in 0..<3 {
+                strip(0.012,0.006-Double(i)*0.008,0.009,0.0045,graphite,-0.45)
+            }
+            for z in [0.039,-0.134] {
+                for y in [0.017,-0.023] {
+                    let head=tube(0.0041,0.0024,V(sign*0.0476,y,z),graphite,weapon)
+                    head.eulerAngles=sc(V(0,0,Double.pi/2))
+                    let slot=tube(0.0023,0.0012,V(sign*0.049,y,z),recess,weapon)
+                    slot.eulerAngles=sc(V(0,0,Double.pi/2))
+                    (slot.geometry as! SCNCylinder).radialSegmentCount=6
+                }
+            }
+            // A recessed thumb channel and toothed slider, seen during reload.
+            strip(0.015,0.127,0.016,0.126,recess,0,0.0359)
+            strip(0.015,0.127,0.003,0.113,rim,0,0.0366)
+            let x=sign*0.037
+            box(V(0.004,0.014,0.043),V(x,0.015,0.104),graphite,slide)
+            for i in 0..<5 {
+                box(V(0.0024,0.011,0.0028),V(sign*0.0394,0.015,0.089+Double(i)*0.0075),i==0 ? amber:steel,slide).eulerAngles.x = -0.31
+            }
+            // Split rail with retaining grooves and countersunk end stops.
+            box(V(0.004,0.002,0.082),V(sign*0.018,0.0346,0.171),graphite,weapon)
+            for z in [0.118,0.218] {
+                for (radius,y,tint) in [(0.0039,0.0301,recess),(0.0029,0.0308,rim),(0.0016,0.0314,ink)] {
+                    let head=tube(radius,0.001,V(sign*0.028,y,z),tint,weapon)
+                    head.eulerAngles = SCNVector3Zero
+                    (head.geometry as! SCNCylinder).radialSegmentCount=12
+                }
+            }
+            for i in 0..<5 {
+                box(V(0.0018,0.001,0.007),V(sign*0.027,0.0301,0.14+Double(i)*0.013),i==0 ? amber:rim,weapon)
+            }
+            for k in 0..<5 {
+                let t=Double(k)*0.009
+                let grip=box(V(0.0024,0.023,0.004),V(sign*0.0336,-0.13,-0.094-t),graphite,battery)
+                grip.eulerAngles.x=0.17
+            }
+        }
+        // Centre slot interrupts each of the transverse fins.
+        box(V(0.012,0.003,0.094),V(0,0.034,0.17),recess,weapon)
+        for i in 0..<3 {
+            box(V(0.005,0.001,0.002),V(0,0.036,0.154+Double(i)*0.015),i==1 ? amber:rim,weapon)
+        }
+    }
+
+    private func installCellDisplay() {
+        // A single, cell-local 3 × 4 display. Segment order agrees on
+        // both sides and stays locked to the case as the hand pulls it out.
+        let cover=box(V(0.069,0.043,0.076),V(0,-0.077,-0.1016),cyan,battery,true)
+        cover.eulerAngles.x=0.17
+        let m=cover.geometry!.firstMaterial!
+        m.lightingModel = .constant
+        m.shaderModifiers=[.fragment:"""
+        #pragma arguments
+        float remaining;
+        #pragma body
+        float3 p=(scn_node.inverseModelViewTransform*float4(_surface.position,1)).xyz;
+        float2 uv=clamp(float2(2.0-p.z/0.019,1.5+p.y/0.014),float2(0.001),float2(3.999,2.999));
+        float slot=floor(uv.x)+4.0*floor(uv.y);
+        float edge=min(fract(uv.x),1.0-fract(uv.x));
+        float w=clamp(fwidth(uv.x)*0.55,0.008,0.09);
+        float mask=smoothstep(0.048-w,0.048+w,edge);
+        float3 lamp=slot<remaining ? float3(0.038,0.86,1.0):float3(0.023,0.084,0.109);
+        _output.color=float4(mix(float3(0.007,0.014,0.023),lamp,mask),1);
+        """]
+        cellDisplay=m
+    }
+
     // All solids below are merged with the receiver. The clear pane is
     // installed separately after batching so it keeps its own depth state.
     private func sightHardware() {
@@ -509,6 +590,7 @@ final class Equipment {
         let charge=run.reload>0 ? Int(ramp(0.40,0.68)*12):run.ammo
         if charge != displayedCharge {
             gauge.setValue(NSNumber(value:Float(charge)),forKey:"remaining")
+            cellDisplay.setValue(NSNumber(value:Float(charge)),forKey:"remaining")
             displayedCharge=charge
         }
         for (i,node) in cells.enumerated() {node.isHidden=(i%6)*2>=charge}

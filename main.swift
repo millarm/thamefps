@@ -350,6 +350,18 @@ if CommandLine.arguments.contains("--test") {
             let png=profile.representation(using:.png,properties:[:])!
             try png.write(to:URL(fileURLWithPath:"build/trigger-\(phase).png"))
         }
+        // An orthogonal side view places all three rows of cell windows
+        // in frame. Only the simulated ammunition varies between shots.
+        for remaining in 0...12 {
+            var charge=Run()
+            charge.ammo=remaining
+            equipment.apply(charge)
+            gun.simdOrientation=simd_quatf(angle:-Float.pi/2,axis:SIMD3<Float>(0,1,0))
+            gun.simdPosition=SIMD3<Float>(-0.1016,0.077,-0.36)
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)
+            let image=NSBitmapImageRep(data:shot.tiffRepresentation!)!
+            try image.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/cell-\(remaining).png"))
+        }
         var animation=Run()
         animation.ammo=3
         camera.camera!.fieldOfView=67
