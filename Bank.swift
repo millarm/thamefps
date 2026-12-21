@@ -478,6 +478,122 @@ extension World {
         bankDetails.append(CornerPart(glassFrom:a,to:a+v(f.u*width,0),height:high-low))
     }
 
+    /// Three display bays on the two slightly angled walls of No. 15.
+    /// The photographed car hides most of the stock. All packaging is fictional.
+    private func petDisplay(_ f:Front,_ x:Double,_ w:Double,_ y:Double,_ bay:Int) {
+        let back = -0.78, oak=0x856649, blue=0x314d6b, paper=0xe7d9bb
+        f.panel(x,back,w+0.03,y+0.38,y+2.21,0x302b28)
+        for side in [-1.0,1.0] {
+            let j=x+side*w/2
+            f.m.wall(f.point(j,back),f.point(j,0.17),y+0.39,y+2.21,0x454239)
+            f.box(j,0.178,0.036,0.053,y+0.455,y+2.21,blue)
+            f.box(x+side*(w/2-0.029),-0.703,0.045,0.075,y+0.48,y+2.14,oak)
+        }
+        f.box(x,-0.307,w,0.94,y+0.4,y+0.49,oak)
+        f.box(x,-0.307,w,0.94,y+2.135,y+2.22,0x292a2a)
+        f.box(x,0.173,w,0.064,y+0.443,y+0.496,blue)
+        f.box(x,0.17,w,0.067,y+2.112,y+2.158,blue)
+        let (stock,flat)=shopBatches(f)
+        let inks=[0x476761,0xa44839,0x425878,0xbd863b,0x616d45,0x9b6551]
+        func shelf(_ z:Double,_ h:Double) {
+            f.box(x,z,w-0.032,0.40,y+h-0.036,y+h,oak)
+            f.panel(x,z+0.201,w-0.039,y+h-0.034,y+h-0.025,0xd5bc92)
+            for side in [-1.0,1.0] {
+                let j=x+side*(w/2-0.032)
+                f.box(j,(z-0.54)/2,0.036,z+0.86,y+h-0.062,y+h-0.036,0x514639)
+                if h>0.6 {f.rod(f.pos(j,-0.694,y+h-0.22),f.pos(j,z+0.108,y+h-0.052),0.014,0x7f786b)}
+            }
+            for s in [-0.31,0.31] {
+                f.panel(x+w*s,z+0.203,0.087,y+h-0.033,y+h-0.003,paper)
+            }
+        }
+        // A gusseted pouch bulges at the shoulder and closes at a narrow seam.
+        func pouch(_ cx:Double,_ z:Double,_ h:Double,_ width:Double,_ height:Double,_ ink:Int,_ cat:Bool) {
+            let bottom=y+h, top=bottom+height, d=width*0.27
+            func corner(_ i:Int,_ level:Double,_ span:Double,_ depth:Double)->V {
+                stock.pos(cx+(i<2 ? -span:span)*width,z+((i==1 || i==2) ? depth:-depth)*d,bottom+level*height)
+            }
+            for i in 0..<4 {
+                let j=(i+1)%4
+                let l=corner(i,0.74,0.49,1), r=corner(j,0.74,0.49,1)
+                stock.m.quad(corner(i,0,0.46,0.83),corner(j,0,0.46,0.83),r,l,ink)
+                stock.m.quad(l,r,corner(j,1,0.44,0.045),corner(i,1,0.44,0.045),ink)
+            }
+            stock.box(cx,z,width*0.91,0.015,top-0.016,top,paper)
+            flat.panel(cx,z+d,width*0.94,bottom,top,ink)
+            for a in [stock,flat] {
+                a.panel(cx,z+d+0.002,width*0.86,bottom+height*0.17,bottom+height*0.67,paper)
+                a.panel(cx,z+d+0.004,width*0.61,bottom+height*0.58,bottom+height*0.63,ink)
+            }
+            // Small, original animal silhouettes on the packets.
+            let mark=cat ? [P(-0.192,0.566),P(-0.074,0.516),P(0.074,0.516),P(0.192,0.566),
+                              P(0.148,0.394),P(0,0.339),P(-0.148,0.394)]:
+                           [P(-0.244,0.409),P(-0.198,0.512),P(-0.099,0.495),P(0,0.54),
+                            P(0.099,0.495),P(0.198,0.512),P(0.244,0.409),P(0.117,0.434),
+                            P(0.066,0.342),P(-0.066,0.342),P(-0.117,0.434)]
+            func icon(_ p:P)->V {stock.pos(cx+p.x*width,z+d+0.005,bottom+p.y*height)}
+            for i in mark.indices {
+                stock.m.tri(icon(P(0,0.45)),icon(mark[i]),icon(mark[(i+1)%mark.count]),ink)
+            }
+            for s in [-1.0,1.0] {
+                stock.panel(cx+s*width*0.069,z+d+0.007,width*0.031,bottom+height*0.446,bottom+height*0.472,paper)
+            }
+            for i in 0..<2 {
+                let v=bottom+height*(0.226+Double(i)*0.051)
+                stock.panel(cx,z+d+0.004,width*(i==0 ? 0.32:0.51),v,v+0.006,0x776b59)
+            }
+        }
+        func dishes(_ z:Double,_ h:Double) {
+            for j in -1...1 {
+                let cx=x+Double(j)*w*0.298, ink=inks[j+2], r=w*0.116, level=y+h
+                func ring(_ i:Int,_ scale:Double,_ rise:Double)->V {
+                    let a=Double(i)*Double.pi/8
+                    return stock.pos(cx+cos(a)*r*scale,z+sin(a)*r*scale,level+rise)
+                }
+                for i in 0..<16 {
+                    let j=i+1
+                    stock.m.quad(ring(i,1,0),ring(j,1,0),ring(j,0.81,0.11),ring(i,0.81,0.11),ink)
+                    stock.m.quad(ring(i,0.81,0.11),ring(j,0.81,0.11),ring(j,0.68,0.11),ring(i,0.68,0.11),paper)
+                    stock.m.quad(ring(i,0.68,0.11),ring(j,0.68,0.11),ring(j,0.55,0.03),ring(i,0.55,0.03),0x777777)
+                    stock.m.tri(ring(i,0.55,0.03),ring(j,0.55,0.03),stock.pos(cx,z,level+0.03),0x515254)
+                }
+                flat.panel(cx,z+r*0.91,1.8*r,level,level+0.109,ink)
+                flat.panel(cx,z+r*0.92,1.68*r,level+0.096,level+0.11,paper)
+            }
+        }
+        for row in 0..<(bay==1 ? 2:3) {
+            let h=0.54+Double(row)*0.495, z = -0.093-Double(row)*0.204
+            shelf(z,h)
+            if row==1 && bay != 0 {dishes(z,h);continue}
+            let count=row==0 ? 4:6, step=w*0.91/Double(count)
+            for j in 0..<count {
+                let index=(bay*2+row*2+j/2)%inks.count
+                let height=(row==0 ? 0.356:0.264)+Double(index%3)*0.032
+                pouch(x+(Double(j)-Double(count-1)/2)*step,z,h,step*0.966,height,inks[index],bay==2 || row==1)
+            }
+        }
+        if bay==1 {
+            // Leashes hang at a different depth from the bowls below them.
+            f.rod(f.pos(x-w/2,-0.36,y+1.967),f.pos(x+w/2,-0.36,y+1.967),0.019,0x9b9285)
+            for j in -2...2 {
+                let cx=x+Double(j)*w*0.176, ink=inks[j+2]
+                let low=y+1.295+Double((j+2)%3)*0.084
+                for a in [stock,flat] {
+                    a.panel(cx,-0.337,0.043,low,y+1.815,ink)
+                    a.panel(cx,-0.331,0.058,low+0.061,low+0.108,0xc0ad89)
+                }
+                for i in 0..<12 {
+                    func loop(_ k:Int)->V {
+                        let t=Double(k)*Double.pi/6
+                        return stock.pos(cx+0.056*sin(t),-0.339,y+1.894+0.092*cos(t))
+                    }
+                    stock.rod(loop(i),loop(i+1),0.011,ink,5)
+                }
+                stock.box(cx,-0.352,0.025,0.023,low-0.052,low,0xb4aea2)
+            }
+        }
+    }
+
     /// Two OSM edges meet behind the sign. Figure 8 places the end of the
     /// high white range inside this outline, at the chimney, above a lower bay.
     func petFront(_ f:Front,_ width:Double,_ h:Double,_ ground:Double) {
@@ -488,7 +604,7 @@ extension World {
         func record(_ start:Int,_ kind:SurfaceKind) {petShell.append(CornerPart(m,start,kind))}
         func pane(_ frame:Front,_ x:Double,_ w:Double,_ low:Double,_ high:Double,_ d:Double) {
             let glass=Front(m,frame.point(x,d-0.174),frame.u)
-            frame.panel(x,d-0.009,w,low,high,0x29343e)
+            if d>0.2 {frame.panel(x,d-0.018,w,low,high,0x29343e)}
             glazing.pane(probe,glass,0,w,low,high)
             let a=v(frame.point(x-w/2,d),low+m.offset)
             petShell.append(CornerPart(glassFrom:a,to:a+v(frame.u*w,0),height:high-low))
@@ -498,11 +614,13 @@ extension World {
         let right=first ? width/2:(Petcare.end-dot(f.origin-face.origin,face.u))/dot(f.u,face.u)
         let span=right-left
         let start=m.vert.count
-        f.box((left+right)/2,0.052,span,0.112,base-0.24,base+3.46,dark)
+        f.box((left+right)/2,0.052,span,0.112,base-0.24,base+0.42,dark)
+        f.box((left+right)/2,0.052,span,0.112,base+2.15,base+3.46,dark)
         record(start,.wood)
         let count=first ? 2:1
         for i in 0..<count {
             let pitch=span/Double(count), x=left+(Double(i)+0.5)*pitch
+            petDisplay(f,x,pitch-0.17,base,first ? i:2)
             pane(f,x,pitch-0.17,base+0.46,base+2.17,0.174)
             let frame=m.vert.count
             for side in [-1.0,1.0] {
@@ -527,6 +645,13 @@ extension World {
             }
             f.box(x,0.162,1.2,0.13,base+2.37,base+2.48,0x807566)
             record(door,.wood)
+            let hardware=m.vert.count
+            f.box(x,0.154,0.322,0.044,base+0.994,base+1.074,0xa08c6b)
+            f.panel(x,0.178,0.261,base+1.019,base+1.045,0x292621)
+            f.box(x+0.425,0.165,0.075,0.046,base+1.001,base+1.228,0x75654e)
+            f.rod(f.pos(x+0.425,0.173,base+1.184),f.pos(x+0.425,0.233,base+1.184),0.022,0xc0ad89)
+            f.rod(f.pos(x+0.425,0.233,base+1.184),f.pos(x+0.296,0.233,base+1.184),0.019,0xc0ad89)
+            record(hardware,.metal)
             return
         }
         m.offset=survey.height(face.origin)
@@ -561,20 +686,38 @@ extension World {
         face.box(centre,0.292,r-l,0.158,3.31,3.37,0x35312d)
         face.box(-0.88,0.208,2.94,0.147,5.75,6.27,0x2d3051)
         record(timber,.wood)
-        func paw(_ x:Double,_ d:Double,_ y:Double,_ size:Double) {
-            face.circle(x,d,y,size,teal)
-            for k in [-1.0,0,1] {face.circle(x+k*size,d+0.004,y+size*(1.55-abs(k)*0.45),0.43*size,teal)}
-        }
-        face.sign("Petcare",1.56,0.32,0.373,2.57,teal,centre)
-        paw(centre,0.38,2.924,0.134)
-        face.sign("Petcare",1.2,0.228,0.292,6.01,teal,-0.88)
-        for side in [-1.0,1.0] {
-            paw(-0.88+side*0.785,0.299,5.95,0.082)
-            for d in [0.143,0.121] {
-                let x=centre+side*1.61
-                face.circle(x,0.374+(0.143-d),2.69,d,d>0.13 ? 0x918b80:dark)
+        // In the council view the lower sign is displaced towards the
+        // narrow return. Its centre differs from that of the upper board.
+        func paw(_ x:Double,_ d:Double,_ y:Double,_ size:Double,_ colour:Int) {
+            func pad(_ x:Double,_ y:Double,_ radius:Double,_ rise:Double) {
+                func rim(_ i:Int)->V {
+                    let t=Double(i)*Double.pi/10
+                    return face.pos(x+radius*cos(t),d,y+rise*sin(t))
+                }
+                for i in 0..<20 {m.tri(face.pos(x,d,y),rim(i+1),rim(i),colour)}
             }
-            face.box(centre+side*1.61,0.406,0.35,0.014,2.67,2.71,0xa9a498)
+            pad(x,y,size,size*0.55)
+            for k in [-1.0,0,1] {
+                pad(x+k*size*0.86,y+size*(0.89-0.18*abs(k)),size*0.36,size*0.23)
+            }
+        }
+        let lettering=NSFont(name:"ChalkboardSE-Bold",size:16)
+        let logo = -0.6
+        face.sign("PETCARE",1.60,0.365,0.373,2.46,0x72b5a1,logo,font:lettering)
+        face.sign("PET SUPPLIES",0.97,0.114,0.373,2.225,0xb2aaa0,logo)
+        paw(logo,0.38,2.76,0.262,teal)
+        face.sign("PETCARE",1.13,0.26,0.292,5.97,0x639f77,-0.88,font:lettering)
+        for side in [-1.0,1.0] {
+            paw(-0.88+side*0.785,0.299,5.922,0.158,0x598750)
+            face.panel(-0.88+side*1.268,0.29,0.33,5.899,6.029,cream)
+            face.panel(-0.88+side*1.268,0.293,0.24,5.933,5.969,0x87655f)
+            let x=logo+side*1.63
+            let badge=m.vert.count
+            face.circle(x,0.374,2.46,0.195,0x918b80)
+            face.circle(x,0.38,2.46,0.177,dark)
+            face.box(x,0.396,0.471,0.042,2.405,2.515,0x75635d)
+            record(badge,.wood)
+            face.sign(side<0 ? "FOOD":"TREATS",0.395,0.089,0.419,2.46,cream,x)
         }
         func sash(_ x:Double,_ width:Double,_ low:Double,_ high:Double,_ rail:Double) {
             pane(face,x,width-0.094,low+0.046,high-0.047,0.263)
@@ -592,6 +735,19 @@ extension World {
         }
         face.box(-0.875,0.18,1.91,0.124,3.87,5.585,0xd1cdc6)
         for x in [-1.455,-0.875,-0.295] {sash(x,0.586,3.94,5.515,5.115)}
+        // The middle casement in figure 8 contains two pale-edged boards.
+        // Leave the glazing and the transom in front of this shallow display.
+        for side in [-1.0,1.0] {
+            let x = -0.875+side*0.112
+            face.panel(x,0.249,0.216,3.994,4.478,cream)
+            face.panel(x,0.252,0.183,4.015,4.457,side<0 ? 0x445464:0x72594d)
+            for j in 0..<3 {
+                let y=4.348-Double(j)*0.037
+                face.panel(x,0.255,0.125,y,y+0.012,0xb3a38b)
+            }
+        }
+        m.quad(face.pos(-0.41,0.252,5.149),face.pos(-0.086,0.252,5.403),
+               face.pos(-0.086,0.252,5.438),face.pos(-0.41,0.252,5.184),0xffdd85)
         face.box(-0.875,0.243,2.005,0.22,3.817,3.924,0xb6ac9c)
         let pipe=m.vert.count
         face.rod(face.pos(l+0.053,0.243,3.53),face.pos(l+0.053,0.243,8.01),0.052,0x323232)
@@ -622,15 +778,36 @@ enum Petcare {
         for x in [-1.455,-0.875,-0.295] {face(x,4.76,.glass,0.263)}
         face(1.04,7.51,.metal,0.273)
         face(-1.22,5.83,.wood,0.2815)
+        for x in [-2.23,1.03] {face(x,2.46,.wood,0.417)}
         let shop=world.town.buildings.first{$0.id==950078059}!
         for i in 0...1 {
             let a=shop.points[i], b=shop.points[i+1], dir=normalize(b-a)
             let out=P(-dir.y,dir.x)
+            if i==1 {
+                let low=(end-dot((a+b)/2-origin,u))/dot(dir,u)
+                let centre=(a+b)/2+dir*((low+distance(a,b)/2)/2)
+                let base=world.survey.height((a+b)/2)
+                for (dx,y,d) in [(0.0,1.033,0.178),(0.37,1.184,0.252)] {
+                    let p=centre+dir*dx
+                    let hit=world.contact(v(p+out*0.88,base+y),v(p,base+y))!
+                    let depth=dot(P(hit.point.x,hit.point.z)-p,out)
+                    if hit.material != .metal || abs(depth-d)>=0.004 {
+                        print("Petcare door hardware",dx,y,hit,depth,d)
+                        preconditionFailure()
+                    }
+                }
+            }
             for x in (i==0 ? [0.25,0.75]:[0.24]) {
                 let p=a+x*(b-a)
-                let eye=world.survey.point(p+out*0.68,1.52)
-                let hit=world.contact(eye,eye-v(out,0))!
-                precondition(hit.material == .glass && distance(P(hit.point.x,hit.point.z),p+out*0.174)<0.004)
+                let base=world.survey.height((a+b)/2)
+                for y in [0.7,1.09,1.52,1.94] {
+                    let pane=v(p+out*0.174,base+y)
+                    for shift in [-0.38,0,0.38] {
+                        let eye=v(p+out*0.94+dir*shift,base+y)
+                        let hit=world.contact(eye,pane+(pane-eye)*0.43)!
+                        precondition(hit.material == .glass && distance(hit.point,pane)<0.004)
+                    }
+                }
             }
         }
         for (x,d,y) in [(-0.88,1.68,9.595),(2.47,3.06,8.105),(1.49,2.28,10.45)] {
@@ -654,7 +831,7 @@ enum Petcare {
             }
             try! rows.joined(separator:"\n").write(toFile:"build/pet-roof.csv",atomically:true,encoding:.utf8)
         }
-        print("Verified two Cornmarket roof ranges, chimney, eight panes, sash rails, sign and lamp")
+        print("Verified two Cornmarket roof ranges, chimney, eight panes with oblique shop impacts, sash rails, sign, lamp, letter plate and lever")
     }
 }
 

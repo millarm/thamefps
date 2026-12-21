@@ -18,6 +18,18 @@ extension World {
         } + [Cooperative.ranges[3].infill,Cooperative.ranges[2].infill]
     }
 
+    func shopBatches(_ f:Front)->(Front,Front) {
+        let key=PKey(floor(f.origin/20))
+        if merchandise[key]==nil {merchandise[key]=Batch()}
+        let stockBatch=merchandise[key]!
+        stockBatch.offset=f.m.offset
+        let display=Front(stockBatch,f.origin-(P(key)*20+10),f.u)
+        if shelfFronts[key]==nil {shelfFronts[key]=Batch()}
+        let flat=Front(shelfFronts[key]!,display.origin,f.u)
+        flat.m.offset=f.m.offset
+        return (display,flat)
+    }
+
     func shopName(_ b:Building,_ p:P)->String {
         switch b.id {
         case 1038739038:return "Superdrug"
@@ -184,14 +196,7 @@ extension World {
                     f.box(x+w*s,rear*0.53,0.18,0.14,low+1.30,low+1.36,0xffedb5)
                 }
             } else {
-                let key=PKey(floor(f.origin/20))
-                if merchandise[key]==nil {merchandise[key]=Batch()}
-                let stockBatch=merchandise[key]!
-                stockBatch.offset=f.m.offset
-                let display=Front(stockBatch,f.origin-(P(key)*20+10),f.u)
-                if shelfFronts[key]==nil {shelfFronts[key]=Batch()}
-                let flat=Front(shelfFronts[key]!,display.origin,f.u)
-                flat.m.offset=f.m.offset
+                let (display,flat)=shopBatches(f)
                 let rows=pharmacy ? 4:3
                 let cols=max(4,Int(w/0.165))
                 let pitch=w*0.92/Double(cols)

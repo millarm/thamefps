@@ -630,18 +630,24 @@ if CommandLine.arguments.contains("--test") {
             let full=nodes.map{$0.geometry!}
             let flat=full.map{$0.levelsOfDetail!.first!.geometry!}
             precondition(!nodes.isEmpty)
-            let target=P(7.5,-18.53), eye=target+normalize(P(-6,7.59))*6.2
-            let dir=normalize(target-eye)
-            camera.position=sc(world.survey.point(eye,1.58))
-            camera.eulerAngles=sc(V(-0.027,atan2(-dir.x,-dir.y),0))
-            camera.camera!.fieldOfView=31
-            for name in ["full","flat","empty"] {
-                for (i,node) in nodes.enumerated() {
-                    node.geometry=name=="flat" ? flat[i]:full[i]
-                    node.isHidden=name=="empty"
+            let shop=Petcare.origin-Petcare.u*0.945
+            let target=P(7.5,-18.53)
+            for (prefix,eye,dir,pitch,fov) in [
+                ("stock",target+normalize(P(-6,7.59))*6.2,normalize(P(6,-7.59)),-0.027,31.0),
+                ("pet-display",shop+Petcare.n*4.12,-Petcare.n,-0.05,35.0),
+                ("pet-side",shop+Petcare.n*3.13-Petcare.u*2.35,normalize(Petcare.u*2.35-Petcare.n*3.13),-0.048,39.0)
+            ] {
+                camera.position=sc(world.survey.point(eye,1.58))
+                camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0))
+                camera.camera!.fieldOfView=fov
+                for name in ["full","flat","empty"] {
+                    for (i,node) in nodes.enumerated() {
+                        node.geometry=name=="flat" ? flat[i]:full[i]
+                        node.isHidden=name=="empty"
+                    }
+                    let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:512),antialiasingMode:.multisampling4X)
+                    try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+prefix+"-"+name+".png"))
                 }
-                let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:512),antialiasingMode:.multisampling4X)
-                try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/stock-"+name+".png"))
             }
             for node in nodes {node.isHidden=false}
         }
