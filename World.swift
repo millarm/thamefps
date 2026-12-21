@@ -507,6 +507,19 @@ final class Batch {
             float3 straw=mix(float3(0.162,0.130,0.052),float3(0.315,0.233,0.107),0.54+0.18*broad);
             col=straw*(1.0+row*0.10-track*0.12+0.25*fade*(grit-0.5));
         }
+        bool cutGrass=all(paint==float3(99,132,69)) || all(paint==float3(104,137,72)) ||
+                      all(paint==float3(137,148,83)) || all(paint==float3(183,166,111)) ||
+                      all(paint==float3(68,133,104)) || all(paint==float3(218,215,190));
+        if (cutGrass) {
+            float strength=1.0-smoothstep(22.0,60.0,length(_surface.position));
+            col=_surface.diffuse.rgb;
+            if (strength>0) {
+                float3 tuft=scanGround(lawnColor,lawnRelief,p.xz/1.94,dx/1.94,dy/1.94,0.123);
+                float sand=paint.b==104.0 ? 0.32:0.71;
+                col*=1.0+strength*clamp((tuft.x-1.0)*sand,-0.46,0.72);
+                slope=tuft.yz*strength*sand;
+            }
+        }
         if (turf) {
             float2 q=(p.xz+float2(1550,1100))*2.0;
             constexpr sampler field(coord::pixel,filter::linear,address::clamp_to_edge);
@@ -611,7 +624,7 @@ final class Batch {
                 col*=1.0+(channel ? 0.87:0.53)*grain;
             }
         }
-        if (normal.y > 0.95 && !turf && !stripe && !bitumen && !setts && !road && !kerb && !flags && col.r > 0.4 && col.g > 0.32) {
+        if (normal.y > 0.95 && !cutGrass && !turf && !stripe && !bitumen && !setts && !road && !kerb && !flags && col.r > 0.4 && col.g > 0.32) {
             float2 pavingUV = float2(uv.x+uv.y,uv.x-uv.y)*0.707107 / float2(0.75,0.48);
             pavingUV.x+=0.5*fmod(floor(pavingUV.y),2.0);
             float2 paving = fract(pavingUV);
@@ -985,6 +998,7 @@ final class World {
         for b in buildings {indexFootprint(b)}
         for b in buildings {build(b)}
         elmsPark()
+        playingFields()
         recreationGround()
         southernWorks()
         pearceGarden()

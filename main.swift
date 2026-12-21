@@ -58,6 +58,7 @@ if CommandLine.arguments.contains("--test") {
     checkMap()
     DrawableCadence.check()
     checkElms()
+    try checkFields()
     checkRecreation()
     checkSouthernWorks()
     checkPearce()
@@ -393,6 +394,20 @@ if CommandLine.arguments.contains("--test") {
         try hud.snapshot(renderer.daylightShot(atTime:1.75,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X),"sprint")
         equipment.apply(Run())
         gun.isHidden=true; drone.isHidden=true
+        for (name,field,x,z,rise,aim,tilt) in [
+            ("hockey",Field.hockey,29.0,7.0,1.68,45.7,-0.042),
+            ("football",Field.football,-38.0,7.0,1.68,-51.9,-0.036),
+            ("rugby",Field.rugby,31.0,-7.0,1.7,50.0,0.098),
+            ("cricket",Field.square,-12.1,1.4,1.62,6.0,-0.21),
+            ("fields",Field.hockey,-122.0,-12.0,99.0,0.0,-0.746)] {
+            let p=field.at(x,z), d=field.at(aim,0)-p
+            if rise<2 {precondition(world.clear(p))}
+            camera.position=sc(world.survey.point(p,rise))
+            camera.eulerAngles=sc(V(tilt,atan2(-d.x,-d.y),0))
+            camera.camera!.fieldOfView=53
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
         for (name,p,look) in [("roofs",P(-107,60),P(-24,-29)),("terraces",P(215,20),P(320,-62)),("estate",P(738,876),P(877,869)),("business-park",P(722,1010),P(674,870))] {
             let dir=normalize(look-p)
             camera.position=sc(world.survey.point(p,75))

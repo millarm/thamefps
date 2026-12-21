@@ -566,7 +566,7 @@ Local metres run east and south from the mean of the six Town Hall footprint ver
 
 Within 25 m of the limit, a small diagram in the upper right rotates with your view. The white arrow faces forward and the shaded side is playable. A solid cyan line marks the ring road and a broken orange line marks the southwest section. Walking diagonally into the limit preserves motion along it. On the Phoenix Trail bridge only the town-facing half of the deck is playable.
 
-Run `build/geo/bin/python -B check_boundary.py` with the original `thame.osm` extract. The 8,003.7 m perimeter has 254 segments. Of these, 187 match major road segments and 61 more follow mapped features in the southwest. The remaining six straight joins total 120.6 m, with the longest spanning 43.1 m between Jane Morbey Road and the verge. These are distances in the local map projection. The audit checks for intersections with closed OSM building ways and checks containment of 2,565 packaged footprints. After a test render it also checks the polylines connecting the five courses’ target positions. These checks establish consistency with the local data. The choice of where to close the gap in the ring road still needs local review.
+Run `build/geo/bin/python -B check_boundary.py` with the original `thame.osm` extract. The 8,003.7 m perimeter has 254 segments. Of these, 187 match major road segments and 61 more follow mapped features in the southwest. The remaining six straight joins total 120.6 m, with the longest spanning 43.1 m between Jane Morbey Road and the verge. These are distances in the local map projection. The audit checks for intersections with closed OSM building ways and checks containment of 2,575 packaged footprints. After a test render it also checks the polylines connecting the five courses’ target positions. These checks establish consistency with the local data. The choice of where to close the gap in the ring road still needs local review.
 
 The built-in tests sweep across the boundary at 762 points and compare left and right movement on the bridge at simulated 30, 60, 120 and 144 Hz. Inspect `build/edge-bridge.png`, `build/edge-trail.png` and `build/edge-road.png` after a test render to check the diagram at contact, on approach and during a challenge.
 
@@ -688,6 +688,27 @@ The geometry test counted 4,682 fitted openings. Under the original placement, 4
 These are inferred openings. The local terrain and pavement meshes constrain their height, but do not establish the real positions or number of doors. The steps are visual details on solid building shells. The 10 m terrain grid can miss changes within a garden or across a narrow path.
 
 After `--test --render`, compare `build/north-road.png`, `build/north-front.png` and `build/north-threshold.png`. Run `build/geo/bin/python -B check_entrances.py` to project the grass contact from the survey independently and test the rendered stone and grass on either side.
+
+### Playing fields near the southwest limit
+
+From the Phoenix Trail bridge, follow the trail west towards Hatchetts Lane. The grass rugby pitch is east of the fenced artificial pitch. The football pitch and cricket square are farther west. The playing fields are scenery in the existing Explore area. The area available for play and the challenge routes remain unchanged.
+
+[Sports.swift](Sports.swift) fits rectangular ground frames to four ways from the local © OpenStreetMap contributors extract (ODbL 1.0). The markings, mowing strips and sand-based turf follow the same terrain triangles as the player's feet. The distances below measure the closest point of the fitted frame to the game boundary. Heights are the range of Environment Agency bare-earth cells at least 1 m inside each frame, in metres above Ordnance Datum. Frame overlap is intersection area divided by union area against the same source used to fit it.
+
+| OpenStreetMap outline | Overlap | Inside limit | Ground height |
+|---|---:|---:|---:|
+| [Football](https://www.openstreetmap.org/way/1452032639) | 99.95% | 12.77 m | 73.40–74.44 m |
+| [Rugby](https://www.openstreetmap.org/way/1452032640) | 99.95% | 58.83 m | 67.77–69.37 m |
+| [Artificial pitch](https://www.openstreetmap.org/way/97418063) | 99.91% | 119.22 m | 72.91–74.21 m |
+| [Cricket square](https://www.openstreetmap.org/way/1452032641) | 99.79% | 107.16 m | 74.82–75.59 m |
+
+At the football pitch the 2022 first-return surface has two narrow clusters 1.3–2.4 m above ground near the ends of the later mapped footprint. I interpreted these as crossbars and shifted the markings 1.6 m along the negative long axis and 2.1 m across the field. The seven western and six eastern cells have median offsets of 0.23 m and 0.17 m from the modelled goal lines, measured along the pitch. The mown strip extends beyond the source rectangle to include the goals. The returns cannot verify the present position of portable goals or current line paint.
+
+[Thame Hockey Club](https://www.thamehockey.co.uk/a/about-thame-hockey-club-38426.html) identifies the pitch at Thame Leisure Centre. The district council's [hockey assessment](https://www.southandvale.gov.uk/app/uploads/sites/2/2024/12/5.-South-Hockey-Assessment-Tables.pdf#page=38) confirms the full-sized sand-based pitch, fencing and floodlights. Its [rugby assessment](https://www.southandvale.gov.uk/app/uploads/sites/2/2024/12/6.-South-Rugby-Union-Assessment-Tables.pdf#page=57) places a marked pitch with posts downhill. The layout draws on [FA pitch dimensions](https://thefa.com/-/media/files/thefaportal/governance-docs/laws-of-the-game/2020-21/law-1---the-field-of-play.ashx), [FIH goal and field specifications](https://www.fih.hockey/static-assets/pdf/fih-Rules-of-hockey-2026-final.pdf#page=60), [World Rugby Law 1](https://passport.world.rugby/laws-of-the-game/laws-by-number/1-the-ground) and [MCC Law 6](https://www.lords.org/getattachment/8c96a135-beff-4a46-b5c6-2a02a7245386/Laws-of-Cricket-2017-Code-4th-Edition-%282026#page=24).
+
+The colours, striping, gate openings, six unlit floodlight masts, post heights and placement of individual lines are estimates. No matched ground photograph was available for these views. The artificial surface shows the hockey layout only. The cricket square has one prepared strip. The football frames are bare. The hockey boards and posts stop movement and pulses, while the thin net cords are visual only. Artificial turf uses the grass footstep and impact sounds.
+
+Run `build/geo/bin/python -B check_fields.py` after `--test --render` with the original map and survey rasters. The check compares the actual exported frames with the mapped polygons, checks for street overlaps, measures the two football goal clusters and projects the near posts into `build/football.png`, `build/rugby.png` and `build/hockey.png`. See also `build/cricket.png` and the elevated view `build/fields.png`. The native tests check both ends of all three goal sports, the boards, clear openings, ground material and the two breaks in the perimeter fence.
 
 ### Southern Road Recreation Ground
 
