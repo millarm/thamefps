@@ -75,6 +75,18 @@ struct Run {
     var surfaceHit:Contact?
     var scatter=0.0
     var footIndex=0, pendingFire=false, pendingReload=false
+    // A drag can arrive after mouse-down while Metal is waiting for the
+    // next drawable. Only the leading shot belongs to the press direction.
+    private(set) var mouseAim:P?
+    mutating func mousePress() {
+        if !exploring && mouseAim==nil {mouseAim=P(yaw,pitch)}
+        pendingFire=true
+    }
+    mutating func cancelTaps() {
+        pendingFire=false
+        pendingReload=false
+        mouseAim=nil
+    }
     var remainder=0.0
     var forward:P {P(-sin(yaw),-cos(yaw))}
     var right:P {P(cos(yaw),-sin(yaw))}
@@ -96,7 +108,7 @@ struct Run {
         while remainder+1e-10>=Self.step && result == .playing {
             remainder-=Self.step
             update(input,&cues)
-            pendingFire=false; pendingReload=false
+            cancelTaps()
         }
         return cues
     }
@@ -180,7 +192,23 @@ struct Run {
             if let waypoint,distance_squared(position,viewpoints[waypoint].p)<9 {self.waypoint=nil}
             return
         }
-        updateClearance()
+        // Use the authoritative eye after movement, never an old position
+        // or a cached visibility result. Test all three muzzle probes in
+        // the press direction even when the new view has cleared a wall.
+        var shotDirection=direction
+        let denied:Bool
+        if let aim=mouseAim, aim != P(yaw,pitch) {
+            var press=self
+            press.yaw=aim.x
+            press.pitch=aim.y
+            press.updateClearance()
+            shotDirection=press.direction
+            denied=press.barrelBlocked
+            updateClearance()
+        } else {
+            updateClearance()
+            denied=barrelBlocked
+        }
         time+=dt
         if time>=90-1e-8 {result = .timeout; cues.append(.failure); return}
         let now=elapsed
@@ -201,10 +229,10 @@ struct Run {
             reload=Self.recharge; cues.append(.reload)
         }
         let dronePosition=target
-        if (input.fire || pendingFire) && cooldown<=0 && reload==0 && !barrelBlocked {
+        if (input.fire || pendingFire) && cooldown<=0 && reload==0 && !denied {
             ammo-=1; shots+=1; cooldown=Self.pulseInterval; flash=0.046; kick=1
             cues.append(.pulse)
-            if confirmedHit(eye,direction,dronePosition) {
+            if confirmedHit(eye,shotDirection,dronePosition) {
                 hitPoint=dronePosition;beamEnd=hitPoint;scatter=0
                 impact=0.19
                 bursts.append(Breakup(self))
@@ -218,7 +246,7 @@ struct Run {
                 if index==course.anchors.count {result = .clear; cues.append(.success)}
                 return
             }
-            beamEnd=eye+direction*150
+            beamEnd=eye+shotDirection*150
             surfaceHit=world.contact(eye,beamEnd)
             if let strike=surfaceHit {
                 beamEnd=strike.point
@@ -251,7 +279,54 @@ func replayInput(_ run:inout Run)->Controls {
     return Controls(move:P(0,close ? 0:1),sprint:true,aim:close,fire:close && run.zoom>0.8)
 }
 
+private func checkMousePress() {
+    // Reach a real line of sight on High Street, then compare exactly the
+    // same turn before and after the click, including sub-tick delivery.
+    var ready=Run()
+    for _ in 0..<1200 {
+        let input=replayInput(&ready)
+        if input.fire {break}
+        _=ready.advance(Run.step,input)
+    }
+    precondition(confirmedHit(ready.eye,ready.direction,ready.target))
+    for hz in [30.0,52.7,60,120,144,240] {
+        let drag=P(0.26,-0.36)
+        var away=ready
+        away.turn(drag)
+        let look=away.direction
+        precondition(!confirmedHit(away.eye,look,away.target))
+        var hit=ready
+        hit.mousePress()
+        hit.turn(drag)
+        away.mousePress()
+        away.turn(-drag)
+        repeat {
+            _=hit.advance(1/hz,Controls())
+            _=away.advance(1/hz,Controls())
+            precondition(distance(hit.view(Controls()).direction,look)<1e-8)
+        } while hit.shots==0 && hit.elapsed-ready.elapsed<0.1
+        precondition(hit.shots==1 && hit.index==1 && hit.mouseAim==nil)
+        precondition(away.shots==1 && away.index==0 && away.surfaceHit != nil)
+        precondition(distance(normalize(away.beamEnd-away.eye),look)<0.001)
+        _=hit.advance(0.18,Controls(fire:true))
+        precondition(hit.shots==2 && distance(normalize(hit.beamEnd-hit.eye),look)<0.001)
+    }
+    var blocked=coverApproach(Bank.east-0.164,0.45)
+    blocked.mousePress()
+    blocked.turn(P(.pi,0))
+    _=blocked.advance(Run.step,Controls())
+    precondition(!blocked.barrelBlocked && blocked.shots==0 && blocked.mouseAim==nil)
+    var cancelled=ready
+    cancelled.mousePress()
+    cancelled.cancelTaps()
+    cancelled.turn(P(0,-0.4))
+    _=cancelled.advance(Run.step,Controls(fire:true))
+    precondition(cancelled.index==0 && cancelled.shots==1)
+    print("Validated mouse press and drag ordering at 30–240 Hz, held fire, muzzle clearance and cancellation")
+}
+
 func playtest(){
+    checkMousePress()
     precondition(Controls.stick(0.06,0.05,curve:1) == .zero)
     precondition(abs(length(Controls.stick(1,1,curve:1.55))-1)<0.0001)
     var quiet=Run(exploring:true)

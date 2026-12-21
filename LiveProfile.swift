@@ -48,6 +48,8 @@ final class LiveProfile {
     // normal play. Include the first frame after each long-distance jump.
     private let controller=CommandLine.arguments.contains("--controller-replay") ? ControllerReplay():nil
     private let tapOnly=CommandLine.arguments.contains("--tap-replay")
+    private let flick=CommandLine.arguments.contains("--flick-replay")
+    private var presses=0
     private let taps=CombatTaps()
     let mapTour=CommandLine.arguments.contains("--map-tour")
     var mapFrame:Int {frames.count}
@@ -85,7 +87,18 @@ final class LiveProfile {
                 }
                 return controller.input(run,tapOnly:tapOnly)
             }
-            return replayInput(&run)
+            var input=replayInput(&run)
+            if flick && input.fire {
+                input.fire=false
+                if run.cooldown<=0 && run.reload<=0 && run.ammo>0 && !run.pendingFire {
+                    run.mousePress()
+                    // A horizontal drag and a release before the next poll.
+                    run.turn(P(presses%2==0 ? 0.19 : -0.19,0.07))
+                    precondition(!confirmedHit(run.eye,run.direction,run.target))
+                    presses+=1
+                }
+            }
+            return input
         }
         if site<0 || run.elapsed>=sweep {
             site+=1
@@ -152,6 +165,8 @@ final class LiveProfile {
             print("Synthetic acquisition probe active. Exclude this run from normal gameplay measurements.")
         }
         precondition(!mapTour || !tour)
+        precondition(!flick || (controller==nil && !tour && !mapTour),
+                     "Use --flick-replay on a mouse combat course")
         precondition(!tapOnly || (controller != nil && !tour && !mapTour),
                      "Use --tap-replay with --controller-replay on a combat course")
         precondition(!(resizeTest && resizeSweep) && (!(resizeTest || resizeSweep) || (targetSize==nil && !tour && !mapTour)),
@@ -384,6 +399,10 @@ final class LiveProfile {
             summary("Probe to display",total)
         }
         if let activity {ProcessInfo.processInfo.endActivity(activity)}
+        if flick {
+            print("Mouse presses followed by off-target drags",presses,"shots",run.shots)
+            precondition(presses==run.shots && presses>0)
+        }
         if tapOnly,let controller {
             print("Between-poll trigger taps",controller.sentTaps,"shots",run.shots)
             precondition(controller.sentTaps==run.shots && run.shots>0)

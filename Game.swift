@@ -372,7 +372,7 @@ final class Game: MTKView {
         if hud.mapOpen {
             sounds.ambience.listen(nil)
             taps.bind(nil)
-            run.pendingFire=false;run.pendingReload=false
+            run.cancelTaps()
         }
         if profile==nil {capture(!hud.mapOpen)}
         if hud.mapOpen {showDestination()} else {display(run)}
@@ -402,7 +402,7 @@ final class Game: MTKView {
     func pause(){
         sounds.ambience.listen(nil)
         taps.bind(nil)
-        run.pendingFire=false;run.pendingReload=false
+        run.cancelTaps()
         if picker.preview != nil {
             picker.cancel()
             hud.browsing=false
@@ -480,7 +480,7 @@ final class Game: MTKView {
             return
         }
         if !captured {start(explore:picker.preview==nil && run.exploring)}
-        else if !hud.mapOpen {firing=true;run.pendingFire=true}
+        else if !hud.mapOpen {firing=true;run.mousePress()}
     }
     override func mouseUp(with e:NSEvent){firing=false}
     override func rightMouseDown(with e:NSEvent){aiming = !hud.mapOpen}

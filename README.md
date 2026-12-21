@@ -137,6 +137,22 @@ The game uses an AppKit display link to acquire each Metal drawable before polli
 
 Run `bash check_courses.sh` after building to exercise all five courses consecutively with the controller driver. It saves each course’s log and CSV separately. Run `python3 check_frames.py` after profiling both combat and the tour. It checks the raw timestamps against the recorded intervals and detects skipped, failed or out-of-order presentations. Pass specific CSV paths to compare saved runs. Both combat drivers write `build/live.csv`, so preserve that file before switching drivers.
 
+### Mouse aim between frames
+
+The first press before a physics step captures the current mouse aim. Later drags still turn the camera immediately. At the next 120 Hz step the game casts the shot from the updated eye position, checks the weapon against cover along the saved aim and applies the normal cooldown and reload rules. A denied click expires after that step. Held fire follows the new direction. Pausing discards any waiting press. Explore keeps its crossing-button behaviour.
+
+The native tests turn away after clicking on a drone and turn onto it after clicking at the ground. They also check the next held shot, the edge of the bank doorway and pausing. The live replay below makes a short turn away from the target on every click, checks that the new direction would miss and requires the course minimum shot count.
+
+```sh
+app=build/Thame.app/Contents/MacOS/Thame
+"$app" --live-profile --full-hd --flick-replay --course 3 --event-probe
+python3 -B check_events.py
+```
+
+This driver calls the same press and turn methods used by the mouse handlers. It tests input order and rendering with synthetic controls. It cannot measure a physical mouse or the delay before AppKit delivers events.
+
+On the M4 at 1920 × 1080 with 2× MSAA, High Street took six presses for six drones and Museum Run took 15 presses for eight drones, including armour. Every press was followed by an off-target turn. The two runs presented all 2,394 submitted frames at 52.40 and 52.67 fps. Five and one presentation intervals respectively exceeded 25 ms. Median sampling to presentation remained about 55 ms. A separate High Street gamepad snapshot replay finished in six shots at 52.40 fps. These timings still include macOS presentation delays.
+
 ### Short controller presses
 
 The built-in tests use a writable Apple extended gamepad snapshot. They check a shot across two half steps, an early reload, a held trigger with delayed callbacks, a blocked muzzle and detaching the handlers with callbacks still queued. To test the complete input path from a snapshot through the simulation and live renderer, run the following commands.
