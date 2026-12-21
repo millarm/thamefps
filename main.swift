@@ -897,6 +897,8 @@ if CommandLine.arguments.contains("--test") {
             ("forge-east",HighStreet.point(-6.1,1.42),HighStreet.point(-0.86,1.33),0.731,21.0),
             ("forge-west",HighStreet.point(4.3,1.42),HighStreet.point(-0.86,1.33),0.741,21.0),
             ("works-air",P(-205.84,208.02),P(-261.84,125.16),-0.11714,42.734),
+            ("petcare",P(54.89,82.26),Petcare.origin,0.30,56.0),
+            ("petcare-east",P(52.71,77.33),Petcare.origin,0.25,44.0),
             ("works-field",P(-220,174),P(-251,136),-0.042,46.0),
             ("works-road",P(-210,103),P(-227,117),-0.095,52.0),
             ("works-hall",P(-256.8,114),P(-261,113),0.065,63.0),

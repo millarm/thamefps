@@ -438,69 +438,188 @@ extension World {
         bankDetails.append(CornerPart(glassFrom:a,to:a+v(f.u*width,0),height:high-low))
     }
 
-    /// The shop windows follow those edges. The upper render bridges them.
+    /// Two OSM edges meet behind the sign. Figure 8 places the end of the
+    /// high white range inside this outline, at the chimney, above a lower bay.
     func petFront(_ f:Front,_ width:Double,_ h:Double,_ ground:Double) {
+        let m=f.m, paint=0xe6dcc6, dark=0x21242a, teal=0x599a84, cream=0xece9df
+        let face=Front(m,Petcare.origin,Petcare.u)
         let base=survey.height(f.origin)-ground
-        let paint=0xe5e1d8, dark=0x21242a, teal=0x569881
         let probe=glazing.register(f,base+1.5,"Petcare")
-        f.box(0,0.052,width,0.112,base-0.24,base+3.46,dark)
-        for k in [-1.0,1.0] {
-            let x=width*0.246*k
-            f.panel(x,0.132,width*0.449,base+0.424,base+2.17,0x263336)
-            glazing.pane(probe,f,x,width*0.445,base+0.43,base+2.165)
-            f.box(x,0.178,width*0.465,0.18,base+0.3,base+0.413,0x4c4947)
+        func record(_ start:Int,_ kind:SurfaceKind) {petShell.append(CornerPart(m,start,kind))}
+        func pane(_ frame:Front,_ x:Double,_ w:Double,_ low:Double,_ high:Double,_ d:Double) {
+            let glass=Front(m,frame.point(x,d-0.174),frame.u)
+            frame.panel(x,d-0.009,w,low,high,0x29343e)
+            glazing.pane(probe,glass,0,w,low,high)
+            let a=v(frame.point(x-w/2,d),low+m.offset)
+            petShell.append(CornerPart(glassFrom:a,to:a+v(frame.u*w,0),height:high-low))
         }
-        guard f.origin.x>48 else {return}
-        let a=P(50.35,91.8),b=P(45.46,87.03),face=Front(f.m,(a+b)/2,normalize(b-a))
-        let m=f.m, length=distance(a,b), half=length/2
+        let first=f.origin.x>48
+        let left = -width/2
+        let right=first ? width/2:(Petcare.end-dot(f.origin-face.origin,face.u))/dot(f.u,face.u)
+        let span=right-left
         let start=m.vert.count
+        f.box((left+right)/2,0.052,span,0.112,base-0.24,base+3.46,dark)
+        record(start,.wood)
+        let count=first ? 2:1
+        for i in 0..<count {
+            let pitch=span/Double(count), x=left+(Double(i)+0.5)*pitch
+            pane(f,x,pitch-0.17,base+0.46,base+2.17,0.174)
+            let frame=m.vert.count
+            for side in [-1.0,1.0] {
+                f.box(x+side*(pitch/2-0.052),0.153,0.104,0.138,base+0.12,base+2.22,0x46494a)
+            }
+            f.box(x,0.149,pitch-0.1,0.11,base+0.02,base+0.43,0x57595a)
+            f.box(x,0.178,pitch,0.18,base+0.38,base+0.47,0x827d73)
+            record(frame,.wood)
+        }
+        if !first {
+            // The photograph cuts off at the corner. Keep this return
+            // understated and retain the mapped street edge at ground level.
+            let x=(right+width/2)/2, w=width/2-right
+            let wall=m.vert.count
+            f.box(x,0.041,w,0.104,base-0.3,base+3.54,0x928678)
+            record(wall,.stone)
+            let door=m.vert.count
+            f.box(x,0.106,1.13,0.075,base+0.04,base+2.42,0x373837)
+            for s in [-1.0,1.0] {
+                f.box(x+s*0.531,0.161,0.091,0.12,base+0.02,base+2.45,0x575047)
+                for y in [0.24,1.11] {f.box(x+s*0.224,0.146,0.367,0.028,base+y,base+y+0.76,0x494945)}
+            }
+            f.box(x,0.162,1.2,0.13,base+2.37,base+2.48,0x807566)
+            record(door,.wood)
+            return
+        }
         m.offset=survey.height(face.origin)
         defer {m.offset=ground}
-        func p(_ x:Double,_ z:Double,_ y:Double)->V {v(face.point(x,z),y)}
-        face.box(0,-0.072,length,0.46,3.35,8.05,paint)
-        m.quad(p(-half,0.25,8.05),p(half,0.25,8.05),p(half,-3.22,9.52),p(-half,-3.22,9.52),0x514f57)
-        m.quad(p(-half,-3.22,9.52),p(half,-3.22,9.52),p(half,-6.14,7.36),p(-half,-6.14,7.36),0x514f57)
-        face.panel(0,-6.14,length,h-0.24,7.37,paint)
-        for s in [-1.0,1.0] {
-            let x=half*s
-            m.tri(p(x,0.25,8.05),p(x,-3.22,9.52),p(x,-6.14,7.36),paint)
-            m.quad(p(x,0.25,8.05),p(x,-6.14,7.36),p(x,-6.14,h-0.24),p(x,0.25,h-0.24),paint)
+        let shell=m.vert.count
+        let l = -Petcare.half, r=Petcare.end, centre=(l+r)/2
+        // Both pitches begin above the generic rear roof. Close the ends
+        // down to the shared shop wall, including the step beside the stack.
+        func range(_ a:Double,_ b:Double,_ eave:Double,_ ridge:Double,_ depth:Double,_ rear:Double,_ wall:Int) {
+            let w=b-a
+            face.box((a+b)/2,-0.072,w,0.46,3.35,eave,wall)
+            func p(_ x:Double,_ z:Double,_ y:Double)->V {face.pos(x,z,y)}
+            m.quad(p(a,0.25,eave),p(b,0.25,eave),p(b,-depth,ridge),p(a,-depth,ridge),0x514f57)
+            m.quad(p(a,-depth,ridge),p(b,-depth,ridge),p(b,-5.7,rear),p(a,-5.7,rear),0x514f57)
+            face.panel((a+b)/2,-5.7,w,h-0.24,rear,wall)
+            for x in [a,b] {
+                m.tri(p(x,0.25,eave),p(x,-depth,ridge),p(x,-5.7,rear),wall)
+                m.quad(p(x,0.25,eave),p(x,-5.7,rear),p(x,-5.7,h-0.24),p(x,0.25,h-0.24),wall)
+            }
+            face.rod(p(a,-depth,ridge),p(b,-depth,ridge),0.075,0x514841)
+            face.box((a+b)/2,0.21,w,0.18,eave-0.145,eave-0.04,0x514841)
+            face.rod(p(a,0.294,eave-0.035),p(b,0.294,eave-0.035),0.064,0x302f2e)
         }
-        for i in stride(from:start,to:m.vert.count,by:3) {
-            petShell.append((V(m.vert[i].pos),V(m.vert[i+1].pos),V(m.vert[i+2].pos)))
+        range(l,r,8.06,9.52,1.68,6.53,paint)
+        range(r,Petcare.half,6.19,8.03,3.06,6.47,0x928678)
+        face.box(1.49,-2.28,0.53,0.71,7.44,10.35,0x887f74)
+        face.box(1.49,-2.28,0.62,0.79,10.31,10.45,0x494744)
+        record(shell,.stone)
+        let timber=m.vert.count
+        face.box(centre,0.23,r-l,0.26,2.13,3.47,dark)
+        face.box(centre,0.191,r-l+0.07,0.398,3.41,3.555,0x453e39)
+        face.box(centre,0.292,r-l,0.158,3.31,3.37,0x35312d)
+        face.box(-0.88,0.208,2.94,0.147,5.75,6.27,0x2d3051)
+        record(timber,.wood)
+        func paw(_ x:Double,_ d:Double,_ y:Double,_ size:Double) {
+            face.circle(x,d,y,size,teal)
+            for k in [-1.0,0,1] {face.circle(x+k*size,d+0.004,y+size*(1.55-abs(k)*0.45),0.43*size,teal)}
         }
-        face.box(0,0.24,length,0.14,7.98,8.09,0x423e39)
-        face.box(half-0.43,-2.61,0.619,0.76,8.53,10.36,0x94897c)
-        face.box(half-0.43,-2.61,0.758,0.91,10.26,10.46,0x514841)
-        face.box(0,0.23,length,0.26,2.21,3.34,dark)
-        face.box(0,0.191,length,0.398,3.28,3.418,0x453e39)
-        face.sign("Petcare",3.42,0.497,0.373,2.637,teal)
-        face.circle(0,0.38,3.083,0.119,teal)
-        for k in [-0.12,0,0.12] {face.circle(k,0.387,3.231-abs(k)*0.43,0.054,teal)}
-        face.box(0,0.208,4.27,0.147,5.86,6.41,0x2d3051)
-        face.sign("Petcare",2.5,0.305,0.292,6.124,teal)
+        face.sign("Petcare",1.56,0.32,0.373,2.57,teal,centre)
+        paw(centre,0.38,2.924,0.134)
+        face.sign("Petcare",1.2,0.228,0.292,6.01,teal,-0.88)
         for side in [-1.0,1.0] {
-            let x=side*1.52
-            face.circle(x,0.299,6.114,0.105,teal)
-            for k in [-0.104,0,0.104] {face.circle(x+k,0.301,6.255-abs(k)*0.43,0.039,teal)}
-            face.box(x,0.177,1.23,0.139,6.48,7.78,0xbfb9af)
-            face.panel(x,0.251,1.15,6.51,7.748,0xf2eee6)
-            face.panel(x,0.265,1.01,6.592,7.652,0x344451)
-            face.panel(x,0.28,1.12,7.13,7.19,paint)
-            face.box(x,0.242,1.37,0.196,6.415,6.52,0xa99e91)
+            paw(-0.88+side*0.785,0.299,5.95,0.082)
+            for d in [0.143,0.121] {
+                let x=centre+side*1.61
+                face.circle(x,0.374+(0.143-d),2.69,d,d>0.13 ? 0x918b80:dark)
+            }
+            face.box(centre+side*1.61,0.406,0.35,0.014,2.67,2.71,0xa9a498)
         }
-        face.box(0,0.181,2.72,0.148,3.81,5.55,0xd1cdc6)
-        for x in [-0.849,0,0.849] {
-            face.panel(x,0.266,0.806,3.86,5.48,0xf4eee2)
-            face.panel(x,0.276,0.712,3.925,5.41,0x344451)
-            face.panel(x,0.287,0.767,5.035,5.103,paint)
+        func sash(_ x:Double,_ width:Double,_ low:Double,_ high:Double,_ rail:Double) {
+            pane(face,x,width-0.094,low+0.046,high-0.047,0.263)
+            let j=m.vert.count
+            for s in [-1.0,1.0] {
+                face.box(x+s*(width/2-0.029),0.23,0.058,0.165,low,high,cream)
+            }
+            for y in [low+0.028,rail,high-0.028] {face.box(x,0.236,width,0.16,y-0.029,y+0.029,cream)}
+            record(j,.wood)
         }
-        face.box(0,0.243,2.88,0.22,3.734,3.839,0xb6ac9c)
+        for x in [-1.93,0.14] {
+            face.box(x,0.18,0.94,0.113,6.35,7.68,0xbfb9af)
+            sash(x,0.836,6.405,7.61,7.022)
+            face.box(x,0.242,1.045,0.23,6.31,6.405,0xa99e91)
+        }
+        face.box(-0.875,0.18,1.91,0.124,3.87,5.585,0xd1cdc6)
+        for x in [-1.455,-0.875,-0.295] {sash(x,0.586,3.94,5.515,5.115)}
+        face.box(-0.875,0.243,2.005,0.22,3.817,3.924,0xb6ac9c)
+        let pipe=m.vert.count
+        face.rod(face.pos(l+0.053,0.243,3.53),face.pos(l+0.053,0.243,8.01),0.052,0x323232)
+        for y in [3.81,5.75,7.68] {face.box(l+0.053,0.21,0.14,0.17,y,y+0.046,0x454441)}
+        face.box(1.04,0.207,0.61,0.124,7.45,7.62,0x6a6965)
+        face.panel(1.04,0.273,0.49,7.48,7.57,0xb4ada0)
+        record(pipe,.metal)
     }
+}
 
+enum Petcare {
+    static let a=Bank.right, b=P(45.46,87.03), origin=(a+b)/2, u=normalize(b-a), n=P(-u.y,u.x)
+    static let half=distance(a,b)/2, end=1.52
+    static func check() {
+        let ground=world.survey.height(origin)
+        func point(_ x:Double,_ d:Double,_ y:Double)->V {v(origin+u*x+n*d,ground+y)}
+        func face(_ x:Double,_ height:Double,_ finish:SurfaceKind,_ depth:Double) {
+            let hit=world.contact(point(x,0.83,height),point(x,-0.23,height))!
+            if hit.material != finish || distance(hit.point,point(x,depth,height))>=0.004 {
+                print("Cornmarket finish mismatch",x,height,hit)
+                preconditionFailure()
+            }
+        }
+        for x in [-1.93,0.14] {
+            face(x,7.44,.glass,0.263)
+            face(x,7.022,.wood,0.316)
+        }
+        for x in [-1.455,-0.875,-0.295] {face(x,4.76,.glass,0.263)}
+        face(1.04,7.51,.metal,0.273)
+        face(-1.22,5.83,.wood,0.2815)
+        let shop=world.town.buildings.first{$0.id==950078059}!
+        for i in 0...1 {
+            let a=shop.points[i], b=shop.points[i+1], dir=normalize(b-a)
+            let out=P(-dir.y,dir.x)
+            for x in (i==0 ? [0.25,0.75]:[0.24]) {
+                let p=a+x*(b-a)
+                let eye=world.survey.point(p+out*0.68,1.52)
+                let hit=world.contact(eye,eye-v(out,0))!
+                precondition(hit.material == .glass && distance(P(hit.point.x,hit.point.z),p+out*0.174)<0.004)
+            }
+        }
+        for (x,d,y) in [(-0.88,1.68,9.595),(2.47,3.06,8.105),(1.49,2.28,10.45)] {
+            let hit=world.contact(point(x,-d,13),point(x,-d,5))!
+            precondition(abs(hit.point.y-ground-y)<0.018)
+        }
+        if CommandLine.arguments.contains("--render") {
+            print("Sampling No. 15 roof heights")
+            var rows=["x,depth,height"]
+            // Sample inside the rear edge. At the exact edge a vertical
+            // ray can fall outside the Float32 triangle after rounding.
+            for j in 0..<57 {
+                for i in -34...34 {
+                    let x=Double(i)/10, d=(Double(j)+0.5)/10
+                    guard let hit=world.contact(point(x,-d,14),point(x,-d,1)) else {
+                        print("Missing Cornmarket roof at",x,d)
+                        preconditionFailure()
+                    }
+                    rows.append("\(x),\(d),\(hit.point.y-ground)")
+                }
+            }
+            try! rows.joined(separator:"\n").write(toFile:"build/pet-roof.csv",atomically:true,encoding:.utf8)
+        }
+        print("Verified two Cornmarket roof ranges, chimney, eight panes, sash rails, sign and lamp")
+    }
 }
 
 func checkBank() {
+    Petcare.check()
     precondition(world.bankPlan.count==12 && world.bankShell.count>150)
     precondition(Bank.east+0.324<=Bank.half && Bank.west-Bank.arches[3]>1.4)
     let level=world.survey.height(Bank.centre), door=Bank.arches[3]
@@ -553,10 +672,11 @@ func checkBank() {
     visit.yaw=atan2(Bank.n.x,Bank.n.y)
     for _ in 0..<200 {_=visit.advance(Run.step,Controls(move:P(0,1)))}
     precondition(dot(visit.position-Bank.centre,Bank.n)<(-4.3) && world.clear(visit.position))
-    let shopCentre=P(47.905,89.415),shopNormal=normalize(P(4.77,-4.89))
-    let ridge=shopCentre-shopNormal*3.22
-    let top=world.contact(v(ridge,16),v(ridge,4))!
-    precondition(abs(top.point.y-world.survey.height(shopCentre)-9.52)<0.002)
+    // The former crest now falls on the pitch behind the surveyed ridge.
+    let slope=Petcare.origin-Petcare.n*3.22
+    let top=world.contact(v(slope,16),v(slope,4))!
+    let expected=9.52-(3.22-1.68)*(9.52-6.53)/(5.7-1.68)
+    precondition(abs(top.point.y-world.survey.height(Petcare.origin)-expected)<0.002)
     let refuge=P(63.03,87.91),axis=normalize(P(72,95.02)-P(50.5,75.3))
     precondition(world.clear(refuge))
     for sign in [-1.0,1.0] {precondition(!world.clear(refuge+axis*(sign*1.85)))}

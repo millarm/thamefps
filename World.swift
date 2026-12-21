@@ -913,7 +913,7 @@ final class World {
     var birdShell=[(V,V,V,SurfaceKind)]()
     var horseShell=[(V,V,V,SurfaceKind)]()
     var mendShell=[(V,V,V,SurfaceKind)]()
-    var petShell=[(V,V,V)]()
+    var petShell=[CornerPart]()
     var bankShell=[(V,V,V)]()
     var cover=[PKey:[Cover]]()
     var treeShells=[PKey:[TreeShell]]()

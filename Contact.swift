@@ -224,7 +224,12 @@ extension World {
                     if b.id==Mend.id {
                         for (a,c,d,finish) in mendShell {cast(a,c,d,finish)}
                     }
-                    if b.id==950078059 {for (a,c,d) in petShell {cast(a,c,d)}}
+                    if b.id==950078059 {
+                        let lo=simd_min(from,to), hi=simd_max(from,to)
+                        for part in petShell where part.intersects(lo,hi) {
+                            for (a,c,d,kind) in part.faces {cast(a,c,d,kind)}
+                        }
+                    }
                     if b.id==Bank.id {
                         for (a,c,d) in bankShell {cast(a,c,d)}
                         let lo=simd_min(from,to), hi=simd_max(from,to)
