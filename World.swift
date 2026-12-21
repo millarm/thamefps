@@ -953,7 +953,7 @@ final class World {
         let sky=SCNNode(); sky.light=SCNLight(); sky.light!.type = .ambient
         sky.light!.color=color(0xdce9ff); sky.light!.intensity=500; root.addChildNode(sky)
         let buildings=town.buildings+survey.buildings+highStreetInfill()
-        turf.begin(town,canopySamples+woodland+verges.map(\.shade),buildings)
+        turf.begin(town,canopySamples+woodland+Fringe.scrub+verges.map(\.shade),buildings)
         terrain()
         outskirts()
         watercourses()

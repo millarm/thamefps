@@ -5,6 +5,11 @@ import simd
 /// vertex on its rim and continues past the fog cutoff on all four sides.
 struct Fringe:Decodable {
     let ground:[Int], groves:[SIMD4<Double>], roofs:[[[V]]]
+    static let scrub:[SIMD4<Double>] = {
+        if CommandLine.arguments.contains("--no-scrub") {return []}
+        let url=Bundle.main.url(forResource:"scrub",withExtension:"json")!
+        return try! JSONDecoder().decode([SIMD4<Double>].self,from:Data(contentsOf:url))
+    }()
     static let local:Fringe = {
         let url=Bundle.main.url(forResource:"fringe",withExtension:"json")!
         let f=try! JSONDecoder().decode(Fringe.self,from:Data(contentsOf:url))

@@ -418,6 +418,8 @@ if CommandLine.arguments.contains("--test") {
         for (name,field,x,z,rise,aim,tilt) in [
             ("hockey",Field.hockey,29.0,7.0,1.68,45.7,-0.042),
             ("football",Field.football,-38.0,7.0,1.68,-51.9,-0.036),
+            ("scrub-south",Field.rugby,43.0,12.0,1.67,96.0,0.015),
+            ("scrub-west",Field.football,-12.0,-27.0,1.67,-12.0,0.016),
             ("rugby",Field.rugby,31.0,-7.0,1.7,50.0,0.098),
             ("cricket",Field.square,-12.1,1.4,1.62,6.0,-0.21),
             ("fields",Field.hockey,-122.0,-12.0,99.0,0.0,-0.746)] {

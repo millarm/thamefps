@@ -348,7 +348,8 @@ extension World {
         var clumps=0
         let patches=Dictionary(grouping:all){PKey(floor(P($0.x,$0.y)/54))}
         let strips=Dictionary(grouping:verges){PKey(floor($0.p/54))}
-        let groves=Dictionary(grouping:Fringe.local.groves){PKey(floor(P($0.x,$0.y)/54))}
+        let scrub=Set(Fringe.scrub)
+        let groves=Dictionary(grouping:Fringe.local.groves+Fringe.scrub){PKey(floor(P($0.x,$0.y)/54))}
         for key in Set(patches.keys).union(strips.keys).union(groves.keys) {
             let trees=patches[key] ?? []
             var near=Sprays(), far=Sprays()
@@ -439,7 +440,19 @@ extension World {
             for hedge in strips[key] ?? [] {
                 roadside(hedge,&near,&far)
             }
-            for tree in groves[key] ?? [] {grove(tree,&near,&far)}
+            for tree in groves[key] ?? [] {
+                let p=P(tree.x,tree.y)
+                if scrub.contains(tree) {
+                    audibleCrowns.append((p,tree.w))
+                    // Only use trunk collision for substantial stems in play.
+                    // Low brush and the scenery across the limit stay permeable.
+                    if tree.z>5 && inside(p,town.boundary) && clear(p) {
+                        coppice(tree,&near,&far)
+                        continue
+                    }
+                }
+                grove(tree,&near,&far)
+            }
             if near.vertices.isEmpty {continue}
             let origin=v(P(key)*54+27,0)
             let g=near.mesh(leaves,at:origin,sunlight:sunlight)
