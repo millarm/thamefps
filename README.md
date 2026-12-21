@@ -73,7 +73,7 @@ On the M4 at 1080p with the roughly 53 Hz display, the controller replay with in
 
 A cyan hit marker confirms a broken armour ring. Twelve blue pieces spread from the ring while the remaining drone keeps moving. An orange marker confirms a destroyed core. The two rotor assemblies, lid and housing separate, the blades coast down and the next target becomes active immediately. Shots and movement pass through the wreckage.
 
-[Breakup.swift](Breakup.swift) captures the drone’s position, orientation and velocity on the firing tick. The parts follow gravity and lose energy when they bounce. Each trajectory uses short straight segments to check for contact against the same town geometry as a shot. The lower contact point approximates the shape of the part, so a tumbling corner can clip a surface. A separate 16 m shadow map follows the most recent destroyed drone. The earlier pieces can still be visible during rapid hits. The blue fragments are decorative and fade after 0.31 s. The solid pieces fade out by 1.18 s. Pausing freezes the effect. The result screen lets the last pieces settle without moving the player or changing the recorded time.
+[Breakup.swift](Breakup.swift) captures the drone’s position, orientation and velocity on the firing tick. The parts follow gravity and lose energy when they bounce. Each trajectory uses short straight segments to check for contact against the same town geometry as a shot. Each part checks only as far as the chord containing its current pose. Skipped frames catch up along exactly the same chords of up to 90 ms, and looking back at a previous pose reuses the recorded rebounds. The lower contact point approximates the shape of the part, so a tumbling corner can clip a surface. A separate 16 m shadow map follows the most recent destroyed drone. The earlier pieces can still be visible during rapid hits. The blue fragments are decorative and fade after 0.31 s. The solid pieces fade out by 1.18 s. Pausing freezes the effect. The result screen lets the last pieces settle without moving the player or changing the recorded time.
 
 After `--test --render`, run `build/geo/bin/python -B check_breakup.py` and `build/geo/bin/python -B check_lighting.py`. The first checks the armour spread on Chinnor Road and the separated rotors, housing and moving road shadow at Cornmarket. The second checks the intact drone and weapon shading. The numbered `armour-*.png` and `breakup-*.png` captures use 120 Hz tick numbers. Tick 0 precedes the shot. Native tests cover road rebound, consecutive hits, expiry, switching to Explore and the final score.
 
@@ -213,6 +213,22 @@ Of the messages sent during drawable setup lasting at least 5 ms, all 779 missed
 A separate High Street repeat with the probe hit a 220.63 ms GPU stall at 10.46 s and skipped two presentations. The frame audit rejected it. Forcing a Core Animation flush after painting the HUD in an experimental build also skipped two presentations during a 211.89 ms GPU stall. That change was discarded. These stalls remain unresolved.
 
 With the probe off, the 1080p controller replays before the native resize fix cleared 41 drones in 72 shots and presented all 7,081 submitted frames at 52.31–52.64 fps. Across the five courses, median sampling to presentation was 36.70 ms. There were 21 intervals over 25 ms with a 56.92 ms maximum. The 16-stop tour presented 2,020 frames at 52.39 fps, including six arrivals over 25 ms. All eleven map confirmations took 18.97 ms from the preceding presentation. These tests used a simulated gamepad on one M4 Mac.
+
+### Combat frame timing
+
+The live CSV records cumulative shots, drones cleared and the number of active impact effects. `simulation_ms` measures wall time from input sampling through the scene update, including controller playback, audio scheduling and camera placement. `simulation_s` is the game clock. [check_frames.py](check_frames.py) reports the cost on destruction frames and lists shots that took more than 25 ms to appear after the preceding frame.
+
+For each long presentation interval the checker compares consecutive draw starts, input polls, scene updates, encoding completions, GPU completions and presentations. It counts the first milestone where the gap crossed 25 ms. These intervals overlap. A gap that first crosses the threshold at presentation can still reflect earlier work missing a compositor deadline.
+
+On the M4, `--live-profile --full-hd --controller-replay --course 3 --event-probe` cleared Museum Run in 15 shots with 100 shield in each trial. The first run calculated all fragment rebounds on impact. The following two used the incremental path. Each run presented every submission. The display interval was about 18.97 ms.
+
+| Fragment calculation | Scene update on eight destruction frames, median / max | Long shot frames | Long frames overall | Median poll to display |
+|---|---:|---:|---:|---:|
+| Entire flight | 3.09 / 8.24 ms | 3 / 15 | 7 / 1,509 | 54.52 ms |
+| Incremental | 1.86 / 2.67 ms | 0 / 15 | 4 / 1,510 | 54.72 ms |
+| Incremental repeat | 2.56 / 2.96 ms | 4 / 15 | 6 / 1,509 | 54.78 ms |
+
+The destruction frames took less CPU time in these trials. Display latency remained similar. Two additional experiments on the same course kept the original impact calculation. Limiting direct presentation to two outstanding submissions reduced throughput to 35.00–35.03 fps. Requesting the next drawable immediately after submission delivered 52.43–52.46 fps with seven or eight long frames, similar to the original 52.43 fps with eight long frames. Both experiments were removed.
 
 ### Frames awaiting presentation
 

@@ -12,8 +12,11 @@ struct Breakup {
             return origin+velocity*t-V(0,4.905*t*t,0)
         }
     }
-    struct Piece {
-        var arcs:[Arc]
+    // A render-only cache shared by snapshots of the same impact. Polling a
+    // pose can extend the path, but never changes an earlier position.
+    final class Piece {
+        private(set) var arcs:[Arc]
+        private(set) var sweptTo=0.0
         let spin:V
         let radius:Double
         init(_ p:V,_ velocity:V,_ spin:V,_ radius:Double) {
@@ -21,13 +24,17 @@ struct Breakup {
             self.radius=radius
             let first=Arc(start:0,origin:p,velocity:velocity)
             arcs=[first]
-            guard radius>0 else {return}
+        }
+        private func sweep(through age:Double) {
+            guard radius>0 && age>sweptTo && sweptTo<Breakup.lifetime else {return}
             // Sweep short chords against the same street geometry as shots.
             // Offset the lower support point for the landing. A rebound
             // sheds both normal and tangential speed.
-            var time=0.0, arc=first
+            var time=sweptTo, arc=arcs.last!
             let foot=V(0,radius,0)
-            while time<Breakup.lifetime {
+            // Keep the original chord boundaries even if the display
+            // samples an intermediate pose or skips several chords.
+            while time<min(age,Breakup.lifetime) {
                 let end=min(Breakup.lifetime,time+0.09)
                 let a=arc.position(time)-foot, b=arc.position(end)-foot
                 guard let hit=world.contact(a,b) else {time=end;continue}
@@ -39,13 +46,16 @@ struct Breakup {
                 let landing=hit.point+foot+n*0.004
                 if arcs.count>=3 || length(out)<0.48 {
                     arcs.append(Arc(start:time,origin:landing,velocity:.zero))
+                    time=Breakup.lifetime
                     break
                 }
                 arc=Arc(start:time,origin:landing,velocity:out)
                 arcs.append(arc)
             }
+            sweptTo=time
         }
         func pose(_ age:Double)->(V,Double) {
+            sweep(through:age)
             let i=arcs.lastIndex{$0.start<=age} ?? 0
             let arc=arcs[i]
             var rotation=age
@@ -241,6 +251,21 @@ func checkBreakup() {
     precondition(burst.layer==0 && burst.parts.count==4 && distance(burst.origin,target)<0.05)
     precondition(distance(run.target,burst.origin)>10)
     let body=burst.parts[0]
+    for part in burst.parts {
+        let start=part.arcs[0]
+        let eager=Breakup.Piece(start.origin,start.velocity,part.spin,part.radius)
+        _=eager.pose(Breakup.lifetime)
+        precondition(part.sweptTo==0 && part.arcs.count==1)
+        for age in [0.01,0.09,0.38,0.27,0.94,Breakup.lifetime,0.47] {
+            let (p,r)=part.pose(age), (q,s)=eager.pose(age)
+            precondition(p==q && r==s)
+            if age==0.01 {precondition(part.sweptTo==0.09)}
+        }
+        precondition(part.arcs.count==eager.arcs.count)
+        for (a,b) in zip(part.arcs,eager.arcs) {
+            precondition(a.start==b.start && a.velocity==b.velocity && a.origin==b.origin)
+        }
+    }
     precondition(body.arcs.count>1)
     let bounce=body.arcs[1]
     precondition(bounce.velocity.y>0)

@@ -50,6 +50,72 @@ def travel_timing(path, rows):
               f" + change to display {display-old_display:+.2f}")
 
 
+def combat_timing(path, rows):
+    """Measure the first image with each new shot, including the final hit."""
+    if "shots" not in rows[0]:
+        return
+    shots, impacts = [], []
+    previous = cleared = 0
+    for i, row in enumerate(rows):
+        count, kills, bursts = (int(row[key]) for key in ("shots", "drones_cleared", "active_bursts"))
+        if not (0 <= kills-cleared <= count-previous and 0 <= bursts <= count):
+            raise ValueError(f"{path}: inconsistent combat counters at {i}")
+        if count > previous:
+            shots.append(row)
+        if kills > cleared:
+            impacts.append(float(row["simulation_ms"]))
+        previous, cleared = count, kills
+    if not shots:
+        return
+    late = [row for row in shots if float(row["interval_ms"]) > 25]
+    print(f"  {previous} shots across {len(shots)} frames, {cleared} drones cleared,"
+          f" {len(late)} shot frames over 25 ms")
+    if impacts:
+        print(f"  input through scene update on destruction frames (ms),"
+              f" median {statistics.median(impacts):.2f}, max {max(impacts):.2f}")
+    for row in late:
+        sim = float(row["simulation_ms"])
+        encode = float(row["encode_ms"]) - float(row["acquire_ms"]) - sim
+        print(f"    shot {row['shots']} at frame {row['frame']} (ms), simulation {sim:.2f},"
+              f" encoding {encode:.2f}, GPU {float(row['gpu_ms']):.2f},"
+              f" display interval {float(row['interval_ms']):.2f}")
+
+
+def long_intervals(path, rows):
+    """Locate where an eventual display gap first exceeds 25 ms.
+
+    Compare the same milestone on adjacent frames. These are intervals
+    between frames, not additive durations or proof of a missed deadline.
+    """
+    if not {"encode_ms", "gpu_end_s"} <= rows[0].keys():
+        return
+    combat = "simulation_ms" in rows[0]
+    stages = ("draw", "poll") + (("simulated",) if combat else ()) + ("encoded", "GPU end", "display")
+    first = Counter()
+    previous = worst = None
+    for i, row in enumerate(rows):
+        draw = float(row["draw_s"])
+        poll = draw + float(row["acquire_ms"])/1000
+        times = (draw, poll)
+        if combat:
+            times += (poll + float(row["simulation_ms"])/1000,)
+        times += (draw + float(row["encode_ms"])/1000, float(row["gpu_end_s"]), float(row["presented_s"]))
+        if not all(math.isfinite(t) for t in times) or any(
+                b < a - 0.000001 for a, b in zip(times, times[1:])):
+            raise ValueError(f"{path}: inconsistent frame milestones at {i}")
+        if previous is not None and 1000*(times[-1] - previous[-1]) > 25:
+            gaps = [1000*(b-a) for a, b in zip(previous, times)]
+            first[next(name for name, gap in zip(stages, gaps) if gap > 25)] += 1
+            if worst is None or gaps[-1] > worst[1][-1]:
+                worst = i, gaps
+        previous = times
+    if worst:
+        print("  long display gaps by first interval over 25 ms, " +
+              ", ".join(f"{name} {first[name]}" for name in stages))
+        print(f"  longest display gap at frame {worst[0]}, intervals from preceding frame (ms) " +
+              ", ".join(f"{name} {gap:.2f}" for name, gap in zip(stages, worst[1])))
+
+
 def presentation_depth(rows):
     """Count previous submissions still unseen at the instant of each poll.
 
@@ -282,6 +348,8 @@ def audit(path):
         n = len(values)
         print(f"  {name} (ms): median {values[n//2]:.2f}, p95 {values[95*n//100]:.2f}, max {values[-1]:.2f}")
 
+    long_intervals(path, rows)
+    combat_timing(path, rows)
     depth = presentation_depth(rows)
     print("  earlier frames awaiting presentation at poll (frames: polls): " +
           ", ".join(f"{n}: {depth[n]}" for n in sorted(depth)))

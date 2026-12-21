@@ -287,6 +287,7 @@ final class Game: MTKView {
                     simulate(sampled,sampled-last,input)
                 }
                 last=sampled
+                profile.simulatedAt=CACurrentMediaTime()
             }
         } else {tick(sampled)}
         let time=sceneClock.elapsed(sampled)

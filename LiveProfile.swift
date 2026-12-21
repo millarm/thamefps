@@ -13,6 +13,7 @@ private final class FrameSample: @unchecked Sendable {
     let prefetchGPU=world.sunlight.prefetchGPU, prefetchErrors=world.sunlight.prefetchErrors
     var mapVisible=false
     var busyAcquisition=false, direct=false, cadenceProbe=false
+    var simulated=0.0, shots=0, bursts=0, cleared=0
     var encoded=0.0, pixels=CGSize.zero, resizeTick=0
     let yaw=Double(camera.eulerAngles.y)
     let site:Int, fixedYaw:Double
@@ -52,6 +53,7 @@ final class LiveProfile {
     private var presses=0
     private let taps=CombatTaps()
     let mapTour=CommandLine.arguments.contains("--map-tour")
+    var simulatedAt=0.0
     var mapFrame:Int {frames.count}
     private let probeCadence=CommandLine.arguments.contains("--cadence-probe")
     // Let one display tick pass during each of eight separated waits.
@@ -231,6 +233,10 @@ final class LiveProfile {
         guard !finished,run.elapsed>0 else {return}
         let item=FrameSample(start,sampled,run.elapsed+(tour ? Double(site)*sweep:0),site,run.yaw)
         item.timing(buffer,drawable)
+        item.simulated=simulatedAt-sampled
+        item.shots=run.shots
+        item.bursts=run.bursts.count
+        item.cleared=run.index
         frames.append(item)
         let actual=CGSize(width:drawable.texture.width,height:drawable.texture.height)
         item.mapVisible=hud.mapOpen
@@ -313,7 +319,7 @@ final class LiveProfile {
             catch {print(error);exit(3)}
         }
         let start=frames[0].start
-        var output="frame,simulation_s,draw_s,encode_ms,gpu_ms,presented_s,draw_to_present_ms,interval_ms,callback,error,sunlight_updates,acquire_ms,sample_to_present_ms,sample_interval_ms,gpu_end_s,notified_s,site,fixed_yaw_rad,camera_yaw_rad,width_px,height_px,resize_tick,sunlight_slides,sunlight_prepared,sunlight_hits,sunlight_immediate,prefetch_gpu_ms,prefetch_errors,busy_acquisition,direct_presentation,cadence_probe,map_visible\n"
+        var output="frame,simulation_s,draw_s,encode_ms,gpu_ms,presented_s,draw_to_present_ms,interval_ms,callback,error,sunlight_updates,acquire_ms,sample_to_present_ms,sample_interval_ms,gpu_end_s,notified_s,site,fixed_yaw_rad,camera_yaw_rad,width_px,height_px,resize_tick,sunlight_slides,sunlight_prepared,sunlight_hits,sunlight_immediate,prefetch_gpu_ms,prefetch_errors,busy_acquisition,direct_presentation,cadence_probe,map_visible,simulation_ms,shots,active_bursts,drones_cleared\n"
         var delivered=[Double](), gpu=[Double](), latency=[Double](), response=[Double](), cadence=[Double](), errors=0, skipped=0, pending=0
         var mapIntervals=[Double]()
         for (i,s) in frames.enumerated() {
@@ -329,7 +335,7 @@ final class LiveProfile {
             let period=i>0 ? (s.sampled-frames[i-1].sampled)*1000:0
             if time>0 {response.append(sampleTime)}
             if i>0 {cadence.append(period)}
-            output+="\(i),\(s.simulation),\(s.start-start),\(s.encoded*1000),\(cost*1000),\(time>0 ? time-start:0),\(time>0 ? (time-s.start)*1000:0),\(interval),\(callback),\(error),\(s.sunlightUpdates),\(wait),\(sampleTime),\(period),\(end-start),\(notified-start),\(s.site),\(s.fixedYaw),\(s.yaw),\(Int(s.pixels.width)),\(Int(s.pixels.height)),\(s.resizeTick),\(s.sunlightSlides),\(s.prepared),\(s.hits),\(s.immediate),\(s.prefetchGPU*1000),\(s.prefetchErrors),\(s.busyAcquisition),\(s.direct),\(s.cadenceProbe),\(s.mapVisible)\n"
+            output+="\(i),\(s.simulation),\(s.start-start),\(s.encoded*1000),\(cost*1000),\(time>0 ? time-start:0),\(time>0 ? (time-s.start)*1000:0),\(interval),\(callback),\(error),\(s.sunlightUpdates),\(wait),\(sampleTime),\(period),\(end-start),\(notified-start),\(s.site),\(s.fixedYaw),\(s.yaw),\(Int(s.pixels.width)),\(Int(s.pixels.height)),\(s.resizeTick),\(s.sunlightSlides),\(s.prepared),\(s.hits),\(s.immediate),\(s.prefetchGPU*1000),\(s.prefetchErrors),\(s.busyAcquisition),\(s.direct),\(s.cadenceProbe),\(s.mapVisible),\(s.simulated*1000),\(s.shots),\(s.bursts),\(s.cleared)\n"
         }
         let path=mapTour ? "build/map-tour.csv":(tour ? "build/tour.csv":"build/live.csv")
         do {try output.write(toFile:path,atomically:true,encoding:.utf8)}
