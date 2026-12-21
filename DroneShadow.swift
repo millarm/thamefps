@@ -197,6 +197,7 @@ extension DroneShadow {
             return Array(UnsafeBufferPointer(start:data,count:side*side))
         }
         var run=Run()
+        let debris=world.sunlight.debris, initialPasses=debris.submissions
         let first=grab(run)
         let count=world.sunlight.updates
         var last=first
@@ -218,12 +219,13 @@ extension DroneShadow {
         }
         precondition(zip(first,last).filter{($0.z > -90) != ($1.z > -90)}.count>300)
         precondition(world.sunlight.updates==count)
+        precondition(debris.submissions==initialPasses+13)
         for hidden in [Run(exploring:true),Run(result:.clear)] {
             let empty=grab(hidden)
             precondition(empty.allSatisfy{$0.z == -100 && $0.w==0})
-            let old=submissions
+            let old=submissions, oldDebris=debris.submissions
             _=grab(hidden)
-            precondition(submissions==old)
+            precondition(submissions==old && debris.submissions==oldDebris)
             _=grab(Run())
         }
         print("Validated \(triangles) moving triangles, height and silhouette across 13 poses, hidden and restored drone")

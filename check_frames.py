@@ -55,30 +55,44 @@ def combat_timing(path, rows):
     if "shots" not in rows[0]:
         return
     shots, impacts = [], []
+    costs = {"destruction": [], "other shot": [], "no shot": []}
     previous = cleared = 0
     for i, row in enumerate(rows):
         count, kills, bursts = (int(row[key]) for key in ("shots", "drones_cleared", "active_bursts"))
         if not (0 <= kills-cleared <= count-previous and 0 <= bursts <= count):
             raise ValueError(f"{path}: inconsistent combat counters at {i}")
+        kind = "no shot"
         if count > previous:
             shots.append(row)
+            kind = "other shot"
         if kills > cleared:
             impacts.append(float(row["simulation_ms"]))
+            kind = "destruction"
+        gpu = float(row["gpu_ms"])
+        if not math.isfinite(gpu) or gpu < 0:
+            raise ValueError(f"{path}: invalid GPU timing at {i}")
+        costs[kind].append(gpu)
         previous, cleared = count, kills
     if not shots:
         return
-    late = [row for row in shots if float(row["interval_ms"]) > 25]
+    for kind, values in costs.items():
+        if values:
+            print(f"  {kind} GPU (ms), median {statistics.median(values):.2f},"
+                  f" max {max(values):.2f}, {sum(v > 25 for v in values)}/{len(values)} over 25 ms")
+    missing = [row for row in shots if float(row["presented_s"]) <= 0]
+    late = [row for row in shots if float(row["interval_ms"]) > 25 and float(row["presented_s"]) > 0]
     print(f"  {previous} shots across {len(shots)} frames, {cleared} drones cleared,"
-          f" {len(late)} shot frames over 25 ms")
+          f" {len(late)} shot frames over 25 ms, {len(missing)} unpresented")
     if impacts:
         print(f"  input through scene update on destruction frames (ms),"
               f" median {statistics.median(impacts):.2f}, max {max(impacts):.2f}")
-    for row in late:
+    for row in late + missing:
         sim = float(row["simulation_ms"])
         encode = float(row["encode_ms"]) - float(row["acquire_ms"]) - sim
+        display = (f"display interval {float(row['interval_ms']):.2f}"
+                   if float(row["presented_s"]) > 0 else "unpresented")
         print(f"    shot {row['shots']} at frame {row['frame']} (ms), simulation {sim:.2f},"
-              f" encoding {encode:.2f}, GPU {float(row['gpu_ms']):.2f},"
-              f" display interval {float(row['interval_ms']):.2f}")
+              f" encoding {encode:.2f}, GPU {float(row['gpu_ms']):.2f}, {display}")
 
 
 def long_intervals(path, rows):
@@ -291,6 +305,8 @@ def audit(path):
         rows = list(csv.DictReader(stream))
     if len(rows) < 100:
         raise ValueError(f"{path}: incomplete run")
+    # Preserve the combat diagnostics even if the presentation audit fails.
+    combat_timing(path, rows)
     response, intervals, cadence = [], [], []
     previous_present = previous_sample = previous_maps = None
     refresh, reuse = [], []
@@ -349,7 +365,6 @@ def audit(path):
         print(f"  {name} (ms): median {values[n//2]:.2f}, p95 {values[95*n//100]:.2f}, max {values[-1]:.2f}")
 
     long_intervals(path, rows)
-    combat_timing(path, rows)
     depth = presentation_depth(rows)
     print("  earlier frames awaiting presentation at poll (frames: polls): " +
           ", ".join(f"{n}: {depth[n]}" for n in sorted(depth)))

@@ -377,7 +377,10 @@ final class Sunlight {
             work=live ?? queue.makeCommandBuffer()!
             flags.encode(work!,xz,time)
         }
-        if debris.needsPass {
+        // During combat, clear the fragment map even between hits. Leaving
+        // it read-only for seconds caused a GPU stall on the first write.
+        // Once both maps are clear in Explore, neither needs another pass.
+        if debris.needsPass || moving.needsPass {
             if work==nil {work=live ?? queue.makeCommandBuffer()!}
             debris.encode(work!)
         }

@@ -238,9 +238,23 @@ With the probe off, the 1080p controller replays before the native resize fix cl
 
 ### Combat frame timing
 
-The live CSV records cumulative shots, drones cleared and the number of active impact effects. `simulation_ms` measures wall time from input sampling through the scene update, including controller playback, audio scheduling and camera placement. `simulation_s` is the game clock. [check_frames.py](check_frames.py) reports the cost on destruction frames and lists shots that took more than 25 ms to appear after the preceding frame.
+The live CSV records cumulative shots, drones cleared and the number of active impact effects. `simulation_ms` measures wall time from input sampling through the scene update, including controller playback, audio scheduling and camera placement. `simulation_s` is the game clock. [check_frames.py](check_frames.py) reports whole-frame GPU times separately for drone destructions, other shots and frames without shots. It lists shots that took more than 25 ms to appear after the preceding image and flags shots that never reached the display. This breakdown runs before the presentation audit so a skipped frame still leaves useful diagnostics and still fails the audit.
 
 For each long presentation interval the checker compares consecutive draw starts, input polls, scene updates, encoding completions, GPU completions and presentations. It counts the first milestone where the gap crossed 25 ms. These intervals overlap. A gap that first crosses the threshold at presentation can still reflect earlier work missing a compositor deadline.
+
+The falling drone parts use a separate 256 × 256 shadow texture. Leaving it unchanged between hits produced intermittent stalls on the first frame of the next breakup. Disabling only that shadow removed the spike in a diagnostic replay. Sharing geometry with the live drone or requesting Metal residency did not reliably help. The game now clears the texture alongside the live drone pass while waiting for the next hit. No fragment triangles are drawn in those empty passes. After both maps clear in Explore, the game skips both passes.
+
+On an M4 at 1920 × 1080 with 2× MSAA, run `--live-profile --full-hd --controller-replay --course 5 --event-probe` for Business Park. Each replay below cleared nine drones in 20 shots with 80 shield remaining. The table shows the trials in order, including a return to the original build.
+
+| Shadow texture between hits | Destruction GPU median / max | Display intervals over 25 ms | Presented fps |
+|---|---:|---:|---:|
+| Unchanged | 10.66 / 25.80 ms | 7 | 52.42 |
+| Cleared | 7.49 / 13.29 ms | 5 | 52.46 |
+| Cleared | 6.91 / 8.73 ms | 3 | 52.60 |
+| Unchanged | 23.97 / 34.25 ms | 10 | 52.28 |
+| Cleared | 7.48 / 10.49 ms | 3 | 52.60 |
+
+All 4,435 submissions in the three updated runs reached the display. Two shots still had long presentation intervals despite GPU times below 14 ms. The display refreshed at about 52.7 Hz and the controller input was simulated. These measurements do not establish sustained 60 fps or physical controller latency.
 
 On the M4, `--live-profile --full-hd --controller-replay --course 3 --event-probe` cleared Museum Run in 15 shots with 100 shield in each trial. The first run calculated all fragment rebounds on impact. The following two used the incremental path. Each run presented every submission. The display interval was about 18.97 ms.
 
