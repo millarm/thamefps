@@ -22,7 +22,7 @@ struct Course {
     }
 }
 let courses=[
-    Course(name:"High Street",briefing:"Follow the market street. Break line of sight to evade a pulse.",
+    Course(name:"High Street",briefing:"Break sight to interrupt a charge. Sidestep orange pulses.",
            start:spawn,anchors:route,armour:[1,1,1,1,1,1],rate:1.65,sway:1.22),
     Course(name:"Chinnor Road",briefing:"Track the weaving drones above the terraces. Blue rings need extra hits.",
            start:P(713.8,622.58),anchors:[P(735.5,630.1),P(758.2,637.9),P(781.7,647.3),

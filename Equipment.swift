@@ -38,7 +38,7 @@ final class Equipment {
     var cells=[SCNNode]()
     private var fragments=[[SCNMaterial]]()
     private var lastFinish:SurfaceKind?
-    private let contactGlow=SCNNode()
+    private let contactGlow=SCNNode(), tip=SCNNode(), flare=SCNNode()
     private var glows=[SCNMaterial]()
     let ink=0x141b24, steel=0x485763, ivory=0xd4cbb5, amber=0xe47c2b, cyan=0x45ddff
     init(_ camera:SCNNode,_ scene:SCNScene) {
@@ -68,6 +68,20 @@ final class Equipment {
         let centre=CGPoint(x:64,y:64)
         ctx.drawRadialGradient(ramp,startCenter:centre,startRadius:0,endCenter:centre,endRadius:64,options:[])
         let falloff=ctx.makeImage()!
+        scene.rootNode.addChildNode(tip)
+        scene.rootNode.addChildNode(flare)
+        part(SCNSphere(radius:0.069),.zero,0xffc763,tip,true)
+        let plasma=SCNMaterial()
+        plasma.lightingModel = .constant
+        plasma.diffuse.contents=falloff
+        plasma.multiply.contents=color(0xff6424)
+        plasma.blendMode = .add
+        plasma.writesToDepthBuffer=false
+        flare.geometry=SCNPlane(width:1,height:1)
+        flare.geometry!.firstMaterial=plasma
+        flare.constraints=[SCNBillboardConstraint()]
+        flare.castsShadow=false
+        flare.renderingOrder=5
         contactGlow.geometry=SCNPlane(width:1,height:1)
         contactGlow.constraints=[SCNBillboardConstraint()]
         contactGlow.castsShadow=false
@@ -174,7 +188,8 @@ final class Equipment {
         _=tube(0.24,0.18,V(0,0,0.235),steel,drone)
         _=tube(0.21,0.17,V(0,0,0.26),ink,drone)
         drone.addChildNode(lens)
-        part(SCNSphere(radius:0.163),V(0,0,0.33),0xff521a,lens,true)
+        lens.position=sc(V(0,0,0.33))
+        part(SCNSphere(radius:0.163),.zero,0xff521a,lens,true)
         for (i,s) in [-1.0,1.0].enumerated() {
             box(V(0.48,0.108,0.15),V(0.46*s,0,0),steel,drone)
             box(V(0.30,0.075,0.17),V(0.42*s,0.074,0),amber,drone)
@@ -221,8 +236,27 @@ final class Equipment {
     func effects(_ run:Run) {
         let start=muzzle.worldPosition
         ray(outgoing,V(start.x,start.y,start.z),run.beamEnd,run.exploring ? 0:run.flash*0.065)
-        let shield=run.eye+run.direction*0.55+v(run.right*0.17,-0.16)
-        ray(incoming,run.incomingOrigin,shield,run.exploring ? 0:max(0,run.hurt-0.34)*0.065)
+        let active = !run.exploring && run.result == .playing
+        tip.isHidden = !active || run.incoming==nil
+        if active,let bolt=run.incoming {
+            let travel=bolt.travel(run.elapsed)
+            let head=bolt.point(travel)
+            ray(incoming,bolt.point(max(0,travel-1.65)),head,0.033)
+            tip.position=sc(head)
+            flare.position=sc(head)
+            flare.isHidden=false
+            flare.opacity=1
+            flare.scale=sc(V(repeating:0.68))
+        } else {
+            incoming.isHidden=true
+            flare.isHidden = !active || run.splashTime<=0
+            if !flare.isHidden {
+                let fade=run.splashTime/0.13
+                flare.position=sc(run.splash)
+                flare.opacity=fade
+                flare.scale=sc(V(repeating:1.55-fade))
+            }
+        }
         dust.isHidden=run.exploring || run.scatter<=0
         contactGlow.isHidden=dust.isHidden
         guard !dust.isHidden, let strike=run.surfaceHit else {return}
@@ -415,4 +449,33 @@ func renderSurfaces(_ renderer:SCNRenderer,_ hud:HUD) throws {
         let image=renderer.daylightShot(atTime:run.elapsed,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling4X)
         try hud.snapshot(image,"strike-\(kind)")
     }
+}
+
+func renderIncoming(_ renderer:SCNRenderer) throws {
+    let pose=camera.transform, fov=camera.camera!.fieldOfView
+    defer {
+        camera.transform=pose
+        camera.camera!.fieldOfView=fov
+        equipment.apply(Run())
+    }
+    let size=CGSize(width:1024,height:576)
+    let hud=HUD(frame:NSRect(origin:.zero,size:size))
+    hud.running=true
+    var run=chargedRun()
+    let flight=distance(run.target,run.eye-Incoming.offset)/48
+    let arrival=Int(max(0.24,flight)/Run.step)
+    for i in 0...150 {
+        if i>0 {_=run.advance(Run.step,Controls(move:i==1 ? .zero:P(1,0)))}
+        guard [0,arrival/2,arrival-4,150].contains(i) else {continue}
+        camera.position=sc(run.eye)
+        camera.eulerAngles=sc(V(run.pitch,run.yaw,0))
+        camera.camera!.fieldOfView=67
+        equipment.apply(run)
+        hud.state=run
+        let image=renderer.daylightShot(atTime:run.elapsed,with:size,antialiasingMode:.multisampling4X)
+        let name=i==0 ? "warning":i==150 ? "clear":i==arrival/2 ? "flight":"pass"
+        try hud.snapshot(image,"incoming-"+name)
+        precondition(equipment.incoming.isHidden == (i==0 || i==150))
+    }
+    precondition(run.shield==100)
 }

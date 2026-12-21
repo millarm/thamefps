@@ -244,7 +244,12 @@ final class HUD:NSView {
                     }
                 }
                 let danger=r.damageWarning
-                if r.lock>0 {
+                if let bolt=r.incoming, bolt.travel(r.elapsed)<bolt.range {
+                    let left=1-bolt.travel(r.elapsed)/bolt.range
+                    fill(cx-66,cy+48,132,3,dark,0.8)
+                    fill(cx-66*left,cy+48,132*left,3,orange)
+                    label("SIDESTEP",cx,cy+56,12,orange,true,0.5)
+                } else if r.lock>0 {
                     fill(cx-66,cy+48,132,3,dark,0.8)
                     fill(cx-66,cy+48,132*r.lock/2.45,3,danger ? orange:accent)
                     if danger {label("PULSE INCOMING",cx,cy+56,12,orange,true,0.5)}

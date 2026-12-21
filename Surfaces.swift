@@ -68,7 +68,7 @@ func checkSurfaces() throws {
         precondition(walk(hz,start,Bazaar.n,false)==steps)
         precondition(walk(hz,Watkins.point(1,0),Watkins.u,true)==deck)
     }
-    precondition(Set(Cue.samples).count==46)
+    precondition(Set(Cue.samples).count==47)
     print("Validated seven surface probes and fixed-tick footsteps at 4–144 Hz")
     if CommandLine.arguments.contains("--render") {try Soundscape.surfaceDemo()}
 }

@@ -12,7 +12,7 @@ struct Controls {
 }
 
 enum Cue: Hashable {
-    case pulse, hit, reload, ready, warning, damage, success, failure, armour
+    case pulse, hit, reload, ready, warning, damage, success, failure, armour, launch
     case step(SurfaceKind,Int,Float), scatter(SurfaceKind,Float)
 
     var sample:Cue {
@@ -46,6 +46,7 @@ enum Cue: Hashable {
                 for i in 0..<6 where kind != .asphalt || i>=2 {list.append(.step(kind,i,1))}
             }
         }
+        list.append(.launch)
         return list
     }()
 }
@@ -65,7 +66,9 @@ struct Run {
     var ammo=12, index=0, shield=100, shots=0
     var cooldown=0.0, reload=0.0, elapsed=0.0, lock=0.0, grace=0.0
     var result=ResultState.playing
-    var hitPoint=V.zero, beamEnd=V.zero, incomingOrigin=V.zero
+    var hitPoint=V.zero, beamEnd=V.zero, splash=V.zero
+    var incoming:Incoming?
+    var splashTime=0.0
     var surfaceHit:Contact?
     var scatter=0.0
     var footIndex=0, pendingFire=false, pendingReload=false
@@ -146,6 +149,7 @@ struct Run {
     private mutating func update(_ input:Controls,_ cues:inout [Cue]) {
         let dt=Self.step
         elapsed+=dt
+        let previousEye=incoming==nil ? V.zero:eye
         let metres=move(input)
         strideDistance+=metres
         if strideDistance>=1.58 {
@@ -168,6 +172,9 @@ struct Run {
         kick*=exp(-dt*22); flash=max(0,flash-dt)
         scatter=max(0,scatter-dt)
         impact=max(0,impact-dt); hurt=max(0,hurt-dt)
+        splashTime=max(0,splashTime-dt)
+        advanceIncoming(previousEye,&cues)
+        if result != .playing {return}
         grace=max(0,grace-dt)
         if reload>0 {
             reload=max(0,reload-dt)
@@ -209,9 +216,9 @@ struct Run {
             lock+=dt
             if previous<1.55 && damageWarning {cues.append(.warning)}
             if lock>=2.45 {
-                incomingOrigin=dronePosition
-                shield=max(0,shield-20); hurt=0.45; lock=0; cues.append(.damage)
-                if shield==0 {result = .depleted; cues.append(.failure)}
+                incoming=Incoming(dronePosition,eye,elapsed)
+                lock=0
+                cues.append(.launch)
             }
         } else {lock=max(0,lock-dt*3)}
     }

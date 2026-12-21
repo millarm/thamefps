@@ -107,6 +107,7 @@ if CommandLine.arguments.contains("--test") {
     checkBank()
     checkBellLane()
     playtest()
+    checkIncoming()
     checkViewMotion()
     checkController()
     checkCourses()
@@ -235,6 +236,7 @@ if CommandLine.arguments.contains("--test") {
         equipment.apply(Run())
         try renderSurfaces(renderer,hud)
         try renderClearance(renderer,hud)
+        try renderIncoming(renderer)
         try renderMovingLight(renderer)
         var sight=Run()
         sight.zoom=1

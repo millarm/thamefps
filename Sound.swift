@@ -92,6 +92,10 @@ enum Synthesis {
                 value=latch(0.03)+latch(0.23)*0.48+latch(0.68)+latch(0.74)*0.54
                 value+=0.12*low*exp(-abs(t-0.38)*12)
             case .ready: value=0.6*latch(0)+0.1*ring(1260,24,0.03)
+            case .launch:
+                let sweep=sin(tau*(124*t+24*(1-exp(-t*32))))
+                value=(0.39*sweep+0.64*low)*exp(-t*16)*min(1,t*900)
+                value+=0.12*ring(890,31)
             case .warning: value=0.15*(ring(734,23)+ring(734,23,0.14))
             case .damage:
                 value=0.52*sin(tau*(46*t+2.6*(1-exp(-t*52))))*exp(-t*9)+low*exp(-t*11)
@@ -159,7 +163,7 @@ final class Soundscape {
             let player=players[next]
             next=(next+1)%players.count
             switch cue {
-            case .hit,.warning,.damage,.armour:player.pan=pan
+            case .hit,.warning,.launch,.damage,.armour:player.pan=pan
             case .step:player.pan=cue.left==true ? -0.22:0.22
             default:player.pan=0
             }
