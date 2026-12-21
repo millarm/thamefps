@@ -209,6 +209,46 @@ final class HUD:NSView {
             label(street,40,h-49,14,white,true)
             let elevation=world.walkingHeight(r.position)+world.survey.datum
             label("\(heading(r.yaw))    \(Int(elevation.rounded())) m ODN",40,h-65,11,accent)
+            if let edge=world.perimeter.nearest(r.position) {
+                let bottom=h-(r.exploring ? 73:129), tint=edge.southwest ? orange:accent
+                fill(w-232,bottom,207,48,dark,0.88)
+                let centre=NSPoint(x:w-206,y:bottom+24)
+                let scale=16/max(8,edge.distance)
+                let ring=world.town.boundary, closure=world.town.closure
+                func project(_ p:P)->NSPoint {
+                    let d=(p-r.position)*scale
+                    return NSPoint(x:centre.x+dot(d,r.right),y:centre.y+dot(d,r.forward))
+                }
+                NSGraphicsContext.saveGraphicsState()
+                NSBezierPath(rect:NSRect(x:w-228,y:bottom+3,width:44,height:42)).addClip()
+                let area=NSBezierPath()
+                area.move(to:project(ring[0]))
+                for p in ring.dropFirst() {area.line(to:project(p))}
+                area.close()
+                accent.withAlphaComponent(0.20).setFill();area.fill()
+                for sw in [false,true] {
+                    let line=NSBezierPath()
+                    for i in ring.indices where (closure[0]..<closure[1]).contains(i)==sw {
+                        line.move(to:project(ring[i]))
+                        line.line(to:project(ring[(i+1)%ring.count]))
+                    }
+                    if sw {line.setLineDash([5,2],count:2,phase:0)}
+                    (sw ? orange:accent).setStroke();line.lineWidth=2;line.stroke()
+                }
+                let arrow=NSBezierPath()
+                arrow.move(to:NSPoint(x:centre.x,y:centre.y+7))
+                arrow.relativeLine(to:NSPoint(x:5,y:-12))
+                arrow.relativeLine(to:NSPoint(x:-5,y:2))
+                arrow.relativeLine(to:NSPoint(x:-5,y:-2))
+                arrow.close();dark.setStroke();arrow.lineWidth=3;arrow.stroke();white.setFill();arrow.fill()
+                NSGraphicsContext.restoreGraphicsState()
+                label(edge.southwest ? "Southwest limit":"Ring road",w-172,bottom+24,14,white,true)
+                let metres=edge.distance<0.5 ? "At limit":"\(Int(edge.distance.rounded())) m"
+                label(metres+(r.exploring ? " · M / ↑ Map":" · Town edge"),w-172,bottom+8,11,tint)
+            } else if r.exploring {
+                fill(w-232,h-73,207,48,dark,0.76)
+                label("M / D-pad up  Town map",w-128,h-57,14,white,true,0.5)
+            }
             if r.exploring {
                 if let guide=r.guide {
                     fill(cx-108,h-73,216,48,dark,0.84)
@@ -222,9 +262,6 @@ final class HUD:NSView {
                     label(guide.stop.name,cx-58,h-49,14,white,true)
                     label("\(Int(guide.metres.rounded())) m   DIRECT",cx-58,h-65,11,orange)
                 }
-                let edge=world.edgeDistance(r.position)
-                fill(w-232,h-73,207,48,dark,0.76)
-                label(edge<25 ? "Town edge  \(Int(edge)) m":"M / D-pad up  Town map",w-128,h-57,14,edge<25 ? orange:white,true,0.5)
             } else {
                 fill(w-235,h-73,210,48,dark,0.76)
                 label("\(r.index) / \(r.course.anchors.count)  DRONES",w-218,h-57,14,white)

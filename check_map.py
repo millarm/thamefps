@@ -45,6 +45,25 @@ def read(name, crop=None):
                             resampling=Resampling.average).astype(float)
 
 
+def check_limits():
+    # In the player-facing diagram, town is on the left going east on
+    # the bridge, behind us on approach, and right going north on the bypass.
+    for name, y in [('bridge',49),('trail',49),('road',105)]:
+        r,g,b=read('edge-'+name)[:,y-21:y+21,796:840]
+        arrow=(r>195)&(g>195)&(b>195)
+        assert arrow[14:28,17:27].sum()>30
+        if name=='road':
+            line=(g>130)&(g>r+35)&(b>r+35)
+            assert line[:,15:19].sum()>55 and g[:,-10:].mean()>g[:,:10].mean()+20
+        else:
+            line=(r>150)&(r>g+40)&(g>b+20)
+            if name=='bridge':
+                assert line[:,19:24].sum()>30 and g[:,:10].mean()>g[:,-10:].mean()+20
+            else:
+                assert line[3:9].sum()>50 and g[-10:].mean()>g[:3].mean()+15
+    print('Verified boundary direction, playable side and player arrow in three views')
+
+
 def compare():
     # The profile uses a 1200 by 720 point view backed by a 1920 by 1080
     # Metal drawable. Read the actual colour attachment before HUD compositing.
@@ -120,5 +139,6 @@ if __name__=='__main__':
     for filename in files or ['build/map-tour.csv']:
         timing(Path(filename))
     compare()
+    check_limits()
     if '--overlay' in sys.argv:
         check_overlay()

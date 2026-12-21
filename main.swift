@@ -238,6 +238,7 @@ if CommandLine.arguments.contains("--test") {
         equipment.apply(Run())
         try renderSurfaces(renderer,hud)
         try renderClearance(renderer,hud)
+        try renderLimits(renderer)
         try renderIncoming(renderer)
         try renderMovingLight(renderer)
         var sight=Run()

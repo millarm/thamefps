@@ -591,6 +591,7 @@ final class World {
     let sunlight=Sunlight()
     let turf=Turf()
     let town:Town
+    let perimeter:TownEdge
     let garages:[Int:Garage]
     let woodland:[SIMD4<Double>]
     struct GardenReturn: Decodable {
@@ -690,6 +691,7 @@ final class World {
         Bazaar.fit(mapped,&fitted,survey)
         SouthernWorks.fit(&mapped,&fitted)
         town=mapped
+        perimeter=TownEdge(mapped)
         // The survey resolves the rear ranges. Replace the first few metres
         // with the photographed cross-gables and use the same roof for impacts.
         for b in town.buildings where b.id==BellLane.jetty || b.id==BellLane.bay {

@@ -1,3 +1,4 @@
+import SceneKit
 import Cocoa
 import simd
 
@@ -52,20 +53,88 @@ extension Run {
     }
 }
 
-extension World {
-    func edgeDistance(_ p:P)->Double {
-        var best=Double.infinity
-        var a=town.boundary.last!
-        for b in town.boundary {
-            let d=b-a
-            let t=min(1,max(0,dot(p-a,d)/max(1e-10,dot(d,d))))
-            best=min(best,distance_squared(p,a+t*d)); a=b
+struct TownEdge {
+    struct Segment {
+        let a,unit,inward:P, span:Double, southwest:Bool
+        func along(_ p:P)->Double {dot(p-a,unit)}
+        func gap(_ p:P)->Double {distance(p,a+unit*min(span,max(0,along(p))))}
+    }
+    private var cells=[PKey:[Segment]]()
+    private static func cell(_ p:P)->PKey {PKey(Int(floor(p.x/48)),Int(floor(p.y/48)))}
+
+    init(_ town:Town){
+        let ring=town.boundary
+        for i in ring.indices {
+            let a=ring[i], b=ring[(i+1)%ring.count], u=normalize(b-a)
+            let section=Segment(a:a,unit:u,inward:P(-u.y,u.x),span:distance(a,b),
+                                southwest:(town.closure[0]..<town.closure[1]).contains(i))
+            let lo=Self.cell(simd_min(a,b)-P(repeating:25))
+            let hi=Self.cell(simd_max(a,b)+P(repeating:25))
+            for x in lo.x...hi.x {for y in lo.y...hi.y {cells[PKey(x,y),default:[]].append(section)}}
         }
-        return sqrt(best)
+    }
+
+    func nearest(_ p:P)->(distance:Double,southwest:Bool)? {
+        guard let local=cells[Self.cell(p)] else {return nil}
+        var best=25.0, southwest=false
+        for edge in local {
+            let d=edge.gap(p)
+            if d<best {best=d; southwest=edge.southwest}
+        }
+        return best<25 ? (best,southwest):nil
+    }
+
+    // Sweep one tick, keeping motion along the boundary independent of the
+    // order of the world axes. At a second contact stop short of the corner.
+    func slide(_ p:P,_ velocity:P,_ dt:Double)->(point:P,velocity:P)? {
+        guard velocity != .zero, let local=cells[Self.cell(p)],
+              local.contains(where:{$0.gap(p)<=length(velocity)*dt+1e-5}) else {return nil}
+        var start=p, v=velocity, remaining=dt
+        for pass in 0...1 {
+            var hit:Segment?, first=remaining
+            for edge in local {
+                let approach = -dot(v,edge.inward)
+                guard approach>1e-10 else {continue}
+                let gap=dot(start-edge.a,edge.inward)
+                guard gap >= -1e-9, gap<=first*approach else {continue}
+                let t=max(0,gap/approach), along=edge.along(start+v*t)
+                if along >= -1e-9 && along<=edge.span+1e-9 {hit=edge; first=t}
+            }
+            guard let edge=hit else {return (start+v*remaining,v)}
+            start+=v*first+edge.inward*0.00001
+            if pass==1 {return (start,.zero)}
+            remaining-=first
+            v=edge.unit*dot(v,edge.unit)
+        }
+        return (start,v)
+    }
+}
+
+func checkEdgeMotion(){
+    precondition(world.perimeter.nearest(spawn)==nil)
+    precondition(world.perimeter.nearest(Rail.point(7.5,-0.75))?.southwest==true)
+    precondition(world.perimeter.nearest(world.town.boundary[0])?.southwest==false)
+    for hz in [30,60,120,144] {
+        for q in [-0.5,0,0.5] {
+            var r=Run(exploring:true)
+            r.position=Rail.point(7.5,-0.75)
+            r.yaw=atan2(-Rail.n.x,-Rail.n.y)
+            let initial=r.position
+            for _ in 0..<hz {
+                _=r.advance(1/Double(hz),Controls(move:P(q,1)))
+                precondition(world.clear(r.position))
+            }
+            let delta=r.position-initial
+            precondition(abs(dot(delta,Rail.n)-0.75)<0.001)
+            precondition(abs(dot(delta,Rail.u)+3.90*q)<0.03)
+            for _ in 0..<24 {_=r.advance(Run.step,Controls(move:P(0,-1),sprint:true))}
+            precondition(dot(r.position-initial,Rail.n)<0)
+        }
     }
 }
 
 func checkMap(){
+    checkEdgeMotion()
     let perimeter=world.town.boundary
     let area=edges(perimeter).reduce(0.0){$0+$1.0.x*$1.1.y-$1.0.y*$1.1.x}/2
     precondition(area>3_540_000 && area<3_565_000)
@@ -76,6 +145,10 @@ func checkMap(){
             let mid=a+(b-a)*t
             precondition(!world.clear(mid-inward*0.025))
             precondition(inside(mid+inward*0.025,perimeter))
+            let start=mid+inward*0.025
+            let hit=world.perimeter.slide(start,d*3-inward*6,Run.step)!
+            precondition(inside(hit.point,perimeter) && distance(hit.velocity,d*3)<1e-7)
+            precondition(abs(world.perimeter.nearest(start)!.distance-0.025)<1e-5)
             checks+=1
         }
     }
@@ -324,5 +397,30 @@ extension HUD {
             if i==0 {arrow.move(to:q)} else {arrow.line(to:q)}
         }
         arrow.close();stroke(arrow,0x0f1920,3);orange.setFill();arrow.fill()
+    }
+}
+
+func renderLimits(_ renderer:SCNRenderer) throws {
+    let pose=camera.transform, fov=camera.camera!.fieldOfView
+    defer {
+        camera.transform=pose
+        camera.camera!.fieldOfView=fov
+        equipment.apply(Run())
+    }
+    let ring=world.town.boundary, u=normalize(ring[1]-ring[0])
+    let road=(ring[0]+ring[1])*0.5+P(-u.y,u.x)*2.7
+    let hud=HUD(frame:NSRect(x:0,y:0,width:1024,height:576))
+    hud.running=true
+    for (name,p,d) in [("bridge",Rail.point(7.5,-0.01),Rail.u),("road",road,u),("trail",Rail.point(6.6,-19.8),Rail.n)] {
+        var run=Run(exploring:name != "road")
+        run.position=p;run.floorOffset=world.streetRise(p)-0.05
+        run.yaw=atan2(-d.x,-d.y)
+        camera.position=sc(run.eye)
+        camera.eulerAngles=sc(V(run.pitch,run.yaw,0))
+        camera.camera!.fieldOfView=67
+        equipment.apply(run)
+        hud.state=run;hud.street=streetName(p)
+        let image=renderer.daylightShot(atTime:0,with:hud.bounds.size,antialiasingMode:.multisampling4X)
+        try hud.snapshot(image,"edge-"+name)
     }
 }

@@ -134,10 +134,15 @@ struct Run {
         velocity+=(desired-velocity)*(1-exp(-dt*(length(desired)<0.01 ? 26:18)))
         if length_squared(velocity)<0.00001 {velocity = .zero}
         let before=position
-        for axis in 0...1 where velocity[axis] != 0 {
-            var next=position
-            next[axis]+=velocity[axis]*dt
-            if world.clear(next) {position=next} else {velocity[axis]=0}
+        if let slide=world.perimeter.slide(position,velocity,dt) {
+            if world.clear(slide.point) {position=slide.point;velocity=slide.velocity}
+            else {velocity = .zero}
+        } else {
+            for axis in 0...1 where velocity[axis] != 0 {
+                var next=position
+                next[axis]+=velocity[axis]*dt
+                if world.clear(next) {position=next} else {velocity[axis]=0}
+            }
         }
         floorOffset+=(world.streetRise(position)-0.05-floorOffset)*(1-exp(-dt*20))
         let metres=distance(position,before)
