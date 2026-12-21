@@ -36,13 +36,14 @@ assert len(plans) == 9 and model.is_valid and len(model.interiors) == 1
 assert sh.Polygon(town['boundary']).contains(model)
 core = sh.Polygon(garden).buffer(-1.5)
 assert core.disjoint(model)
-old = [sh.Polygon(b['points']).buffer(0) for b in town['buildings']+survey['buildings']]
+old = [sh.Polygon(b['points']).buffer(0) for b in town['buildings']+survey['buildings'] if b['id'] != 9000001274]
+old.extend(sh.Polygon(p) for p in load('build/windmill'))
 assert min(sh.distance(old, model)) > .5
 assert not sh.contains_xy(model, *np.array(survey['trees'])[:, :2].T).any()
 # Approach the photographed garden from the named road. Test the
 # horizontal clearance against the new walls, older blocks and stems.
 route = sh.LineString([origin+u*x+n*d for x, d in
-                       [(29, -5), (29, 4), (30.7, 9), (33, 14), (43.27, 15), (43.27, 21)]])
+                       [(29, -5), (29, 4), (30.7, 9), (33, 14), (46.56, 15), (46.56, 21)]])
 nearby = sh.points(np.array(survey['trees'])[:, :2])
 clearance = min(route.distance(model), min(sh.distance(old, route)),
                 sh.distance(nearby, route).min())

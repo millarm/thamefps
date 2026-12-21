@@ -229,7 +229,7 @@ def check():
         'barns/east','barns/hall','barns/entrance','barns/rooms','barns/west','barns/north'}
     # Two more surveyed walls now face the new Mays Field road.
     assert {'street/9000001324/3','street/9000001324/4'}.issubset(streets)
-    assert len(streets) == 734 and not any(k.split('/')[1] in garages for k in streets)
+    assert len(streets) == 728 and not any(k.split('/')[1] in garages for k in streets)
     assert {key for key in atlas if key.startswith('east/')} == {'east/107', 'east/108', 'east/109'}
     assert {key for key in atlas if key.startswith('greyhound/')} == {'greyhound/upper', 'greyhound/court'}
     assert {key for key in atlas if key.startswith('bazaar/')} == {'bazaar/1038739039', 'bazaar/1038739040'}
@@ -277,7 +277,9 @@ def check():
     assert {k for k in atlas if k.startswith('oxford/')}==oxford
     court={f'summersbee/{j}' for j in range(19)}
     assert {k for k in atlas if k.startswith('summersbee/')}==court
-    assert len(atlas) == len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
+    windmill={f'windmill/{j}' for j in range(13)}
+    assert {k for k in atlas if k.startswith('windmill/')}==windmill
+    assert len(atlas) == len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():

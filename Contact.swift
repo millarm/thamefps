@@ -121,6 +121,12 @@ extension World {
                 for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
             }
         }
+        let flats=Windmill.at(47,7)
+        if distance_squared(flats,simd_clamp(flats,simd_min(origin,end),simd_max(origin,end)))<1024 {
+            for part in windmillParts where part.intersects(rayMin,rayMax) {
+                for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
+            }
+        }
         let court=Summersbee.at(18,21)
         if distance_squared(court,simd_clamp(court,simd_min(origin,end),simd_max(origin,end)))<1296 {
             for part in summerParts where part.intersects(rayMin,rayMax) {

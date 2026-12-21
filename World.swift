@@ -42,7 +42,7 @@ final class Batch {
         case 0x9f4f37,0xa05039,0xad5941,0x964632,0xb57453,0xa45a3d,0xb06548,
              0xb47054,0xab7456,0xb17151,0xc18961,0x98533d,0xa65a3f,0x9f5340,
              0xb97450,0x99553c,0xbd8561,0xa9624b,0xc18765,0x9d5740,
-             0x928678,0x947968,0xb97861,0x985a43,0xe1c296: return 2
+             0xd5a679,0x928678,0x947968,0xb97861,0x985a43,0xe1c296: return 2
         // Business Park loading bays, the Elms, Six Bells row and house plinths.
         case 0x9a583f,0xa76145,0xa96045,0x754632: return 2
         case 0xb6a993,0xc39d69,0xa98b65: return 4 // St Mary’s and Lightfoots
@@ -866,7 +866,7 @@ final class World {
     var cabinParts=[CornerPart](), endParts=[CornerPart]()
     var loadingParts=[CornerPart](), terraceParts=[CornerPart](), parkFronts=[CornerPart](), collegeFronts=[CornerPart]()
     var crossingParts=[CornerPart]()
-    var officeParts=[CornerPart](), oxfordParts=[CornerPart](), summerParts=[CornerPart]()
+    var officeParts=[CornerPart](), oxfordParts=[CornerPart](), summerParts=[CornerPart](), windmillParts=[CornerPart]()
     var grocerBracket:CornerPart?
     var cycleParts=[CyclePart]()
     var cycleCeiling = -Double.infinity
@@ -979,7 +979,8 @@ final class World {
         College.fit(&mapped,&fitted)
         Oxford.fit(&mapped,&fitted)
         Summersbee.fit(&mapped,&fitted)
-        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting
+        Windmill.fit(&localSurvey,&fitted)
+        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds
         survey=localSurvey
         for office in Office.blocks {office.fit(&mapped,&fitted,survey)}
         HighStreet.fit(&mapped,&fitted)
@@ -1080,6 +1081,7 @@ final class World {
         oxfordCourt()
         pearcePaths()
         summerGarden()
+        windmillApproach()
         churchPavement(network)
         Wenman.local.draw(self)
         // The entire street must be indexed before choosing shop windows.
@@ -1222,6 +1224,7 @@ final class World {
         var sides=edges(pts)
         if sides.reduce(0.0,{$0+$1.0.x*$1.1.y-$1.1.x*$1.0.y})>0 {sides=edges(Array(pts.reversed()))}
         if ParkStreet.ranges.indices.contains(b.id-ParkStreet.first) {parkStreet(b,m);return}
+        if Windmill.sections.indices.contains(b.id-Windmill.first) {windmillFlats(b,m);return}
         if Summersbee.wings.indices.contains(b.id-Summersbee.first) {pearceCourt(b,m);return}
         if b.id==Oxford.id {oxfordHouse(m);return}
         if College.blocks.indices.contains(b.id-College.first) {college(b,m);return}

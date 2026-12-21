@@ -92,7 +92,7 @@ enum Summersbee {
         let hit=world.contact(v(table,floor+1.6),v(table,floor+0.3))
         precondition(hit?.material == .wood && abs(hit!.point.y-floor-0.927)<0.002)
         for k in 0...47 {
-            let p=at(43.27,11.02+Double(k)*0.2)
+            let p=at(46.56,8.94+Double(k)*0.2)
             precondition(world.clear(p) && world.footing(p) == .stone,"Garden path")
         }
         let lamp=at(41.74,22.26),h=world.survey.height(lamp)+0.71
@@ -196,10 +196,15 @@ extension World {
             let x=42.67+Double(i)*0.6,y=20.84+Double(j)*0.6
             path(x,y,x+0.6,y+0.6,[0x9c9886,0xb6ac98,0xb3ab96,0xaaa18d,0xbeb29f][(i*i+3*j+i*j)%5])
         }}
-        path(42.67,10.64,43.89,20.84)
-        path(36.3,17.4,42.67,18.62)
+        path(45.95,8.35,47.17,17.4)
+        path(45.95,18.62,47.17,20.84)
+        path(26.9,-0.23,32.96,1.37)
+        path(26.9,-3.23,28.5,-0.23)
+        path(26.9,1.37,28.5,9.25)
+        path(28.5,8.06,37.88,9.25)
+        path(36.3,17.4,43.89,18.62)
         path(43.89,17.4,51.74,18.62)
-        path(47.47,22.64,51.74,23.84)
+        path(47.47,22.64,50.24,23.84)
         // Vertical boarded fence behind the seating area, with the
         // ends kept clear of the two approaches from Pearce Court.
         for j in 0..<10 {
@@ -261,7 +266,7 @@ extension World {
             obstacles.append((p,0.032))
             summerParts.append(CornerPart(m,start,.metal))
         }
-        let seat=at(30.03,11.21)
+        let seat=at(39.6,12.42)
         m.offset=survey.height(seat)
         let back=m.vert.count
         Front(m,seat,Summersbee.u).bench(0,0)

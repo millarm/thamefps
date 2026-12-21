@@ -20,7 +20,8 @@ def audit():
     crescent=json.loads(Path('crescent.json').read_text())
     plans=json.loads(Path('build/park-street.json').read_text())
     blocks=town['buildings']+survey['buildings']+crescent['blocks']+[crescent['pavilion']]
-    footprints=[sh.Polygon(b['points']).buffer(0) for b in blocks]
+    footprints=[sh.Polygon(b['points']).buffer(0) for b in blocks if b['id']!=9000001274]
+    footprints.extend(sh.Polygon(p) for p in json.loads(Path('build/windmill.json').read_text()))
     footprints.extend(sh.Polygon(p) for p in json.loads(Path('build/college.json').read_text()))
     footprints.append(sh.Polygon(json.loads(Path('build/oxford.json').read_text())))
     footprints.extend(sh.Polygon(p) for p in json.loads(Path('build/summersbee.json').read_text()))
