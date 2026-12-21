@@ -14,7 +14,7 @@ private final class FrameSample: @unchecked Sendable {
     var mapVisible=false
     var busyAcquisition=false, direct=false, cadenceProbe=false
     var simulated=0.0, shots=0, bursts=0, cleared=0
-    var encoded=0.0, pixels=CGSize.zero, resizeTick=0
+    var pollWait=0.0, encoded=0.0, pixels=CGSize.zero, resizeTick=0
     let yaw=Double(camera.eulerAngles.y)
     let site:Int, fixedYaw:Double
     private var end=0.0, notified=0.0
@@ -267,7 +267,7 @@ final class LiveProfile {
         warmup+=1
         return !finished && warmup>35 && now-begin>1.0
     }
-    func record(_ start:Double,_ sampled:Double,_ run:Run,_ buffer:MTLCommandBuffer,_ drawable:CAMetalDrawable,_ cadence:DrawableCadence) {
+    func record(_ start:Double,_ sampled:Double,_ run:Run,_ buffer:MTLCommandBuffer,_ drawable:CAMetalDrawable,_ cadence:DrawableCadence,_ pollWait:Double) {
         if verifyOverlay && frames.count==5 {
             // Verify the live render on the opening tick, before any
             // selection changes. The startup pass never uses a drawable.
@@ -315,6 +315,7 @@ final class LiveProfile {
         }
         let item=FrameSample(start,sampled,run.elapsed+(tour ? Double(site)*sweep:0),site,run.yaw)
         item.timing(buffer,drawable)
+        item.pollWait=pollWait
         item.simulated=simulatedAt-sampled
         if rechargeTap {controller?.tapBeforeLatch(run)}
         if let latchTime,!latchVerified && run.elapsed>=latchTime-1e-9 {
@@ -407,7 +408,7 @@ final class LiveProfile {
             catch {print(error);exit(3)}
         }
         let start=frames[0].start
-        var output="frame,simulation_s,draw_s,encode_ms,gpu_ms,presented_s,draw_to_present_ms,interval_ms,callback,error,sunlight_updates,acquire_ms,sample_to_present_ms,sample_interval_ms,gpu_end_s,notified_s,site,fixed_yaw_rad,camera_yaw_rad,width_px,height_px,resize_tick,sunlight_slides,sunlight_prepared,sunlight_hits,sunlight_immediate,prefetch_gpu_ms,prefetch_errors,busy_acquisition,direct_presentation,cadence_probe,map_visible,simulation_ms,shots,active_bursts,drones_cleared\n"
+        var output="frame,simulation_s,draw_s,encode_ms,gpu_ms,presented_s,draw_to_present_ms,interval_ms,callback,error,sunlight_updates,acquire_ms,sample_to_present_ms,sample_interval_ms,gpu_end_s,notified_s,site,fixed_yaw_rad,camera_yaw_rad,width_px,height_px,resize_tick,sunlight_slides,sunlight_prepared,sunlight_hits,sunlight_immediate,prefetch_gpu_ms,prefetch_errors,busy_acquisition,direct_presentation,cadence_probe,map_visible,simulation_ms,shots,active_bursts,drones_cleared,poll_wait_ms\n"
         var delivered=[Double](), gpu=[Double](), latency=[Double](), response=[Double](), cadence=[Double](), errors=0, skipped=0, pending=0
         var mapIntervals=[Double]()
         for (i,s) in frames.enumerated() {
@@ -423,7 +424,7 @@ final class LiveProfile {
             let period=i>0 ? (s.sampled-frames[i-1].sampled)*1000:0
             if time>0 {response.append(sampleTime)}
             if i>0 {cadence.append(period)}
-            output+="\(i),\(s.simulation),\(s.start-start),\(s.encoded*1000),\(cost*1000),\(time>0 ? time-start:0),\(time>0 ? (time-s.start)*1000:0),\(interval),\(callback),\(error),\(s.sunlightUpdates),\(wait),\(sampleTime),\(period),\(end-start),\(notified-start),\(s.site),\(s.fixedYaw),\(s.yaw),\(Int(s.pixels.width)),\(Int(s.pixels.height)),\(s.resizeTick),\(s.sunlightSlides),\(s.prepared),\(s.hits),\(s.immediate),\(s.prefetchGPU*1000),\(s.prefetchErrors),\(s.busyAcquisition),\(s.direct),\(s.cadenceProbe),\(s.mapVisible),\(s.simulated*1000),\(s.shots),\(s.bursts),\(s.cleared)\n"
+            output+="\(i),\(s.simulation),\(s.start-start),\(s.encoded*1000),\(cost*1000),\(time>0 ? time-start:0),\(time>0 ? (time-s.start)*1000:0),\(interval),\(callback),\(error),\(s.sunlightUpdates),\(wait),\(sampleTime),\(period),\(end-start),\(notified-start),\(s.site),\(s.fixedYaw),\(s.yaw),\(Int(s.pixels.width)),\(Int(s.pixels.height)),\(s.resizeTick),\(s.sunlightSlides),\(s.prepared),\(s.hits),\(s.immediate),\(s.prefetchGPU*1000),\(s.prefetchErrors),\(s.busyAcquisition),\(s.direct),\(s.cadenceProbe),\(s.mapVisible),\(s.simulated*1000),\(s.shots),\(s.bursts),\(s.cleared),\(s.pollWait*1000)\n"
         }
         let path=mapTour ? "build/map-tour.csv":(tour ? "build/tour.csv":"build/live.csv")
         do {try output.write(toFile:path,atomically:true,encoding:.utf8)}
@@ -463,7 +464,8 @@ final class LiveProfile {
             let values=times.sorted(), n=times.count
             print(String(format:"%@ ms: median %.2f, p95 %.2f, p99 %.2f, max %.2f",name,values[n/2],values[n*95/100],values[n*99/100],values.last!))
         }
-        summary("Drawable and pass setup",frames.map{($0.sampled-$0.start)*1000})
+        summary("Drawable and pass setup",frames.map{($0.sampled-$0.start-$0.pollWait)*1000})
+        summary("Deferred input wait",frames.filter{$0.pollWait>0}.map{$0.pollWait*1000})
         summary("Input sampling interval",cadence)
         summary("Sample to presentation",response)
         summary("Simulation and encoding",frames.map{($0.encoded-($0.sampled-$0.start))*1000})

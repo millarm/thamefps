@@ -366,6 +366,42 @@ On the M4, `--live-profile --full-hd --controller-replay --course 3 --event-prob
 
 The destruction frames took less CPU time in these trials. Display latency remained similar. Two additional experiments on the same course kept the original impact calculation. Limiting direct presentation to two outstanding submissions reduced throughput to 35.00–35.03 fps. Requesting the next drawable immediately after submission delivered 52.43–52.46 fps with seven or eight long frames, similar to the original 52.43 fps with eight long frames. Both experiments were removed.
 
+### Combat input timing
+
+In active combat [Game.swift](Game.swift) can sample controls later in the same display interval. It uses the slowest of the last 16 measurements from sampling through GPU completion. It reserves 3 ms for timing variation and gradually increases the requested delay by at most 0.25 ms per frame, up to 2.5 ms. A long render reduces the budget immediately on completion. Irregular ticks or intervals outside 15–21 ms restart the measurement. A slow drawable acquisition also cancels the delay. Menus, Explore and the map keep their existing timing.
+
+The serial drawable queue schedules a return to the main queue. Input handlers can run in the meantime. Only one acquired drawable may be waiting. A display tick arriving first consumes the pending frame, an old timer cannot consume a new one and a resize invalidates a stale texture. The 120 Hz simulation uses elapsed time at the actual poll. The game keeps display sync, both rendering passes and the same presentation fallback. The timer can wake late, so the 2.5 ms limit applies to the request.
+
+To compare the two paths, run each line after building and keep the corresponding frame and event files together. The immediate option is a profiling control. Compare runs with the same presentation depth and review long intervals as well as median response.
+
+```sh
+app=build/Thame.app/Contents/MacOS/Thame
+"$app" --live-profile --full-hd --course 7 --controller-replay --event-probe --immediate-input
+python3 -B check_events.py
+"$app" --live-profile --full-hd --course 7 --controller-replay --event-probe
+python3 -B check_events.py
+python3 -B test_frame_latency.py
+```
+
+The CSV retains `acquire_ms` as the entire draw-start to poll interval for compatibility. Subtract `poll_wait_ms` to isolate setup. The event audit separates messages sent during each part. The frame audit also estimates when a uniformly timed input could first affect a displayed sample. It integrates the wait until the next poll across each measured interval, weighting longer intervals by their duration. This estimate excludes event delivery, device and panel latency. The 4 ms message probe includes main-queue delivery. Neither measure accounts for an action waiting for a simulation tick.
+
+The audit uses a centred 31-poll median to identify sustained changes in the number of earlier frames awaiting display. The endpoints use smaller symmetric windows. It lists periods of at least 31 polls. On a repeat of the pre-Oxford House build, the same Crescent Circuit replay changed from two earlier frames to one around measured frame 1,116. Poll-to-display medians on either side were 55.51 and 36.55 ms. Median GPU completion to display fell from 43.35 to 26.52 ms. The shared transaction stayed active throughout. The Oxford House build held two earlier frames throughout its repeat with a median of 55.51 ms. The extra refresh can occur on either version.
+
+On the M4, each of these 1080p Crescent Circuit controller replays used the same executable, shared presentation, 2× MSAA and audio. The centred queue depth stayed at one in both runs. Both cleared 13 drones in 28 shots with full shields. Each row includes the entire measured course. The simulation responds to actual frame times, so the two paths had different durations.
+
+| Combat polling | Frames | Presented fps | Intervals over 25 ms | Median poll to display | Probe to display median / p95 |
+|---|---:|---:|---:|---:|---:|
+| Adaptive | 3,047 | 52.55 | 8 | 34.04 ms | 44.19 / 52.79 ms |
+| Immediate | 3,016 | 52.65 | 3 | 36.52 ms | 46.05 / 54.57 ms |
+
+The adaptive run deferred 2,542 polls. The measured wait on those frames was 2.58 ms at the median and 2.62 ms at the 95th percentile. A regular main-queue timer in an earlier trial let 690 of 14,395 probe messages slip to a later poll. In the packaged build the strict timer on the drawable queue let 50 of 14,491 slip through. Immediate polling missed 31 of 14,316. Three adaptive shot frames and one immediate shot frame had intervals above 25 ms. All submitted frames presented. The observed 1.86 ms reduction in median probe time is smaller than the variation caused by a change in display queue depth. This change does not eliminate that extra refresh.
+
+On High Street both runs had two earlier frames in the queue. Only 85 of 876 adaptive frames had enough spare time to delay sampling. Both runs measured 55.46 ms median poll to display. The probe medians were 64.94 ms adaptive and 65.24 ms immediate. Two adaptive and nine immediate intervals exceeded 25 ms. The two courses show no consistent improvement in frame pacing. These are software input tests on one Mac. No physical gamepad was attached.
+
+The first synthetic replay frame now advances exactly one 120 Hz tick. After 97 days of system uptime, reconstructing that duration from two large timestamps could round it short by half a nanosecond and drop the opening movement. The native tests include a half-tick key tap at 8,416,078 seconds. The 1080p Museum Run replay verified the opening sidestep, 18 timed key events and 15 shots followed by off-target drags. It presented all 1,518 frames at 52.60 fps, with three intervals above 25 ms. A separate resize sweep presented all 798 frames through 40 drawable changes across 120 resize ticks.
+
+The 1080p map tour recorded zero combat waits in all 960 frames on each of two runs. During the first Business Park preview, frame 300 recorded 1,125 ms of GPU time. Frames 300–304 were discarded and the profile failed. An identical repeat presented all 960 frames and verified the overlay, all 19 destinations and boundary direction. The cause of the stall remains unresolved.
+
 ### Frames awaiting presentation
 
 The frame audit counts earlier recorded frames whose presentation timestamps are still in the future at each input poll. It excludes polls before the first measured presentation, since warm-up submissions are outside the trace. This counts images awaiting display, including any held by the compositor. It does not measure the number of Metal textures or GPU jobs.

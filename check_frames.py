@@ -140,21 +140,87 @@ def long_intervals(path, rows):
               ", ".join(f"{name} {gap:.2f}" for name, gap in zip(stages, worst[1])))
 
 
-def presentation_depth(rows):
-    """Count previous submissions still unseen at the instant of each poll.
-
-    Use the presentation clock, independent of when callbacks were delivered.
-    Exclude the opening frames until at least one measured image has appeared,
-    since warm-up submissions are outside the trace.
-    """
+def poll_depths(rows):
+    """Previous submissions unseen at each poll. Ignore unknown warm-up depth."""
     shown = [float(row["presented_s"]) for row in rows]
-    counts = Counter()
     for i, row in enumerate(rows):
         poll = float(row["draw_s"]) + float(row["acquire_ms"])/1000
         visible = bisect_right(shown, poll, 0, i)
         if visible:
-            counts[i-visible] += 1
-    return counts
+            yield i, i-visible
+
+
+def presentation_depth(rows):
+    return Counter(depth for _, depth in poll_depths(rows))
+
+
+def depth_runs(samples, radius=15):
+    """Detect sustained queue changes, suppressing isolated delayed presents."""
+    # Use a centred median so the reported transition isn't displaced by
+    # half a window. End an interval at the first poll of the next one.
+    if not samples:
+        return
+    start, current = samples[0][0], None
+    for j, (i, _) in enumerate(samples):
+        half = min(radius, j, len(samples)-1-j)
+        depth = statistics.median(n for _, n in samples[j-half:j+half+1])
+        if depth != current:
+            if current is not None:
+                yield start, i, current
+            start, current = i, depth
+    yield start, samples[-1][0]+1, current
+
+
+def event_delay(rows):
+    """Estimate time to first eligible displayed sample for uniform event arrivals.
+
+    Over each poll interval an event waits 0..dt before it can affect the
+    next image. Integrate the uniform distribution, weighting by elapsed
+    time. This includes long waits in proportion to their duration.
+    """
+    intervals = [(float(r['sample_interval_ms']), float(r['sample_to_present_ms']))
+                 for r in rows[1:]]
+    duration = sum(dt for dt, _ in intervals)
+    mean = sum(dt*(delay+dt/2) for dt, delay in intervals)/duration
+
+    def percentile(q):
+        low, high = 0., max(delay+dt for dt, delay in intervals)
+        for _ in range(24):
+            mid = (low+high)/2
+            early = sum(min(dt, max(0., mid-delay)) for dt, delay in intervals)
+            if early < q*duration:
+                low = mid
+            else:
+                high = mid
+        return high
+
+    return mean, percentile(.5), percentile(.95)
+
+
+def latency_report(rows):
+    mean, median, tail = event_delay(rows)
+    print(f"  uniform arrival to eligible display (ms), mean {mean:.2f}, median {median:.2f}, p95 {tail:.2f}")
+    if "poll_wait_ms" in rows[0]:
+        waits = [float(r['poll_wait_ms']) for r in rows]
+        for i, (row, wait) in enumerate(zip(rows, waits)):
+            if not 0 <= wait <= float(row['acquire_ms']) or (wait and row['map_visible']=='true'):
+                raise ValueError(f'Invalid pre-poll wait at frame {i}')
+        active = sorted(w for w in waits if w>0)
+        if active:
+            print(f"  deferred polls {len(active)}/{len(waits)}, actual wait (ms) "
+                  f"median {statistics.median(active):.2f}, p95 {active[len(active)*95//100]:.2f}, "
+                  f"max {active[-1]:.2f}")
+    # Separate persistent regimes within a replay. One aggregate median
+    # can conceal a full refresh of additional latency for half a course.
+    runs = list(depth_runs(list(poll_depths(rows))))
+    for start, stop, depth in runs:
+        if stop-start < 31:
+            continue
+        block = rows[start:stop]
+        delays = [float(r['sample_to_present_ms']) for r in block]
+        gpu = [1000*(float(r['presented_s'])-float(r['gpu_end_s'])) for r in block]
+        print(f"  depth {depth}, frames {start}–{stop-1}, median sample to present "
+              f"{statistics.median(delays):.2f} ms, GPU end to present {statistics.median(gpu):.2f} ms")
 
 
 def check_motion(path, rows):
@@ -381,6 +447,7 @@ def audit(path):
     depth = presentation_depth(rows)
     print("  earlier frames awaiting presentation at poll (frames: polls): " +
           ", ".join(f"{n}: {depth[n]}" for n in sorted(depth)))
+    latency_report(rows)
     presentation_modes(path, rows)
     audit_tiles(path, rows)
     check_motion(path, rows)

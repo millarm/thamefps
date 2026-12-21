@@ -90,6 +90,7 @@ if CommandLine.arguments.contains("--test") {
     checkAmbience()
     checkMap()
     DrawableCadence.check()
+    InputTiming.check()
     checkElms()
     try checkFields()
     checkRecreation()

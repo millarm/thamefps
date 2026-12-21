@@ -76,6 +76,61 @@ struct DrawableCadence {
     }
 }
 
+/// Spend a small part of measured spare time on fresher controls. Budget
+/// for scene updates and encoding as well as GPU execution. All state
+/// belongs to the main thread, including completions delivered to it.
+struct InputTiming {
+    private var costs=[Double]()
+    private var index=0, previous=0.0, period=0.0
+    private var budget=0.0
+    mutating func complete(_ seconds:Double) {
+        guard seconds.isFinite && seconds>0 else {reset();return}
+        if costs.count<16 {costs.append(seconds)}
+        else {costs[index]=seconds;index=(index+1)%16}
+    }
+    mutating func reset() {self=InputTiming()}
+    mutating func tick(_ now:Double) {
+        let dt=now-previous
+        if dt<0.015 || dt>0.021 || (period>0 && abs(dt-period)>0.002) {
+            reset()
+        } else {
+            period=period==0 ? dt:period*0.9+dt*0.1
+        }
+        previous=now
+    }
+    mutating func delay(_ acquired:Double)->Double {
+        // Leave 3 ms for scheduling jitter and workload changes. Don't
+        // defer a drawable which already took most of a refresh to get.
+        guard costs.count==16,period>0,acquired>=0,acquired<0.42*period else {
+            budget=0;return 0
+        }
+        let margin=period-costs.max()!-0.003
+        budget=max(0,min(0.0025,budget+0.00025,margin))
+        return budget>=0.0005 ? budget:0
+    }
+    static func check() {
+        var t=InputTiming()
+        func step(_ i:Int,_ cost:Double=0.009)->Double {
+            t.tick(1+Double(i)*0.019)
+            t.complete(cost)
+            return t.delay(0.003)
+        }
+        for i in 0..<16 {precondition(step(i)==0)}
+        for i in 16..<25 {precondition(step(i)<=0.0025)}
+        precondition(step(25)==0.0025 && t.delay(0.014)==0)
+        precondition(step(26,0.017)==0)
+        for i in 27...41 {precondition(step(i)==0)}
+        for i in 42...52 {_=step(i)}
+        precondition(t.delay(0.001)==0.0025)
+        t.tick(2.5)
+        precondition(t.delay(0.001)==0)
+        for i in 1...40 {
+            t.tick(2.5+Double(i)/120);t.complete(0.003)
+            precondition(t.delay(0.001)==0)
+        }
+    }
+}
+
 extension WalkingKeys {
     func receive(_ event:NSEvent) {
         guard !event.isARepeat else {return}
@@ -95,6 +150,10 @@ final class Game: MTKView {
     private var resizeSince:Double?
     private var inlineWait=false, keepTransaction=false, streakOnly=false, windowOnly=false
     private var cadence=DrawableCadence()
+    private var inputTiming=InputTiming()
+    private var immediateInput=false
+    private var scheduledPoll:(()->Void)?
+    private var pollID=0
     private var clock:CADisplayLink!
     private var lighting:ContactLight!
     private var renderer:SCNRenderer!
@@ -158,6 +217,7 @@ final class Game: MTKView {
         hud.wantsLayer=true; hud.frame=bounds; hud.autoresizingMask=[.width,.height]; addSubview(hud)
         hud.installMapBackdrop(in:self)
         if profileMode {
+            immediateInput=CommandLine.arguments.contains("--immediate-input")
             inlineWait=CommandLine.arguments.contains("--inline-wait")
             windowOnly=CommandLine.arguments.contains("--window-only")
             streakOnly=CommandLine.arguments.contains("--streak-only")
@@ -225,7 +285,7 @@ final class Game: MTKView {
     func lostFocus() {
         if profile == nil && running {pause()}
     }
-    func shutdown() {rumble.bind(nil);taps.bind(nil);closed=true; heldForProbe=nil; clock.invalidate(); capture(false)}
+    func shutdown() {rumble.bind(nil);taps.bind(nil);closed=true; scheduledPoll=nil; heldForProbe=nil; clock.invalidate(); capture(false)}
 
     private var renderSize:CGSize {
         if let fixed=profile?.targetSize {return fixed}
@@ -235,6 +295,14 @@ final class Game: MTKView {
     @objc func drawFrame() {
         guard !closed else {return}
         profile?.displayTick()
+        inputTiming.tick(CACurrentMediaTime())
+        if let poll=scheduledPoll {
+            // A delayed main queue can put the next display tick ahead
+            // of the timer. Release the acquired drawable exactly once.
+            scheduledPoll=nil
+            poll()
+            return
+        }
         beginFrame()
     }
     private func beginFrame() {
@@ -300,9 +368,39 @@ final class Game: MTKView {
         // A live resize can replace the backing store while we wait.
         // Retry on the next display tick without advancing the game.
         guard surface === layer, surface.drawableSize==size,renderSize==size else {return}
+        let ready=CACurrentMediaTime()
+        if running && !run.exploring && !immediateInput && !hud.mapOpen && !cadence.missed,
+           let drawable {
+            let delay=inputTiming.delay(ready-now)
+            if delay>0 {
+                pollID+=1
+                let id=pollID
+                let timer=DispatchSource.makeTimerSource(flags:.strict,queue:acquisition)
+                scheduledPoll={ [weak self] in
+                    timer.cancel()
+                    guard let self else {return}
+                    self.scheduledPoll=nil
+                    guard !self.closed, surface === self.layer, surface.drawableSize==size,
+                          self.renderSize==size else {self.inputTiming.reset();return}
+                    self.renderFrame(drawable,now,pollWait:CACurrentMediaTime()-ready)
+                }
+                // Enqueue the poll from the worker only when it is due.
+                // A main-queue timer can run ahead of input callbacks that
+                // arrived while the main run loop was asleep.
+                timer.setEventHandler { [weak self] in
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self,self.pollID==id else {return}
+                        self.scheduledPoll?()
+                    }
+                }
+                timer.schedule(deadline:.now()+delay,leeway:.nanoseconds(0))
+                timer.resume()
+                return
+            }
+        } else {inputTiming.reset()}
         renderFrame(drawable,now)
     }
-    private func renderFrame(_ acquired:CAMetalDrawable?,_ now:Double) {
+    private func renderFrame(_ acquired:CAMetalDrawable?,_ now:Double,pollWait:Double=0) {
         guard !closed else {return}
         guard let drawable=acquired else {profile?.missingDrawable();return}
         guard let buffer=queue.makeCommandBuffer() else {profile?.missingDrawable();return}
@@ -311,7 +409,11 @@ final class Game: MTKView {
         let sampled=CACurrentMediaTime()
         if let profile {
             if profile.ready(sampled) {
-                if !testing {testing=true;running=true;last=sampled-Run.step}
+                // Keep the synthetic opening tick exact. At long uptimes,
+                // subtracting it from host time and then subtracting back
+                // can round below the fixed-step threshold.
+                let duration=testing ? sampled-last:Run.step
+                if !testing {testing=true;running=true;last=sampled-duration}
                 if profile.mapTour {
                     exerciseMap(profile.mapFrame,sampled)
                 } else {
@@ -319,7 +421,8 @@ final class Game: MTKView {
                     if profile.keyReplay {
                         profile.driveKeys(walking,&input,from:last,to:sampled)
                     }
-                    simulate(sampled,sampled-last,input,walking:profile.keyReplay ? walking:nil)
+                    simulate(sampled,duration,input,walking:profile.keyReplay ? walking:nil)
+                    if profile.mapFrame==0 {precondition(run.elapsed>=Run.step,"Opening replay tick was lost")}
                 }
                 last=sampled
                 profile.simulatedAt=CACurrentMediaTime()
@@ -331,6 +434,15 @@ final class Game: MTKView {
         lighting.render(renderer,time,viewport,buffer,target,sampleCount)
         let generation=poolGeneration
         outstanding+=1
+        if running && !run.exploring && !immediateInput && !inlineWait {
+            buffer.addCompletedHandler { [weak self] b in
+                let cost=b.gpuEndTime-sampled
+                DispatchQueue.main.async { [weak self] in
+                    guard let self,!self.closed,self.poolGeneration==generation else {return}
+                    self.inputTiming.complete(cost)
+                }
+            }
+        }
         drawable.addPresentedHandler { [weak self] _ in
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.poolGeneration==generation else {return}
@@ -343,7 +455,7 @@ final class Game: MTKView {
             }
         }
         cadence.submitted(mapOpen:hud.mapOpen)
-        profile?.record(now,sampled,run,buffer,drawable,cadence)
+        profile?.record(now,sampled,run,buffer,drawable,cadence,pollWait)
         defer {world.sunlight.prefetch()}
         if cadence.direct {
             buffer.present(drawable)

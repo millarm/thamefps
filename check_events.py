@@ -16,7 +16,7 @@ def check(frames, events):
     polls = [float(r['draw_s']) + float(r['acquire_ms']) / 1000 for r in rows]
     shown = [float(r['presented_s']) for r in rows]
     previous = 0
-    during_wait = []
+    during_wait, during_deferral = [], []
     dispatch, to_poll, to_display, delayed = [], [], [], []
     with events.open(newline='') as stream:
         for i, event in enumerate(csv.DictReader(stream)):
@@ -33,7 +33,11 @@ def check(frames, events):
             to_display.append(1000*(shown[frame]-sent))
             first = bisect_left(polls, sent)
             delayed.append(frame-first)
-            if float(rows[first]['draw_s']) <= sent and float(rows[first]['acquire_ms']) >= 5:
+            wait = float(rows[first].get('poll_wait_ms', 0))
+            setup = float(rows[first]['acquire_ms'])-wait
+            if wait and polls[first]-wait/1000 <= sent:
+                during_deferral.append(frame > first)
+            elif float(rows[first]['draw_s']) <= sent and setup >= 5:
                 during_wait.append(frame > first)
     duration = polls[-1]-polls[0]
     if not 200 < len(dispatch)/duration < 260:
@@ -42,6 +46,9 @@ def check(frames, events):
     print(f'{len(dispatch)} probe messages, {late} reached a later poll ({late/len(dispatch):.1%})')
     print(f'{len(during_wait)} sent during setup spanning at least 5 ms, '
           f'{sum(during_wait)} reached a later poll')
+    if during_deferral:
+        print(f'{len(during_deferral)} sent after drawable acquisition during the optional wait, '
+              f'{sum(during_deferral)} reached a later poll')
     for name, times in [('main dispatch',dispatch), ('to input poll',to_poll), ('to display',to_display)]:
         if not all(math.isfinite(x) and x >= 0 for x in times):
             raise ValueError(f'Invalid {name} times')

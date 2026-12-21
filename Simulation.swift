@@ -723,6 +723,16 @@ func checkWalkingKeys() {
     func sample(_ end:Double,_ length:Double,_ consume:Bool=true)->P {
         keys.controls(zero,ending:end,duration:length,consume:consume).move
     }
+    // Beyond 2^23 seconds of uptime, a round trip through host time
+    // shortens the artificial opening tick by about half a nanosecond.
+    let now=8_416_078.0
+    var opening=Run.challenge(2)
+    keys.change(2,true,at:now-0.75*step)
+    keys.change(2,false,at:now-0.25*step)
+    _=opening.advance(step,Controls(sprint:true),walking:keys,until:now)
+    precondition(opening.elapsed==step && opening.remainder==0)
+    precondition(distance(opening.velocity,opening.right*(0.5*7.3*(1-exp(-18*step))))<0.00001)
+    keys.clear()
     let start=1000.0
     keys.change(13,true,at:start+step*0.25)
     keys.change(13,true,at:start+step*0.31)
