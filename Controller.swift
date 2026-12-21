@@ -202,7 +202,7 @@ func checkController() {
 }
 
 enum PadAction:Hashable {
-    case start, switchMode, pause, openMap, cancel, travel, mark, previous, next, courseLeft, courseRight
+    case start, switchMode, pause, openMap, cancel, travel, mark, clearMark, previous, next, courseLeft, courseRight
 }
 
 /// Resolve menu edges before applying movement. Holding A across a resume
@@ -234,6 +234,7 @@ struct PadNavigation {
         if mapOpen {
             if pressed.contains(.cancel) {return .cancel}
             if pressed.contains(.start) {return .travel}
+            if pressed.contains(.switchMode) {return .clearMark}
             if pressed.contains(.mark) {return .mark}
             if pressed.contains(.previous) {return .previous}
             if pressed.contains(.next) {return .next}
@@ -248,6 +249,9 @@ func checkPadNavigation() {
     func action(_ running:Bool,_ map:Bool)->PadAction? {
         nav.poll(pad,running:running,mapOpen:map)
     }
+    pad.buttonY.setValue(1)
+    precondition(action(true,true) == .clearMark && action(true,true)==nil)
+    pad.buttonY.setValue(0)
     pad.buttonX.setValue(1)
     precondition(action(true,true) == .mark && action(true,true)==nil && action(true,false)==nil)
     pad.buttonX.setValue(0)

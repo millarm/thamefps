@@ -141,7 +141,7 @@ struct Run {
     var elevated:RoadBridge?
     var crossing=Pelican()
     var exploring=false
-    var waypoint:Int?
+    var waypoint:Waypoint?
     var courseID=0, damage=0
     var position=spawn, velocity=P.zero
     var yaw=0.53, pitch=0.0, time=0.0, bob=0.0, strideDistance=0.0
@@ -272,7 +272,7 @@ struct Run {
         }
         if exploring {
             crossing.update(input.fire || pendingFire,buttonSide)
-            if let waypoint,distance_squared(position,viewpoints[waypoint].p)<9 {self.waypoint=nil}
+            if let waypoint,distance_squared(position,waypoint.point)<9 {self.waypoint=nil}
             return
         }
         // Use the authoritative eye after movement, never an old position

@@ -354,10 +354,15 @@ final class Game: MTKView {
         }
         if index==viewpoints.count {
             if step==32 || step==41 {toggleMap()}
+            if step==33 {
+                pinClick(hud.point(P(-500,580)))
+                precondition(hud.mapOpen && hud.pinError && run.waypoint==nil)
+                hud.pinCursor=nil;hud.pinError=false
+            }
             if step==36 || step==45 {
                 let button=hud.markButton
                 mapClick(NSPoint(x:button.midX,y:button.midY))
-                precondition(!hud.mapOpen && run.waypoint==(step==36 ? hud.selection:nil))
+                precondition(!hud.mapOpen && run.waypoint==(step==36 ? .stop(hud.selection):nil))
             }
         }
         if hud.mapOpen {
@@ -389,6 +394,7 @@ final class Game: MTKView {
         guard running && run.exploring else {return}
         if travel && hud.mapOpen {run.travel(to:hud.selection);streetUpdate=0}
         hoverStop=nil
+        hud.pinCursor=nil;hud.pinError=false;hud.cursorReady=false
         hud.mapOpen.toggle()
         if hud.mapOpen {
             sounds.ambience.listen(nil)
@@ -407,6 +413,7 @@ final class Game: MTKView {
         display(preview)
     }
     func selectStop(_ delta:Int){
+        hud.pinCursor=nil;hud.pinError=false
         hoverStop=nil
         if abs(delta)==1 {browseStep=delta}
         hud.selection=(hud.selection+viewpoints.count+delta)%viewpoints.count
@@ -451,6 +458,7 @@ final class Game: MTKView {
             case 126: selectStop(-1)
             case 125: selectStop(1)
             case 35: if !e.isARepeat {markStop()}
+            case 51,117: clearMark()
             case 36: toggleMap(travel:true)
             case 53: toggleMap()
             default: break
@@ -486,8 +494,21 @@ final class Game: MTKView {
     override func rightMouseDragged(with e:NSEvent){mouseMoved(with:e)}
     private func markStop() {
         guard hud.mapOpen else {return}
-        run.toggleWaypoint(hud.selection)
+        if let cursor=hud.pinCursor {
+            guard run.dropPin(cursor) else {hud.pinError=true;hud.needsDisplay=true;return}
+        } else {run.toggleWaypoint(hud.selection)}
         toggleMap()
+    }
+    private func clearMark() {
+        guard hud.mapOpen else {return}
+        run.waypoint=nil
+        hud.pinCursor=nil;hud.pinError=false
+        hud.state=run;hud.needsDisplay=true
+    }
+    private func pinClick(_ p:NSPoint) {
+        guard let location=hud.mapLocation(p) else {return}
+        hud.pinCursor=location
+        markStop()
     }
     private func mapClick(_ p:NSPoint) {
         switch hud.mapAction(at:p) {
@@ -501,19 +522,25 @@ final class Game: MTKView {
     override func mouseDown(with e:NSEvent){
         if profile != nil {return}
         if hud.mapOpen {
-            mapClick(hud.convert(e.locationInWindow,from:nil))
+            let point=hud.convert(e.locationInWindow,from:nil)
+            if e.modifierFlags.contains(.control) {pinClick(point)} else {mapClick(point)}
             return
         }
         if !captured {start(explore:picker.preview==nil && run.exploring)}
         else if !hud.mapOpen {firing=true;run.mousePress()}
     }
     override func mouseUp(with e:NSEvent){firing=false}
-    override func rightMouseDown(with e:NSEvent){aiming = !hud.mapOpen}
+    override func rightMouseDown(with e:NSEvent){
+        guard profile==nil else {return}
+        if hud.mapOpen {pinClick(hud.convert(e.locationInWindow,from:nil))}
+        else {aiming=true}
+    }
     override func rightMouseUp(with e:NSEvent){aiming=false}
     func tick(_ now:Double){
         let dt=now-last;last=now
         if window?.isKeyWindow != true {if running {pause()}; return}
         let pad=GCController.controllers().first(where:{$0.extendedGamepad != nil})?.extendedGamepad
+        if hud.mapOpen {hud.movePinCursor(Controls.gamepad(pad).look,dt)}
         switch navigation.poll(pad,running:running,mapOpen:hud.mapOpen) {
         case .pause:pause()
         case .start:start(explore:picker.preview==nil && run.exploring)
@@ -524,6 +551,7 @@ final class Game: MTKView {
         case .courseRight:browse(1)
         case .travel:toggleMap(travel:true)
         case .mark:markStop()
+        case .clearMark:clearMark()
         case .previous:selectStop(-1)
         case .next:selectStop(1)
         case nil:break

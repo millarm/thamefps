@@ -14,6 +14,8 @@ final class HUD:NSView {
     var mapOpen=false {
         didSet {mapBackdrop?.isHidden = !mapOpen}
     }
+    var pinCursor:P?
+    var cursorReady=false, pinError=false
     var selection=0
     private(set) var mapBackdrop:NSView?
     // AppKit maintains the transparent marker layer. A sibling below it

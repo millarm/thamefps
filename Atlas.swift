@@ -31,20 +31,52 @@ let viewpoints=[
     Viewpoint("Ireton Court",P(261.45,-460.67),P(278.2,-448.1),-0.058),
     Viewpoint("Southern Road Rec",P(-171.75,235),P(-176,230),-0.155),
     Viewpoint("Chinnor Bridge",P(976.22,797.46),P(995.93,802.25),0.074),
-    Viewpoint("Upper High Street",P(127.07,126.5),P(153.95,101.88),0.043)
+    Viewpoint("Upper High Street",P(127.07,126.5),P(153.95,101.88),0.043),
+    Viewpoint("Playing Fields",Field.hockey.at(29,7),Field.hockey.at(45.7,0),-0.042)
 ]
+
+enum Waypoint:Equatable {
+    case stop(Int), pin(P)
+    var point:P {
+        switch self {
+        case .stop(let i):return viewpoints[i].p
+        case .pin(let p):return p
+        }
+    }
+    var name:String {
+        switch self {
+        case .stop(let i):return viewpoints[i].name
+        case .pin:return "Dropped pin"
+        }
+    }
+}
 
 extension Run {
     mutating func toggleWaypoint(_ index:Int) {
         guard exploring && viewpoints.indices.contains(index) else {return}
-        waypoint=waypoint==index ? nil:index
+        waypoint=waypoint == .stop(index) ? nil:.stop(index)
+    }
+    // A pin guides a walk. Never use an arbitrary point as a spawn.
+    // Reject the exterior before searching for a nearby clear foot position.
+    mutating func dropPin(_ p:P)->Bool {
+        guard exploring,inside(p,world.town.boundary) else {return false}
+        if world.clear(p) {waypoint = .pin(p);return true}
+        for radius in 1...8 {
+            let count=radius*8
+            for i in 0..<count {
+                let t=Double(i)*2*Double.pi/Double(count)
+                let q=p+Double(radius)*P(cos(t),sin(t))
+                if world.clear(q) {waypoint = .pin(q);return true}
+            }
+        }
+        return false
     }
     // Project the destination onto the player's horizontal basis, so a
     // target behind the camera remains readable even when looking up.
-    var guide:(stop:Viewpoint,metres:Double,direction:P)? {
+    var guide:(stop:Waypoint,metres:Double,direction:P)? {
         guard exploring,let waypoint else {return nil}
-        let stop=viewpoints[waypoint],delta=stop.p-position,d=length(delta)
-        return (stop,d,d<0.001 ? P(0,1):P(dot(right,delta),dot(forward,delta))/d)
+        let delta=waypoint.point-position,d=length(delta)
+        return (waypoint,d,d<0.001 ? P(0,1):P(dot(right,delta),dot(forward,delta))/d)
     }
     mutating func travel(to index:Int) {
         guard exploring && viewpoints.indices.contains(index) else {return}
@@ -163,7 +195,7 @@ func checkMap(){
         precondition(visit.position==viewpoints[i].p && world.clear(visit.position) && timed.position==spawn)
     }
     visit.toggleWaypoint(11);timed.toggleWaypoint(11)
-    precondition(visit.waypoint==11 && timed.guide==nil)
+    precondition(visit.waypoint == .stop(11) && timed.guide==nil)
     visit.toggleWaypoint(11)
     precondition(visit.guide==nil)
     visit.toggleWaypoint(11)
@@ -180,6 +212,25 @@ func checkMap(){
     precondition(visit.guide==nil)
     visit.toggleWaypoint(3);visit.travel(to:1)
     precondition(visit.guide==nil)
+    // Walking pins never relocate the player and never survive fast travel.
+    let goal=Field.goal(-1), post=goal+Field.football.n*3.715
+    let original=visit.position
+    precondition(!timed.dropPin(goal) && timed.guide==nil)
+    precondition(visit.dropPin(goal) && visit.waypoint == .pin(goal) && visit.position==original)
+    precondition(!visit.dropPin(P(-500,580)) && visit.waypoint == .pin(goal))
+    precondition(!world.clear(post) && visit.dropPin(post))
+    let snapped=visit.waypoint!.point
+    precondition(world.clear(snapped) && distance(snapped,post)<=1.01)
+    visit.toggleWaypoint(0)
+    precondition(visit.waypoint == .stop(0))
+    precondition(visit.dropPin(goal))
+    visit.travel(to:viewpoints.count-1)
+    precondition(visit.guide==nil && world.clear(visit.position))
+    let nearby=visit.position+P(2.5,0)
+    precondition(visit.dropPin(nearby))
+    _=visit.advance(Run.step,Controls())
+    precondition(visit.guide==nil)
+    print("Validated custom pin replacement, arrival, exterior rejection, goalpost snap and challenge lock")
     for size in [NSSize(width:800,height:540),NSSize(width:1024,height:576),
                  NSSize(width:1200,height:720),NSSize(width:1920,height:1080)] {
         let hud=HUD(frame:NSRect(origin:.zero,size:size))
@@ -196,6 +247,18 @@ func checkMap(){
                 for j in 0..<i {precondition(hypot(pins[i].x-pins[j].x,pins[i].y-pins[j].y)>=22)}
             }
         }
+        for target in [spawn,Field.hockey.centre,Field.football.centre,Field.rugby.centre] {
+            precondition(distance(hud.mapLocation(hud.point(target))!,target)<1e-8)
+        }
+        precondition(hud.mapLocation(centre(hud.previewRect))==nil)
+        hud.movePinCursor(P(1,1),1.0/60)
+        precondition(hud.pinCursor==nil)
+        hud.movePinCursor(.zero,1.0/60)
+        hud.movePinCursor(P(0.5,0.5),1.0/60)
+        let shift=hud.pinCursor!-hud.state.position
+        precondition(shift.x>0 && abs(shift.x+shift.y)<1e-8)
+        for _ in 0..<150 {hud.movePinCursor(P(1,1),0.05)}
+        precondition(hud.mapPanel.contains(hud.point(hud.pinCursor!)))
         precondition(hud.mapAction(at:centre(hud.markButton)) == .mark)
         precondition(hud.mapAction(at:centre(hud.travelButton)) == .travel)
         precondition(hud.mapAction(at:centre(hud.closeButton)) == .close)
@@ -218,7 +281,24 @@ extension HUD {
     enum MapAction:Equatable {case preview(Int), mark, travel, close}
     var mapPanel:NSRect {NSRect(x:24,y:87,width:previewRect.minX-44,height:bounds.height-160)}
     var mapScale:Double {min((mapPanel.width-32)/3000,(mapPanel.height-34)/2100)}
-    private func point(_ p:P)->NSPoint {
+    func mapLocation(_ q:NSPoint)->P? {
+        guard mapPanel.contains(q) else {return nil}
+        return P(30,84)+P(q.x-mapPanel.midX,mapPanel.midY-q.y)/mapScale
+    }
+    func movePinCursor(_ stick:P,_ dt:Double) {
+        guard mapOpen else {return}
+        // Ignore the look input that was held while opening the map.
+        if stick == .zero {cursorReady=true;return}
+        guard cursorReady else {return}
+        let start=pinCursor ?? state.waypoint?.point ?? state.position
+        let travel=stick*min(0.05,dt)*min(390,mapPanel.width*0.56)
+        let old=point(start), q=NSPoint(x:old.x+travel.x,y:old.y+travel.y)
+        let r=mapPanel.insetBy(dx:8,dy:8)
+        pinCursor=mapLocation(NSPoint(x:min(r.maxX,max(q.x,r.minX)),y:min(r.maxY,max(q.y,r.minY))))
+        pinError=false
+        needsDisplay=true
+    }
+    func point(_ p:P)->NSPoint {
         NSPoint(x:mapPanel.midX+(p.x-30)*mapScale,y:mapPanel.midY-(p.y-84)*mapScale)
     }
     private var stopSpacing:Double {min(47,(previewRect.minY-99)/Double(viewpoints.count-1))}
@@ -241,6 +321,7 @@ extension HUD {
             case 2:p.x-=16;p.y+=5
             case 8:p.x+=8;p.y+=13
             case 7:p.x+=15;p.y-=7
+            case 18:p.y+=23
             default:break
             }
             // The player can be standing exactly on the numbered stop.
@@ -311,6 +392,14 @@ extension HUD {
             color(0x233640).setFill();border.fill()
             color(0x285346).setFill()
             for green in town.greens {path(green,true).fill()}
+            for field in Field.all {
+                let h=field.half, at=field.at
+                let area=path([at(-h.x,-h.y),at(h.x,-h.y),at(h.x,h.y),at(-h.x,h.y)],true)
+                color(field.way==Field.hockey.way ? 0x318880:0x46795c).setFill()
+                area.fill()
+                stroke(area,0x93b9a2,0.75)
+                stroke(path([at(0,-h.y),at(0,h.y)]),0x93b9a2,0.65)
+            }
             for stream in town.streams {
                 var points=[P]()
                 for (a,b) in zip(stream,stream.dropFirst()) {
@@ -349,7 +438,7 @@ extension HUD {
             text("━━  Road boundary",162,62,11,accent)
             text("┄┄  Southwest closure",307,62,11,orange)
             text("■  Works",466,62,11,orange)
-            text("Click a pin or use ↑ ↓ to preview",26,26,13,white)
+
             text("© OpenStreetMap contributors",panel.maxX-174,h-50,10,white)
             for (r,title,fill,ink) in [(travelButton,"Travel  ↵ / A",accent,color(0x10232f)),
                                       (closeButton,"Close  M / B",color(0x29414d),white)] {
@@ -362,13 +451,23 @@ extension HUD {
         }
         if prepareOnly {return}
         if mapBackdrop==nil {mapBase?.draw(in:bounds)}
-        let marked=state.waypoint==selection
+        let marked=state.waypoint == .stop(selection)
+        let hint=pinError ? "Choose open ground inside the map" :
+            pinCursor != nil ? "P / X   Drop pin     ↑ ↓   Browse stops":"Right-click or use right stick to pin"
+        text(hint,26,36,12,pinError ? orange:white,true)
+        text(state.waypoint == nil ? "Select a stop with a click or ↑ ↓":"Delete / Y   Clear waypoint",26,18,11,accent)
+
         color(0x29414d).setFill()
         NSBezierPath(roundedRect:markButton,xRadius:7,yRadius:7).fill()
-        text(marked ? "Unmark  P / X":"Set waypoint  P / X",markButton.midX,markButton.midY-7,13,marked ? orange:white,true,true)
+        text(pinCursor != nil ? "Drop pin  P / X":marked ? "Unmark  P / X":"Set waypoint  P / X",markButton.midX,markButton.midY-7,13,marked ? orange:white,true,true)
         text(String(format:"%02d / %02d",selection+1,viewpoints.count),preview.maxX-59,h-52,12,white)
         let gap=stopSpacing
         let highlight=min(36,gap-2)
+        if case .pin(let target)=state.waypoint {
+            let leader=path([state.position,target])
+            leader.setLineDash([3,5],count:2,phase:0)
+            stroke(leader,0xff9d60,1.4)
+        }
         let markers=mapMarkers()
         for (i,stop) in viewpoints.enumerated() {
             let anchor=point(stop.p),p=markers[i],selected=i==selection,y=stopRow(i).midY-8
@@ -391,11 +490,33 @@ extension HUD {
             color(0x10232f).setFill();dot.fill()
             ink.setStroke();dot.lineWidth=selected ? 2.5:1;dot.stroke()
             text("\(i+1)",p.x,p.y-7,12,ink,true,true)
-            if i==state.waypoint {
+            if state.waypoint == .stop(i) {
                 orange.setFill()
                 NSBezierPath(ovalIn:NSRect(x:p.x+4,y:p.y+4,width:7,height:7)).fill()
                 NSBezierPath(ovalIn:NSRect(x:x+29,y:y+5,width:6,height:6)).fill()
             }
+        }
+        if case .pin(let target)=state.waypoint {
+            let q=point(target)
+            let pin=NSBezierPath()
+            pin.move(to:q)
+            pin.line(to:NSPoint(x:q.x-6,y:q.y+9))
+            pin.line(to:NSPoint(x:q.x+6,y:q.y+9))
+            pin.close()
+            pin.appendOval(in:NSRect(x:q.x-7,y:q.y+6,width:14,height:14))
+            stroke(pin,0x10232f,3)
+            orange.setFill();pin.fill()
+            color(0x10232f).setFill()
+            NSBezierPath(ovalIn:NSRect(x:q.x-3,y:q.y+10,width:6,height:6)).fill()
+        }
+        if let location=pinCursor {
+            let q=point(location)
+            let cursor=NSBezierPath(ovalIn:NSRect(x:q.x-7,y:q.y-7,width:14,height:14))
+            for s in [-1.0,1.0] {
+                cursor.move(to:NSPoint(x:q.x+4*s,y:q.y));cursor.line(to:NSPoint(x:q.x+12*s,y:q.y))
+                cursor.move(to:NSPoint(x:q.x,y:q.y+4*s));cursor.line(to:NSPoint(x:q.x,y:q.y+12*s))
+            }
+            stroke(cursor,0x10232f,4);stroke(cursor,pinError ? 0xff9d60:0xffffff,1.6)
         }
         let p=point(state.position)
         let arrow=NSBezierPath()

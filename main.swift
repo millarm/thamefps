@@ -246,6 +246,10 @@ if CommandLine.arguments.contains("--test") {
         smallMap.state.travel(to:0)
         smallMap.selection=7
         try mapShot(smallMap,"map-centre")
+        precondition(smallMap.state.dropPin(Field.football.centre))
+        try mapShot(smallMap,"map-pin")
+        smallMap.pinCursor=Field.rugby.centre
+        try mapShot(smallMap,"map-cursor")
         camera.position=sc(world.survey.point(spawn,1.67))
         camera.eulerAngles=SCNVector3(0,0.53,0)
         equipment.apply(Run())

@@ -12,7 +12,7 @@ from rasterio.windows import Window
 
 from check_frames import audit
 
-STOPS=18
+STOPS=19
 
 
 def timing(path):
@@ -106,6 +106,11 @@ def compare():
     def orange(name):
         r,g,b=read(name)
         return (r>218)&(g>90)&(g<182)&(b<130)
+    # The football pin stays visible as the right stick moves to rugby.
+    for name in ['map-pin','map-cursor']:
+        assert orange(name)[284:304,77:94].sum()>65
+        white=read(name)[:,286:312,110:137].min(axis=0)>200
+        assert white.sum()>25 if name=='map-cursor' else white.sum()==0
     marked=orange('map-marked')
     assert marked[278:288,307:317].sum()>15
     row=round(223+11*(468-223)/(STOPS-1))
