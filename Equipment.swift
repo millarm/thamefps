@@ -122,7 +122,8 @@ final class Equipment {
         }
         box(V(0.029,0.011,0.063),V(0,-0.081,-0.027),steel,weapon)
         box(V(0.03,0.04,0.011),V(0,-0.066,-0.051),steel,weapon)
-        box(V(0.012,0.023,0.009),V(0,-0.06,-0.014),amber,weapon).eulerAngles.x = -0.22
+        weapon.addChildNode(hands.index.lever)
+        box(V(0.012,0.023,0.009),V(0,-0.0115,0),amber,hands.index.lever)
         _=tube(0.034,0.286,V(0,-0.008,-0.289),steel,weapon)
         _=tube(0.036,0.079,V(0,-0.008,-0.425),ink,weapon)
         for j in 0..<4 {
@@ -210,7 +211,7 @@ final class Equipment {
             chip.eulerAngles=sc(V(sin(Double(i)*3.7),0,Double(i)*2.39996))
         }
         world.sunlight.moving.capture(drone,[lens]+rotors)
-        rigidGroup(weapon,excluding:cells+[hands.left,hands.right,hands.firing,hands.support])
+        rigidGroup(weapon,excluding:cells+[hands.index.lever,hands.left,hands.right,hands.firing,hands.support])
         for node in [drone,battery,slide,muzzle]+rotors {rigidGroup(node)}
         // Flattened clones expose their batched materials after commit.
         SCNTransaction.flush()
@@ -327,6 +328,11 @@ final class Equipment {
         battery.position=sc(V(0,-0.066*pull,-0.011*pull))
         slide.position=sc(V(0,0,run.kick*0.036+pull*0.017))
         hands.pose(weapon,reach,pull)
+        // Drive the stroke from a confirmed pulse, never a blocked input.
+        let recovery=min(1,max(0,(run.cooldown-0.055)/0.07))
+        let press=recovery*recovery*(3-2*recovery)
+        let indexed=max(sprint,low,ramp(0,0.16)-ramp(0.82,1))
+        hands.index.apply(press,indexed*(1-press))
         muzzle.isHidden=run.flash<=0
         effects(run)
         let charge=run.reload>0 ? Int(ramp(0.40,0.68)*12):run.ammo
@@ -368,10 +374,44 @@ func checkEquipment() {
     var audio=[Cue]()
     var poses=[Int]()
     let hands=equipment.hands, weapon=equipment.weapon
+    let index=hands.index
+    func check(_ condition:Bool,_ line:Int = #line) {
+        if !condition {print("Trigger pose failed on line \(line)");fatalError()}
+    }
+    for press in 0...10 {
+        for release in 0...100 {
+            index.apply(Double(press)/10,Double(release)/100)
+            for link in 0..<3 {
+                let start=index.point(link,0,in:weapon), end=index.point(link,1,in:weapon)
+                if link>0 {check(distance(start,index.point(link-1,1,in:weapon))<0.0001)}
+                for sample in 0...12 {
+                    let p=start+(end-start)*(Double(sample)/12)
+                    let clearance=hypot(max(0,abs(p.x)-0.015),max(0,abs(p.z+0.051)-0.0055))
+                    check(clearance>0.010)
+                }
+            }
+            if release==0 {
+                let pad=index.point(2,0.7,in:weapon)
+                let contact=index.lever.convertPosition(sc(pad),from:weapon)
+                check(abs(contact.z+0.0135)<0.0001)
+            }
+        }
+    }
+    var pulse=Run()
+    _=pulse.advance(Run.step,Controls(fire:true))
+    equipment.apply(pulse)
+    check(pulse.shots==1 && abs(index.lever.eulerAngles.x+0.60)<0.0001)
+    _=pulse.advance(Run.step*0.5,Controls())
+    let partial=pulse.view(Controls())
+    check(partial.kick<pulse.kick && partial.cooldown<pulse.cooldown && partial.ammo==pulse.ammo)
+    _=pulse.advance(20*Run.step,Controls())
+    equipment.apply(pulse)
+    check(abs(index.lever.eulerAngles.x+0.22)<0.0001)
     let unrotate=simd_quatd(angle:-0.17,axis:V(1,0,0))
     for step in 0...135 {
         audio+=run.advance(Run.step,Controls(reload:step==0))
         equipment.apply(run)
+        if step==40 {check(index.point(2,1,in:weapon).x>0.045)}
         let cell=equipment.battery.position
         let hand=equipment.hands.support.position
         let wrist=hands.left.convertPosition(SCNVector3Zero,to:hands.support)

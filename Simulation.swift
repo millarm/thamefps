@@ -53,7 +53,7 @@ enum Cue: Hashable {
 enum ResultState { case playing, clear, timeout, depleted }
 
 struct Run {
-    static let recharge=1.1
+    static let recharge=1.1, pulseInterval=0.158
     var sprinting=0.0, obstruction=0.0
     var barrelBlocked=false
     static let step=1.0/120.0
@@ -115,6 +115,11 @@ struct Run {
         pose.sprinting=sprinting+(pose.sprinting-sprinting)*fraction
         pose.bob=bob+(pose.bob-bob)*fraction
         pose.elapsed+=remainder
+        // Advance only continuous presentation. Ammo, firing and latch
+        // events remain authoritative on the next completed step.
+        pose.kick*=exp(-22*remainder)
+        pose.cooldown=max(0,cooldown-remainder)
+        pose.reload=max(0,reload-remainder)
         if !exploring {
             pose.updateClearance()
             pose.obstruction=obstruction+(pose.obstruction-obstruction)*fraction
@@ -192,7 +197,7 @@ struct Run {
         }
         let dronePosition=target
         if (input.fire || pendingFire) && cooldown<=0 && reload==0 && !barrelBlocked {
-            ammo-=1; shots+=1; cooldown=0.158; flash=0.046; kick=1
+            ammo-=1; shots+=1; cooldown=Self.pulseInterval; flash=0.046; kick=1
             cues.append(.pulse)
             if confirmedHit(eye,direction,dronePosition) {
                 hitPoint=dronePosition;beamEnd=hitPoint;scatter=0

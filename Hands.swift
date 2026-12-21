@@ -10,31 +10,33 @@ private let jacket=0x384744, seam=0x59645b, safety=0xdb7836
 private func sweep(_ parent:SCNNode,_ tint:Int,_ knots:[(V,Double,Double)],_ guide:V=V(0,1,0),_ fabric:Bool=false)->SCNNode {
     let count=16
     var points=[V](), normals=[V](), indices=[Int32]()
+    // Duplicate the last column so the wrap never interpolates backwards.
+    // Distance along the sweep keeps stitches the same size across joints.
+    var uv=[CGPoint](), along=0.0
     var radial=guide
     for i in knots.indices {
         let t=normalize(knots[min(knots.count-1,i+1)].0-knots[max(0,i-1)].0)
         radial=normalize(radial-t*dot(t,radial))
         let lateral=cross(t,radial)
         let (p,a,b)=knots[i]
-        for j in 0..<count {
+        if i>0 {along+=distance(p,knots[i-1].0)}
+        for j in 0...count {
+            uv.append(CGPoint(x:Double(j)/Double(count),y:along))
             let angle=Double(j)*2*Double.pi/Double(count)
             let v=radial*cos(angle)*a+lateral*sin(angle)*b
             points.append(p+v)
             normals.append(normalize(radial*cos(angle)/a+lateral*sin(angle)/b))
-            if i>0 {
-                let x=Int32((i-1)*count+j), y=Int32((i-1)*count+(j+1)%count), d=Int32(count)
+            if i>0 && j<count {
+                let x=Int32((i-1)*(count+1)+j), y=x+1, d=Int32(count+1)
                 indices += [x,y,x+d,y,y+d,x+d]
             }
         }
     }
-    let last=Int32(points.count-count)
+    let last=Int32(points.count-count-1)
     for i in 1..<(count-1) {
         let k=Int32(i)
         indices += [0,k+1,k,last,last+k,last+k+1]
     }
-    // The equipment shadow sampler needs a UV channel on standalone meshes
-    // as well as on sweeps batched with textured primitives.
-    let uv=points.indices.map {CGPoint(x:Double($0%count)/Double(count),y:Double($0/count)/Double(knots.count-1))}
     let g=SCNGeometry(sources:[SCNGeometrySource(vertices:points.map(sc)),SCNGeometrySource(normals:normals.map(sc)),
                                SCNGeometrySource(textureCoordinates:uv)],
                       elements:[SCNGeometryElement(indices:indices,primitiveType:.triangles)])
@@ -49,6 +51,24 @@ private func sweep(_ parent:SCNNode,_ tint:Int,_ knots:[(V,Double,Double)],_ gui
         float3 local = (scn_node.inverseModelViewTransform * float4(_surface.position,1)).xyz;
         float weave = sin(2300.0*(local.x+local.z))*sin(2600.0*(local.y-local.z));
         _surface.diffuse.rgb *= 1.0+0.12*weave;
+        """]
+    } else if tint==leather || tint==pad {
+        m.shaderModifiers=[.surface:"""
+        #pragma body
+        float2 st=_surface.diffuseTexcoord;
+        float panel=cos(6.2831853*(st.x-0.09));
+        float edge=abs(panel-0.15);
+        float filterWidth=max(0.01,fwidth(panel));
+        float inset=smoothstep(-filterWidth,filterWidth,panel-0.15);
+        float piping=1.0-smoothstep(0.02,0.07+filterWidth,edge);
+        float seamMask=1.0-smoothstep(0.01,0.055+filterWidth,abs(panel-0.34));
+        float pitch=st.y/0.004;
+        float stitch=smoothstep(-0.45,0.1,cos(6.2831853*pitch));
+        float detail=1.0-smoothstep(0.14,0.75,fwidth(pitch));
+        float rib=cos(12.56637*pitch)*detail*inset;
+        _surface.diffuse.rgb*=0.86+0.38*inset-0.39*piping+0.075*rib;
+        _surface.diffuse.rgb+=float3(0.12,0.115,0.10)*seamMask*mix(0.42,stitch,detail);
+        _surface.specular.rgb*=1.0-0.42*inset;
         """]
     }
     return node
@@ -163,7 +183,6 @@ private func glove(_ support:Bool)->SCNNode {
             digit(root,[V(0.044,y,0.042),V(0.033,y,0.009),V(0.011,y,-0.001),V(-0.019,y,0.002),V(-0.032,y,0.023)],0.012)
         }
         digit(root,[V(0.068,-0.075,0.088),V(0.024,-0.069,0.106),V(-0.021,-0.066,0.090),V(-0.034,-0.06,0.065)],0.017)
-        digit(root,[V(0.045,-0.063,0.045),V(0.043,-0.055,0.012),V(0.02,-0.055,-0.018),V(0,-0.061,-0.022)],0.012)
     }
     rigidGroup(root)
     return root
@@ -189,13 +208,69 @@ private func sleeve()->SCNNode {
     return root
 }
 
+/// The pad follows the front face of the hinged lever. Solve the two
+/// proximal joints in the horizontal plane, keeping the last joint across
+/// the lever. Uncurl only once the fingertip has cleared the guard.
+final class TriggerFinger {
+    let lever=SCNNode()
+    private let links=[SCNNode(),SCNNode(),SCNNode()]
+    private let lengths=[0.041,0.034,0.020]
+    private let base=V(0.047,-0.0625,0.038)
+    private let pivot=V(0,-0.0488,-0.0165)
+    init(_ glove:SCNNode) {
+        lever.position=sc(pivot)
+        for (i,node) in links.enumerated() {
+            glove.addChildNode(node)
+            let l=lengths[i], r=0.0105-Double(i)*0.00075
+            sweep(node,leather,[
+                (V(-0.006,0,0),r*0.52,r*0.58),
+                (V(0,0,0),r,r),
+                (V(l*0.38,0,0),r*1.03,r),
+                (V(l*0.82,0,0),r*0.95,r),
+                (V(l,0,0),r*0.92,r*0.94),
+                (V(l+0.005,0,0),r*0.74,r*0.72),
+                (V(l+0.008,0,0),r*0.28,r*0.27)],V(0,0,1))
+        }
+        apply(0,0)
+    }
+    func apply(_ press:Double,_ release:Double) {
+        let angle=0.22+0.38*press
+        lever.eulerAngles.x = -angle
+        let z=pivot.z+(pivot.y-base.y)*tan(angle)-(0.0045+0.009)/cos(angle)
+        let dx=base.x-0.014, dz=base.z-z
+        let a=lengths[0], b=lengths[1]
+        let bend=acos(min(1,max(-1,(dx*dx+dz*dz-a*a-b*b)/(2*a*b))))
+        let proximal=atan2(dx,dz)-atan2(b*sin(bend),a+b*cos(bend))
+        func blend(_ from:Double,_ to:Double,_ start:Double,_ end:Double)->Double {
+            let t=min(1,max(0,(release-start)/(end-start)))
+            return from+(to-from)*t*t*(3-2*t)
+        }
+        let angles=[blend(proximal,-0.34,0,0.48)+blend(0,0.20,0.66,1),
+                    blend(proximal+bend,0.03,0.31,0.9),
+                    blend(.pi/2,0.18,0.39,1)]
+        var p=base
+        for (i,node) in links.enumerated() {
+            node.position=sc(p)
+            node.eulerAngles.y = .pi/2+angles[i]
+            p-=V(sin(angles[i]),0,cos(angles[i]))*lengths[i]
+        }
+    }
+
+    func point(_ link:Int,_ fraction:Double,in weapon:SCNNode)->V {
+        let q=links[link].convertPosition(sc(V(lengths[link]*fraction,0,0)),to:weapon)
+        return V(q.x,q.y,q.z)
+    }
+}
+
 final class Hands {
+    let index:TriggerFinger
     let support=glove(true), firing=glove(false), left=sleeve(), right=sleeve()
     private let rig:GripRig
     var fingerPose:Double {rig.progress}
     func fingertip(_ index:Int,_ weapon:SCNNode)->V {rig.fingertip(index,weapon)}
     let grip=V(0,-0.008,-0.248)
     init(_ weapon:SCNNode) {
+        index=TriggerFinger(firing)
         rig=GripRig(support)
         for node in [support,firing,left,right] {weapon.addChildNode(node)}
     }
@@ -223,6 +298,27 @@ final class Hands {
 }
 
 extension Hands {
+    /// Compare the finger in a fixed side view. SceneKit can return a
+    /// valid image with a solid magenta mesh when a shader fails to build.
+    func checkTriggerProfile(_ image:NSBitmapImageRep,_ ready:NSBitmapImageRep,_ phase:String) {
+        precondition(image.pixelsWide==1024 && image.pixelsHigh==576 && image.bitsPerSample==8)
+        precondition(!image.isPlanar && image.samplesPerPixel==ready.samplesPerPixel)
+        var changed=0, fallback=0
+        for y in 265..<325 {
+            let p=image.bitmapData!+y*image.bytesPerRow, q=ready.bitmapData!+y*ready.bytesPerRow
+            for x in 350..<685 {
+                let i=x*image.samplesPerPixel
+                if p[i]>240 && p[i+1]<15 && p[i+2]>240 {fallback+=1}
+                if abs(Int(p[i+1])-Int(q[i+1]))>6 {changed+=1}
+            }
+        }
+        print("Trigger \(phase) changed \(changed) pixels, \(fallback) fallback pixels")
+        precondition(fallback==0)
+        if phase=="pull" {precondition(changed>300)}
+        if phase=="return" {precondition(changed<150)}
+        if phase=="index" {precondition(changed>2500)}
+    }
+
     /// Compare matched Metal frames. Joint transforms alone cannot catch a
     /// mesh rejected by the material pipeline.
     func checkFingerVisibility(_ image:NSImage, capture:()->NSImage) {

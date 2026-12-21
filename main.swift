@@ -274,6 +274,24 @@ if CommandLine.arguments.contains("--test") {
                 try hud.snapshot(shot,"pulse-\(frame)")
             }
         }
+        // A fixed profile isolates joint movement from viewmodel recoil.
+        camera.camera!.fieldOfView=35
+        var action=Run()
+        var readyProfile:NSBitmapImageRep?
+        let phases=[0:"ready",2:"pull",19:"return",48:"index"]
+        for tick in 0...48 {
+            if tick>0 {_=action.advance(Run.step,Controls(fire:tick==1,reload:tick==21))}
+            guard let phase=phases[tick] else {continue}
+            equipment.apply(action)
+            gun.simdOrientation=simd_quatf(angle:-1.52,axis:SIMD3<Float>(0,1,0))
+            gun.simdPosition=SIMD3<Float>(-0.01,0.061,-0.26)
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)
+            let profile=NSBitmapImageRep(data:shot.tiffRepresentation!)!
+            if tick==0 {readyProfile=profile}
+            equipment.hands.checkTriggerProfile(profile,readyProfile!,phase)
+            let png=profile.representation(using:.png,properties:[:])!
+            try png.write(to:URL(fileURLWithPath:"build/trigger-\(phase).png"))
+        }
         var animation=Run()
         animation.ammo=3
         camera.camera!.fieldOfView=67
