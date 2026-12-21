@@ -1052,6 +1052,7 @@ final class World {
         for car in driveCars {car.install(self)}
         furniture()
         cornmarketCrossing()
+        BankPavement.install(self)
         for r in refuges {crossingIsland(r)}
         turf.finish()
         triangles+=sunlight.flags.triangles

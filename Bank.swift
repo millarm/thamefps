@@ -836,6 +836,7 @@ enum Petcare {
 }
 
 func checkBank() {
+    BankPavement.check(world)
     Petcare.check()
     precondition(world.bankPlan.count==12 && world.bankShell.count>150)
     precondition(Bank.east+0.324<=Bank.half && Bank.west-Bank.arches[3]>1.4)
@@ -920,4 +921,85 @@ func checkBank() {
     precondition(world.clear(refuge))
     for sign in [-1.0,1.0] {precondition(!world.clear(refuge+axis*(sign*1.85)))}
     print("Validated Cornmarket carriage passage, side piers, rear gate, vault and gable")
+}
+
+// The small parking plate and litter bin to the right of the carriageway
+// in design code figure 8. Depth is estimated from the base and head.
+enum BankPavement {
+    static let pole=Bank.point(7.071,3.30), bin=Bank.point(6.735,3.24)
+
+    static func install(_ w:World) {
+        w.barrier(pole,pole,0.041)
+        w.parkMesh(pole,Bank.u,material:.metal) { f in
+            f.m.offset+=w.streetRise(pole)
+            let steel=0x8c9399, trim=0x474e51
+            f.rod(f.pos(0,0,-0.05),f.pos(0,0,2.50),0.035,steel,12)
+            f.rod(f.pos(0,0,-0.03),f.pos(0,0,0.136),0.049,trim,12)
+            for y in [2.305,2.445] {
+                f.box(0,0.04,0.306,0.022,y,y+0.023,trim)
+                f.box(0,0,0.088,0.088,y-0.007,y+0.03,steel)
+                for x in [-0.061,0.061] {f.box(x,0.022,0.012,0.04,y+0.004,y+0.018,steel)}
+            }
+            f.box(0,0.061,0.357,0.019,2.259,2.499,trim)
+            f.panel(0,0.072,0.341,2.267,2.491,0xeeeede)
+            f.panel(-0.109,0.074,0.092,2.375,2.472,0x245d92)
+            f.sign("P",0.067,0.079,0.076,2.424,0xffffff,-0.109)
+            // Text in this view is unresolved. Preserve the ink distribution
+            // without inventing directions or hours of operation.
+            for (x,y,width) in [(0.05,2.452,0.173),(0.05,2.412,0.141),
+                                (0,2.357,0.245),(0,2.321,0.194),(0,2.296,0.156)] {
+                f.panel(x,0.074,width,y,y+0.011,trim)
+            }
+        }
+        w.barrier(bin,bin,0.259)
+        w.parkMesh(bin,Bank.u,material:.metal) { f in
+            f.m.offset+=w.streetRise(bin)
+            let dark=0x1e2526, edge=0x384043
+            // Stepped foot, fluted drum, two inset mouths and a spun lid.
+            func point(_ j:Int,_ r:Double,_ h:Double)->V {
+                let t=Double(j)*Double.pi/16
+                return f.pos(sin(t)*r,cos(t)*r,h)
+            }
+            func band(_ low:Double,_ high:Double,_ a:Double,_ b:Double,_ colour:Int) {
+                for j in 0..<32 {
+                    f.m.quad(point(j,a,low),point(j+1,a,low),point(j+1,b,high),point(j,b,high),colour)
+                }
+            }
+            band(-0.035,0.09,0.256,0.256,dark)
+            band(0.09,0.134,0.256,0.226,edge)
+            band(0.134,0.772,0.226,0.238,dark)
+            for j in 0..<32 {f.rod(point(j,0.226,0.14),point(j,0.238,0.77),0.006,0x313939,5)}
+            band(0.772,0.806,0.241,0.254,edge)
+            band(0.806,0.825,0.254,0.254,dark)
+            band(0.825,0.825,0.254,0.13,edge)
+            band(0.825,1.016,0.13,0.13,0x0d1113)
+            for side in [-1.0,1.0] {
+                f.box(side*0.185,0,0.08,0.186,0.814,1.025,dark)
+                f.box(side*0.13,0,0.047,0.296,0.819,1.017,edge)
+            }
+            band(1.014,1.014,0.13,0.259,dark)
+            band(1.014,1.06,0.259,0.259,edge)
+            band(1.06,1.107,0.259,0.215,dark)
+            band(1.107,1.146,0.215,0.128,edge)
+            for j in 0..<32 {
+                f.m.tri(point(j,0.128,1.146),point(j+1,0.128,1.146),f.pos(0,0,1.162),0x41494b)
+            }
+        }
+    }
+
+    static func check(_ w:World) {
+        for p in [bin,pole] {
+            precondition(!w.clear(p) && w.streetRise(p)>0.14)
+        }
+        for (p,h,z) in [(pole,2.39,0.072),(pole,1.18,0.035),(bin,0.511,0.239),
+                        (bin,0.923,0.13),(bin,1.04,0.259)] {
+            let y=w.survey.height(p)+w.streetRise(p)+h
+            let hit=w.contact(v(p+Bank.n*0.8,y),v(p,y))!
+            precondition(hit.material == .metal && abs(distance(hit.point,v(p,y))-z)<0.009)
+        }
+        for i in 0...40 {
+            precondition(w.clear(Bank.point(Bank.archX,Double(i)*0.12)))
+        }
+        print("Verified bank parking plate, shaft, fluted bin, mouth, lid and clear passage approach")
+    }
 }
