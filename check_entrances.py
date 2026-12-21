@@ -36,3 +36,45 @@ crest = values[edge, np.arange(len(x))]
 below = values[edge+14, np.arange(len(x))]
 print('Nosing and pavement brightness difference', round(np.median(crest-below), 1))
 assert np.median(crest-below) > 24
+
+
+def check_north_step():
+    """Project the North Street threshold independently from the terrain mesh."""
+    from check_windows import height, load
+
+    ground = np.array(load('survey')['elevation']).reshape(-1, 311)/100
+    wall = next(b for b in load('town')['buildings'] if b['id'] == 1038748875)
+    pts = np.array(wall['points'])
+    a, b = pts[2:4]
+    tangent = (a-b)/np.linalg.norm(a-b)
+    outward = tangent[::-1]*[-1, 1]
+    door = (a+b)/2
+    eye = np.array([30.1, -242.3])
+    toe = door + .28*outward
+    base = height(toe, ground)
+    # This step lies on a single sloping grass surface. Its highest
+    # corner supports a 60 mm threshold and a 19 mm projecting lip.
+    high = max(height(door + outward*z + tangent*x, ground)
+               for x in [-.635, .635] for z in [.035, .28])
+    assert height(pts.mean(0), ground) - base > 1.4
+    focal = 400/np.tan(np.deg2rad(28.5))
+
+    def project(h):
+        angle = np.arctan((h-height(eye, ground)-1.67)/np.linalg.norm(toe-eye))
+        return round(400-focal*np.tan(angle+.109))
+
+    top, foot = project(high+.079), project(base)
+    assert 15 < foot-top < 30
+    r, g, b = read('build/north-threshold.png')[:, :, 565:635]
+    stone = (r > 60) & (r-b < 21) & (r >= g)
+    grass = (g > r+4) & (g > b+7)
+    brick = (r > g+19) & (r > b+24)
+    assert stone[top+2:foot-3].mean() > .94
+    assert grass[foot+4:foot+22].mean() > .94
+    assert brick[top:foot+3].mean() < .02
+    edge = top + np.argmax(grass[top:foot+15].mean(axis=1) > .5)
+    assert abs(edge-foot) <= 2
+    print('North Street step meets grass at row', edge, 'survey projection', foot)
+
+
+check_north_step()

@@ -586,6 +586,8 @@ if CommandLine.arguments.contains("--test") {
             ("north-circle",P(22,-238),P(5,-252),34.0,-0.97),
             ("double-mini",P(-143,-156),P(-159,-143),31.0,-0.94),
             ("cornmarket-mini",P(103,117),P(89,105),23.0,-0.87),
+            ("north-threshold",P(30.1,-242.3),P(29.325,-237.98),1.67,-0.109),
+            ("north-front",P(26.9,-252.1),P(29.325,-237.98),1.67,0.154),
             ("north-road",P(44.66,-243.87),P(5,-252),1.67,-0.092),
             ("bell-lane",P(-139.99,-128.24),P(-155,-142),1.67,-0.125),
             ("pearce-road",Pearce.at(0,20.55),Pearce.centre,1.63,0.082),

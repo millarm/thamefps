@@ -130,14 +130,19 @@ extension World {
 extension Front {
     /// Timber casements and sash windows in the historic core. The frontage
     /// rhythm is estimated where no individual architectural survey exists.
-    func opening(_ low:Double,_ top:Double,_ door:Bool,_ seed:Int,_ retail:Bool)->Double {
+    func opening(_ low:Double,_ top:Double,_ door:Bool,_ seed:Int,_ retail:Bool,_ toe:Double?)->Double {
         let w=door ? 1.06:(retail ? 1.15:1.04+Double(seed%3)*0.11)
         let frame=[0xefe9dc,0xdedacc,0xe9dfca,0xd4cab2][seed%4]
         let surround=retail ? 0xcbbca3:0x9a705b
         let paint=[0x263e39,0x293342,0x5e3533,0x343335,0x435652][seed%5]
         panel(0,0.024,w+0.22,low-0.072,top+0.12,0x584943)
         box(0,0.079,w+0.33,0.18,top+0.035,top+0.175,surround)
-        box(0,0.087,w+0.21,0.18,low-0.091,low+0.019,door ? 0x8e8070:frame)
+        if door, let toe {
+            box(0,0.135,w+0.21,0.29,toe-0.08,low+0.019,0x8e8070)
+            panel(0,0.281,w+0.21,low-0.006,low+0.017,0xafa38f)
+        } else {
+            box(0,0.087,w+0.21,0.18,low-0.091,low+0.019,frame)
+        }
         panel(0,0.035,w,low,top,door ? paint:0x344451)
         for side in [-1.0,1.0] {
             panel(side*w*0.5,0.123,0.086,low,top+0.08,frame)

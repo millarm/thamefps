@@ -425,7 +425,28 @@ extension World {
     }
 }
 
+// Compare emitted thresholds with the previous fixed 60 mm offset.
+// The old sill extended 91 mm below the door leaf.
+final class DoorAudit {
+    var count=0, raised=0, buried=0
+    var northRise:Double?
+    func record(_ b:Building,_ mid:P,_ n:P,_ level:Double,_ grade:ClosedRange<Double>,_ survey:Survey) {
+        count+=1
+        if grade.upperBound < -0.181 {raised+=1}
+        if grade.upperBound > 0.21 {buried+=1}
+        if b.id==1038748875 && distance(mid,P(29.325,-237.98))<0.1 {
+            northRise=level-survey.height(mid+n*0.28)
+        }
+    }
+    func check() {
+        print("Fitted doors",count,"previously raised",raised,"buried",buried,"north rise",northRise ?? -1)
+        precondition(count>4500 && raised>400 && buried>400)
+        precondition((0.105...0.115).contains(northRise ?? -1))
+    }
+}
+
 func checkHomes() {
+    world.doorAudit!.check()
     let names=world.residential.probes.map(\.name)
     let houses=names.filter{Int($0) != nil}
     precondition(houses.count==world.homes.count && Set(names).count==names.count)

@@ -720,6 +720,25 @@ final class World {
     let roofs:[Int:Roof]
     let homes:[Int:Home]
     var builtHomes=0
+    let doorAudit=CommandLine.arguments.contains("--test") ? DoorAudit():nil
+
+    // Inferred openings share a single level along the wall. Use the actual
+    // door bay (off-centre on even counts), not the building centroid.
+    func threshold(_ mid:P,_ u:P,_ n:P,_ ground:Double)->ClosedRange<Double> {
+        var low=Double.infinity, high = -Double.infinity
+        for x in [-0.635,-0.3175,0,0.3175,0.635] {
+            for z in [0.035,0.16,0.28] {
+                let p=mid+u*x+n*z
+                // The walking fallback includes 5 cm of clearance over
+                // grass. Only a drawn street layer raises the visible ground.
+                let (rise,material)=streetLayer(p)
+                let y=survey.height(p)+(material == nil ? 0:rise)-ground
+                low=min(low,y)
+                high=max(high,y)
+            }
+        }
+        return low...high
+    }
     var porchFloors=[PKey:[([P],Double)]]()
     var wallPlans=[Int:[P]]()
     var homeFaces=[Int:[HomeFace]]()
@@ -1172,6 +1191,17 @@ final class World {
             let floors=max(1,Int((h+0.4)/3))
             let centre=(a+c)*0.5
             let street=len<61 && streetFacing(centre,n)
+            let entry=a+u*(len*(Double(count/2)+0.5)/Double(count))
+            let grade=home==nil && !storefront ? threshold(entry,u,n,ground):nil
+            // Leave room for the lintel and eaves. Where a slope leaves
+            // too little headroom omit the obstructed opening.
+            let shift=grade?.upperBound ?? 0
+            // Redistribute storey spacing between the local foundation and
+            // the surveyed eave instead of losing the top floor on a rise.
+            var pitch=3.0
+            if grade != nil && floors>1 {
+                pitch=max(2.45,min(3-shift/Double(floors),(h-shift-2.81)/Double(floors-1)))
+            }
             var capture:Int?
             for j in 0..<count {
                 let mid=a+u*(len*(Double(j)+0.5)/Double(count))
@@ -1183,8 +1213,18 @@ final class World {
                     if storefront && f==0 {continue}
                     let door=home==nil && f==0 && j==count/2
                     let level=f==1 ? upper:nil
-                    let bottom=level?.lowerBound ?? (door ? 0.06:Double(f)*3+0.84)
-                    let top=level?.upperBound ?? (Double(f)*3+2.42)
+                    let row=Double(f)*pitch+shift
+                    let bottom=level?.lowerBound ?? (row+(door ? 0.06:0.84))
+                    var top=level?.upperBound ?? (row+2.42)
+                    if let grade {
+                        // A low eave can accommodate a shorter sash but must
+                        // never truncate the door leaf or its fanlight.
+                        if !door {top=min(top,h-0.37)}
+                        if top+0.37>h+1e-8 || top-bottom<0.92 || bottom<survey.height(mid)-ground-0.18 {continue}
+                        if door {
+                            doorAudit?.record(b,mid,n,ground+bottom,grade,survey)
+                        }
+                    }
                     let w=door ? 0.52:0.61
                     func panel(_ width:Double,_ offset:Double,_ low:Double,_ high:Double,_ tint:Int){
                         let p=mid+n*offset
@@ -1199,7 +1239,7 @@ final class World {
                         detail.offset=ground
                         let facade=Front(detail,mid-(P(key)*32+16),u)
                         let seed=b.id+j
-                        let span=facade.opening(bottom,top,door,seed,storefront)
+                        let span=facade.opening(bottom,top,door,seed,storefront,grade?.lowerBound)
                         if street && !door && top<11.5 {
                             if capture==nil {
                                 let key="street/\(b.id)/\(pts.firstIndex(of:start)!)"

@@ -611,6 +611,18 @@ The 3,059 rectangular glazed door panels use a softened street reflection and ri
 
 With the updated entrances and reflections, simulated gamepad runs on the M4 at 1920 × 1080 cleared Chinnor Road in 12 shots and Lea Park in 19. The approximately 53 Hz display presented 1,438 frames at 52.63 fps and 1,785 frames at 52.68 fps respectively. Two intervals exceeded 25 ms on Chinnor Road and one on Lea Park. Median time from software input sampling to presentation was 36.81 and 36.70 ms. The scene reported 1,271,758,848 resident bytes, about 22.6 MB more than before the entrance changes.
 
+### Entrances on sloping ground
+
+The generic wall generator in [World.swift](World.swift) used to set every door 60 mm above the terrain at the building’s centre. At the North Street roundabout the centre of OpenStreetMap building 1038748875 lies about 40 m behind the façade. The old doorstep hung 1.51 m above the grass. The new door leaf starts 111 mm above the ground at the centre of the step’s outer edge.
+
+Each generated wall now takes 15 samples across a 1.27 m wide step, including the terrain and any paving. The highest point sets the door level. At close range the stone extends below the lowest sample. Window rows follow the same floor level and adjust their spacing under the surveyed eaves. Where a whole opening will not fit, the generator can shorten a sash or omit an opening. Dedicated residential entrances and individually modelled shopfronts retain their own placement.
+
+The geometry test counted 4,682 fitted openings. Under the original placement, 456 step bottoms would sit more than 150 mm above the highest sampled point and 435 door leaves would start more than 150 mm below it. These counts include side and rear walls.
+
+These are inferred openings. The local terrain and pavement meshes constrain their height, but do not establish the real positions or number of doors. The steps are visual details on solid building shells. The 10 m terrain grid can miss changes within a garden or across a narrow path.
+
+After `--test --render`, compare `build/north-road.png`, `build/north-front.png` and `build/north-threshold.png`. Run `build/geo/bin/python -B check_entrances.py` to project the grass contact from the survey independently and test the rendered stone and grass on either side.
+
 ### Southern Road Recreation Ground
 
 Choose **Explore → Map → 16 Southern Road Rec** to arrive on Moreton Lane. Walk around either end of the short return rail to enter the field. The narrower southern opening is easiest to approach at walking speed, passing the north end of the return.
