@@ -1325,6 +1325,12 @@ The [council’s opening photograph](https://www.thametowncouncil.gov.uk/wp-cont
 
 The survey predates the 2024 refurbishment. The equipment grouping, orientation, dimensions, access widths, extent of rubber surfacing and hedge locations are estimates. Some smaller play items and markings are omitted. The equipment is static. Rounded movement barriers keep players outside the equipment while sight and impact tests use the rendered geometry. The build checks the approach, pedestrian opening, footpath clearance, fence, equipment collisions, rope pyramid mast and slide height.
 
+The two lower tower openings now have solid reveals around open space. A shot through either opening can continue into the structure. Rounded barriers still keep the player outside. The large tube ends in a steel apron with a folded lip, a timber support and four curved mounting plates. The smaller chute curves towards the entrance and has a solid steel bed between rounded dark sides. The red overhead climber follows an oval. The two slide exits sit over dark rubber.
+
+After `--test --render`, inspect `build/play-photo.png` alongside the council’s opening photograph. The other views are `build/play-panel.png` and `build/play-chute.png`. Save the original 2560 × 1920 council JPEG locally as `build/play-ref.jpg` and run `build/geo/bin/python -B check_castle.py`. The test uses eleven hand-picked landmarks on the original model and assumes a viewing distance of 10 m along the normal to the main tower. The 1050 × 787 camera fit has a median landmark discrepancy of 26.6 pixels, reaching 83.1 pixels at the far upper post. The reconstructed equipment and the camera are both approximate. The photograph informed the model, so this is a check against the design reference and cannot establish dimensions or placement on the ground.
+
+The slot edges in the photograph are at columns 797 and 803, compared with 797 and 802 in the render. The lower opening spans columns 788–816 in the photograph and 784–815 in the render. The steel on the smaller slide measures 42 pixels across the sampled rows against 55 in the photograph. The folded apron measures 105.5 pixels against 115. The main tower remains too wide at the front. The verge, swings and background trees also differ from the photograph.
+
 ## Street comparison and reconstruction
 
 The northwest Town Hall view in `build/hall.png` was compared with [Spud’s Daily Photo, April 2015](https://spudsdailyphoto.blogspot.com/2015/04/t-is-for-thame.html) and pages 2, 16 and 18 of the [2024 council condition survey](https://www.thametowncouncil.gov.uk/wp-content/uploads/2024/06/9b.-Town-Hall-Building-Condition-Survey.pdf). The market-facing gable uses the central stacked sash windows, stone panels, banded brick piers, paired lamps and entrance surround seen in the survey. Those views also informed the dormers, telephone box, clock faces, spire and chimney silhouettes. The building is simplified and the camera placement is approximate. No reference photograph is distributed.
@@ -1985,7 +1991,7 @@ build/geo/bin/python -B check_grain.py
 
 [check_grain.py](check_grain.py) compares 800 × 480 images with 2400 × 1440 images averaged in linear light. Both modes use the revised rubber material. The point sample tests the same material with the filter disabled. The reference averages nine point samples per pixel and retains the renderer’s 2× MSAA. The motion test measures the difference between the two frames after subtracting the change in the reference views, with the camera moving 7 mm sideways. Lower values indicate less error. These numbers include scenery and silhouettes across each whole frame.
 
-The M4 run measured these root mean square errors in brightness levels on a 0–255 scale. The still columns use the first frame of each pair.
+The M4 run before the castle revision measured these root mean square errors in brightness levels on a 0–255 scale. The still columns use the first frame of each pair.
 
 | View | Still, point | Still, filtered | Motion, point | Motion, filtered |
 |---|---:|---:|---:|---:|

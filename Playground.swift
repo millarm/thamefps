@@ -8,6 +8,7 @@ enum PlayArea {
     static let u=normalize(end-start), n=P(-u.y,u.x)
     static let span=distance(start,end), depth=25.82, gate=27.32
     static func at(_ x:Double,_ d:Double)->P {start+u*x-n*d}
+    static let lower=3.685, lowerHalf=0.55
     static let tower=at(24.4,13.8)
     static let timber=0xc59658, red=0xad2831, blue=0x287299, steel=0xa9afb6
     static let dark=0x373a40, ivory=0xd6d5c9
@@ -19,11 +20,41 @@ private extension Front {
         rod(pos(x,z,0.25),pos(x,z,h),0.077,PlayArea.timber,10)
         rod(pos(x,z,h),pos(x,z,h+0.082),0.079,PlayArea.dark,10)
     }
+    // Exposed edges and through openings in the castle panels. Extrude
+    // horizontal strips around each hole so strikes use the same reveal.
+    func piercedPanel(_ x:Double,_ z:Double,_ w:Double,_ y:Double,_ high:Double,_ aperture:[P]) {
+        let paint=PlayArea.ivory, edge=0xb9b8ae, d=0.031
+        m.contactFinish(.metal)
+        func pt(_ q:P,_ side:Double)->V {pos(x+q.x,z+side*d,y+q.y)}
+        func strip(_ a:P,_ b:P,_ c:P,_ e:P) {
+            for s in [-1.0,1.0] {m.quad(pt(a,s),pt(b,s),pt(c,s),pt(e,s),paint)}
+            m.quad(pt(b,-1),pt(b,1),pt(c,1),pt(c,-1),edge)
+            m.quad(pt(a,-1),pt(a,1),pt(e,1),pt(e,-1),edge)
+        }
+        let first=aperture.first!,last=aperture.last!
+        box(x,z,w,d*2,y,y+first.y,paint)
+        box(x,z,w,d*2,y+last.y,y+high,paint)
+        for s in [-1.0,1.0] {
+            for (a,b) in zip(aperture,aperture.dropFirst()) {
+                strip(P(s*w/2,a.y),P(s*a.x,a.y),P(s*b.x,b.y),P(s*w/2,b.y))
+            }
+            for h in [0.072,high-0.085] {
+                let p=x+s*(w/2-0.065)
+                rod(pos(p,z-0.041,y+h),pos(p,z+0.041,y+h),0.024,PlayArea.dark,10)
+                for side in [-1.0,1.0] {
+                    let head=Front(m,point(p,z+side*0.042),u*side)
+                    head.circle(0,0,y+h,0.023,PlayArea.dark)
+                    head.circle(0,0.001,y+h,0.01,PlayArea.steel)
+                }
+            }
+        }
+        for i in -1...1 {
+            box(x+Double(i)*w*0.38,z,w*0.24,2*d,y+high,y+high+0.081,paint)
+        }
+        m.contactFinish(.wood)
+    }
     func crenel(_ x:Double,_ z:Double,_ w:Double,_ y:Double) {
-        let paint=PlayArea.ivory
-        box(x,z,w,0.062,y,y+0.69,paint)
-        for j in -2...2 {box(x+Double(j)*w/5,z,w*0.134,0.064,y+0.68,y+0.794,paint)}
-        for s in [-1.0,1.0] {box(x+s*w*0.28,z,0.086,0.069,y+0.19,y+0.57,PlayArea.dark)}
+        piercedPanel(x,z,w,y,0.69,[P(0.026,0.14),P(0.047,0.161),P(0.047,0.55),P(0.026,0.571)])
     }
     func castle() {
         let red=PlayArea.red, wood=PlayArea.timber, dark=PlayArea.dark
@@ -31,26 +62,29 @@ private extension Front {
             box(0.41,0.713,0.51,0.067,0.31+Double(j)*0.163,0.463+Double(j)*0.163,wood)
         }
         box(0.13,0.721,0.058,0.083,0.26,1.93,wood)
-        for (x,y) in [(0.0,2.38),(3.43,1.48)] {
-            let h=y+(x==0 ? 1.94:0.98)
+        for (x,y) in [(0.0,2.38),(PlayArea.lower,1.48)] {
+            let h=y+(x==0 ? 1.94:0.98), half=x==0 ? 0.72:PlayArea.lowerHalf
+            m.contactFinish(.wood)
             for s in [-1.0,1.0] {
-                for t in [-1.0,1.0] {pole(x+s*0.72,t*0.72,h)}
-                box(x,0.72*s,1.46,0.098,y-0.18,y,wood)
-                box(x+0.72*s,0,0.096,1.46,y-0.18,y,wood)
+                for t in [-1.0,1.0] {pole(x+s*half,t*0.72,h)}
+                box(x,0.72*s,2*half+0.02,0.098,y-0.18,y,wood)
+                box(x+half*s,0,0.096,1.46,y-0.18,y,wood)
             }
-            box(x,0,1.52,1.51,y-0.082,y,dark)
-            crenel(x,-0.71,1.33,y+0.12)
+            box(x,0,2*half+0.08,1.51,y-0.082,y,dark)
+            crenel(x,-0.71,2*half-0.11,y+0.12)
             for j in 0..<4 {
                 let t=0.27+Double(j)*0.154
-                box(x,-0.7,1.37,0.056,t,t+0.145,wood)
+                box(x,-0.7,2*half-0.07,0.056,t,t+0.145,wood)
             }
             if x==0 {
+                m.contactFinish(.metal)
                 for j in -4...4 {rod(pos(Double(j)*0.143,0.727,y),pos(Double(j)*0.143,0.727,y+1.16),0.019,red)}
                 for t in [y,y+1.16] {rod(pos(-0.74,0.73,t),pos(0.74,0.73,t),0.035,red)}
                 for j in 0...6 {
                     let t=0.46+Double(j)*0.276
                     rod(pos(-0.62,0.05,t),pos(0.61,0.05,t),0.025,red)
                 }
+                m.contactFinish(.wood)
                 for s in [-1.0,1.0] {
                     let side=Front(m,point(s*0.72,0),n)
                     side.crenel(0,0,1.36,3.54)
@@ -64,19 +98,45 @@ private extension Front {
                 rod(pos(0,0.69,3.54),pos(0,0.69,3.86),0.033,dark)
                 rod(pos(-0.17,0.72,3.83),pos(0.17,0.72,3.93),0.064,dark)
             } else {
-                crenel(x,0.72,1.32,y+0.13)
-                box(x,0.72,1.29,0.065,0.28,1.25,PlayArea.ivory)
-                circle(x,0.76,0.77,0.27,dark)
+                crenel(x,0.72,2*half-0.10,y+0.13)
+                piercedPanel(x,0.72,2*half-0.10,0.28,0.89,[P(0.109,0.134),P(0.172,0.206),
+                    P(0.221,0.335),P(0.221,0.513),P(0.157,0.602),P(0.042,0.665)])
+                // Grab rails curl around the two open ends of the deck.
+                m.contactFinish(.metal)
+                for side in [-1.0,1.0] {
+                    for depth in [-0.66,0.66] {
+                        var last=pos(x+side*half,depth,1.76)
+                        for j in 0...12 {
+                            let a=Double(j)*Double.pi/12
+                            let next=pos(x+side*(half+0.045+0.19*sin(a)),depth,1.99-0.23*cos(a))
+                            rod(last,next,0.023,PlayArea.steel,10)
+                            last=next
+                        }
+                        rod(last,pos(x+side*half,depth,2.22),0.023,PlayArea.steel,10)
+                    }
+                }
+                rod(pos(x+half,-0.72,2.17),pos(x+half,0.72,2.17),0.028,red)
                 for j in 0...3 {
                     let t=0.31+Double(j)*0.28
-                    rod(pos(x-0.64,-0.82,t),pos(x+0.64,-0.82,t),0.031,red)
+                    rod(pos(x-half,-0.82,t),pos(x+half,-0.82,t),0.031,red)
                 }
             }
         }
-        for z in [-0.5,0.5] {rod(pos(0.69,z,2.62),pos(2.78,z,2.62),0.032,red)}
-        for j in 0...6 {
-            let x=0.72+Double(j)*0.336
-            rod(pos(x,-0.5,2.62),pos(x,0.5,2.62),0.022,red)
+        m.contactFinish(.metal)
+        // The red overhead climber is an oval with transverse grips.
+        let left=0.72,right=PlayArea.lower-PlayArea.lowerHalf
+        let mid=(left+right)*0.5, radius=(right-left)*0.5
+        func rim(_ j:Int)->V {
+            let a=Double(j)*Double.pi/16
+            return pos(mid+radius*cos(a),0.59*sin(a),2.72)
+        }
+        for j in 0..<32 {rod(rim(j),rim(j+1),0.031,red,9)}
+        for j in 1...7 {rod(rim(j*2),rim(32-j*2),0.021,red)}
+        for s in [-1.0,1.0] {
+            rod(pos(left,s*0.72,2.72),rim(s<0 ? 20:12),0.028,red)
+            rod(pos(right,s*0.72,2.72),rim(s<0 ? 28:4),0.028,red)
+            rod(pos(right,s*0.72,2.40),pos(right,s*0.72,2.97),0.057,wood,10)
+            rod(pos(right,s*0.72,2.97),pos(right,s*0.72,3.04),0.059,dark,10)
         }
         tubeSlide()
         flume()
@@ -95,42 +155,109 @@ private extension Front {
             let a=Double(j)*Double.pi/16
             return centre(t)+(side*cos(a)+up*sin(a))*r
         }
-        for i in 0..<30 {
+        for i in 0..<26 {
             let a=Double(i)/26,b=Double(i+1)/26
-            for j in (i<26 ? 0:16)..<32 {
+            for j in 0..<32 {
                 m.quad(p(a,j,0.472),p(b,j,0.472),p(b,j+1,0.472),p(a,j+1,0.472),PlayArea.steel)
                 m.quad(p(a,j,0.45),p(b,j,0.45),p(b,j+1,0.45),p(a,j+1,0.45),0x777e84)
-                if i%4==0 || i==26 || i==29 {
-                    let t=i==29 ? b:a
+                if i%4==0 {
+                    let t=a
                     m.quad(p(t,j,0.45),p(t,j,0.5),p(t,j+1,0.5),p(t,j+1,0.45),0x67696b)
                     m.quad(p(t,j,0.5),p(t+0.005,j,0.5),p(t+0.005,j+1,0.5),p(t,j+1,0.5),0x7d848a)
                 }
             }
         }
-        let apron=centre(1.154)
-        for side in [-1.0,1.0] {
-            let q=apron+v((u*0.945+n*0.327)*side*0.255,-0.37)
-            rod(V(q.x,-0.22,q.z),q,0.051,PlayArea.steel)
+        // A rolled rim around the circular outlet flows into a flattened
+        // apron. Across the lip the metal folds down to the safety mat.
+        let end=centre(1), exit=normalize(-u*2.84+n*7.04)
+        let across=P(-exit.y,exit.x)
+        func lip(_ k:Int,_ j:Int)->V {
+            let t=Double(k)/15, a=Double(j)*Double.pi/16
+            let flat=end+v(exit*1.12+across*(0.51*cos(a)),-0.625+0.108*(1+sin(a)))
+            return p(1,j,0.45)*(1-t)+flat*t+V(0,-0.039*sin(t*Double.pi),0)
         }
-        for j in [0,16] {
-            let q=p(0.93,j,0.53)
-            rod(V(q.x,-0.16,q.z),q+V(0,0.84,0),0.069,PlayArea.timber)
-            rod(q,q+V(0,0.06,0),0.12,PlayArea.dark)
+        for j in 0..<32 {
+            m.quad(p(1,j,0.45),p(1,j,0.472),p(1,j+1,0.472),p(1,j+1,0.45),PlayArea.steel)
+            rod(p(1,j,0.46),p(1,j+1,0.46),0.016,PlayArea.steel,8)
+        }
+        for k in 0..<15 {
+            for j in 16..<32 {
+                m.quad(lip(k,j),lip(k+1,j),lip(k+1,j+1),lip(k,j+1),PlayArea.steel)
+            }
+            for j in [16,32] {rod(lip(k,j),lip(k+1,j),0.014,PlayArea.steel,8)}
+        }
+        for j in 16..<32 {
+            let a=lip(15,j), b=lip(15,j+1)
+            m.quad(a,b,V(b.x,-0.07,b.z),V(a.x,-0.07,a.z),PlayArea.steel)
+        }
+        // The four curved plates sit outside the mouth on a timber frame.
+        let mount=centre(0.976)
+        let frame=Front(m,P(mount.x,mount.z),-across)
+        m.contactFinish(.wood)
+        for s in [-1.0,1.0] {
+            frame.pole(0.54*s,0,1.69)
+        }
+        frame.rod(frame.pos(-0.54,0,1.48),frame.pos(0.54,0,1.48),0.062,PlayArea.timber,10)
+        m.contactFinish(.metal)
+        for s in [-1.0,1.0] {
+            for up in [-1.0,1.0] {
+                func plate(_ j:Int,_ outer:Bool,_ z:Double)->V {
+                    let a=(0.24+Double(j)*0.097)
+                    let r=outer ? 0.585+0.126*sin(Double(j)*Double.pi/10):0.478
+                    return frame.pos(s*r*cos(a),z,mount.y+up*r*sin(a))
+                }
+                for j in 0..<10 {
+                    for z in [0.068,0.102] {
+                        m.quad(plate(j,false,z),plate(j,true,z),plate(j+1,true,z),plate(j+1,false,z),PlayArea.dark)
+                    }
+                    for outer in [true,false] {
+                        m.quad(plate(j,outer,0.068),plate(j,outer,0.102),plate(j+1,outer,0.102),plate(j+1,outer,0.068),0x242833)
+                    }
+                }
+                for j in [0,10] {
+                    m.quad(plate(j,false,0.068),plate(j,true,0.068),plate(j,true,0.102),plate(j,false,0.102),PlayArea.dark)
+                }
+                for j in [1,5,9] {
+                    let a=0.24+Double(j)*0.097
+                    frame.circle(s*0.548*cos(a),0.105,mount.y+up*0.548*sin(a),0.02,0x15181b)
+                }
+            }
         }
     }
     func flume() {
+        // Leave the deck towards the side, then turn the run-out towards
+        // the gate. Sweep a steel bed with two solid rounded side cheeks.
         func p(_ i:Int,_ x:Double,_ y:Double)->V {
-            let t=Double(i)/27
-            return pos(4.14+t*2.35-x*0.69,t*2.25+x*0.72,1.48-1.19*t*t*(3-2*t)+y)
+            let t=Double(i)/32
+            let slope=normalize(P(2.28-3.54*t,1.94+2.52*t))
+            let height=1.48-1.19*t*t*(3-2*t)-0.073*sin(4*Double.pi*t)*sin(Double.pi*t)
+            return pos(4.15+2.28*t-1.77*t*t-x*slope.y,1.94*t+1.26*t*t+x*slope.x,height+y)
         }
-        for i in 0..<27 {
-            m.quad(p(i,-0.52,0),p(i,0.52,0),p(i+1,0.52,0),p(i+1,-0.52,0),PlayArea.steel)
-            for x in [-0.51,0.51] {
-                m.quad(p(i,x,-0.095),p(i,x,0.24),p(i+1,x,0.24),p(i+1,x,-0.095),PlayArea.dark)
-                rod(p(i,x,0.24),p(i+1,x,0.24),0.027,PlayArea.dark,5)
+        m.contactFinish(.metal)
+        for i in 0..<32 {
+            for y in [0.0,-0.047] {
+                m.quad(p(i,-0.50,y),p(i,0.50,y),p(i+1,0.50,y),p(i+1,-0.50,y),PlayArea.steel)
+            }
+            for s in [-1.0,1.0] {
+                let left=0.46*s,right=0.525*s
+                let h=0.105+0.094*max(0,1-Double(i)/7)
+                let top=0.105+0.094*max(0,1-Double(i+1)/7)
+                for x in [left,right] {
+                    m.quad(p(i,x,-0.13),p(i,x,h),p(i+1,x,top),p(i+1,x,-0.13),PlayArea.dark)
+                }
+                m.quad(p(i,left,h),p(i,right,h),p(i+1,right,top),p(i+1,left,top),PlayArea.dark)
+                m.quad(p(i,left,-0.13),p(i,right,-0.13),p(i+1,right,-0.13),p(i+1,left,-0.13),PlayArea.dark)
+                rod(p(i,s*0.492,h),p(i+1,s*0.492,top),0.032,PlayArea.dark,8)
             }
         }
-        for x in [-0.42,0.42] {rod(p(26,x,-0.55),p(26,x,0),0.052,PlayArea.steel)}
+        for i in [0,32] {
+            m.quad(p(i,-0.46,0),p(i,0.46,0),p(i,0.46,-0.047),p(i,-0.46,-0.047),PlayArea.steel)
+            for s in [-1.0,1.0] {
+                let h=i==0 ? 0.199:0.105
+                m.quad(p(i,0.46*s,h),p(i,0.525*s,h),p(i,0.525*s,-0.13),p(i,0.46*s,-0.13),PlayArea.dark)
+            }
+        }
+        for x in [-0.42,0.42] {rod(p(31,x,-0.55),p(31,x,0),0.052,PlayArea.steel)}
     }
 }
 
@@ -296,7 +423,8 @@ extension World {
         // Layered convex mats follow the terrain. Use a single fan per
         // ellipse so no triangle crosses its perimeter on the grid seams.
         func mat(_ x:Double,_ z:Double,_ rx:Double,_ rz:Double,_ inset:Double=0.73) {
-            for (r,h,ink) in [(0.0,0.046,black),(inset,0.052,blue),(inset+0.49,0.058,green)] {
+            let layers=[(0.0,0.046,black),(inset,0.052,blue),(inset+0.49,0.058,green)]
+            for (r,h,ink) in layers where r<min(rx,rz) {
                 let ring=(0..<48).map {j -> P in
                     let t=Double(j)*Double.pi/24
                     return at(x+(rx-r)*cos(t),z+(rz-r)*sin(t))
@@ -317,8 +445,8 @@ extension World {
         ribbon(at(33.53,20.87),at(41.8,13.81),1.36,0.042,black)
         hopscotch()
         mat(26.1,13.8,6.58,4.01)
-        mat(21.33,10.41,2.2,3.8,0.91)
-        mat(30.42,11.42,2.35,3.25,0.94)
+        mat(21.33,10.41,1.83,2.94,1.83)
+        mat(29.67,11.42,1.94,2.83,1.94)
         mat(15.56,11.7,3.65,3.67)
         mat(7.36,17.1,4.93,4.93)
         mat(15.93,21.04,3.52,3.61)
@@ -356,13 +484,15 @@ extension World {
             }
         }
         barrier(at(22.54,21.88),at(26.94,21.88),0.18)
-        parkMesh(PlayArea.tower,u) {$0.castle()}
-        for (x,z,r) in [(24.4,13.8,0.91),(27.83,13.8,0.91),(15.56,11.7,1.82),(7.36,17.1,2.86)] {
+        parkMesh(PlayArea.tower,u,material:.wood) {$0.castle()}
+        for (x,z,r) in [(24.4,13.8,0.91),(24.4+PlayArea.lower,13.8,0.84),(15.56,11.7,1.82),(7.36,17.1,2.86)] {
             barrier(at(x-0.37,z),at(x+0.37,z),r)
         }
         barrier(at(23.77,13.8),at(22.27,12.9),0.52)
-        barrier(at(22.27,12.9),at(21.11,9.12),0.52)
-        barrier(at(28.52,13.8),at(30.9,11.55),0.57)
+        barrier(at(22.27,12.9),at(20.84,10.28),0.54)
+        barrier(at(20.84,10.28),at(20.42,9.24),0.525)
+        barrier(at(28.55,13.8),at(29.2475,12.515),0.57)
+        barrier(at(29.2475,12.515),at(29.06,10.6),0.61)
         parkMesh(at(7.36,17.1),u) {$0.pyramid()}
         parkMesh(at(15.56,11.7),u) {$0.carousel()}
         parkMesh(at(41.8,13.81),u) {$0.smallFort()}
@@ -398,6 +528,7 @@ func checkPlayground() {
     for p in [at(8,0),at(7.36,17.1),at(24.4,13.8),at(15.56,11.7),at(33.53,21.58),at(36.2,9.7),at(41.8,13.81),at(21.34,9.4)] {
         precondition(!world.clear(p))
     }
+    checkCastle()
     let mast=at(7.36,17.1)
     let top=world.contact(world.survey.point(mast,7),world.survey.point(mast,2))!
     precondition(abs(top.point.y-world.survey.height(mast)-5.06)<0.004)
@@ -411,4 +542,30 @@ func checkPlayground() {
         precondition(world.unobstructed(world.survey.point(p,0.17),world.survey.point(q,0.17)) == (x==gate))
     }
     print("Validated playground corners, entrance walk, path clearance, equipment, tower slide, pyramid and fence")
+}
+
+private func checkCastle() {
+    let base=world.survey.height(PlayArea.tower)
+    func local(_ x:Double,_ z:Double,_ h:Double)->V {
+        v(PlayArea.tower+PlayArea.u*x+PlayArea.n*z,base+h)
+    }
+    for (x,y) in [(0.0,0.735),(0.15,0.735),(-0.15,0.735),(0.0,1.96)] {
+        precondition(world.unobstructed(local(PlayArea.lower+x,1.25,y),local(PlayArea.lower+x,0.27,y)))
+    }
+    for (x,y) in [(0.31,0.735),(-0.31,0.735),(0.09,1.96),(-0.09,1.96)] {
+        let q=world.contact(local(PlayArea.lower+x,1.25,y),local(PlayArea.lower+x,0.27,y))!
+        precondition(q.material == .metal && distance(q.point,local(PlayArea.lower+x,0.751,y))<0.002)
+    }
+    let flume=PlayArea.at(29.2475,12.515)
+    let chute=world.contact(v(flume,base+1.6),v(flume,base))!
+    precondition(!world.clear(PlayArea.at(29.06,10.6)) && world.clear(PlayArea.at(29.06,9.43)))
+    precondition(!world.clear(flume) && chute.material == .metal && abs(chute.point.y-base-0.885)<0.012)
+    let dir=normalize(-PlayArea.u*2.84+PlayArea.n*7.04)
+    let exit=PlayArea.at(20.84,10.28)+dir*1.12
+    precondition(!world.clear(exit) && world.clear(exit+dir*1.08))
+    let lip=world.contact(v(exit+dir*0.3,base+0.152),v(exit-dir*0.2,base+0.152))!
+    precondition(lip.material == .metal && distance(lip.point,v(exit,base+0.152))<0.002)
+    let floor=world.contact(v(exit-dir*0.56,base+1.25),v(exit-dir*0.56,base))!
+    precondition(floor.material == .metal && abs(floor.point.y-base-0.304)<0.012)
+    print("Verified castle slot, lower aperture, side strikes, steel slide apron, lip and walking clearance")
 }

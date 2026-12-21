@@ -781,6 +781,9 @@ if CommandLine.arguments.contains("--test") {
             ("rail-deck",Rail.point(13.71,-0.83),Rail.point(0,-0.61),1.67,-0.095),
             ("rail-brook",Rail.point(8.27,-11.65),Rail.point(9.07,-4),1.86,-0.082),
             ("rail-overview",Rail.point(4,-21),Rail.point(6,-6),22.0,-0.88),
+            ("play-photo",PlayArea.at(21.025,3.8),PlayArea.at(21.025,3.8)+PlayArea.u*0.36799-PlayArea.n*0.92982,1.284,-0.011925),
+            ("play-chute",PlayArea.at(28.20,7.99),PlayArea.at(29.16,12.1),1.59,-0.141),
+            ("play-panel",PlayArea.at(27.71,10.69),PlayArea.at(28,13.8),1.44,-0.023),
             ("play-wide",PlayArea.at(25.65,-10.7),PlayArea.at(25.65,13.8),31.1,-0.914),
             ("play-castle",PlayArea.at(20.37,4.91),PlayArea.at(24.39,13.8),1.4,0.075),
             ("play-hop",PlayArea.at(27.32,2.1),PlayArea.at(27.32,4.4),1.62,-0.609),
@@ -824,9 +827,14 @@ if CommandLine.arguments.contains("--test") {
                 try NSBitmapImageRep(data:empty.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/empty-"+name+".png"))
                 cabin.isHidden=false
             }
+            if name=="play-photo" {
+                camera.position=sc(v(p,world.survey.height(PlayArea.tower)+rise))
+                camera.camera!.fieldOfView=44.00685
+            }
             if name=="pearce" {camera.camera!.fieldOfView=28}
             if name=="pearce-head" {camera.camera!.fieldOfView=19}
-            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+            let size=name=="play-photo" ? CGSize(width:1050,height:787):CGSize(width:1200,height:800)
+            let shot=renderer.daylightShot(atTime:0,with:size,antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
         for (name,anchor,axis,x,z,aim,pitch,fov) in [
