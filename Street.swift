@@ -93,6 +93,7 @@ extension World {
             obstacles.append((p,radius))
         }
         for board in BrookBoard.sites {board.install(self)}
+        for column in streetLights {column.install(self)}
         for stop in busStops {stop.install(self)}
         for box in Postbox.sites {box.install(self)}
         townHallStop()

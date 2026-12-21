@@ -1316,6 +1316,32 @@ The checker sampled the bundled motor-road axes every 5 m inside the boundary. A
 
 The Mac tests verify ramp heights, bollard collision, pavement impacts, one-sided paving on Southern Road and open space around the mini-roundabouts. After rendering, inspect `build/double-mini.png`, `build/north-circle.png`, `build/cornmarket-mini.png`, `build/bell-lane.png`, `build/upper-high.png` and `build/refuge.png`.
 
+### Street lighting along mapped lit roads
+
+Start **04 Lea Park** and follow Cromwell Avenue around the bend. The new tapered posts have road-facing brackets, a maintenance hatch, an identification strip and a bevelled head with twin diffusers. The lamps are unlit in daylight. They cast shadows, block movement and intercept shots on the shaft, bracket and housing. The empty space under the arm stays open. See `build/column-26.png` and `build/column-26-head.png` for the street and underside views.
+
+[lamps.py](lamps.py) uses the local OpenStreetMap extract, generated kerbs and obstacles. Only [node 13006865988](https://www.openstreetmap.org/node/13006865988) and [node 13006865991](https://www.openstreetmap.org/node/13006865991) provide individual post locations within the boundary. The remaining 113 are visual estimates along named road sections explicitly tagged [lit=yes](https://wiki.openstreetmap.org/wiki/Key:lit). The tag describes road lighting and gives no individual locations, heights or spacing. No restricted council asset coordinates are used.
+
+| Road | Mapped posts | Estimated posts |
+|---|---:|---:|
+| Cromwell Avenue | 0 | 35 |
+| Croft Road | 0 | 12 |
+| Vane Road | 0 | 10 |
+| Oxford Road | 0 | 22 |
+| Tythrop Way | 0 | 33 |
+| Western Bypass | 2 | 1 |
+
+[Oxfordshire’s lighting standards, Annex A](https://mycouncil.oxfordshire.gov.uk/documents/s78327/CA211025%20Part%20Night%20Lighting%20ANNEX%20A2_Electrical%20Procedure%2017.01.19_V2.0%201.pdf#page=10) guided nominal heights of 6, 8 and 10 m. Actual equipment may predate these standards. The estimated layouts alternate sides where possible at a target spacing of 4.6 times the column height. Each proposed post stands 54 cm beyond the modelled half-width. The fitting process shifts the post along the road, tries the other side or skips it to avoid obstacles. On the bypass it keeps posts on the playable side. The two mapped posts retain their source locations to within a centimetre in the game projection. One is partly screened by vegetation. The older Wenman Road and Church Road models remain separate.
+
+Run `build/geo/bin/python -B lamps.py` after rebuilding the roads, surveyed buildings, vegetation, parking and bus stops. Rebuild the app and reflection atlases after changing the placement file. The audit checks source tags and positions, the direction of the brackets, separation from carriageways, clear approaches and rendered diffuser contrast in 12 close views. It verifies model registration and visibility. It cannot establish the true count or location of the inferred columns.
+
+```sh
+build/Thame.app/Contents/MacOS/Thame --test --render >build/columns.log
+build/geo/bin/python -B check_lamps.py build/columns.log
+```
+
+Ten columns are within 7 m of the Lea Park route. The M4 live 1920 × 1080 controller replay cleared ten drones in 19 shots with 60 shield. It presented all 1,795 submissions, with median sample to presentation of 36.36 ms. The 19-destination map tour presented all 960 submissions. Both runs averaged 52.70 fps with no intervals over 25 ms. These are individual runs with simulated controls.
+
 ### Road and pavement materials
 
 [Materials](Materials) contains the original 2048 × 2048 diffuse and DirectX normal maps from Poly Haven, released under [CC0](https://polyhaven.com/license). [Asphalt 02](https://polyhaven.com/a/asphalt_02) by Rob Tuytel covers 3 m per side. [Asphalt 04](https://polyhaven.com/a/asphalt_04) by Sergej Majboroda and Jenelle van Heerden covers 4.04 m per side. The scans show generic surfaces. Wear, cracks and repairs are illustrative. The flagstones keep their own colour, joints and dimensions and borrow fine surface detail from the second scan. The simulation uses dry daylight, so the road lacks the wet reflections visible in the northwest Town Hall photograph.

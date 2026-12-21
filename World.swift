@@ -761,6 +761,7 @@ final class World {
         var shade:SIMD4<Double> {SIMD4(p.x,p.y,height,sqrt(radius*1.45))}
     }
     let verges:[Verge]
+    let streetLights:[StreetLight]
     let busStops:[BusStop]
     let woodland:[SIMD4<Double>]
     struct GardenReturn: Decodable {
@@ -899,6 +900,7 @@ final class World {
         var mapped=try JSONDecoder().decode(Town.self,from:Data(contentsOf:url))
         gardenReturns=try JSONDecoder().decode([GardenReturn].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("gardens.json")))
         let boarding=try JSONDecoder().decode([BusStop].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("stops.json")))
+        streetLights=try JSONDecoder().decode([StreetLight].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("lamps.json")))
         busStops=boarding
         let clinic=boarding.first{$0.clinic}!
         let screen=(-8...14).filter{!(-4 ... -2).contains($0)}.map { i in

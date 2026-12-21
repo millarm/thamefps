@@ -74,6 +74,7 @@ if CommandLine.arguments.contains("--test") {
     checkHallStop()
     BusStop.check(world)
     BrookBoard.check(world)
+    StreetLight.check(world)
     world.sunlight.checkRegistration()
     if CommandLine.arguments.contains("--check-sunlight") {world.sunlight.checkScroll()}
     checkMuseum()
@@ -974,6 +975,21 @@ if CommandLine.arguments.contains("--test") {
             camera.eulerAngles=sc(V(pitch,atan2(-facing.x,-facing.y),road ? -1.24730884*Double.pi/180:0));camera.camera!.fieldOfView=fov
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:road ? 1340:tower ? 1280:1100,height:road ? 1304:tower ? 960:name=="church-photo" ? 1072:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
+        for i in [0,1,3,10,26,34,48,59,65,75,92,109] {
+            let light=world.streetLights[i]
+            for detail in [false,true] {
+                let eye=detail ? light.at(-2.2,2.1):light.at(-11,2.7)
+                let delta=light.at(0,detail ? light.lens:0)-eye
+                let base=world.survey.height(light.p)+world.streetRise(light.p)
+                let pitch=atan2((detail ? light.height-0.09:light.height*0.49)-1.67,length(delta))
+                camera.position=sc(v(eye,base+1.67))
+                camera.eulerAngles=sc(V(pitch,atan2(-delta.x,-delta.y),0))
+                camera.camera!.fieldOfView=detail ? 11:54
+                let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:768),antialiasingMode:.multisampling4X)
+                let path="build/column-\(i)"+(detail ? "-head":"")+".png"
+                try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:path))
+            }
         }
         for site in BrookBoard.sites {
             for close in [true,false] {
