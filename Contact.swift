@@ -127,6 +127,9 @@ extension World {
                         continue
                     }
                     if let shell=bellShell[b.id] {for (a,c,d) in shell {cast(a,c,d)}}
+                    if b.id==BlackHorse.id {
+                        for (a,c,d,finish) in horseShell {cast(a,c,d,finish)}
+                    }
                     if b.id==Mend.id {
                         for (a,c,d,finish) in mendShell {cast(a,c,d,finish)}
                     }

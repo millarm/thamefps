@@ -85,6 +85,26 @@ wall=sh.LineString([town['churchyard'][-1],town['churchyard'][0]])
 church_walk=wall.buffer(1.5,single_sided=True)
 assert 19<wall.length<20 and church_walk.intersection(road).is_empty
 outer=outer.union(church_walk)
+# The Black Horse photograph shows the kerb close to both walls. The
+# generic buffer leaves a gap to the building because the junction flares.
+pub=next(b['points'] for b in town['buildings'] if b['id']==587863718)
+corner,end=np.array(pub[0]),np.array(pub[-1])
+u=(end-corner)/np.linalg.norm(end-corner)
+n=np.array([-u[1],u[0]])
+def horse(x,z):
+    return corner+u*x+n*z
+flare=sh.Polygon([horse(-4.3,1.67),horse(11.45,1.67),horse(13.45,5.35),horse(11.4,9),horse(-4.3,9)])
+flare=flare.difference(central)
+road=road.union(flare)
+pubWalk=sh.Polygon([horse(-2.2,-.12),horse(11.47,-.12),horse(13.52,5.55),horse(11.3,7),horse(-2.2,4.6)])
+lane=sh.LineString([corner,pub[1]])
+# At its narrowest the two mapped walls are only 4.1 m apart.
+# Trim the generic road buffer to the wall and a narrow walkable margin.
+margin=sh.Polygon([horse(.14,0),horse(-1.33,0),horse(-.67,-12),
+                   horse(-.59,-32),horse(-.74,-47.92),horse(.14,-47.92)])
+road=road.difference(margin.union(sh.Polygon(pub)))
+outer=outer.union(pubWalk).union(lane.buffer(-1.48,single_sided=True)).union(margin)
+assert road.intersection(sh.Polygon(pub)).area<.001
 walk=outer.difference(road).difference(central)
 # Keep service entrances, parking and hand-built market paving open.
 parking=sh.union_all([sh.Polygon(p).buffer(0) for p in town['lots']+town['bays']])

@@ -116,6 +116,7 @@ if CommandLine.arguments.contains("--test") {
     MarketSeats.check(world)
     checkBank()
     Mend.check(world)
+    try BlackHorse.check(world)
     checkBellLane()
     playtest()
     checkIncoming()
@@ -835,6 +836,21 @@ if CommandLine.arguments.contains("--test") {
             ("mend-side",2.5,4.45,6.45,0.115,53.0),
             ("mend-row",0.9,17.2,9.85,0.21,45.0)] {
             let p=Mend.at(x,z), d=Mend.at(target,0)-p
+            precondition(world.clear(p))
+            camera.position=sc(world.survey.point(p,1.67))
+            camera.eulerAngles=sc(V(pitch,atan2(-d.x,-d.y),0))
+            camera.camera!.fieldOfView=fov
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+            let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+            try png.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
+        for (name,x,z,target,depth,pitch,fov) in [
+            ("horse",5.71,13.4,5.71,0.0,0.158,41.0),
+            ("horse-angle",-8.70,17.96,1.78,0.0,0.077,26.0),
+            ("horse-lane",-3.14,-9.6,0.0,-2.61,0.18,61.0),
+            ("horse-porch",3.17,4.76,4.72,0.0,0.144,55.0),
+            ("horse-sign",3.85,3.54,7.36,0.76,0.47,41.0)] {
+            let p=BlackHorse.at(x,z), d=BlackHorse.at(target,depth)-p
             precondition(world.clear(p))
             camera.position=sc(world.survey.point(p,1.67))
             camera.eulerAngles=sc(V(pitch,atan2(-d.x,-d.y),0))
