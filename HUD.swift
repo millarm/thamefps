@@ -76,6 +76,7 @@ final class HUD:NSView {
         layer.contents=bitmap
     }
     var mapBase:NSImage?
+    var aimEditor:AimEditor?
     var vibrationAvailable=false, vibrationEnabled=true
     var state=Run(), running=false, street="CORNMARKET"
     let white=color(0xf6f5ee), accent=color(0x87e8e2), orange=color(0xff9d60)
@@ -138,6 +139,7 @@ final class HUD:NSView {
     }
     override func draw(_ dirtyRect:NSRect) {
         paints+=1
+        if let aimEditor {drawAim(aimEditor);return}
         if mapOpen {drawMap();return}
         let w=bounds.width, h=bounds.height, cx=w/2, cy=h/2
         let r=state
@@ -152,6 +154,10 @@ final class HUD:NSView {
         let dark=color(0x101b23)
         if !running {
             fill(0,0,w,h,dark,0.12)
+            let button=aimButton
+            fill(button.minX,button.minY,button.width,button.height,dark,0.87)
+            fill(button.minX,button.minY,3,button.height,accent)
+            label("TAB / X   AIMING",button.midX,button.midY-8,13,white,false,0.5)
             let left=max(32,w*0.057), panel=max(208,min(262,h*0.35))
             fill(0,0,w,panel,dark,0.94)
             fill(left,panel-2,84,3,accent)

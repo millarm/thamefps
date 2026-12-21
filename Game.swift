@@ -107,6 +107,20 @@ final class Game: MTKView {
     private var captured=false, firing=false, aiming=false, running=false
     private var navigation=PadNavigation()
     private let taps=CombatTaps()
+    private var aim=AimSettings()
+    private func editAim() {
+        guard !running && profile==nil else {return}
+        hud.aimEditor=AimEditor(draft:aim)
+        hud.needsDisplay=true
+    }
+    private func updateAim(_ result:AimEditor.Outcome) {
+        if result == .apply,let editor=hud.aimEditor {
+            aim=editor.draft
+            aim.save()
+        }
+        if result != .editing {hud.aimEditor=nil}
+        hud.needsDisplay=true
+    }
     private var last=CACurrentMediaTime(), streetUpdate=0.0
     private let hud=HUD()
     private var browseStep=1, hoverStop:Int?
@@ -131,6 +145,7 @@ final class Game: MTKView {
         lighting=ContactLight(device)
         StaticMesh.prepare(commands)
         if !profileMode {
+            aim = .load()
             hud.records = .load()
             hud.vibrationEnabled = !UserDefaults.standard.bool(forKey:ControllerRumble.preference)
         }
@@ -478,6 +493,15 @@ final class Game: MTKView {
     }
     override func keyDown(with e:NSEvent){
         if profile != nil {if e.keyCode==53 {NSApp.terminate(nil)};return}
+        if hud.aimEditor != nil {
+            if let action=AimEditor.key(e.keyCode), !e.isARepeat || (125...126).contains(e.keyCode)
+                || ((123...124).contains(e.keyCode) && !hud.aimEditor!.field.toggle) {
+                let outcome=hud.aimEditor!.command(action)
+                updateAim(outcome)
+            }
+            return
+        }
+        if e.keyCode==48 && !running && !e.isARepeat {editAim();return}
         if e.keyCode==9 && !running && !e.isARepeat {toggleVibration();return}
         if e.keyCode==46 && !e.isARepeat {toggleMap();return}
         if hud.mapOpen {
@@ -514,9 +538,15 @@ final class Game: MTKView {
             return
         }
         guard captured && !hud.mapOpen else {return}
-        run.turn(P(e.deltaX,-e.deltaY)*(0.0022-0.0012*run.zoom))
+        run.turn(aim.mouseDelta(P(e.deltaX,-e.deltaY),run.zoom))
     }
-    override func mouseDragged(with e:NSEvent){mouseMoved(with:e)}
+    override func mouseDragged(with e:NSEvent){
+        if hud.aimEditor != nil {
+            let p=hud.convert(e.locationInWindow,from:nil)
+            let outcome=hud.aimEditor!.pointer(p,hud.bounds.size,drag:true)
+            updateAim(outcome)
+        } else {mouseMoved(with:e)}
+    }
     override func rightMouseDragged(with e:NSEvent){mouseMoved(with:e)}
     private func markStop() {
         guard hud.mapOpen else {return}
@@ -552,19 +582,32 @@ final class Game: MTKView {
             if e.modifierFlags.contains(.control) {pinClick(point)} else {mapClick(point)}
             return
         }
+        if !running {
+            let p=hud.convert(e.locationInWindow,from:nil)
+            if hud.aimEditor != nil {
+                let outcome=hud.aimEditor!.pointer(p,hud.bounds.size)
+                updateAim(outcome)
+                return
+            }
+            if hud.aimButton.contains(p) {editAim();return}
+        }
         if !captured {start(explore:picker.preview==nil && run.exploring)}
         else if !hud.mapOpen {firing=true;run.mousePress()}
     }
-    override func mouseUp(with e:NSEvent){firing=false}
+    override func mouseUp(with e:NSEvent){firing=false;hud.aimEditor?.dragging=false}
     override func rightMouseDown(with e:NSEvent){
         guard profile==nil else {return}
         if hud.mapOpen {pinClick(hud.convert(e.locationInWindow,from:nil))}
-        else {aiming=true}
+        else if captured {aiming=true}
     }
     override func rightMouseUp(with e:NSEvent){aiming=false}
     func tick(_ now:Double){
         let dt=now-last;last=now
-        if window?.isKeyWindow != true {if running {pause()}; return}
+        if window?.isKeyWindow != true {
+            hud.aimEditor?.repeating=nil
+            if running {pause()}
+            return
+        }
         let controller=GCController.controllers().first(where:{$0.extendedGamepad != nil})
         let pad=controller?.extendedGamepad
         let available=controller?.haptics != nil
@@ -573,7 +616,16 @@ final class Game: MTKView {
             hud.needsDisplay=true
         }
         if hud.mapOpen {hud.movePinCursor(Controls.gamepad(pad).look,dt)}
-        switch navigation.poll(pad,running:running,mapOpen:hud.mapOpen) {
+        let action=navigation.poll(pad,running:running,mapOpen:hud.mapOpen,editing:hud.aimEditor != nil)
+        if hud.aimEditor != nil {
+            let raw=pad.map{P(Double($0.rightThumbstick.xAxis.value),Double($0.rightThumbstick.yAxis.value))}
+            if raw != hud.aimEditor!.raw {hud.aimEditor!.raw=raw;hud.needsDisplay=true}
+            if let outcome=hud.aimEditor!.poll(action,pad:pad,now:now) {
+                updateAim(outcome)
+            }
+            return
+        }
+        switch action {
         case .pause:pause()
         case .vibration:toggleVibration()
         case .start:start(explore:picker.preview==nil && run.exploring)
@@ -583,7 +635,7 @@ final class Game: MTKView {
         case .courseLeft:browse(-1)
         case .courseRight:browse(1)
         case .travel:toggleMap(travel:true)
-        case .mark:markStop()
+        case .mark:if running {markStop()} else {editAim()}
         case .clearMark:clearMark()
         case .previous:selectStop(-1)
         case .next:selectStop(1)
@@ -593,7 +645,7 @@ final class Game: MTKView {
         guard running && !hud.mapOpen else {return}
         rumble.bind(!run.exploring && hud.vibrationEnabled && available ? controller:nil)
         taps.bind(pad)
-        var input=Controls.gamepad(pad)
+        var input=Controls.gamepad(pad,settings:aim)
         taps.apply(input,to:&run)
         input.sprint=input.sprint || NSEvent.modifierFlags.contains(.shift)
         input.aim=input.aim || aiming

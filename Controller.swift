@@ -3,12 +3,12 @@ import simd
 
 /// Shared mapping for hardware and writable Apple controller snapshots.
 extension Controls {
-    static func gamepad(_ pad:GCExtendedGamepad?)->Controls {
+    static func gamepad(_ pad:GCExtendedGamepad?,settings:AimSettings=AimSettings())->Controls {
         guard let pad else {return Controls()}
         let left=stick(pad.leftThumbstick.xAxis.value,pad.leftThumbstick.yAxis.value,curve:1.15)
-        let right=stick(pad.rightThumbstick.xAxis.value,pad.rightThumbstick.yAxis.value,curve:1.65)
+        let right=settings.stick(pad.rightThumbstick.xAxis.value,pad.rightThumbstick.yAxis.value)
         return Controls(move:left,look:right,sprint:pad.leftThumbstickButton?.isPressed==true,
-                        aim:pad.leftTrigger.isPressed,fire:pad.rightTrigger.isPressed,reload:pad.buttonX.isPressed,crouch:pad.leftShoulder.isPressed)
+                        aim:pad.leftTrigger.isPressed,fire:pad.rightTrigger.isPressed,reload:pad.buttonX.isPressed,crouch:pad.leftShoulder.isPressed,aimScale:settings.aimed)
     }
 }
 
@@ -329,7 +329,7 @@ enum PadAction:Hashable {
 /// or D-pad up across opening the map must not trigger a second action.
 struct PadNavigation {
     private var held=Set<PadAction>()
-    mutating func poll(_ pad:GCExtendedGamepad?,running:Bool,mapOpen:Bool)->PadAction? {
+    mutating func poll(_ pad:GCExtendedGamepad?,running:Bool,mapOpen:Bool,editing:Bool=false)->PadAction? {
         guard let pad else {held.removeAll();return nil}
         var down=Set<PadAction>()
         if pad.rightShoulder.isPressed {down.insert(.vibration)}
@@ -346,6 +346,12 @@ struct PadNavigation {
         held=down
         if !running {
             if pressed.contains(.cancel) {return .cancel}
+            if pressed.contains(.mark) {return .mark}
+            if editing {
+                if pressed.contains(.pause) {return .pause}
+                if pressed.contains(.previous) {return .previous}
+                if pressed.contains(.next) {return .next}
+            }
             if pressed.contains(.courseLeft) {return .courseLeft}
             if pressed.contains(.courseRight) {return .courseRight}
             if pressed.contains(.switchMode) {return .switchMode}

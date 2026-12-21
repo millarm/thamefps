@@ -142,6 +142,7 @@ if CommandLine.arguments.contains("--test") {
     checkWalkingKeys()
     checkViewMotion()
     checkController()
+    checkAimSettings()
     checkCourses()
     checkPadNavigation()
     try Rumble.check()
@@ -182,6 +183,15 @@ if CommandLine.arguments.contains("--test") {
         try png.write(to:URL(fileURLWithPath:"build/street.png"))
         let hud=HUD(frame:NSRect(x:0,y:0,width:1024,height:576))
         try hud.snapshot(image,"menu")
+        let controls=HUD(frame:NSRect(x:0,y:0,width:800,height:540))
+        controls.aimEditor=AimEditor(draft:AimSettings())
+        try controls.snapshot(image,"aim-compact")
+        hud.aimEditor=AimEditor(draft:AimSettings(),field:.zone,raw:P(0.61,0.48))
+        hud.aimEditor!.draft[.pad]=140
+        hud.aimEditor!.draft[.scoped]=75
+        hud.aimEditor!.draft[.padY]=1
+        try hud.snapshot(image,"aim-stick")
+        hud.aimEditor=nil
         let lines=Dictionary(uniqueKeysWithValues:courses.map{($0.name,[$0.start]+$0.anchors)})
         try JSONEncoder().encode(lines).write(to:URL(fileURLWithPath:"build/courses.json"))
         for id in courses.indices where id>0 {

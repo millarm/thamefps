@@ -4,10 +4,11 @@ import simd
 struct Controls {
     var move=P.zero, look=P.zero
     var sprint=false, aim=false, fire=false, reload=false, crouch=false
-    static func stick(_ x:Float?,_ y:Float?,curve:Double)->P {
+    var aimScale=1.0
+    static func stick(_ x:Float?,_ y:Float?,curve:Double,zone:Double=0.13)->P {
         let v=P(Double(x ?? 0),Double(y ?? 0)), radius=length(v)
-        guard radius>0.13 else { return .zero }
-        return v/radius * pow((min(radius,1)-0.13)/0.87,curve)
+        guard radius>zone else { return .zero }
+        return v/radius * pow((min(radius,1)-zone)/(1-zone),curve)
     }
 }
 
@@ -262,7 +263,7 @@ struct Run {
         let dt=Self.step
         let desiredZoom:Double=input.aim && reload<=0 && !barrelBlocked ? 1:0
         zoom+=(desiredZoom-zoom)*(1-exp(-dt*21))
-        turn(input.look*(dt*(2.9-1.6*zoom)))
+        turn(input.look*(dt*(2.9-1.6*zoom)*(1+(input.aimScale-1)*zoom)))
         let requested=forward*input.move.y+right*input.move.x
         // The same continuous pose drives aiming, cover and incoming shots.
         stance=input.crouch ? min(1,stance+dt/0.20):max(0,stance-dt/0.24)

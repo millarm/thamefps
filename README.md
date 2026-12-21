@@ -45,12 +45,23 @@ The result shows time, shots and accuracy. The game stores the fastest successfu
 | Browse courses while paused | Left and right arrows | D-pad left and right |
 | Cancel preview | Escape | B |
 | Toggle vibration in menus, if supported | V | Right shoulder |
+| Open aiming settings in menus | Tab or click Aiming | X |
 | Pause and release cursor | Escape | Menu |
 | Switch modes while paused | E | Y |
 
-The game uses the first connected controller with an extended gamepad profile. Menu actions respond once per press. Pause takes precedence over a simultaneous resume press. Holding D-pad up while opening the map leaves the selection where it was.
+The game uses the first connected controller with an extended gamepad profile. Menu actions respond once per press, except for holding left or right to adjust an aiming slider. Pause takes precedence over a simultaneous resume press. Holding D-pad up while opening the map leaves the selection where it was.
 
 During combat, a quick right-trigger or X press can start and finish between two input polls. The game listens for these presses and carries one tap per action to the next physics step. Holding the trigger still gives continuous fire. Press **R** or controller **X** once to recharge a partially spent cell. Holding reload through the swap lets you continue shooting when the fresh cell latches. It will only recharge again on a new press or when empty. Multiple taps of the same button within one poll interval merge. A fresh trigger press or click during the final five simulation ticks (up to 41.7 ms) before the next shot or the end of a recharge reserves one pulse. It fires as soon as the weapon is ready, even if you have already released the button. An earlier tap expires on the next step. Cover along the firing direction, starting a new recharge or pausing cancels the reservation. Holding the trigger keeps the usual rate of fire and cannot build up extra shots. Pausing discards pending combat actions and detaches the handlers. The map and menus retain their normal button polling.
+
+## Aiming settings
+
+Press **Tab** or **X** at the start, pause or results screen. Use up and down to select a row, then left and right to adjust it. You can also drag a slider or click an inversion switch. **Return / A** saves the changes on this Mac and returns to the previous menu. **Escape / B** discards them. **R / Y** previews the defaults, which you can apply or cancel.
+
+Mouse and right-stick speeds each range from 25% to 200%. Aimed sensitivity scales both from 25% to 150% as you zoom in. All three default to 100%. The stick dead zone ranges from 0% to 35% and defaults to 13%. Vertical inversion is independent for each device and starts off. These adjustments leave walking and the map cursor unchanged.
+
+With a controller connected, release the right stick. If the cyan dot drifts off centre, raise the dead zone until it stays centred. The orange dot tracks the physical input. The cyan dot shows the direction and fraction of full deflection after the dead zone, response curve and inversion. The two turn rates below include sensitivity and show degrees per second from the hip and while aiming.
+
+The native `--test` run uses an isolated preferences suite and a software gamepad to check saved values, D-pad holds, slider dragging and turn angles at 30, 60, 120, 144 and 240 Hz. After `--test --render`, run `build/geo/bin/python -B check_aim.py` to verify the two rendered panel sizes and stick positions.
 
 ## Shield direction and controller vibration
 
