@@ -1178,7 +1178,11 @@ final class World {
         let rowShop=SwanRow.shops[b.id]
         let brick=b.id==98168987 ? 0x9e503d:rowShop?.paint ?? home?.brick(b.id) ?? (office ? 0xe1c296:flats ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][b.id%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6])
         let roof=home?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? (b.id==Bertie.north ? 0xb8bdbe:b.id==Bertie.south ? 0xb8bebe:0xb7bdbe):[0x554847,0x494850,0x854d3d][b.id%3]
-        if b.id==Mend.id {
+        if b.id==Broadwaters.gable {
+            let model=roofs[b.id]!
+            model.draw(m,h,roof,brick,customEaves:true)
+            model.trim(Front(m,pts[1],pts[2]-pts[1]),h,roof,true)
+        } else if b.id==Mend.id {
             roofs[b.id]!.draw(m,h,0x854d3d,0x9e503d)
         } else if Bazaar.contains(b.id) {
             let jewels=b.id==Bazaar.jewels
@@ -1212,6 +1216,10 @@ final class World {
             let len=distance(a,c)
             if len<0.1 {continue}
             let u=(c-a)/len, n=P(-u.y,u.x)
+            if b.id==Broadwaters.flat || b.id==Broadwaters.gable || (b.id==Broadwaters.house && a==pts[3]) {
+                Broadwaters.garden(b,m,a,c,h,brick)
+                continue
+            }
             if b.id==98168987 && (a==pts[1] || a==pts[5]) && n.y < -0.98 {
                 m.wall(a,c,-0.5,h,brick)
                 clinicFront(Front(m,(a+c)/2,u),len)

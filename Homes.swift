@@ -689,3 +689,37 @@ func checkFittedFootways() {
     precondition(count==13)
     print("Validated 78 bidirectional centre and offset walks on 13 fitted footways")
 }
+
+enum Broadwaters {
+    static let house=9000001366, flat=9100013661, gable=9100013662
+
+    // Inferred garden joinery. The ground floor opens only into the court.
+    // Keep the high lights over the pitched extension clear of its flashing.
+    static func garden(_ b:Building,_ m:Batch,_ a:P,_ c:P,_ height:Double,_ brick:Int) {
+        let f=Front(m,a,c-a), width=distance(a,c)
+        func opening(_ x:Double,_ low:Double,_ high:Double,_ door:Bool=false) {
+            let frame=Front(m,f.point(x,0),f.u)
+            _=frame.opening(low,high,door,b.id+Int(x),false,door ? -0.18:nil)
+        }
+        if b.id==house {
+            m.wall(a,c,-0.5,height,brick)
+            opening(width-6,0.07,2.32,true)
+            for x in [1.32,5.02] {opening(x,3.8,4.62)}
+            for x in [7.85,10.12,12.41] {opening(x,3.44,4.62)}
+            return
+        }
+        if a==b.points[1] {return} // Party wall is already in the main range.
+        m.wall(a,c,-0.5,height,brick)
+        if b.id==flat {
+            f.box(width/2,0.047,width+0.12,0.15,height-0.18,height+0.014,0xd3cabb)
+            f.box(width/2,0.053,width+0.15,0.16,height-0.032,height+0.053,0x443f3d)
+        }
+        if a==b.points[3] {
+            opening(1.14,0.08,2.26,true)
+            opening(width-1.22,0.86,2.24)
+            if width>6 {opening(width/2,0.86,2.24)}
+        } else {
+            for x in [1.8,width-1.8] {opening(x,1.04,2.24)}
+        }
+    }
+}

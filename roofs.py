@@ -1,6 +1,7 @@
 """Fit roof planes to the EA surface and clip them to the OSM/OS polygons."""
 from collections import Counter
 import json
+import broadwaters
 import mapbox_earcut as ear
 import numpy as np
 from national_grid import registration
@@ -325,6 +326,7 @@ if __name__=='__main__':
                 def error(m):return abs(mesh_height(xy[~train],mesh(poly,m))-observed[~train])
                 changed.append(np.column_stack((error(model),error(updated))))
                 model=updated
+        if key in broadwaters.HEIGHTS:model=broadwaters.roof(key,candidates(poly))
         models[key]=clinic_roof(b["points"]) if key==98168987 else mesh(poly,model)
         verts=np.array(models[key]['vertices'])
         faces=np.reshape(models[key]['faces'],(-1,3))

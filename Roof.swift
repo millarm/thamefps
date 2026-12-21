@@ -198,7 +198,25 @@ extension Roof {
     }
 }
 
+private func checkBroadwaters() {
+    let a=P(195,518.05), u=normalize(P(207.95,522.95)-a), n=P(u.y,-u.x)
+    func at(_ x:Double,_ d:Double)->P {a+x*u+d*n}
+    for (x,d,height) in [(6.0,2.77,7.18),(2,9,3.17),(10.67,9,3.99)] {
+        let p=at(x,d)
+        let hit=world.contact(world.survey.point(p,11),world.survey.point(p,1))!
+        precondition(abs(hit.point.y-world.survey.height(p)-height)<0.2 && !world.clear(p))
+    }
+    for i in 0...13 {
+        let p=at(6,6.1+0.5*Double(i))
+        precondition(world.clear(p))
+        precondition(world.contact(world.survey.point(p,10),world.survey.point(p,1))==nil)
+    }
+    let back=world.contact(world.survey.point(at(6,12),1.6),world.survey.point(at(6,4),1.6))!
+    precondition(distance(P(back.point.x,back.point.z),at(6,5.54))<0.05)
+}
+
 func checkRoofs() {
+    checkBroadwaters()
     var gables=0, caps=0, extra=0, ridges=0, hips=0, valleys=0
     var hipMetres=0.0, valleyMetres=0.0
     var seams=["building,x1,z1,y1,x2,z2,y2"]
@@ -273,8 +291,8 @@ func checkRoofs() {
     }
     if export {try! seams.joined(separator:"\n").write(toFile:"build/roof-folds.csv",atomically:true,encoding:.utf8)}
     print("Additional pitched homes",extra,"ridge runs",ridges,"hip roofs",hips,hipMetres,"m, double roofs",valleys,valleyMetres,"m")
-    precondition(extra==130 && hips==77 && valleys==46 && ridges==177 && abs(hipMetres-2219.632)<0.01 && abs(valleyMetres-498.608)<0.01)
-    precondition(gables==1058 && caps==1059,"Unexpected roof inventory: \(gables) gables and \(caps) caps")
+    precondition(extra==129 && hips==77 && valleys==45 && ridges==175 && abs(hipMetres-2219.632)<0.01 && abs(valleyMetres-484.767)<0.01)
+    precondition(gables==1059 && caps==1060,"Unexpected roof inventory: \(gables) gables and \(caps) caps")
     print("Verified \(caps) separate ridge caps and mitred boards on \(gables) residential gables")
     precondition(count==world.roofs.count && types.count==6 && types["clinic"]==1 && world.roofs[98168987]?.kind=="clinic")
     print("Validated \(count) roof meshes covering \(Int(area)) m² with complete perimeter checks")
