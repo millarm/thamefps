@@ -897,6 +897,7 @@ final class World {
     var petShell=[(V,V,V)]()
     var bankShell=[(V,V,V)]()
     var cover=[PKey:[Cover]]()
+    var treeShells=[PKey:[TreeShell]]()
     init(url:URL) throws {
         garages=try JSONDecoder().decode([Int:Garage].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("garages.json")))
         var mapped=try JSONDecoder().decode(Town.self,from:Data(contentsOf:url))

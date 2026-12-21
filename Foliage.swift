@@ -92,6 +92,49 @@ extension World {
         }
     }
 
+    // Spread uneven buttresses into the ground. The upper rings follow
+    // the same lean as the bases of the eight survey-directed branches.
+    private func trunk(_ m:Batch,_ base:V,_ head:V,_ radius:Double,_ phase:Double,_ solid:Bool) {
+        let count=solid ? 10:5, bark=0x524638
+        let up=V(0,1,0), axis=head-base
+        let collar=base+axis*(radius*2.7/axis.y)
+        func ring(_ j:Int)->(V,V,V,V) {
+            let i=j%count
+            let a=phase+Double(i)*2*Double.pi/Double(count)
+            let radial=V(cos(a),0,sin(a))*radius
+            let ridge=solid && i%2==0
+            let flare=ridge ? 2.45+0.36*sin(3*a):1.23
+            let shoulder=ridge ? 1.53+0.18*cos(5*a):1.07
+            let foot=base+radial*flare-up*(0.14+radius*0.38)
+            let knee=base+radial*shoulder+up*radius*(ridge ? 0.81:0.38)
+            return (foot,knee,collar+radial*(1+0.066*sin(a*3)),head+radial*0.44)
+        }
+        let first=m.vert.count
+        var a=ring(0)
+        for i in 1...count {
+            let b=ring(i)
+            if solid {
+                m.quad(a.0,a.1,b.1,b.0,bark)
+                m.quad(a.1,a.2,b.2,b.1,bark)
+            } else {m.quad(a.0,a.2,b.2,b.0,bark)}
+            m.quad(a.2,a.3,b.3,b.2,bark)
+            a=b
+        }
+        guard solid else {return}
+        // Join the shading across the ridges without rounding the cut end.
+        var normals=[SIMD3<Float>:SIMD3<Float>]()
+        for v in m.vert[first...] {normals[v.pos,default:.zero]+=v.normal}
+        for i in first..<m.vert.count {
+            let v=m.vert[i]
+            m.vert[i]=Vertex(pos:v.pos,normal:normalize(normals[v.pos]!),rgb:v.rgb,uv:v.uv)
+        }
+        for i in 1...count {
+            let b=ring(i)
+            m.tri(head,b.3,a.3,bark)
+            a=b
+        }
+    }
+
     // Figure 55 shows pruned heads on stout forks, with daylight between
     // them. Keep the lower forks clear of the path.
     private func pollardedTree(_ m:Batch,_ head:V,_ height:Double,_ radius:Double,
@@ -136,6 +179,8 @@ extension World {
     private func coppice(_ t:SIMD4<Double>,_ near:inout Sprays,_ far:inout Sprays) {
         let p=P(t.x,t.y), h=t.z, r=t.w, base=survey.point(p,0)
         let bark=tile(p), width=min(0.26,0.023*h)
+        let first=bark.vert.count
+        defer {registerTrunk(p,width,bark,first)}
         var rng=RandomStream(state:UInt64(abs(Int(t.x*12345+t.y*117))))
         let phase=rng.next()*6.283
         let tint=SIMD3<Float>(0.74,0.87,0.63)*Float(0.8+rng.next()*0.32)
@@ -151,7 +196,6 @@ extension World {
             let end=base+V(cos(a),-0.44,sin(a))*width*(2.2+1.6*rng.next())
             wood(base+lean*0.28+V(0,width*(1.9+rng.next()),0),end,width*0.91,0.024)
         }
-        registerTrunk(p,width)
         let count=3+Int(rng.next()*3)
         for i in 0..<count {
             let angle=phase+(Double(i)+rng.next()*0.36)*6.283/Double(count)
@@ -206,7 +250,13 @@ extension World {
             let at=centre+dir*(reach*0.62)+V(0,h*level,0)
             let foot=max(0.14,level-0.243)
             let start=base+lean*min(1,foot/0.64)+V(0,h*foot,0)
-            stem(m,a,3,start,at,trunk*0.46,trunk*0.093)
+            // Keep the fitted crown centres fixed while staggering the
+            // forks. Vary bend and sweep without consuming leaf RNG.
+            let elbow=start+(at-start)*(0.4+0.085*sin(a*3+phase))
+                     + side*(reach*0.066*cos(a+phase))+V(0,h*0.041*sin(a*2+phase),0)
+            let r=trunk*0.31
+            stem(m,a,3,start,elbow+normalize(elbow-start)*r*0.55,trunk*0.46,r)
+            stem(m,a,3,elbow-normalize(at-elbow)*r*0.55,at,r,trunk*0.093)
             let axis=(side+dir*(rng.next()-0.5))*(reach*(0.56+0.12*rng.next()))
             let up=V(0,h*depth,0)+dir*(reach*(0.08+0.12*rng.next()))
             let light=Float(0.69+0.47*(top-0.72)-0.25*dir.x+0.14*dir.z+0.15*rng.next())
@@ -238,6 +288,7 @@ extension World {
             far.add(centre,axis,up,tint*0.88)
         }
         let wood=tile(p)
+        let first=wood.vert.count
         let width=min(0.09,h*0.026)
         let fork=base+V(0,h*0.28,0)
         stem(wood,0,4,base-V(0,0.18,0),fork,width,width*0.58)
@@ -257,7 +308,7 @@ extension World {
             }
         }
         if inside(p,town.boundary) {
-            registerTrunk(p,width,height:h*0.34)
+            registerTrunk(p,width,wood,first)
         }
     }
 
@@ -393,21 +444,14 @@ extension World {
                 let radius=pollard ? min(east < -11 ? 0.91:1.04,t.w*0.85):t.w
                 audibleCrowns.append((crown,radius))
                 let trunkWidth=pollard ? 0.14:min(0.33,h*0.018)
-                if pollard {registerTrunk(p,trunkWidth,height:h*0.64)}
-                else if h>=6 && inside(p,town.boundary) {registerTrunk(p,trunkWidth)}
+                let solid=pollard || (h>=6 && inside(p,town.boundary))
+                let first=m.vert.count
+                defer {if solid {registerTrunk(p,trunkWidth,m,first)}}
                 var rng=RandomStream(state:UInt64(abs(Int(t.x*12345+t.y*117))))
                 let tint=SIMD3<Float>(Float(0.61+rng.next()*0.38),Float(0.67+0.29*rng.next()),Float(0.65+0.4*rng.next()))
                 let angle=rng.next()*6.283
                 let base=v(p,ground), head=base+lean+V(0,h*0.64,0)
-                for j in 0..<5 {
-                    let a=angle+Double(j)*2*Double.pi/5
-                    let b=a+2*Double.pi/5
-                    let q=V(cos(a),0,sin(a))*trunkWidth, r=V(cos(b),0,sin(b))*trunkWidth
-                    let bark=0x524638
-                    let collar=base+V(0,trunkWidth*2.7,0)
-                    m.quad(base+q*1.52-V(0,0.16,0),collar+q,collar+r,base+r*1.52-V(0,0.16,0),bark)
-                    m.quad(collar+q,head+q*0.44,head+r*0.44,collar+r,bark)
-                }
+                trunk(m,base,head,trunkWidth,angle,solid)
                 if pollard {
                     pollardedTree(m,head,h,radius,tint,angle,&rng,&near,&far)
                     continue
@@ -437,8 +481,12 @@ extension World {
                     let tip=centre+dir*reach+V(0,level*half,0)
                     let rise=max(h*0.15,tip.y-ground-h*0.23)
                     let start=base+lean*min(1,rise/(h*0.64))+V(0,rise,0)
-                    let w=side*trunkWidth*0.52
-                    m.tri(start-w,start+w,tip,0x4d402c)
+                    if solid {
+                        stem(m,a,3,start,tip,trunkWidth*0.45,trunkWidth*0.065)
+                    } else {
+                        let w=side*trunkWidth*0.52
+                        m.tri(start-w,start+w,tip,0x4d402c)
+                    }
                     let light=Float(0.76+0.51*level-0.28*dir.x+0.1*dir.z)
                     near.add(tip,side*radius*(0.48+0.22*rng.next()),(dir*0.46+V(0,1,0))*half*0.48,tint*light)
                 }
@@ -477,8 +525,15 @@ extension World {
 extension World {
     // Shared local obstacle index. Duplicate trunks into neighbouring cells
     // only where the player's radius can reach across the cell boundary.
-    func registerTrunk(_ p:P,_ radius:Double,height:Double=3.8) {
-        addCover(p,radius,height,material:.wood)
+    func registerTrunk(_ p:P,_ radius:Double,_ mesh:Batch,_ first:Int) {
+        let shell=TreeShell(p,mesh,first)
+        // The ray walker samples at most 50 cm apart, so a short clip
+        // through a cell corner must also be found in the adjacent cell.
+        let a=PKey(floor((P(shell.lo.x,shell.lo.z)-0.5)/20))
+        let b=PKey(floor((P(shell.hi.x,shell.hi.z)+0.5)/20))
+        for x in a.x...b.x {for y in a.y...b.y {
+            treeShells[PKey(x,y),default:[]].append(shell)
+        }}
         let reach=radius+0.32
         let lo=PKey(floor((p-reach)/20)), hi=PKey(floor((p+reach)/20))
         for x in lo.x...hi.x {for y in lo.y...hi.y {
@@ -587,7 +642,7 @@ extension World {
             }
         }
         let root=Rail.point(15.74,-13.6)
-        let bark=tile(root)
+        let bark=tile(root), limbs=Batch()
         func limb(_ a:V,_ b:V,_ width:Double,_ depth:Int) {
             let d=normalize(b-a), side=normalize(cross(d,abs(d.y)>0.98 ? V(1,0,0):V(0,1,0))), up=cross(d,side)
             func ring(_ j:Int)->V {
@@ -596,7 +651,7 @@ extension World {
             }
             for j in 0..<5 {
                 let p=ring(j), q=ring(j+1)
-                bark.quad(a+p,a+q,b+q*0.66,b+p*0.66,0x44392f)
+                limbs.quad(a+p,a+q,b+q*0.66,b+p*0.66,0x44392f)
             }
             if depth<3 {
                 let size=0.24+brook.next()*0.33, h=0.18+brook.next()*0.23
@@ -619,11 +674,12 @@ extension World {
         }
         let fork=v(root,66.87-survey.datum)
         limb(survey.point(root,-0.23),fork,0.24,0)
-        registerTrunk(root,0.24)
         for i in 0..<6 {
             let p=Rail.point(13.87+brook.next(),-16.5+Double(i)*1.12)
             limb(fork,v(p,67.42+brook.next()*1.34-survey.datum),0.109,5)
         }
+        registerTrunk(root,0.24,limbs,0)
+        bark.vert.append(contentsOf:limbs.vert)
         // Fallen leaves on the gravel approach, concentrated at the edges.
         for j in 0..<640 {
             let z = -13.6-brook.next()*7.8

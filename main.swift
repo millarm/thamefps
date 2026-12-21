@@ -108,6 +108,7 @@ if CommandLine.arguments.contains("--test") {
         precondition(group.count>=20 && group.contains{$0.z>=12})
     }
     let centres=Set(stems.map{$0.0})
+    checkTreeShells(centres)
     precondition(world.woodland.count>400 && world.woodland.allSatisfy{centres.contains(P($0.x,$0.y))})
     print("Validated tree collisions and canopy coverage at the brook, trail and churchyard")
     checkMarket()
@@ -686,6 +687,9 @@ if CommandLine.arguments.contains("--test") {
             ("hatch-nose",beside(4.1,0),beside(2.09,0),0.838,-0.077),
             ("alloy",beside(1.59,-1.89),beside(1.31,-0.85),0.49,-0.14),
             ("old-union",P(-489.19,-358.89),P(-482.5,-362.5),1.67,0.27),
+            ("wood-flare",P(-372.24,279.7),P(-372.24,276.87),1.52,-0.245),
+            ("wood-fork",P(-372.24,280.8),P(-372.24,276.87),1.67,0.49),
+            ("wood-bole",P(-379.13,-445.51),P(-379.13,-449.51),1.67,0.01),
             ("wood-path",P(-394.75,363.39),P(-395.5,368.5),1.67,0.19),
             ("wood-bank",P(-372.69,283.71),P(-368.5,281.5),1.67,0.15),
             ("wood-south",P(-494.4,425.13),P(-497.5,420.5),1.67,0.14),
@@ -750,6 +754,7 @@ if CommandLine.arguments.contains("--test") {
             ("southern-road",P(-135,173),P(-144.71,157.56),1.67,-0.12)] {
             if (name.hasPrefix("pearce") && rise<5) || (name.hasPrefix("bays-") && rise<5) || name.hasPrefix("cycle-") || name.hasPrefix("east-") || ["glorias","cafe-return","cammack","hall-entry","hall-capital","buttermarket-turn","hall-seat","iron-seats","baskets","seat-detail"].contains(name) {precondition(world.clear(p))}
             let dir=normalize(look-p)
+            if ["wood-flare","wood-bole","wood-fork"].contains(name) {try sampleBark(name,p,rise,pitch)}
             camera.position=sc(v(p,world.walkingHeight(p)+rise))
             camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0));camera.camera!.fieldOfView=name=="east-row" ? 76.3:(name=="play-castle" ? 49:(rise>5 ? 54:57))
             if ["driver-window","passenger-window","windscreen","hatch-side"].contains(name) {

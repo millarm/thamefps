@@ -11,6 +11,35 @@ struct Cover {
     let material:SurfaceKind
 }
 
+/// Positions are shared across grid buckets through the array storage.
+/// Keep the exact Float coordinates used by the static mesh upload.
+struct TreeShell {
+    let root:P, lo:V, hi:V
+    let points:[SIMD3<Float>]
+    init(_ p:P,_ mesh:Batch,_ first:Int) {
+        precondition(first<mesh.vert.count && (mesh.vert.count-first)%3==0)
+        root=p
+        points=mesh.vert[first...].map{$0.pos}
+        var low=points[0],high=low
+        for q in points {low=simd_min(low,q); high=simd_max(high,q)}
+        lo=V(low); hi=V(high)
+    }
+    func intersects(_ origin:V,_ delta:V,_ limit:Double)->Bool {
+        var entry=0.0,exit=limit
+        for i in 0..<3 {
+            if abs(delta[i])<1e-12 {
+                if origin[i]<lo[i] || origin[i]>hi[i] {return false}
+            } else {
+                let t=(lo[i]-origin[i])/delta[i], u=(hi[i]-origin[i])/delta[i]
+                entry=max(entry,min(t,u))
+                exit=min(exit,max(t,u))
+                if entry>exit {return false}
+            }
+        }
+        return true
+    }
+}
+
 extension World {
     func addCover(_ p:P,_ radius:Double,_ h:Double,_ low:Double=0,material:SurfaceKind = .stone) {
         let y=survey.height(p)
@@ -99,6 +128,14 @@ extension World {
                     let u=dot(car.p-origin,ray)/max(1e-10,dot(ray,ray))
                     guard distance_squared(origin+ray*min(1,max(0,u)),car.p)<5.76 else {continue}
                     for (a,b,c) in car.hull {cast(a,b,c,.metal)}
+                }
+                // A fork can straddle cell edges. Rechecking a small
+                // number of shared trees avoids a set on every short ray.
+                for tree in treeShells[key] ?? [] where tree.intersects(from,delta,closest) {
+                    let points=tree.points
+                    for i in stride(from:0,to:points.count,by:3) {
+                        cast(V(points[i]),V(points[i+1]),V(points[i+2]),.wood)
+                    }
                 }
                 for item in cover[key] ?? [] {
                     let rel=origin-item.centre
@@ -303,4 +340,67 @@ func checkContacts() {
     for _ in 0..<24 {_=run.advance(Run.step,Controls())}
     precondition(run.scatter==0 && run.index==0)
     print("Validated first contact on roofs, parked cars, telephone box and terrain, plus effect expiry")
+}
+
+func checkTreeShells(_ roots:Set<P>) {
+    var checked=Set<P>(), faces=0, probes=0, raised=0, clear=0
+    for (key,trees) in world.treeShells {
+        for tree in trees where key==PKey(floor(tree.root/20)) {
+            precondition(checked.insert(tree.root).inserted)
+            let pts=tree.points
+            faces+=pts.count/3
+            // Check both sides of an actual bark face, including high
+            // boughs and stems that cross spatial bucket boundaries.
+            // At forks another branch can intercept one side of the
+            // probe before it reaches the face. Try adjacent faces too.
+            var matched=false
+            for k in 0..<min(6,pts.count/3) {
+                let i=((pts.count/6+k)%(pts.count/3))*3
+                let a=V(pts[i]), b=V(pts[i+1]), c=V(pts[i+2])
+                let p=(a+b+c)/3, n=normalize(cross(b-a,c-a)), x=P(p.x,p.z)
+                let height=p.y-world.survey.height(x)
+                if height<world.streetRise(x)+0.05 {continue}
+                let ok=[-1.0,1.0].allSatisfy {sign in
+                    let d=n*sign*0.0005
+                    guard let hit=world.contact(p+d,p-d) else {return false}
+                    return hit.material == .wood && distance(hit.point,p)<1e-6 && dot(hit.normal,n*sign)>0.999
+                }
+                if ok {
+                    probes+=2
+                    if height>3.8 {raised+=2}
+                    matched=true
+                    break
+                }
+            }
+            precondition(matched,"No two-sided bark contact at "+String(describing:tree.root))
+            // Sample the old cylinder near its outer rim. On a tapered
+            // or forked tree many of these paths are now open.
+            let reach=world.trunks[key]!.first{$0.0==tree.root}!.1-0.32
+            guard reach>0.105,abs(reach-0.14)>1e-6 else {continue}
+            let mid=world.survey.point(tree.root,2.1)+V(reach*0.93,0,0)
+            let offset=V(0,0,reach*0.75)
+            if world.unobstructed(mid-offset,mid+offset) {clear+=1}
+        }
+    }
+    print("Bark contact mesh:",checked.count,"trees,",faces,"faces,",probes,"two-sided samples,",raised,"above 3.8 m,",clear,"open rim paths")
+    precondition(checked==roots && probes==2*roots.count && raised>1000 && clear>500)
+}
+
+// Project near-field wood hits into the three north-facing reference frames.
+func sampleBark(_ name:String,_ p:P,_ rise:Double,_ pitch:Double) throws {
+    let eye=v(p,world.walkingHeight(p)+rise)
+    let forward=V(0,sin(pitch),-cos(pitch)), up=V(0,cos(pitch),sin(pitch))
+    let f=400/tan(57*Double.pi/360)
+    let depth=name=="wood-flare" ? 3.6:(name=="wood-bole" ? 4.64:6.0)
+    var rows=[[Int]]()
+    for y in stride(from:140,through:640,by:20) {
+        var row=[y]
+        let axis=forward+up*((399.5-Double(y))/f)
+        for x in 450...750 {
+            let ray=axis+V((Double(x)-599.5)/f,0,0)
+            if world.contact(eye,eye+ray*depth)?.material == .wood {row.append(x)}
+        }
+        rows.append(row)
+    }
+    try JSONEncoder().encode(rows).write(to:URL(fileURLWithPath:"build/"+name+"-hits.json"))
 }
