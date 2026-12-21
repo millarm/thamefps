@@ -29,6 +29,33 @@ def registration(material):
     assert 2 < target.std() < 45
 
 
+def brick_spacing(material):
+    # At z=1.1 m and vertical FOV 49 degrees the frame covers just over
+    # a metre. Look between 9 and 18 cycles for the horizontal bed joints.
+    # Unlike a translation test this rejects the old square shader noise.
+    strip = read(f'wall-{material}-0')[:,360:840].mean(axis=1)
+    n = len(strip)
+    spectrum = 4*abs(np.fft.rfft((strip-strip.mean())*np.hanning(n), n=10*n))/n
+    peak = 90 + np.argmax(spectrum[90:180])
+    pitch = 2*1.1*np.tan(np.deg2rad(49/2))*10000/peak
+    print(f'{material}: bed joint pitch {pitch:.2f} mm, amplitude {spectrum[peak]:.2f}')
+    assert abs(pitch-78) < 2 and spectrum[peak] > 3
+
+
+def street_view():
+    # Five piers in the oblique street view, excluding the joinery.
+    # Check that the joints remain legible across the street, where
+    # their projected spacing is only a little over four pixels.
+    row = read('bells-row')
+    for x in [227,522,629,734,1016]:
+        strip = row[330:550,x-8:x+8].mean(axis=1)
+        n = len(strip)
+        spectrum = 4*abs(np.fft.rfft((strip-strip.mean())*np.hanning(n), n=2048))/n
+        peak = 390 + np.argmax(spectrum[390:560])
+        print(f'Terrace pier {x}: spacing {2048/peak:.2f} px, amplitude {spectrum[peak]:.2f}')
+        assert 4.1 < 2048/peak < 4.5 and spectrum[peak] > 1
+
+
 def courses(name):
     # Same normalised 143 px swath of the roof as in the fitted
     # 760 x 697 view. Average 15 px across each strip to suppress
@@ -47,8 +74,13 @@ def courses(name):
     return np.array(peaks), np.array(contrast)
 
 
-for kind in ['old', 'house', 'render']:
+for kind in ['old', 'house', 'render', 'pub', 'terrace', 'loading']:
     registration(kind)
+
+for kind in ['house', 'terrace', 'loading']:
+    brick_spacing(kind)
+
+street_view()
 
 # Measured from the local 1210 x 1110 crop described in bell_camera.py.
 # These frequencies informed the tile count, so this is a fit check.

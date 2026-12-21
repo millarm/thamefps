@@ -430,7 +430,13 @@ if CommandLine.arguments.contains("--test") {
         }
         // A 32 px sideways step at the target wall. These surfaces are
         // vertical and oblique to both grid axes, with three finishes.
+        let laneAxis=normalize(SixBells.left-P(-295.92,-206.27))
+        let loadingAxis=normalize(P(140.11,33.49))
+        let loadingNormal=P(-loadingAxis.y,loadingAxis.x)
         for (label,face,axis) in [
+            ("pub",SixBells.left-laneAxis*1.6,laneAxis),
+            ("terrace",BellsRow.start+BellsRow.u*3.97,BellsRow.u),
+            ("loading",P(608.03,786.99)+loadingAxis*8.15+loadingNormal*0.023,loadingAxis),
             ("old",Hall.point(-4.85,-1.4375),Hall.along),
             ("house",row.point(row.splits[0]/2,0.009),row.u),
             ("render",BellLane.point(5.96,0),BellLane.axis)] {

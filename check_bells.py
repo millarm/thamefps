@@ -104,12 +104,14 @@ def check_front():
     expected = width*ratio
     image = np.array(Image.open('build/bells-front.png').convert('RGB'))
     assert image.shape == (800,1200,3)
-    dark = (image[335:373,:,0]<140).mean(axis=0)
-    # A thin post cannot pass for a full opening. Locate the broadest
-    # dark band in each bay and unproject to the plane of the sash.
-    bands = np.convolve(dark,np.ones(9)/9,'same')>.72
-    runs = np.flatnonzero(np.diff(np.r_[False,bands,False])).reshape(-1,2)
-    centres = [np.mean([l,r]) for l,r in runs if r-l>42 and l>130 and r<1080]
+    # Find the two dark jambs flanking each opening. Shaded stucco
+    # between posts can be almost as dark as the brighter reflections.
+    strip = image[335:373,130:1080,0]
+    jamb = (strip < 55).mean(axis=0) > .83
+    runs = np.flatnonzero(np.diff(np.r_[False,jamb,False])).reshape(-1,2)
+    posts = [(l,r) for l,r in runs if r-l >= 3]
+    centres = [130+(l+r)/2 for (l,a),(b,r) in zip(posts,posts[1:])
+               if 40 <= b-a <= 70 and np.median(strip[:,a:b]) < 130]
     assert len(centres)==4, centres
     focal = 400 / np.tan(np.deg2rad(67/2))
     distance = 10.38-np.array([.05,.15,.15,.15])

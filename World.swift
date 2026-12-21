@@ -43,10 +43,14 @@ final class Batch {
              0xb47054,0xab7456,0xb17151,0xc18961,0x98533d,0xa65a3f,0x9f5340,
              0xb97450,0x99553c,0xbd8561,0xa9624b,0xc18765,0x9d5740,
              0x928678,0x947968,0xb97861,0x985a43,0xe1c296: return 2
+        // Business Park loading bays, the Elms, Six Bells row and house plinths.
+        case 0x9a583f,0xa76145,0xa96045,0x754632: return 2
         case 0xb6a993: return 4 // St Mary’s stonework
         // Painted render, including the jettied frontage at No. 24.
         case 0xf2e9d7,0xbe9f76,0xe9e5d9,0xe6dac4,0xd6b777,0xe6d9c0,0xe3dac4,0xe8e5da,0xc9c4b4,
              0xeedbc0,0xe0d5bc,0xc0ad90,0xeae3d5,0xeddcc0,0xe1c4a4,0xd4b68b: return 3
+        // Six Bells, the Elms and the pair of rendered shop gables.
+        case 0xeee9df,0xe6dcc6,0xe5dccd: return 3
         default:return 0
         }
     }
