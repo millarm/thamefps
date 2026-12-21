@@ -124,6 +124,19 @@ brick=plots[9000000173]
 alms=plots[9000000174]
 for line in [brick[:3],alms[1:]+[plots[9000000259][2]]]:
     outer=outer.union(sh.LineString(line).buffer(3.55,single_sided=True))
+# Back-project the eastern kerb in BLB photograph 116062 (check_corner.py).
+# Its tip at Church Road is about 0.7 m further into the street than the
+# uniform buffer. Return to the existing edge before the first parked car.
+origin=np.array(brick[0])
+east=np.subtract(brick[1],origin)
+east/=np.linalg.norm(east)
+north=east[::-1]*[1,-1]
+def corner(x,d):
+    return origin+x*east+d*north
+arc=[corner(16.52-1.28*np.sin(t),-1.57-1.28*np.cos(t)) for t in np.linspace(0,np.pi/2,10)]
+bulb=sh.Polygon([corner(19,-2.80),*arc,corner(15.17,4.7),corner(15.43,7.8),corner(19,7.8)])
+assert bulb.intersection(road).area<6
+road=road.difference(bulb)
 # Keep each mapped drive through a building open. Both portals are shared
 # road and building vertices. Widths are estimates, narrower at the pair
 # of opposing one-way drives to leave a supporting pier between them.

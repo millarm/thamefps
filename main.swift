@@ -886,6 +886,9 @@ if CommandLine.arguments.contains("--test") {
         do {
             let origin=ChurchCorner.a, u=ChurchCorner.u, n=ChurchCorner.n
             for (name,x,d,target,depth,pitch,fov) in [
+                ("north-photo",16.793,-7.805,19.476,0.0,0.12715,57.88),
+                ("north-paint",14.95,-5.27,17.92,-1.23,-0.309,54.0),
+                ("north-cars",13.1,1.65,12.42,14.4,-0.091,52.0),
                 ("north-corner",15.48,-7.95,19.51,0.0,0.183,52.5),
                 ("north-gable",20.95,-9.6,20.95,0.0,0.210,48.0),
                 ("north-lane",12.2,3.8,5.1,14.4,0.11,65.0),
@@ -895,10 +898,12 @@ if CommandLine.arguments.contains("--test") {
                 ("north-street",-5.2,-6.8,11.0,0.5,0.093,51.0)] {
                 let p=origin+u*x-n*d, dir=u*(target-x)-n*(depth-d)
                 precondition(world.clear(p))
-                camera.position=sc(world.survey.point(p,1.67+world.streetRise(p)))
+                let reference=name=="north-photo"
+                let eye=world.survey.height(P(-285.9,-227.49))+2.032
+                camera.position=sc(reference ? v(p,eye):world.survey.point(p,1.67+world.streetRise(p)))
                 camera.eulerAngles=sc(V(pitch,atan2(-dir.x,-dir.y),0))
                 camera.camera!.fieldOfView=fov
-                let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+                let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:reference ? 900:800),antialiasingMode:.multisampling4X)
                 let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
                 try png.write(to:URL(fileURLWithPath:"build/"+name+".png"))
             }

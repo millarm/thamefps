@@ -400,7 +400,8 @@ final class Batch {
                   all(paint==float3(156,148,134)) || all(paint==float3(140,134,123)) ||
                   all(paint==float3(148,142,132)) || all(paint==float3(163,155,141));
         bool channel=all(paint==float3(62,59,57)) || all(paint==float3(39,40,41));
-        bool stripe=all(paint==float3(236,231,215)) || all(paint==float3(225,223,211)) || all(paint==float3(222,197,117));
+        bool wornLine=all(paint==float3(205,180,105));
+        bool stripe=wornLine || all(paint==float3(236,231,215)) || all(paint==float3(225,223,211)) || all(paint==float3(222,197,117));
         float2 slope=0;
         float2 dx=dfdx(p.xz),dy=dfdy(p.xz);
         if (all(paint==float3(100,77,64)) || all(paint==float3(81,59,48))) {
@@ -514,6 +515,12 @@ final class Batch {
             } else if (stripe) {
                 float chip=1.0-smoothstep(-0.88,-0.39,grain);
                 col=_surface.diffuse.rgb*(0.89+0.18*grain-0.58*chip);
+                if (wornLine) {
+                    float grit=patchOffset(floor(p.xz*53.0)).y;
+                    float wear=smoothstep(0.23,0.54,0.46*grit-0.49*grain+0.12*patch);
+                    float fadeOut=smoothstep(0.01,0.065,max(length(dx),length(dy)));
+                    col=mix(col,float3(0.107,0.104,0.101)*(1.0+grain),mix(wear,0.25,fadeOut));
+                }
             } else if (kerb) {
                 col=_surface.diffuse.rgb*(0.92+0.86*grain);
             } else if (bitumen) {
@@ -855,6 +862,7 @@ final class World {
         refuges=network.refuges
         marketSurfaces(try JSONDecoder().decode(Paving.self,from:Data(contentsOf:pavingURL)))
         streets(network)
+        churchPavement(network)
         Wenman.local.draw(self)
         // The entire street must be indexed before choosing shop windows.
         // Inferred gap buildings appear after the surveyed walls in the list.
@@ -869,6 +877,7 @@ final class World {
         businessPark()
         additionalParking()
         upperHighParking()
+        churchParking()
         furniture()
         cornmarketCrossing()
         for r in refuges {crossingIsland(r)}

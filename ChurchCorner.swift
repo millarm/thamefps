@@ -385,3 +385,89 @@ extension ChurchCorner {
         print("Verified Church Road roof ridges, window and door contacts and open bandstand bays")
     }
 }
+
+extension ChurchCorner {
+    // Follow the generated road edge, including the four facets of the return.
+    // The survey controls the street alignment. Paint lengths and occupancy
+    // are visual estimates from the oblique High Street photograph.
+    static let turn=P(-288.75655,-227.94104)
+    static let along=normalize(P(-272.68854,-260.32361)-turn)
+    static let intoRoad=P(along.y,-along.x)
+    static let cars:[(Double,Double,Int)]=[(10.86,1.12,0x21232a),(16.72,1.26,0x38414a),
+                                         (22.52,1.19,0x243650),(28.65,1.15,0x545353)]
+    static func position(_ x:Double,_ d:Double)->P {a+u*x-n*d}
+}
+
+extension World {
+    func churchParking() {
+        for (d,offset,colour) in ChurchCorner.cars {
+            let p=ChurchCorner.turn+ChurchCorner.along*d+ChurchCorner.intoRoad*offset
+            parkedCar(p,ChurchCorner.along,colour,0.05)
+        }
+    }
+
+    func churchPavement(_ data:Streets) {
+        let c=ChurchCorner.self
+        let high=P(-284.2567,-223.55106), lane=P(-272.68854,-260.32361)
+        guard let ring=data.walls.first(where:{$0.contains(high)}),
+              let i=ring.firstIndex(of:high), let j=ring.firstIndex(of:lane), i>0, j>i else {
+            preconditionFailure("Church Road kerb moved")
+        }
+        let street=normalize(ring[i-1]-high)
+        let points=[high+street*10.4]+Array(ring[i..<j])+[c.turn+c.along*32.5]
+        let normal=zip(points,points.dropFirst()).map { a,b -> P in
+            let d=normalize(b-a)
+            return P(d.y,-d.x)
+        }
+        let joins=points.indices.map { j -> P in
+            let a=normal[max(0,j-1)], b=normal[min(j,normal.count-1)]
+            return (a+b)/(1+dot(a,b))
+        }
+        for j in normal.indices {
+            let p=points[j], q=points[j+1]
+            func strip(_ lo:Double,_ hi:Double,_ y:Double,_ colour:Int,_ start:Double=0,_ end:Double=1) {
+                func point(_ f:Double,_ offset:Double)->P {
+                    let side=joins[j]+(joins[j+1]-joins[j])*f
+                    return p+(q-p)*f+side*offset
+                }
+                surface([point(start,lo),point(end,lo),point(end,hi),point(start,hi)],y,colour,road:true)
+            }
+            strip(0,0.084,0.054,0x3e3b39)
+            strip(0.091,0.17,0.058,0xcdb469)
+            strip(0.247,0.326,0.058,0xcdb469)
+            // Individual kerbstones and their recessed bedding joints.
+            let span=distance(p,q)
+            let count=max(1,Int((span/0.912).rounded()))
+            for k in 0..<count {
+                let fraction=Double(k)/Double(count)
+                strip(-0.155,0,0.158,0x3e3b39,fraction,fraction+0.013/span)
+                let tint=[0xa39b8d,0x9c9486,0xb2aba0,0x978e7e][(k+j)%4]
+                strip(-0.152,0,0.157,tint,fraction+0.013/span,Double(k+1)/Double(count))
+            }
+        }
+        // Patches and inset two-leaf utility cover just behind the radius.
+        // Narrow rims leave the surrounding pavement at the normal walk height.
+        func pad(_ x:Double,_ d:Double,_ w:Double,_ depth:Double,_ y:Double,_ tint:Int) {
+            let p=c.position(x,d), r=c.u*w/2, s=c.n*depth/2
+            surface([p-r-s,p-r+s,p+r+s,p+r-s],y,tint,road:true)
+        }
+        pad(17.67,-1.56,2.13,1.31,0.151,0x8c867b)
+        pad(17.67,-1.56,1.79,0.82,0.154,0x3e3b39)
+        for side in [-1.0,1.0] {
+            let x=17.67+side*0.442
+            pad(x,-1.56,0.865,0.781,0.157,0xaba18e)
+            for s in [-1.0,1.0] {
+                for t in [-1.0,1.0] {
+                    pad(x+s*0.28,-1.56+t*0.192,0.058,0.096,0.16,0x3e3b39)
+                }
+            }
+        }
+        for i in 0..<24 {
+            let d=0.25+Double(i)*0.961
+            let p=c.turn+c.along*(d+1.64)-c.intoRoad*0.194
+            let edge=p+c.intoRoad*max(0,(6.3-d)*0.109)
+            ribbon(edge,p-c.intoRoad*0.61,0.014,0.152,0x3e3b39,road:true)
+            ribbon(p-c.intoRoad*0.61,p-c.intoRoad*0.61+c.along*0.961,0.014,0.152,0x3e3b39,road:true)
+        }
+    }
+}

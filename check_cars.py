@@ -7,6 +7,7 @@ from shapely.geometry import LineString, Point, Polygon
 from check_windows import height
 
 import numpy as np
+import shapely as sh
 from pyproj import Transformer
 import rasterio
 from rasterio.errors import NotGeoreferencedWarning
@@ -22,7 +23,7 @@ def heights(grid,x,z):
 
 town=json.load(open('town.json'))
 probes=np.array(json.load(open('Vehicles.json')))
-assert probes.shape==(150,3) and np.isfinite(probes).all()
+assert probes.shape==(154,3) and np.isfinite(probes).all()
 centres=probes[:,[0,2]]
 bays=dict(zip(town['bayIDs'],np.array(town['bays'])))
 assert len(bays)==27 and set(town['charging'])==set(range(1559129773,1559129785))
@@ -83,7 +84,7 @@ assert len(slots)==98
 bounds=Polygon(town['boundary'])
 clearance=[]
 used=set()
-for p in centres[90:]:
+for p in centres[90:150]:
     nearest=np.linalg.norm(slots-p,axis=1)
     assert nearest.min()<.025 and nearest.argmin() not in used
     used.add(nearest.argmin())
@@ -94,6 +95,25 @@ for p in centres[90:]:
     bodies.append(envelope)
 print('Upper High Street vehicles and minimum distance to aisle centreline',len(used),round(min(clearance),3))
 assert len(used)==60 and min(clearance)>2.8
+
+# The Church Road cars are staged along the mapped road, not marked bays.
+# Verify the full bodies including mirrors clear both kerbs, and preserve
+# a continuous three-metre lane west of all four cars.
+network=json.load(open('streets.json'))
+kerb=LineString([[-288.75655,-227.94104],[-272.68854,-260.32361]])
+direction=np.diff(np.asarray(kerb.coords),axis=0)[0]/kerb.length
+west=direction[::-1]*[1,-1]
+road=sh.polygons(np.asarray(network['road']))
+asphalt=sh.union_all(road[sh.intersects(road,kerb.buffer(7))]).buffer(.0001)
+route=LineString([kerb.interpolate(d).coords[0]+3.88*west for d in [3,32]])
+lane=route.buffer(1.5,cap_style='flat')
+assert asphalt.covers(lane)
+for p in centres[150:]:
+    body=Polygon([p+i*2.144*direction+j*1.101*west for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]])
+    assert asphalt.covers(body) and bounds.covers(body)
+    assert 8<kerb.project(Point(p))<30 and body.disjoint(lane)
+    bodies.append(body)
+print('Church Road vehicle envelopes on asphalt, free lane width 3 m')
 
 gap=min(a.distance(b) for a,b in combinations(bodies,2))
 print('Minimum separation of mapped vehicle envelopes (m)',round(gap,3))
@@ -145,9 +165,9 @@ print('Overhead median contrast, empty / occupied',np.median(empty),np.median(pa
 assert (parked>10).sum()>=57 and np.median(parked)>np.median(empty)+10
 
 atlas=image('Vehicles.jpg')
-rows=len(probes)//6
+rows=(len(probes)+5)//6
 assert atlas.shape==(3,rows*128,4608)
-faces=atlas.reshape(3,rows,128,6,6,128).transpose(1,3,4,0,2,5).reshape(len(probes),6,3,128,128)
+faces=atlas.reshape(3,rows,128,6,6,128).transpose(1,3,4,0,2,5).reshape(rows*6,6,3,128,128)[:len(probes)]
 sky,ground=faces[:,4].mean(axis=(1,2,3)),faces[:,5].mean(axis=(1,2,3))
 assert (sky-ground).min()>25
 assert faces[:,:4].std(axis=(2,3,4)).min()>18

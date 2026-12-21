@@ -78,6 +78,82 @@ def check_gable():
     assert error.max()<.06
 
 
+def check_camera():
+    # Pixel coordinates on Jerry's 800 x 600 High Street view, BLB 116062.
+    # Fit the junction camera to the nine architectural points and the top
+    # of St Mary's. Neither the vehicles nor the kerb constrain this fit.
+    from scipy.optimize import least_squares
+    survey = read('survey')
+    grid = np.array(survey['elevation']).reshape(-1,311)/100
+    plans = {b['id']:np.array(b['points']) for b in survey['buildings']}
+    a,b = plans[9000000173][:2]
+    u = (b-a)/np.linalg.norm(b-a)
+    basis = np.column_stack([u,u[::-1]*[1,-1]])
+    left,right = plans[9000000174][2:]
+    along = (right-left)/4.5  # measured end-to-end span used in the fit
+    outward = along[::-1]*[-1,1]
+    controls = [(0,0,.148,351,509),(4.5,0,.148,617,488),
+                (0,.33,2.52,364,333),(4.5,.33,2.52,631,343),
+                (0,.33,4.43,380,199),(4.5,.33,4.43,632,231),
+                (2.25,.51,6.87,520,42),(2.25,.73,3.04,522,293),(2.25,.73,4.5,521,199)]
+    points = [[*(np.dot(left-a+x*along+z*outward,basis)),h,i,j] for x,z,h,i,j in controls]
+    church = np.array([-236.8,-391.9])
+    points.append([*np.dot(church-a,basis),26.91+height(church,grid)-height(left,grid),57,285])
+    X,D,H,U,V = np.array(points).T
+
+    def residual(pose):
+        x,d,h,yaw,pitch,focal = pose
+        across = (X-x)*np.cos(yaw)-(D-d)*np.sin(yaw)
+        along = (D-d)*np.cos(yaw)+(X-x)*np.sin(yaw)
+        depth = along*np.cos(pitch)+(H-h)*np.sin(pitch)
+        top = (H-h)*np.cos(pitch)-along*np.sin(pitch)
+        return np.column_stack([400+focal*across/depth-U,300-focal*top/depth-V]).ravel()
+
+    fit = least_squares(residual,[15,-8,1.7,.45,.16,655],
+                        bounds=([10,-13,1.25,0,0,320],[21,-4,2.25,1,.5,1000]))
+    x,d,h,yaw,pitch,focal = fit.x
+    camera = np.array([x,d,h,x-d*np.tan(yaw),pitch,np.degrees(2*np.arctan(300/focal))])
+    errors = np.linalg.norm(fit.fun.reshape(-1,2),axis=1)
+    print('Fitted photo camera',camera.round(4),'mean point error',round(errors.mean(),2),'px')
+    assert errors.max()<15 and errors.mean()<9
+    assert np.allclose(camera,[16.793,-7.805,2.032,19.476,.12715,57.88],atol=.01)
+
+
+def check_reference_render():
+    # Keep the original 4:3 crop. Test the pixels of the rendered silhouette
+    # separately from the control-point fit, which cannot detect occlusion.
+    im = Image.open('build/north-photo.png').convert('RGB')
+    assert im.size==(1200,900)
+    im = np.asarray(im.resize((800,600)),dtype=float)
+    r,g,b = im.transpose(2,0,1)
+    stone = (r>b+9)&(r>132)
+    top = np.where(stone[:312,36:80].sum(1)>13)[0]
+    assert len(top)>18 and abs(top[0]-283)<9
+    edge = np.where(stone[293,:96])[0]
+    assert abs(edge.mean()-58)<7 and len(edge)>25
+    print('Rendered belfry skyline',top[0],'px versus photo 283 px')
+    for row,left,right in [(240,473,564),(399,455,535)]:
+        dark = np.where(im[row,440:567].mean(axis=1)<117)[0]+440
+        assert len(dark)>70 and abs(dark[0]-left)<15 and abs(dark[-1]-right)<15
+        print('Window span',dark[0],dark[-1],'versus photo',left,right)
+
+    # Sample the rising double line below the first car, clear of the turn.
+    # A broad search area catches a misplaced kerb as well as missing paint.
+    yellow = (r>100)&(g>88)&(r>b*1.35)&(g>b*1.18)
+    offsets = []
+    for row,photo in [(493,66),(514,48),(535,30),(554,14),(571,11)]:
+        xs = np.where(yellow[row-3:row+4,:155].mean(axis=0)>.36)[0]
+        runs = [group for group in np.split(xs,np.where(np.diff(xs)>1)[0]+1) if len(group)>=4]
+        assert len(runs)==2 and runs[1][0]-runs[0][-1]>=3, (row,runs)
+        offsets.append((runs[0].mean()+runs[1].mean())/2-photo)
+    print('Double line centre offsets in photo pixels',np.round(offsets,1))
+    assert np.abs(offsets).max()<28 and np.mean(np.abs(offsets))<21
+    plate = yellow[433:447,60:123]
+    assert plate.sum()>65
+
+
 if __name__ == '__main__':
     check()
     check_gable()
+    check_camera()
+    check_reference_render()
