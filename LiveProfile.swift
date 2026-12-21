@@ -97,6 +97,8 @@ final class LiveProfile {
         Viewpoint("Park Street terrace",ParkCourt.at(-4.81,26.45),ParkCourt.at(-17.8,12),0.131),
         Viewpoint("Westgate Court",Westgate.at(11.16,-15.31),Westgate.at(12.54,0),0.139),
         Viewpoint("Westgate garages",Westgate.at(12.54,24.78),Westgate.at(12.3,11.86),0.195),
+        Viewpoint("Old Grain Store",GrainStore.at(-6.61,21.14),GrainStore.at(0.13,15.23),0.28),
+        Viewpoint("Grain Store yard",GrainStore.at(16.89,12.61),GrainStore.at(9.27,13.99),0.209),
         Viewpoint("Wellington Street",Wellington.at(8.396,16.688),Wellington.at(5.704,6.688),0.17),
         Viewpoint("Corbetts Way",Corbetts.south.at(9.808,-15.098),Corbetts.south.at(12.544,0),0.18),
         Viewpoint("Corbetts green",Corbetts.north.at(6.11,-19.14),Corbetts.north.at(6.73,-8.51),0.19),

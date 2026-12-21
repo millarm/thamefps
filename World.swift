@@ -810,12 +810,14 @@ final class World {
     let perimeter:TownEdge
     let garages:[Int:Garage]
     struct Verge {
-        let p,axis:P, height,radius:Double
-        init(_ row:[Double]){
-            precondition(row.count==6)
+        let p,axis:P, height,radius,alongScale:Double
+        init(_ row:[Double]) {self.init(row,alongScale:1)}
+        init(_ row:[Double],alongScale:Double) {
+            precondition(row.count==6 && alongScale>0)
+            self.alongScale=alongScale
             p=P(row[0],row[1]);height=row[2];radius=row[3];axis=normalize(P(row[4],row[5]))
         }
-        var shade:SIMD4<Double> {SIMD4(p.x,p.y,height,sqrt(radius*1.45))}
+        var shade:SIMD4<Double> {SIMD4(p.x,p.y,height,sqrt(radius*1.45*alongScale))}
     }
     let verges:[Verge]
     let driveCars:[DriveCar]
@@ -869,6 +871,7 @@ final class World {
     var keysParts=[CornerPart]()
     var courtParts=[CornerPart]()
     var westgateParts=[CornerPart]()
+    var grainParts=[CornerPart]()
     var wellingtonParts=[CornerPart]()
     var corbettsParts=[CornerPart]()
     var alleyParts=[CornerPart]()
@@ -991,12 +994,13 @@ final class World {
         CrossKeys.fit(&mapped,&fitted)
         ParkCourt.fit(&mapped,&fitted,&localSurvey)
         Westgate.fit(&mapped,&fitted)
+        GrainStore.fit(&mapped,&fitted)
         Wellington.fit(&mapped,&fitted)
         Corbetts.fit(&mapped,&fitted,&localSurvey)
         Oxford.fit(&mapped,&fitted)
         Summersbee.fit(&mapped,&fitted)
         Windmill.fit(&localSurvey,&fitted)
-        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds+GasAlley.shrubs+ParkCourt.beds+Westgate.beds+Corbetts.beds
+        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds+GasAlley.shrubs+ParkCourt.beds+Westgate.beds+Corbetts.beds+GrainStore.beds
         survey=localSurvey
         for office in Office.blocks {office.fit(&mapped,&fitted,survey)}
         HighStreet.fit(&mapped,&fitted)
@@ -1102,6 +1106,7 @@ final class World {
         keysForecourt()
         courtPaving()
         westgateGarden()
+        grainYard()
         wellingtonLamp()
         corbettsGround()
         oxfordCourt()
@@ -1217,6 +1222,7 @@ final class World {
         if CrossKeys.ranges.indices.contains(b.id-CrossKeys.first) {return b.height}
         if ParkCourt.ranges.indices.contains(b.id-ParkCourt.first) {return b.height}
         if Westgate.sections.indices.contains(b.id-Westgate.first) {return b.height}
+        if GrainStore.plans.indices.contains(b.id-GrainStore.first) {return b.height}
         if Wellington.rows.indices.contains(b.id-Wellington.first) {return b.height}
         if Corbetts.rows.indices.contains(b.id-Corbetts.first) {return b.height}
         if b.id==Barns.id || ChurchCorner.houses.contains(b.id) || b.id==Birdcage.id || b.id==SixBells.id || b.id==BellsRow.id {return roofs[b.id]!.base}
@@ -1264,6 +1270,7 @@ final class World {
         if CrossKeys.ranges.indices.contains(b.id-CrossKeys.first) {crossKeys(b,m);return}
         if ParkCourt.ranges.indices.contains(b.id-ParkCourt.first) {parkCourt(b,m);return}
         if Westgate.sections.indices.contains(b.id-Westgate.first) {westgate(b,m);return}
+        if GrainStore.plans.indices.contains(b.id-GrainStore.first) {grainStore(b,m);return}
         if Wellington.rows.indices.contains(b.id-Wellington.first) {wellington(b,m);return}
         if Corbetts.rows.indices.contains(b.id-Corbetts.first) {corbetts(b,m);return}
         if b.id==Oxford.id {oxfordHouse(m);return}

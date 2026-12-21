@@ -139,6 +139,12 @@ extension World {
                 for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
             }
         }
+        let grain=GrainStore.at(4,12)
+        if distance_squared(grain,simd_clamp(grain,simd_min(origin,end),simd_max(origin,end)))<225 {
+            for part in grainParts where part.intersects(rayMin,rayMax) {
+                for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
+            }
+        }
         let terrace=Wellington.at(18.6,3)
         if distance_squared(terrace,simd_clamp(terrace,simd_min(origin,end),simd_max(origin,end)))<441 {
             for part in wellingtonParts where part.intersects(rayMin,rayMax) {

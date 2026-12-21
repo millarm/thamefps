@@ -213,6 +213,13 @@ assert front.distance(road)>1.02
 flags=front.buffer(1.34,single_sided=True)
 assert flags.disjoint(parking)
 walk=walk.union(flags.difference(road)).difference(front.buffer(-1.1,single_sided=True))
+# On the east side of North Street the warehouse wall and the small
+# neighbour behind the corner set the inner edge of the pavement.
+def grain(x,d):
+    return (148.12813748+.99963968*x+.02684226*d,-88.17934146-.02684226*x+.99963968*d)
+edge=sh.LineString([grain(x,d) for x,d in [(.74,-.45),(.74,4.52),(.13,6.26),(.13,23.84),(-.32,26.8)]])
+assert edge.distance(road)>1.16
+walk=walk.union(edge.buffer(1.19,single_sided=True).difference(road)).difference(edge.buffer(-1.25,single_sided=True))
 apron=apron.difference(road)
 def polys(g):
     if g.geom_type=='Polygon':

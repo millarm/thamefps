@@ -307,7 +307,12 @@ def check():
     assert {k for k in atlas if k.startswith('corbetts/')}==corbetts
     terrace={f'wellington/{i}/{side}' for i in range(9) for side in ('garden','street')}
     assert {k for k in atlas if k.startswith('wellington/')}==terrace
-    assert len(atlas) == len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
+    grain={'grain/neighbour'}|{f'grain/street-{i}' for i in range(4)}
+    # Courtyard indices are centred on the gable, with -1 at the south end.
+    grain.update(f'grain/court-{i}' for i in (-1,0,1))
+    grain.update(f'grain/balcony-{i}' for i in range(2))
+    assert {k for k in atlas if k.startswith('grain/')}==grain
+    assert len(atlas) == len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():

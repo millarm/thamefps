@@ -278,7 +278,8 @@ extension World {
     // LODs. Near the player, break the outline into uneven, forked shoots.
     private func roadside(_ hedge:Verge,_ near:inout Sprays,_ far:inout Sprays) {
         let p=hedge.p, h=hedge.height, r=hedge.radius
-        let along=v(hedge.axis,0), across=V(-along.z,0,along.x)
+        let axis=v(hedge.axis,0), across=V(-axis.z,0,axis.x)
+        let along=axis*hedge.alongScale
         let base=survey.point(p,0)
         var rng=RandomStream(state:UInt64(abs(Int(p.x*8911+p.y*391))))
         let tint=SIMD3<Float>(0.72,0.82,0.58)*Float(0.78+0.38*rng.next())

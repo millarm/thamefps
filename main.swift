@@ -105,6 +105,7 @@ if CommandLine.arguments.contains("--test") {
     try CrossKeys.check(world)
     try ParkCourt.check(world)
     try Westgate.check(world)
+    try GrainStore.check(world)
     try Wellington.check(world)
     try Corbetts.check(world)
     try GasAlley.check(world)
@@ -826,6 +827,10 @@ if CommandLine.arguments.contains("--test") {
             ("play-hop",PlayArea.at(27.32,2.1),PlayArea.at(27.32,4.4),1.62,-0.609),
             ("play-climb",PlayArea.at(10.43,8.35),PlayArea.at(8.67,16.9),1.67,0.07),
             ("play-gate",PlayArea.at(27.32,-2.16),PlayArea.at(27.32,13.8),1.67,0.027),
+            ("grain-photo",GrainStore.at(-10.5,27.567),GrainStore.at(0,19.742),4.187,0.03111),
+            ("grain-yard",GrainStore.at(16.89,12.61),GrainStore.at(9.27,13.99),1.812,0.209),
+            ("grain-north",GrainStore.at(-4.12,-2.91),GrainStore.at(0.13,10.17),1.69,0.138),
+            ("grain-aerial",GrainStore.at(32,34),GrainStore.at(3.9,12.8),26,-0.595),
             ("wellington-photo",Wellington.at(8.396,16.688),Wellington.at(5.704,6.688),1.939,0.168735),
             ("wellington-east",Wellington.at(38.6,14.55),Wellington.at(20,6.32),1.69,0.137),
             ("wellington-west",Wellington.at(-2.2,9.52),Wellington.at(15.1,6.83),1.69,0.098),
@@ -942,6 +947,12 @@ if CommandLine.arguments.contains("--test") {
             if name.hasPrefix("keys-") && rise<5 {precondition(world.clear(p),name)}
             if name.hasPrefix("westgate-") && rise<5 {precondition(world.clear(p),name)}
             if name.hasPrefix("corbetts-") && rise<5 {precondition(world.clear(p),name)}
+            if name.hasPrefix("grain-") && rise<3 {precondition(world.clear(p),name)}
+            if name=="grain-photo" {
+                camera.camera!.fieldOfView=53.7724
+                camera.position=sc(v(p,world.survey.height(GrainStore.plans[0].reduce(.zero,+)/8)+rise))
+            }
+            if name=="grain-yard" {camera.camera!.fieldOfView=69}
             if name.hasPrefix("wellington-") && rise<5 {precondition(world.clear(p),name)}
             if name=="wellington-photo" {
                 camera.camera!.fieldOfView=52.675
@@ -961,7 +972,7 @@ if CommandLine.arguments.contains("--test") {
             if name=="gallery-photo" {camera.camera!.fieldOfView=61.006989}
             if name=="pearce" {camera.camera!.fieldOfView=28}
             if name=="pearce-head" {camera.camera!.fieldOfView=19}
-            let size=name=="wellington-photo" ? CGSize(width:1380,height:922):name=="corbetts-photo" ? CGSize(width:1600,height:1044):name=="westgate-photo" ? CGSize(width:1620,height:1080):name=="park-garden" ? CGSize(width:1380,height:926):name=="keys-photo" ? CGSize(width:960,height:720):
+            let size=name=="grain-photo" ? CGSize(width:1600,height:1048):name=="wellington-photo" ? CGSize(width:1380,height:922):name=="corbetts-photo" ? CGSize(width:1600,height:1044):name=="westgate-photo" ? CGSize(width:1620,height:1080):name=="park-garden" ? CGSize(width:1380,height:926):name=="keys-photo" ? CGSize(width:960,height:720):
                 name=="gas-photo" ? CGSize(width:720,height:960):
                 name=="seymour-photo" ? CGSize(width:1160,height:507):
                 name=="seymour-court" ? CGSize(width:930,height:407):
