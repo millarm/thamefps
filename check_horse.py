@@ -65,6 +65,37 @@ def check():
 
 
 
+def check_entry(im, eye, focal):
+    # Operator's corner photograph scaled to 1000 px wide. Rectify the
+    # entrance on the wall plane using the pavement and eaves as datums.
+    r = (np.array([625, 652, 682])-399)/525
+    along = 11.42*r/(352/273 - (352/273-1)*r)
+    height = .14 + 5.43*(512-28*r[1]-481)/(352-79*r[1])
+    c, s = np.cos(.158), np.sin(.158)
+    depth = 13.4*c + (height-eye)*s
+    expected_x = 600 + (along-5.71)*focal/depth
+    expected_y = 400 - ((height-eye)*c-13.4*s)*focal/depth
+    # Follow the central dark leaf down to the lighter stone nosing.
+    step = im[650:720, 516:544].mean(axis=(1, 2))
+    row = 650 + np.flatnonzero(step > 40)[0]
+    # The unlit door is darker than the painted posts on both sides.
+    dark = im[585:658].mean(axis=(0, 2)) < 36
+    left = 525 - np.flatnonzero(~dark[525::-1])[0] + 1
+    right = 525 + np.flatnonzero(~dark[525:])[0]
+    error = np.array([left, right, row]) - [expected_x[0], expected_x[2], expected_y]
+    print('Door edges and step', left, right, row, 'offsets from photo in pixels', error.round(2))
+    assert np.abs(error[:2]).max() < 7 and abs(error[2]) < 5
+    # Resolve all nine lights and the dark glazing bars in the close view.
+    with Image.open('build/horse-porch.png') as image:
+        close = np.asarray(image.convert('RGB'), dtype=float)
+    crop = close[395:538, 525:666].mean(axis=2)
+    for profile in (crop.mean(axis=0), crop.mean(axis=1)):
+        spans = np.flatnonzero(np.diff(np.r_[False, profile < 27, False])).reshape(-1, 2)
+        bars = [(a, b) for a, b in spans if a > 3 and b < len(profile)-3 and b-a >= 2]
+        print('Glazing bars', np.asarray(bars).tolist())
+        assert len(bars) == 2
+
+
 def check_front():
     # Rectify horizontal distances with the end heights of the front
     # wall. The two vertical edges subtend 352 and 273 pixels in the
@@ -75,8 +106,8 @@ def check_front():
         assert image.size == (1200,800)
         im = np.array(image.convert('RGB'),dtype=float)
     red,_,blue = im[307:360].mean(axis=0).T
-    # The projecting sign obscures part of the third bay. Group the
-    # visible lights across this interruption before finding the centre.
+    # Group the visible lights across narrow glazing bars before
+    # finding the centre of each sash.
     mask = np.convolve(blue-red,np.ones(10)/10,mode='same') > 5
     spans = np.flatnonzero(np.diff(np.r_[False,mask,False])).reshape(-1,2)
     bays = []
@@ -96,6 +127,7 @@ def check_front():
     delta = abs(projected-centres)
     print('Sash centres', centres, 'absolute photo offsets in game pixels',delta.round(1))
     assert delta.max()<9
+    check_entry(im, read("build/horse-roof")["eye"], focal)
 
 
 if __name__ == '__main__':

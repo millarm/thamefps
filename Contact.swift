@@ -211,6 +211,7 @@ extension World {
                         let a=drive?.trim(start,toward:end) ?? start
                         let c=drive?.trim(end,toward:start) ?? end
                         if Bazaar.isFront(b,c,a) {continue}
+                        if b.id==BlackHorse.id && a==BlackHorse.end {continue}
                         if b.id==Mend.id && a==Mend.right {continue}
                         if b.id==Bank.id && a==Bank.left {continue}
                         if b.id==BellLane.jetty && a==BellLane.origin {continue}

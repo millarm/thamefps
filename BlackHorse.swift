@@ -7,6 +7,7 @@ enum BlackHorse {
     static let id=587863718, corner=P(81.23,112.73), end=P(70.89,107.88)
     static let width=distance(corner,end), u=normalize(end-corner), n=P(-u.y,u.x)
     static let bays=[2.17,4.81,7.51,10.14]
+    static let entry=4.81, opening=0.635, signX=6.86
     static func at(_ x:Double,_ z:Double)->P {corner+u*x+n*z}
 
     // Resolve the street hip and the long perpendicular ridge separately.
@@ -63,9 +64,25 @@ enum BlackHorse {
             let ray=world.contact(v(at(x+0.12,2),y+4.24),v(at(x+0.12,-1),y+4.24))!
             require(ray.material == .glass && abs(dot(P(ray.point.x,ray.point.z)-corner,n)-0.06)<0.005)
         }
+        require(signX+0.065 < bays[2]-0.495)
         let hood=at(bays[1],0.56)
         let hit=world.contact(v(hood,y+5),v(hood,y+1))!
         require(abs(hit.point.y-y-3.01)<0.01)
+        // A ray must pass through the old wall plane to reach the door.
+        for (x,height,depth,kind) in [(0.0,1.15,-0.3135,SurfaceKind.wood),
+                                      (0.0,1.86,-0.302,.glass),
+                                      (0.0,0.29,0.103,.stone),
+                                      (0.0,1.323,-0.249,.metal),
+                                      (0.724,1.49,0.187,.metal),
+                                      (0.466,1.223,-0.207,.metal),
+                                      (0.78,1.21,0.117,.wood),
+                                      (1.42,1.37,0.0,.stone)] {
+            let start=at(entry+x,2), end=at(entry+x,-0.6)
+            let contact=world.contact(v(start,y+height),v(end,y+height))!
+            let measured=dot(P(contact.point.x,contact.point.z)-corner,n)
+            print("Black Horse entrance",x,height,measured,contact.material)
+            require(contact.material==kind && abs(measured-depth)<0.004)
+        }
         let crest=at(8.43,-3.35)
         let ridge=world.contact(v(crest,y+12),v(crest,y+3))!
         // The vertical trace hits the rounded cap before the tile planes.
@@ -74,9 +91,10 @@ enum BlackHorse {
         let slope=at(8.43,-2.85)
         let tile=world.contact(v(slope,y+12),v(slope,y+3))!
         require(abs(tile.point.y-y-6.965)<0.015)
-        struct Profile:Encodable {let vertices:[V], faces:[Int], base:Double}
+        struct Profile:Encodable {let vertices:[V], faces:[Int], base:Double, eye:Double}
         let floor=world.survey.height(b.points.reduce(P.zero,+)/Double(b.points.count))+world.survey.datum
-        let profile=Profile(vertices:roof.vertices,faces:roof.faces,base:floor+roof.base)
+        let profile=Profile(vertices:roof.vertices,faces:roof.faces,base:floor+roof.base,
+                            eye:world.survey.height(at(5.71,13.4))+1.67-y)
         try JSONEncoder().encode(profile).write(to:URL(fileURLWithPath:"build/horse-roof.json"))
         print("Checked the Black Horse hip, entrance hood, four sash bays and both pavements")
     }
@@ -89,7 +107,8 @@ extension World {
         let f=Front(m,BlackHorse.corner,BlackHorse.u)
         let side=Front(m,BlackHorse.corner,BlackHorse.n)
         roofs[b.id]!.draw(m,h,0x854d3d,render)
-        for (a,c) in edges(b.points) {m.wall(a,c,-1.15,h,render)}
+        let door=BlackHorse.entry, half=BlackHorse.opening
+        for (a,c) in edges(b.points) where a != BlackHorse.end {m.wall(a,c,-1.15,h,render)}
         m.offset=survey.height(f.point(w/2,0))
         let frontView=Front(m,f.point(w/2,0.55),f.u)
         let laneView=Front(m,side.point(-7,0),side.u)
@@ -102,9 +121,22 @@ extension World {
             }
             start=m.vert.count
         }
+        let left=door-half, right=door+half
+        f.panel(left/2,0,left,-1.15,h+ground-m.offset,render)
+        f.panel((right+w)/2,0,w-right,-1.15,h+ground-m.offset,render)
+        f.panel(door,0,2*half,2.69,h+ground-m.offset,render)
+        f.box(door,-0.15,2*half,0.506,-0.43,0.388,green)
+        f.box(door,-0.15,2*half,0.539,0.388,0.416,0x89857a)
+        f.box(door,-0.154,2*half,0.348,2.66,2.703,green)
+        for x in [left,right] {
+            m.wall(f.point(x,-0.365),f.point(x,0),0.38,2.69,green)
+        }
         func band(_ face:Front,_ a:Double,_ b:Double,_ top:Double) {
             let x=(a+b)/2, width=b-a
-            face.box(x,0.013,width,0.046,-0.42,0.625,green)
+            if a==0 {
+                face.box(left/2,0.013,left,0.046,-0.42,0.625,green)
+                face.box((right+w)/2,0.013,w-right,0.046,-0.42,0.625,green)
+            } else {face.box(x,0.013,width,0.046,-0.42,0.625,green)}
             face.box(x,0.068,width,0.142,top-0.18,top-0.075,dark)
             face.rod(face.pos(a,0.166,top-0.07),face.pos(b,0.166,top-0.07),0.073,dark,10)
             for i in 0..<Int(width/0.43) {
@@ -153,22 +185,46 @@ extension World {
             window(lane,x,0.97,1.07,2.49,2,false)
         }
         collect(.glass)
-        let door=BlackHorse.bays[1]
-        e.door(door,0.041,1.11,2.54,0x202322)
-        for i in -1...1 {
-            for j in 0...2 {
-                let x=door+Double(i)*0.29, y=1.54+Double(j)*0.288
-                f.panel(x,0.113,0.266,y,y+0.262,0x393e3d)
-            }
-        }
-        f.box(door,0.426,1.97,0.92,2.786,3.01,green)
-        f.box(door,0.426,2.05,0.963,2.955,3.01,dark)
+        // Recessed painted door with nine glazed lights and two fielded panels.
+        let paint=0x202523, brass=0xb69859
+        f.box(door,0.036,1.56,0.145,2.574,2.704,green)
+        f.box(door,-0.352,1.273,0.077,0.412,2.67,paint)
         for sign in [-1.0,1.0] {
-            let x=door+sign*0.815
+            f.box(door+sign*0.571,-0.303,0.126,0.089,0.41,2.66,0x191d1b)
+            let x=door+sign*0.237
+            f.box(x,-0.304,0.413,0.034,0.507,1.209,0x141716)
+            f.box(x,-0.286,0.352,0.026,0.541,1.175,paint)
+            f.box(door+sign*0.724,0.046,0.185,0.142,0.13,2.77,green)
+            f.box(door+sign*0.735,0.059,0.208,0.173,0.14,0.649,green)
+            f.box(door+sign*0.78,0.082,0.186,0.194,2.604,2.72,dark)
+        }
+        for (z,w,depth,bottom,top,colour) in [
+            (0.44,2.02,0.96,2.687,2.736,dark),
+            (0.44,1.965,0.944,2.735,2.849,green),
+            (0.44,2.01,0.976,2.848,2.88,dark),
+            (0.44,2.08,1.016,2.879,2.962,green),
+            (0.44,2.14,1.046,2.961,3.01,dark)] {
+            f.box(door,z,w,depth,bottom,top,colour)
+        }
+        for i in [-1,1] {
+            f.box(door+Double(i)*0.157,-0.29,0.027,0.041,1.438,2.48,paint)
+        }
+        for y in [1.435,1.781,2.127,2.473] {f.box(door,-0.29,0.974,0.05,y-0.017,y+0.017,paint)}
+        collect(.wood)
+        f.panel(door,-0.302,0.944,1.435,2.473,0x41494b)
+        collect(.glass)
+        f.box(door,-0.281,0.263,0.064,1.282,1.355,brass)
+        f.panel(door,-0.246,0.217,1.292,1.308,0x39362b)
+        f.rod(f.pos(door+0.466,-0.31,1.223),f.pos(door+0.466,-0.207,1.223),0.042,brass,12)
+        f.box(door+0.724,0.145,0.105,0.079,1.413,1.755,dark)
+        for y in [1.49,1.667] {f.circle(door+0.724,0.187,y,0.035,brass)}
+        collect(.metal)
+        for sign in [-1.0,1.0] {
+            let x=door+sign*0.78
             for i in 0..<12 {
                 func pt(_ j:Int)->V {
                     let t=Double(j)*Double.pi/24
-                    return f.pos(x,0.75-0.62*cos(t),2.13+0.66*sin(t))
+                    return f.pos(x,0.75-0.62*cos(t),2.045+0.66*sin(t))
                 }
                 f.rod(pt(i),pt(i+1),0.064,green,7)
             }
@@ -191,7 +247,15 @@ extension World {
         for (label,x,y) in [("THE",-3.03,4.86),("BLACK",-2.24,4.30),("HORSE",-1.38,3.72)] {
             side.sign(label,1.38,0.32,0.11,y,0x423e35,x)
         }
-        let bracket=7.35
+        let bracket=BlackHorse.signX
+        f.box(bracket,0.04,0.109,0.118,4.76,5.385,dark)
+        // The paired narrow picture lights hang clear of both faces.
+        for sign in [-1.0,1.0] {
+            let lamp=bracket+sign*0.213
+            f.rod(f.pos(bracket,0.15,4.696),f.pos(lamp,0.15,4.696),0.014,dark)
+            f.rod(f.pos(lamp,0.15,4.696),f.pos(lamp,1.291,4.696),0.025,dark)
+            f.box(lamp,0.742,0.052,0.985,4.67,4.684,0xcac5b9)
+        }
         f.rod(f.pos(bracket,0,4.96),f.pos(bracket,1.46,4.96),0.034,dark)
         f.rod(f.pos(bracket,0.065,5.41),f.pos(bracket,1.38,4.96),0.025,green)
         for z in [0.26,1.28] {f.rod(f.pos(bracket,z,4.68),f.pos(bracket,z,4.97),0.017,dark)}
@@ -202,9 +266,9 @@ extension World {
             board.sign("BLACK HORSE",1.034,0.127,0.063,3.683,white)
             board.horseMark()
         }
-        // Three wrought-iron scrolls sit above the projecting board.
-        for j in 0..<3 {
-            let z=0.25+Double(j)*0.42
+        // Four wrought-iron scrolls sit above the projecting board.
+        for j in 0..<4 {
+            let z=0.18+Double(j)*0.377
             let y=5.39-0.325*z
             func curl(_ k:Int)->V {
                 let t=Double(k)/22, r=0.142-0.119*t, a=t*7.7
@@ -221,13 +285,8 @@ extension World {
             f.box(x,0.208,1.82,0.32,0.929,1.112,0x343936)
             for j in 0..<8 {f.flowers(x-0.765+Double(j)*0.22,0.246,1.116,j)}
         }
-        for (face,x) in [(f,0.56),(f,3.72),(f,9.17),(f,11.31),(side,-0.68)] {
-            face.rod(face.pos(x,0,2.93),face.pos(x,0.56,2.93),0.017,dark)
-            for s in [-1.0,1.0] {
-                face.rod(face.pos(x,0.514,2.93),face.pos(x+s*0.18,0.514,2.46),0.008,dark)
-            }
-            face.rod(face.pos(x,0.514,2.29),face.pos(x,0.514,2.46),0.17,0x965736,12)
-            face.flowers(x,0.514,2.45,Int(abs(x)*18))
+        for (face,x) in [(f,0.56),(f,3.54),(f,9.17),(f,11.31),(side,-0.68)] {
+            face.horseBasket(x,Int(abs(x)*18))
         }
         m.offset=ground
     }
@@ -289,6 +348,30 @@ private extension Front {
 }
 
 extension Front {
+    func horseBasket(_ x:Double,_ seed:Int) {
+        let iron=0x383633
+        rod(pos(x,0,2.963),pos(x,0.574,2.963),0.014,iron)
+        rod(pos(x,0.05,2.737),pos(x,0.413,2.963),0.012,iron)
+        let centre=pos(x,0.513,2.295)
+        func rim(_ i:Int,_ j:Int)->V {
+            let angle=Double(i)*Double.pi/10
+            let radius=[0.107,0.138,0.167,0.187,0.202,0.215,0.218][j]
+            return centre+v(u*cos(angle)+n*sin(angle),0)*radius+V(0,0.037*Double(j),0)
+        }
+        for i in 0..<20 {
+            for j in 0..<6 {
+                let colour=[0x865027,0xb07439,0x995c2e,0xc3894a][(j+2*i+seed)%4]
+                m.quad(rim(i,j),rim(i+1,j),rim(i+1,j+1),rim(i,j+1),colour)
+            }
+            rod(rim(i,6),rim(i+1,6),0.012,0x885631,5)
+            m.tri(centre,rim(i,0),rim(i+1,0),0x6d4527)
+        }
+        for i in [0,7,13] {rod(pos(x,0.513,2.963),rim(i,6),0.007,iron,5)}
+        for j in 0..<3 {
+            let a=Double(j)*2.094
+            flowers(x+0.076*cos(a),0.513+0.076*sin(a),2.509,seed+7*j)
+        }
+    }
     func flowers(_ x:Double,_ z:Double,_ y:Double,_ seed:Int) {
         for j in 0..<23 {
             let a=Double(j+seed)*2.39996, d=v(u*sin(a)+n*cos(a),0)
