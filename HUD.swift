@@ -387,11 +387,40 @@ final class HUD:NSView {
                     orange.setFill();arrow.fill()
                 }
                 let danger=r.damageWarning
-                if let bolt=r.incoming, bolt.travel(r.elapsed)<bolt.range {
-                    let left=1-bolt.travel(r.elapsed)/bolt.range
+                let pulse=r.pulseWarning
+                if pulse != nil || danger {
+                    // Keep the label readable above bright roofs and sky.
+                    fill(cx-66,cy+51,132,22,dark,0.87)
+                }
+                if let warning=pulse {
+                    let left=warning.remaining, ink=warning.danger ? orange:accent
                     fill(cx-66,cy+48,132,3,dark,0.8)
-                    fill(cx-66*left,cy+48,132*left,3,orange)
-                    label("SIDESTEP",cx,cy+56,12,orange,true,0.5)
+                    fill(cx-66*left,cy+48,132*left,3,ink)
+                    label(warning.danger ? "SIDESTEP":"PULSE CLEAR",cx,cy+56,12,ink,true,0.5)
+                    if let d=warning.bearing {
+                        // This arc points back along the fired shot, independent
+                        // of the outward arrow for the current target.
+                        let a=atan2(d.y,d.x)*180/Double.pi
+                        let radius=min(116.0,h*0.205), side=P(-d.y,d.x)
+                        let centre=NSPoint(x:cx,y:cy)
+                        let arc=NSBezierPath()
+                        for s in [-1.0,1.0] {
+                            let mid=a+13*s
+                            arc.move(to:NSPoint(x:cx+radius*cos((mid-8)*Double.pi/180),y:cy+radius*sin((mid-8)*Double.pi/180)))
+                            arc.appendArc(withCenter:centre,radius:radius,startAngle:mid-8,endAngle:mid+8)
+                        }
+                        arc.lineCapStyle = .round
+                        dark.setStroke();arc.lineWidth=7;arc.stroke()
+                        orange.setStroke();arc.lineWidth=3;arc.stroke()
+                        let base=P(cx,cy)+d*(radius+3), tip=NSBezierPath()
+                        for (i,p) in [base-side*6,base+side*6,base-d*10].enumerated() {
+                            let q=NSPoint(x:p.x,y:p.y)
+                            if i==0 {tip.move(to:q)} else {tip.line(to:q)}
+                        }
+                        tip.close();tip.lineJoinStyle = .round
+                        dark.setStroke();tip.lineWidth=3;tip.stroke()
+                        orange.setFill();tip.fill()
+                    }
                 } else if r.lock>0 {
                     fill(cx-66,cy+48,132,3,dark,0.8)
                     fill(cx-66,cy+48,132*r.lock/2.45,3,danger ? orange:accent)

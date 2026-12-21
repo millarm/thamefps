@@ -3,6 +3,7 @@ import simd
 
 /// One active drone. Even a maximum-range miss expires before the next charge.
 struct Incoming {
+    static let shieldRadius=0.42
     static let offset=V(0,0.16,0)
     let origin:V, direction:V, launched:Double, speed:Double
     let range:Double, limit:Double, stop:Contact?
@@ -23,6 +24,34 @@ struct Incoming {
 }
 
 extension Run {
+    struct PulseWarning {
+        let remaining:Double, danger:Bool, bearing:P?
+    }
+
+    /// Intersect the remaining, cover-clipped segment with the shield at
+    /// its displayed position. Re-evaluate on every pose, including a
+    /// reversal back into the beam. Never extrapolate the player's input.
+    var pulseWarning:PulseWarning? {
+        guard !exploring,result == .playing,let bolt=incoming else {return nil}
+        let travelled=bolt.travel(elapsed)
+        guard travelled<bolt.limit else {return nil}
+        let centre=eye-Incoming.offset
+        let along=dot(centre-bolt.origin,bolt.direction)
+        let nearest=min(bolt.limit,max(travelled,along))
+        let closest=bolt.point(nearest)
+        let danger=distance_squared(closest,centre)<=Incoming.shieldRadius*Incoming.shieldRadius
+        // A retreating player can still be hit past the initial aim point.
+        let end=min(bolt.limit,danger ? max(along,travelled):bolt.range)
+        guard danger || travelled<end else {return nil}
+        let source=P(-bolt.direction.x,-bolt.direction.z)
+        var bearing:P?
+        if danger && length_squared(source)>1e-8 {
+            let d=normalize(source)
+            bearing=P(dot(right,d),dot(forward,d))
+        }
+        return PulseWarning(remaining:1-travelled/max(1e-8,end),danger:danger,bearing:bearing)
+    }
+
     mutating func advanceIncoming(_ previousEye:V,_ cues:inout [Cue]) {
         guard let bolt=incoming else {return}
         let a=bolt.travel(elapsed-Self.step), b=bolt.travel(elapsed)
@@ -34,7 +63,7 @@ extension Run {
         let relative=bolt.point(a)-from
         let step=bolt.direction*(b-a)-motion
         let t=max(0,min(1,-dot(relative,step)/max(1e-12,length_squared(step))))
-        if length_squared(relative+step*t)<=0.42*0.42 &&
+        if length_squared(relative+step*t)<=Incoming.shieldRadius*Incoming.shieldRadius &&
             world.unobstructed(bolt.point(a),from+motion*t) {
             incoming=nil
             shield=max(0,shield-20)
@@ -71,6 +100,20 @@ func checkIncoming() {
     let events=launch.advance(Run.step,Controls())
     precondition(events == [.launch] && launch.shield==100 && launch.lock==0)
     let bolt=launch.incoming!
+    precondition(launch.pulseWarning?.danger==true)
+    var probe=launch
+    let across=probe.right
+    for (offset,unsafe) in [(0.419,true),(0.421,false),(-0.43,false),(-0.41,true),(0.0,true)] {
+        probe.position=launch.position+across*offset
+        precondition(probe.pulseWarning?.danger==unsafe)
+    }
+    probe.position=launch.position-launch.forward*1.3
+    probe.elapsed=bolt.launched+(bolt.range+0.1)/bolt.speed
+    precondition(probe.pulseWarning?.danger==true)
+    probe.position=launch.position+across
+    precondition(probe.pulseWarning==nil)
+    probe=launch;probe.result = .clear
+    precondition(probe.pulseWarning==nil)
     print("High Street launch",bolt.range,bolt.limit,bolt.range/bolt.speed)
     for hz in [30,60,120,144] {
         for moving in [false,true] {
@@ -94,6 +137,7 @@ func checkIncoming() {
     let shot=Incoming(source,behind.eye,0)
     precondition(shot.limit<shot.range && shot.stop?.material == .glass)
     behind.incoming=shot
+    precondition(behind.pulseWarning?.danger==false)
     let contact=behind.advance(0.25,Controls())
     precondition(contact.contains{$0.strike == .glass} && behind.shield==100 && behind.incoming==nil)
     precondition(behind.marks.count==1 && behind.marks[0].incoming && behind.marks[0].hit.material == .glass)
@@ -106,6 +150,10 @@ func checkIncoming() {
         // Destroy the shooter, turn before impact, then face the old launch point.
         precondition(turned.advance(Run.step,Controls(fire:true)).contains(.hit))
         let yaw=turned.yaw
+        for (shift,d) in [(0.0,P(0,1)),(0.5,P(1,0)),(1.0,P(0,-1)),(-0.5,P(-1,0))] {
+            turned.yaw=yaw+shift*Double.pi
+            precondition(distance(turned.pulseWarning!.bearing!,d)<0.001)
+        }
         turned.yaw=yaw+Double.pi/2
         for _ in 0..<hz where turned.shield==100 { _=turned.advance(1/Double(hz),Controls()) }
         precondition(turned.shield==80 && turned.shieldPan>0.999)
@@ -119,6 +167,20 @@ func checkIncoming() {
         for _ in 0..<2 {_=turned.advance(0.25,Controls())}
         precondition(turned.shieldDirection==nil)
     }
+    for hz in [30,60,120,144,240] {
+        var dodge=launch, cleared=false
+        let input=Controls(move:P(1,0))
+        for _ in 0..<hz {
+            _=dodge.advance(1/Double(hz),input)
+            let pose=dodge.view(input)
+            if let warning=pose.pulseWarning {
+                if !warning.danger {cleared=true;precondition(warning.bearing==nil)}
+                else {precondition(!cleared && warning.bearing != nil)}
+            }
+        }
+        precondition(cleared && dodge.shield==100 && dodge.pulseWarning==nil)
+    }
+    print("Verified pulse warnings for return to path, retreat, clipped flight and dodges at 30–240 Hz")
     print("Verified shield bearing through shooter destruction, turns and fade at five display rates")
     var counter=launch
     precondition(counter.advance(Run.step,Controls(fire:true)).contains(.hit))

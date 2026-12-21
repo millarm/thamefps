@@ -863,6 +863,19 @@ func renderIncoming(_ renderer:SCNRenderer) throws {
     var struck=chargedRun()
     _=struck.advance(Run.step,Controls())
     _=struck.advance(Run.step,Controls(fire:true))
+    let facing=struck.yaw
+    for (name,turn) in [("front",0.0),("right",0.5),("rear",1.0),("left",-0.5)] {
+        var pose=struck
+        pose.yaw=facing+Double.pi*turn
+        camera.position=sc(pose.eye)
+        camera.eulerAngles=sc(V(pose.pitch,pose.yaw,0))
+        equipment.apply(pose)
+        let image=renderer.daylightShot(atTime:pose.elapsed,with:size,antialiasingMode:.multisampling4X)
+        hud.state=pose
+        try hud.snapshot(image,"threat-"+name)
+        hud.state.incoming=nil
+        try hud.snapshot(image,"threat-"+name+"-clear")
+    }
     for _ in 0..<120 where struck.shield==100 {_=struck.advance(Run.step,Controls())}
     precondition(struck.shield==80 && struck.index==1)
     let initial=struck.yaw
