@@ -61,40 +61,52 @@ if __name__ == '__main__':
         print(name, 'median and maximum error in pixels', np.median(dist), max(dist))
         print(diff.round(1))
 
-# Approximate kerb-relative registration of the furniture using the same view.
-# The bus-stop marker lies on the kerb, not in the middle of the shelter.
-def shelter_landmarks(along, setback, fascia, sign):
-    axis = np.array([.68, .73])
-    axis /= np.linalg.norm(axis)
-    normal = np.array([-axis[1], axis[0]])
-    ridge = np.array([16.06, 15.66])
-    ridge /= np.linalg.norm(ridge)
-    across = np.array([ridge[1], -ridge[0]])
+def stop_posts(path):
+    """Scan below the mid rail in the matched southeast view."""
+    from check_windows import read
+    from scipy.ndimage import find_objects, label
 
-    def local(x, z, y):
-        d = np.array([-5.15, 7.75]) + x*axis + z*normal - [-1.99, -1.94]
-        return [across @ d, ridge @ d, y]
-
-    return np.array([
-        local(along-2.24, setback+.62, .16), local(along+2.24, setback+.62, .16),
-        local(along+2.24, setback-.68, .16), local(along-2.24, setback+.62, fascia),
-        local(along+2.24, setback+.62, fascia), local(along+2.86, setback+.46, .16),
-        local(sign, setback-.41, .16), local(sign, setback-.41, 2.72),
-    ])
+    r, g, b = read(path)
+    assert r.shape == (576, 768)
+    steel = (r < 49) & (g < 55) & (b < 67)
+    columns = steel[420:455, 287:452].mean(axis=0) > .74
+    spans = [s[0] for s in find_objects(label(columns)[0])]
+    return np.array([287+(s.start+s.stop-1)/2 for s in spans if 2 <= s.stop-s.start <= 7])
 
 
-if __name__ == '__main__':
-    photo = np.array([[285, 461], [443, 469], [461, 469], [292, 360],
-                      [445, 347], [502, 473], [590, 484], [581, 338]])
-
-    def stop_error(p):
-        return residuals(fit.x, np.c_[shelter_landmarks(*p), photo]).ravel()
-
-    # Limit the setback to leave a passage behind the glass. The flag is
-    # adjusted independently after this initial fit to the physical posts.
-    stop = least_squares(stop_error, [3.06, -1.14, 2.47, 8.52],
-                         bounds=([2.94, -2.05, 2.25, 8], [5.3, -1.1, 2.67, 11]))
-    print('Shelter along kerb, lateral offset, fascia height, sign along kerb', stop.x)
+def check_stop():
+    # The outer pair set the span. Check the four intermediate uprights
+    # separately to catch a changed pane count or a reversed glass wall.
+    expected = np.array([290.5, 315.5, 342.5, 372.5, 405.5, 440.5])
+    posts = stop_posts('build/hall-photo.png')
+    assert len(posts) == 6, posts
+    error = abs(posts-expected)
+    print('Shelter uprights', posts, 'internal mean and maximum error', error[1:-1].mean(), max(error))
+    assert max(error) < 5
+    # Recover the printed scale and compare three map symbols to the
+    # footprint centres, independently of the sign's drawing code.
+    from check_windows import read, load
+    board = read('build/hall-board.png')
+    r, g, b = board
+    assert board.shape == (3, 800, 1200)
+    scale = ((g[493, 640:715] < 65).sum())/50
+    assert 0.88 < scale < 1.03, scale
+    y, x = np.where((r[275:296, 590:610] > 80) & (g[275:296, 590:610] < 70))
+    assert len(x) > 60
+    here = np.array([590+x.mean(), 275+y.mean()])
+    u = np.array([.68, .73])
+    u /= np.linalg.norm(u)
+    stop = [-5.15, 7.75] + u*3.77 - np.array([-u[1], u[0]])*2.40
+    town = load('town')
+    for name in ['Waitrose', 'Thame Library', 'The Birdcage']:
+        place = next(b for b in town['buildings'] if b['name'] == name)
+        expected = here + (np.mean(place['points'], axis=0)-stop)*scale
+        cx, cy = np.rint(expected).astype(int)
+        yy, xx = np.where(g[cy-9:cy+10, cx-9:cx+10] < 65)
+        assert len(xx) > 18, name
+        error = np.linalg.norm([cx-9+xx.mean(), cy-9+yy.mean()]-expected)
+        print(name, 'map symbol error in pixels', round(error, 2))
+        assert error < 6
 
 
 def upper_rails(path):
@@ -184,5 +196,6 @@ if __name__ == '__main__':
     import sys
     if '--render' in sys.argv:
         check_sashes()
+        check_stop()
         error = check_stack_render('build/hall-photo.png')
         assert error.mean() < 7 and error.max() <= 19, 'Check the southeast stack registration'
