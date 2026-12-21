@@ -83,9 +83,8 @@ enum Oxford {
 extension World {
     /// Each course follows a contour of the actual roof triangle. Carry
     /// the same gauge around the hips so the lower tile edges line up.
-    func oxfordTiles(_ m:Batch) {
-        let roof=Oxford.roof,pts=roof.positions(roof.base,roof.base)
-        let palette=[0x854d40,0x895244,0x815042,0x96594b,0x7f4b40,0x89523e]
+    func tileCourses(_ m:Batch,_ roof:Roof,_ palette:[Int]) {
+        let pts=roof.positions(roof.base,roof.base)
         for j in stride(from:0,to:roof.faces.count,by:3) {
             let t=roof.faces[j...j+2].map{pts[$0]}.sorted{$0.y<$1.y}
             let a=t[0],b=t[1],c=t[2]
@@ -94,7 +93,7 @@ extension World {
             func cut(_ q:V,_ r:V,_ y:Double)->V {q+(r-q)*((y-q.y)/(r.y-q.y))}
             let lift=V(0,0.022,0)
             for k in 0..<38 {
-                let y=Oxford.base+Double(k)*0.141
+                let y=roof.base+Double(k)*0.141
                 let low=max(y,a.y),high=min(c.y,y+0.141)
                 if high-low<0.0001 {continue}
                 for (q,r) in [(a,b),(b,c)] {
@@ -108,6 +107,10 @@ extension World {
                 }
             }
         }
+    }
+    func oxfordTiles(_ m:Batch) {
+        let roof=Oxford.roof,pts=roof.positions(roof.base,roof.base)
+        tileCourses(m,roof,[0x854d40,0x895244,0x815042,0x96594b,0x7f4b40,0x89523e])
         let f=Front(m,Oxford.centre,Oxford.u)
         for (i,j) in [(26,27),(27,28),(28,29),(30,27),(31,32),(32,33),(33,49),(49,34),
                       (34,35),(34,37),(37,48),(48,38),(38,40),(38,39),(38,41),(41,42),

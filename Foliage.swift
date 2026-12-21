@@ -444,7 +444,10 @@ extension World {
                 let radius=pollard ? min(east < -11 ? 0.91:1.04,t.w*0.85):t.w
                 audibleCrowns.append((crown,radius))
                 let trunkWidth=pollard ? 0.14:min(0.33,h*0.018)
-                let solid=pollard || (h>=6 && inside(p,town.boundary))
+                // The garden photograph shows a clear stem below the small
+                // tree beside the Summersbee Court terrace.
+                let gardenTree=distance_squared(p,Summersbee.at(31.7,18.1))<0.04
+                let solid=gardenTree || pollard || (h>=6 && inside(p,town.boundary))
                 let first=m.vert.count
                 defer {if solid {registerTrunk(p,trunkWidth,m,first)}}
                 var rng=RandomStream(state:UInt64(abs(Int(t.x*12345+t.y*117))))
@@ -457,7 +460,7 @@ extension World {
                     continue
                 }
                 // Keep the measured tree and its crown above the shopping walk.
-                let walk=distance_squared(p,P(12.44,-48.89))<0.01
+                let walk=gardenTree || distance_squared(p,P(12.44,-48.89))<0.01
                 if !walk,let profile=shapes[t] {
                     matureTree(profile,m,base,lean,h,radius,trunkWidth,tint,&rng,&near,&far)
                     mature+=1

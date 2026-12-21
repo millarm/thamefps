@@ -275,7 +275,9 @@ def check():
     oxford={f'oxford/{j}' for j in range(26) if j not in {1,3,7,9,11,14}}
     oxford.update(['oxford/dormer/0','oxford/dormer/1'])
     assert {k for k in atlas if k.startswith('oxford/')}==oxford
-    assert len(atlas) == len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
+    court={f'summersbee/{j}' for j in range(19)}
+    assert {k for k in atlas if k.startswith('summersbee/')}==court
+    assert len(atlas) == len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():

@@ -121,6 +121,12 @@ extension World {
                 for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
             }
         }
+        let court=Summersbee.at(18,21)
+        if distance_squared(court,simd_clamp(court,simd_min(origin,end),simd_max(origin,end)))<1296 {
+            for part in summerParts where part.intersects(rayMin,rayMax) {
+                for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
+            }
+        }
         let oxford=Oxford.centre
         if distance_squared(oxford,simd_clamp(oxford,simd_min(origin,end),simd_max(origin,end)))<1600 {
             for part in oxfordParts where part.intersects(rayMin,rayMax) {

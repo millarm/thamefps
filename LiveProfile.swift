@@ -84,6 +84,7 @@ final class LiveProfile {
         Viewpoint("Park Street",ParkStreet.at(67.2,-10.65),ParkStreet.at(67.2,0),0.294),
         Viewpoint("Old Union",College.at(126,30.15),College.at(65,30.15),0.042),
         Viewpoint("Oxford House",Oxford.at(6,-8.522),Oxford.at(6,4),0.245),
+        Viewpoint("Summerbee Court",Summersbee.at(2,-6.8),Summersbee.at(13,1),0.16),
         Viewpoint("Western Bypass",P(-952.39,-618.90),P(-1110,-570),-0.025),
         Viewpoint("Wenman Road",P(1088,1098.8),P(1110,1180),-0.06)
     ]

@@ -101,6 +101,7 @@ if CommandLine.arguments.contains("--test") {
     try ParkStreet.check(world)
     try College.check(world)
     try Oxford.check(world)
+    try Summersbee.check(world)
     precondition(streetName(P(210,391))=="MAYS FIELD")
     checkRail()
     checkChinnor()
@@ -816,6 +817,11 @@ if CommandLine.arguments.contains("--test") {
             ("play-hop",PlayArea.at(27.32,2.1),PlayArea.at(27.32,4.4),1.62,-0.609),
             ("play-climb",PlayArea.at(10.43,8.35),PlayArea.at(8.67,16.9),1.67,0.07),
             ("play-gate",PlayArea.at(27.32,-2.16),PlayArea.at(27.32,13.8),1.67,0.027),
+            ("summer-photo",Summersbee.at(51.12,12.44),Summersbee.at(42.549,20.839),1.54,0.10685),
+            ("summer-front",Summersbee.at(2,-6.8),Summersbee.at(13,1),1.68,0.16),
+            ("summer-east",Summersbee.at(31.3,6.1),Summersbee.at(25.28,10),1.68,0.18),
+            ("summer-garden",Summersbee.at(18,11),Summersbee.at(5,28),1.68,0.12),
+            ("summer-roofs",Summersbee.at(54,-19),Summersbee.at(16,21),41,-0.61),
             ("oxford-photo",Oxford.at(0.657,-93.804),Oxford.at(3.335,0),49.703,-0.42853),
             ("oxford-street",Oxford.at(3,-15.8),Oxford.at(10,4),1.68,0.244),
             ("oxford-court",Oxford.at(-21.7,2.9),Oxford.at(-11.1,10.3),5.23,-0.035),
@@ -877,6 +883,7 @@ if CommandLine.arguments.contains("--test") {
                 camera.position=sc(v(p,world.survey.height(PlayArea.tower)+rise))
                 camera.camera!.fieldOfView=44.00685
             }
+            if name=="summer-photo" {camera.camera!.fieldOfView=64.204;precondition(world.clear(p))}
             if name=="oxford-photo" {camera.camera!.fieldOfView=33.6872}
             if name=="union-photo" {camera.camera!.fieldOfView=43}
             if name=="gallery-photo" {camera.camera!.fieldOfView=61.006989}
