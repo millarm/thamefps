@@ -1,4 +1,5 @@
 import AVFoundation
+import os
 import Foundation
 
 /// Original, deterministic PCM effects. No external sound library or system alerts.
@@ -116,33 +117,82 @@ enum Synthesis {
     }
 }
 
+/// The game publishes each tick's sounds together. The render callback
+/// owns all cursors and never waits on the game thread. Each slot holds
+/// the latest request for that voice, matching round-robin interruption.
+private final class Effects {
+    static let count=12
+    struct Voice {
+        var clip = -1, offset=0
+        var left:Float=0, right:Float=0
+    }
+    struct Requests {
+        var slots=Array(repeating:Voice(),count:Effects.count)
+        var next=0
+    }
+    let pending=OSAllocatedUnfairLock(initialState:Requests())
+    private let clips=Cue.samples.map(Synthesis.samples)
+    private let indices=Dictionary(uniqueKeysWithValues:Cue.samples.enumerated().map {($1,$0)})
+    private var playing=Array(repeating:Voice(),count:Effects.count)
+
+    func schedule(_ events:[Cue],_ pan:Float) {
+        pending.withLock { requests in
+            for cue in events {
+                let x:Float
+                switch cue {
+                case .hit,.warning,.launch,.damage,.armour:x=max(-1,min(1,pan))
+                case .step:x=cue.left==true ? -0.22:0.22
+                default:x=0
+                }
+                // Keep centre gain at unity, attenuate the far ear only.
+                requests.slots[requests.next]=Voice(clip:indices[cue.sample]!,
+                    left:cue.gain*(1-max(x,0)),right:cue.gain*(1+min(x,0)))
+                requests.next=(requests.next+1)%Self.count
+            }
+        }
+    }
+
+    func write(_ left:UnsafeMutablePointer<Float>,_ right:UnsafeMutablePointer<Float>,_ frames:Int) {
+        _=pending.withLockIfAvailable { requests in
+            for i in 0..<Self.count where requests.slots[i].clip>=0 {
+                playing[i]=requests.slots[i]
+                requests.slots[i].clip = -1
+            }
+        }
+        left.update(repeating:0,count:frames)
+        right.update(repeating:0,count:frames)
+        for i in 0..<Self.count where playing[i].clip>=0 {
+            let voice=playing[i], pcm=clips[voice.clip]
+            let n=min(frames,pcm.count-voice.offset)
+            for j in 0..<n {
+                let sample=pcm[voice.offset+j]
+                left[j]+=sample*voice.left
+                right[j]+=sample*voice.right
+            }
+            playing[i].offset+=n
+            if playing[i].offset==pcm.count {playing[i].clip = -1}
+        }
+    }
+}
+
 final class Soundscape {
     private let engine=AVAudioEngine()
     let ambience=Ambience()
-    private var buffers=[Cue:AVAudioPCMBuffer]()
-    private var players=[AVAudioPlayerNode]()
-    private var next=0
+    private let effects=Effects()
     private var available=false
     var active:Bool {available && engine.isRunning}
     init(offline:Bool=false){
-        let format=AVAudioFormat(standardFormatWithSampleRate:Synthesis.rate,channels:1)!
-        for cue in Cue.samples {
-            let pcm=Synthesis.samples(cue)
-            let count=AVAudioFrameCount(pcm.count)
-            let buffer=AVAudioPCMBuffer(pcmFormat:format,frameCapacity:count)!
-            buffer.frameLength=count
-            pcm.withUnsafeBufferPointer{src in buffer.floatChannelData![0].update(from:src.baseAddress!,count:src.count)}
-            buffers[cue]=buffer
+        let source=AVAudioSourceNode(format:ambience.format) { [effects] _,_,count,list in
+            let channels=UnsafeMutableAudioBufferListPointer(list)
+            guard channels.count==2,let l=channels[0].mData,let r=channels[1].mData else {return kAudio_ParamError}
+            effects.write(l.assumingMemoryBound(to:Float.self),r.assumingMemoryBound(to:Float.self),Int(count))
+            return noErr
         }
-        for _ in 0..<12 {
-            let node=AVAudioPlayerNode()
-            engine.attach(node)
-            if #available(macOS 27.0,*) {
-                do {try engine.connectNode(node,to:engine.mainMixerNode,format:format)}
-                catch {print("Audio connection unavailable: \(error)");return}
-            } else {engine.connect(node,to:engine.mainMixerNode,format:format)}
-            players.append(node)
-        }
+        engine.attach(source)
+        if #available(macOS 27.0,*) {
+            do {try engine.connectNode(source,to:engine.mainMixerNode,format:ambience.format)}
+            catch {print("Audio connection unavailable: \(error)");return}
+        } else {engine.connect(source,to:engine.mainMixerNode,format:ambience.format)}
         engine.attach(ambience.node)
         if #available(macOS 27.0,*) {
             do {try engine.connectNode(ambience.node,to:engine.mainMixerNode,format:ambience.format)}
@@ -164,27 +214,42 @@ final class Soundscape {
         return buffer
     }
     func play(_ events:[Cue],pan:Float) {
-        guard available && engine.isRunning else {return}
-        for cue in events {
-            let player=players[next]
-            next=(next+1)%players.count
-            switch cue {
-            case .hit,.warning,.launch,.damage,.armour:player.pan=pan
-            case .step:player.pan=cue.left==true ? -0.22:0.22
-            default:player.pan=0
-            }
-            player.volume=cue.gain
-            player.scheduleBuffer(buffers[cue.sample]!,at:nil,options:.interrupts)
-            if !player.isPlaying {
-                if #available(macOS 27.0,*) {
-                    do {try player.playAudio()} catch {print("Audio playback failed: \(error)")}
-                } else {player.play()}
-            }
-        }
+        guard available && !events.isEmpty else {return}
+        effects.schedule(events,pan)
     }
 }
 
 extension Soundscape {
+    /// Exercise the first simultaneous shot and impact after one second
+    /// on the menu. A started voice must stay silent until scheduled.
+    static func checkVoiceStart() throws {
+        let sound=Soundscape(offline:true)
+        precondition(sound.active)
+        func peaks(_ block:AVAudioPCMBuffer)->[Float] {
+            (0..<2).map { channel in
+                let samples=UnsafeBufferPointer(start:block.floatChannelData![channel],count:Int(block.frameLength))
+                return samples.reduce(Float.zero) {max($0,abs($1))}
+            }
+        }
+        for _ in 0..<60 {
+            let quiet=peaks(try sound.render())
+            precondition(quiet.allSatisfy{$0<0.00001})
+        }
+        sound.play([.pulse,.hit],pan:1)
+        let block=try sound.render(), attack=peaks(block)
+        // The pulse is centred. The hard-right hit must add a distinct
+        // signal to the right channel in this same block.
+        let stereo=block.floatChannelData!
+        precondition((0..<Int(block.frameLength)).contains {abs(stereo[1][$0]-stereo[0][$0])>0.01})
+        precondition(attack.allSatisfy{$0>0.01 && $0<1})
+        let pulse=Synthesis.samples(.pulse), hit=Synthesis.samples(.hit)
+        for i in 0..<Int(block.frameLength) {
+            precondition(abs(stereo[0][i]-0.67*pulse[i])<0.00001)
+            precondition(abs(stereo[1][i]-0.67*(pulse[i]+hit[i]))<0.00001)
+        }
+        print("Validated 12 idle voices and first-block pulse and hit mix",attack)
+    }
+
     /// Record the real stereo mixer with enough separation to hear both the
     /// leading attack and the decay. This also exercises voice reuse.
     static func surfaceDemo() throws {

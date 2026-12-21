@@ -12,6 +12,15 @@ rate, audio = wavfile.read(Path('build/surfaces.wav'))
 assert rate == 48000 and audio.shape == (37*19200, 2)
 assert np.all(np.isfinite(audio)) and 0.1 < np.max(np.abs(audio)) < 1
 bursts = audio.astype(float).reshape(37, 19200, 2)
+# Each buffer was scheduled at the start of its 400 ms slot. The attack
+# must arrive within a millisecond of its authored time. Scatter clips
+# leave 32 ms for the initial weapon pulse before the debris sound.
+audible = np.max(np.abs(bursts), axis=2) > 0.001
+assert audible.any(axis=1).all()
+onsets = audible.argmax(axis=1)
+onsets[30:] -= round(0.032 * rate)
+print('Attack delay beyond authored timing in samples', onsets.min(), onsets.max())
+assert 0 <= onsets.min() and onsets.max() < rate // 1000
 power = np.mean(bursts**2, axis=1)
 assert np.min(power) > 1e-6
 balance = 10*np.log10(power[:, 0]/power[:, 1])

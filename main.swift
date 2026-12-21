@@ -86,6 +86,7 @@ if CommandLine.arguments.contains("--test") {
     world.turf.check(world)
     checkContacts()
     try checkSurfaces()
+    try Soundscape.checkVoiceStart()
     checkEquipment()
     world.sunlight.moving.checkMotion()
     checkClearance()
