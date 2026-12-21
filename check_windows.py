@@ -287,7 +287,15 @@ def check():
     seymour.update(f'seymour/{i}/{face}' for i,face in enumerate(['street','engine','link','street','court','corner','','court']) if face)
     seymour.update(['seymour/3/end','seymour/7/end','seymour/8/garden'])
     assert {k for k in atlas if k.startswith('seymour/')}==seymour
-    assert len(atlas) == len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
+    gas={f'gas/{i}/street-{j}' for i,count in enumerate([10,2]) for j in range(count)}
+    gas.update(f'gas/0/rear-{j}' for j in range(0,10,2))
+    gas.update(['gas/1/end','gas/2/house','gas/2/garden'])
+    gas.update(f'gas/{j}/return' for j in range(4,10))
+    assert {k for k in atlas if k.startswith('gas/')}==gas
+    keys={'keys/0/gable','keys/0/park','keys/4/stores'}
+    keys.update(f'keys/{i}/bay-{j}' for i,count in [(1,7),(2,1),(3,3)] for j in range(count))
+    assert {k for k in atlas if k.startswith('keys/')}==keys
+    assert len(atlas) == len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():

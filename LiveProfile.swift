@@ -90,6 +90,9 @@ final class LiveProfile {
         Viewpoint("Priest End",Lodges.at(142.2,76.4),Lodges.at(128,76.4),0.15),
         Viewpoint("Engine House",Seymour.at(16.6,-8.7),Seymour.at(16.6,0),0.21),
         Viewpoint("Seymour Court",Seymour.at(34.56,17.87),Seymour.at(22,25),0.11),
+        Viewpoint("East Street",GasAlley.at(1.05,19.65),GasAlley.at(15.8,11.4),0.141),
+        Viewpoint("Gas Alley",GasAlley.lane(9.12,0.154),GasAlley.lane(19.12,2.074),-0.109),
+        Viewpoint("Cross Keys",CrossKeys.at(-1.12,-13.1),CrossKeys.at(-0.56,0),0.134),
         Viewpoint("Western Bypass",P(-952.39,-618.90),P(-1110,-570),-0.025),
         Viewpoint("Wenman Road",P(1088,1098.8),P(1110,1180),-0.06)
     ]

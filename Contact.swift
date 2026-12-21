@@ -121,6 +121,18 @@ extension World {
                 for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
             }
         }
+        let keys=CrossKeys.at(0,16)
+        if distance_squared(keys,simd_clamp(keys,simd_min(origin,end),simd_max(origin,end)))<1024 {
+            for part in keysParts where part.intersects(rayMin,rayMax) {
+                for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
+            }
+        }
+        let alley=GasAlley.at(36,4)
+        if distance_squared(alley,simd_clamp(alley,simd_min(origin,end),simd_max(origin,end)))<1849 {
+            for part in alleyParts where part.intersects(rayMin,rayMax) {
+                for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
+            }
+        }
         let seymour=Seymour.at(18,17)
         if distance_squared(seymour,simd_clamp(seymour,simd_min(origin,end),simd_max(origin,end)))<900 {
             for part in seymourParts where part.intersects(rayMin,rayMax) {

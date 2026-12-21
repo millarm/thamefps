@@ -102,6 +102,8 @@ if CommandLine.arguments.contains("--test") {
     try College.check(world)
     try Oxford.check(world)
     try Summersbee.check(world)
+    try CrossKeys.check(world)
+    try GasAlley.check(world)
     try Seymour.check(world)
     try Lodges.check(world)
     try Windmill.check(world)
@@ -820,6 +822,18 @@ if CommandLine.arguments.contains("--test") {
             ("play-hop",PlayArea.at(27.32,2.1),PlayArea.at(27.32,4.4),1.62,-0.609),
             ("play-climb",PlayArea.at(10.43,8.35),PlayArea.at(8.67,16.9),1.67,0.07),
             ("play-gate",PlayArea.at(27.32,-2.16),PlayArea.at(27.32,13.8),1.67,0.027),
+            ("keys-photo",CrossKeys.at(-1.05,-11.87),CrossKeys.at(-0.38,0),1.66,0.154),
+            ("keys-east",GasAlley.at(10.24,17.58),CrossKeys.at(0,1.3),1.68,0.119),
+            ("keys-park",CrossKeys.at(10.54,16.75),CrossKeys.at(2.31,5),1.68,0.162),
+            ("keys-junction",CrossKeys.at(2.915,-19.35),CrossKeys.at(-0.59,0),1.68,0.072),
+            ("keys-roofs",CrossKeys.at(-12,-19.3),CrossKeys.at(-3.1,14.2),35,-0.727),
+            ("gas-photo",GasAlley.lane(9.12,0.154),GasAlley.lane(19.12,2.074),1.49,-0.109),
+            ("gas-sign",GasAlley.lane(10.21,-0.39),GasAlley.lane(10.8,1.05),1.43,-0.226),
+            ("gas-alley",GasAlley.lane(6.11,0),GasAlley.lane(17.5,0.7),1.68,0.05),
+            ("gas-garage",GasAlley.lane(10,-0.18),GasAlley.at(59.3,1.72),1.69,0.18),
+            ("east-cottages",GasAlley.at(1.05,19.65),GasAlley.at(15.8,11.4),1.68,0.141),
+            ("east-terrace",GasAlley.at(54.18,19.65),GasAlley.at(37.63,11.91),1.68,0.146),
+            ("east-aerial",GasAlley.at(49,-30),GasAlley.at(34,5),37,-0.661),
             ("seymour-photo",Seymour.at(6.74,-10.13),Seymour.at(10.38,1),1.73,0.169),
             ("seymour-gate",Seymour.at(29.5,-10.07),Seymour.at(23,1),1.69,0.24),
             ("seymour-engine",Seymour.at(16.6,-11.4),Seymour.at(16.6,0),1.72,0.223),
@@ -904,6 +918,10 @@ if CommandLine.arguments.contains("--test") {
             }
             if name=="windmill-garden" {camera.camera!.fieldOfView=70.333;precondition(world.clear(p))}
             if name=="windmill-front" {camera.camera!.fieldOfView=65.9;precondition(world.clear(p))}
+            if name.hasPrefix("gas-") {precondition(world.clear(p),name)}
+            if name.hasPrefix("keys-") && rise<5 {precondition(world.clear(p),name)}
+            if name=="keys-photo" {camera.camera!.fieldOfView=38.2}
+            if name=="gas-photo" {camera.camera!.fieldOfView=74.75}
             if name=="seymour-photo" {camera.camera!.fieldOfView=61.868}
             if name=="seymour-court" {camera.camera!.fieldOfView=42}
             if name=="summer-photo" {camera.camera!.fieldOfView=64.204;precondition(world.clear(p))}
@@ -912,7 +930,9 @@ if CommandLine.arguments.contains("--test") {
             if name=="gallery-photo" {camera.camera!.fieldOfView=61.006989}
             if name=="pearce" {camera.camera!.fieldOfView=28}
             if name=="pearce-head" {camera.camera!.fieldOfView=19}
-            let size=name=="seymour-photo" ? CGSize(width:1160,height:507):
+            let size=name=="keys-photo" ? CGSize(width:960,height:720):
+                name=="gas-photo" ? CGSize(width:720,height:960):
+                name=="seymour-photo" ? CGSize(width:1160,height:507):
                 name=="seymour-court" ? CGSize(width:930,height:407):
                 name=="gallery-photo" ? CGSize(width:1920,height:1080):
                 name=="play-photo" ? CGSize(width:1050,height:787):CGSize(width:1200,height:800)
