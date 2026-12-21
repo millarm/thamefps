@@ -82,6 +82,7 @@ if CommandLine.arguments.contains("--test") {
     checkRoofs()
     checkHomes()
     checkMarston()
+    Cromwell.check(world)
     checkFootpathLinks()
     checkFittedFootways()
     checkGarages()
@@ -872,6 +873,22 @@ if CommandLine.arguments.contains("--test") {
                 let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
                 try png.write(to:URL(fileURLWithPath:"build/drive-\(run.way).png"))
             }
+        }
+        let origin=P(412.59,-475.63), axis=normalize(P(437.85,-524.42)-origin)
+        let outward=P(-axis.y,axis.x)
+        for (name,x,z,target,depth,pitch,fov) in [
+            ("cromwell",6.0,13.2,17.1,-1.7,0.115,39.0),
+            ("cromwell-pair",26.81,13.15,26.50,-2.61,0.116,37.0),
+            ("cromwell-door",12.41,6.12,12.41,-1.0,0.144,55.0),
+            ("cromwell-end",52.84,14.4,47.41,-1.9,0.116,34.0)] {
+            let p=origin+axis*x+outward*z, d=axis*(target-x)+outward*(depth-z)
+            precondition(world.clear(p))
+            camera.position=sc(world.survey.point(p,1.67))
+            camera.eulerAngles=sc(V(pitch,atan2(-d.x,-d.y),0))
+            camera.camera!.fieldOfView=fov
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+            let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+            try png.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
         for road in world.town.roads {
             guard let id=road.fittedFootway else {continue}

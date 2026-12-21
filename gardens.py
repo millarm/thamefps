@@ -24,6 +24,10 @@ def geometry():
         length=np.linalg.norm(u)
         u/=length
         n=np.array([-u[1],u[0]])
+        if 'garageRun' in h:
+            centre=a+(length-2.04)*u
+            obstacles.append(sh.LineString([centre,centre+n*3.4]).buffer(2.07,cap_style='flat'))
+            obstacles.append(sh.LineString([centre,centre+n*h['garageRun']]).buffer(1.48,cap_style='flat'))
         limits=[0,*h['splits'],length]
         for j,(lo,hi) in enumerate(zip(limits,limits[1:])):
             run=h['runs'][j]

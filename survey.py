@@ -97,6 +97,32 @@ def glenham():
         else:extra.append(block)
 
 glenham()
+# Cromwell Avenue. The OS generalised outline includes the side paths
+# and projecting garages. Fit the main ridges separately from those lower
+# returns. Stations increase north-east along the original street edge.
+def cromwell():
+    old=extra[813]
+    assert old['id']==9000000813 and old['points'][3]==[412.59,-475.63]
+    a=np.array(old['points'][3])
+    u=np.array(old['points'][0])-a
+    u/=np.linalg.norm(u)
+    inward=u[::-1]*[1,-1]
+    for j,(lo,hi,front,back) in enumerate([
+            (-.13,7.53,2.95,10.96),(9.05,16.56,2.92,10.91),
+            (18.23,25.44,2.64,11.06),(27.36,34.65,2.68,11.04),
+            (36.53,43.72,2.75,10.58),(45.55,52.95,2.65,10.56)]):
+        corners=np.round([a+x*u+d*inward for x,d in
+                          [(lo,front),(hi,front),(hi,back),(lo,back)]],5)
+        h=roof(sh.Polygon(corners))
+        assert h and 4<h[0]<7 and 6<h[1]<9,(j,h)
+        # Odd keys keep all six front doors to the left of the drive.
+        key=9100008130+2*j-1 if j else old['id']
+        heights[key]=h
+        block=dict(id=key,name='',height=h[0],points=corners.tolist())
+        if j:extra.append(block)
+        else:extra[813]=block
+
+cromwell()
 print('Additional OS footprints',len(extra))
 # First returns see more of the crown than the last returns used for roofs.
 # Require penetration nearby to suppress roofs, then sample in descending

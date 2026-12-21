@@ -6,6 +6,7 @@ import simd
 struct Home:Decodable {
     let a,b:P, splits:[Double], style:String, runs:[Double], drives:[Bool]
     let marston:Bool?
+    let garageRun:Double?
     static func upperWindow(_ base:Double,_ eave:Double,_ peak:Double)->ClosedRange<Double>? {
         let room=eave-base
         guard room>4.37 && room+peak>5.04 else {return nil}
@@ -181,10 +182,14 @@ extension World {
         let peak=roofs[id]?.vertices.map(\.z).max() ?? 0
         let span=distance(home.a,home.b)
         let wall=Front(m,home.a,home.u)
-        let centre=home.point(span/2,0)
+        let centre=home.point(home.garageRun==nil ? span/2:span*0.25,0)
         let probe=residential.register(Front(m,centre,home.u),survey.height(centre)-ground+2.67,String(id))
-        wall.box(span/2,0.097,span+0.07,0.204,height-0.155,height-0.052,cream)
-        wall.box(span/2,0.185,span+0.09,0.102,height-0.105,height+0.015,iron)
+        if home.garageRun != nil {
+            cromwellEaves(wall,roofs[id]!,height)
+        } else {
+            wall.box(span/2,0.097,span+0.07,0.204,height-0.155,height-0.052,cream)
+            wall.box(span/2,0.185,span+0.09,0.102,height-0.105,height+0.015,iron)
+        }
         if cottage, let roof=roofs[id] {
             for j in stride(from:0,to:home.splits.count,by:2) {
                 guard let (p,ridge)=home.crest(roof,height,home.splits[j]) else {continue}
@@ -265,7 +270,7 @@ extension World {
                 homeFaces[id,default:[]].append(HomeFace(x:centreX,half:0.748,z:0.009,
                     low:ground+lintel,high:ground+height,finish:.stone))
             } else {face(-width/2,width/2)}
-            let boarding=upper && (lea || (home.style=="south" && id%3==0))
+            let boarding=home.garageRun==nil && upper && (lea || (home.style=="south" && id%3==0))
             if boarding {
                 let w=lea ? min(width*0.36,2.18):width-0.07
                 let offset=lea ? main:0
@@ -354,11 +359,21 @@ extension World {
                 f.box(cx,0.112,w+0.17,0.165,y-0.08,y-0.001,frame)
             }
             let w=cottage ? min(1.29,width*0.316):min(2.48,width*0.355)
-            window(main,w,base+(lea ? 0.59:0.82),head)
+            if home.garageRun != nil {window(-0.81,0.71,base+1.05,head)}
+            else {window(main,w,base+(lea ? 0.59:0.82),head)}
             if let upperRange {
                 let top=upperRange.upperBound, low=upperRange.lowerBound
-                window(main,w,low,top)
-                if width>4.95 && !cottage {window(door,min(1.28,width*0.2),low+0.145,top)}
+                if home.garageRun != nil {
+                    // The taller garage ridges meet this wall. Put the main
+                    // bedroom window above the entrance and lift the sill
+                    // of the smaller light clear of the sloping roof.
+                    window(-1.72,2.38,low,top)
+                    let overGarage=(id==9100008133 || id==9100008135) ? low:max(low,base+4.16)
+                    window(width/2-2.04,1.34,overGarage,height-0.30)
+                } else {
+                    window(main,w,low,top)
+                    if width>4.95 && !cottage {window(door,min(1.28,width*0.2),low+0.145,top)}
+                }
             }
             if width>8.05 {
                 window(0,1.08,base+1.11,head)
@@ -383,6 +398,11 @@ extension World {
                 }
                 m.offset=ground
             }
+        }
+        if let run=home.garageRun {
+            m.offset=0
+            cromwellGarage(home,id,run)
+            m.offset=ground
         }
         if !plan.isEmpty {
             var outline=building.points

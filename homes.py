@@ -119,6 +119,25 @@ for k,group in homes.items():
         drives.append(drive)
     plans[key]=dict(a=a.tolist(),b=c.tolist(),splits=splits.round(3).tolist(),style=style,runs=runs,drives=drives)
     names[key]=name
+# The end house is closer to the side street but shares the same projecting
+# garage and approach orientation as its five neighbours on Cromwell Avenue.
+for j in range(6):
+    key=9000000813 if j==0 else 9100008130+2*j-1
+    a,c=np.array(next(b['points'] for b in buildings if b['id']==key)[:2])
+    width=np.linalg.norm(c-a)
+    u=(c-a)/width
+    n=u[::-1]*[-1,1]
+    def run(x):
+        start=a+u*x
+        ray=sh.LineString([start,start+20*n])
+        i,=[i for i in rt.query(ray,predicate='intersects') if roads[i]['name']=='Cromwell Avenue']
+        return round(lines[i].intersection(ray).distance(sh.Point(start))-roads[i]['width']/2,2)
+    # Use the same handedness as the entrance generator and keep the path
+    # to the front door open alongside the projecting garage.
+    door=width*(.5-.263)
+    plans[key]=dict(a=a.tolist(),b=c.tolist(),splits=[],style='lea',runs=[run(door)],drives=[False],
+                    garageRun=run(width-2.04))
+    names[key]='Cromwell Avenue'
 marston.frontages(buildings,town['roads'],plans)
 for _,key,_ in marston.sections():names[key]='Marston Road'
 print(len(plans),'frontages,',sum(len(p['splits'])+1 for p in plans.values()),'bays')

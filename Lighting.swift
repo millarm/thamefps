@@ -87,6 +87,9 @@ extension World {
         for b in town.buildings+survey.buildings+highStreetInfill() {
             let plans:[[P]]
             if let drive=drivePlans[b.id] {plans=drive.solids}
+            else if let home=homes[b.id], home.garageRun != nil, let i=Cromwell.ids.firstIndex(of:b.id) {
+                plans=[b.points,Cromwell.plan(home,i)]
+            }
             else if let wings=swanPlans[b.id] {plans=wings}
             else if b.id==Greyhound.id {plans=greyhoundPlans}
             else if b.id==StMary.id {plans=[churchPlan]}

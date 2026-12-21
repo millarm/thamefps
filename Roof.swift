@@ -12,7 +12,7 @@ struct Roof: Decodable {
         let scale=peak>0 ? max(0.18,min(1,(base+peak-eave)/peak)):0
         return vertices.map { V($0.x,baseY+$0.z*scale,$0.y) }
     }
-    func draw(_ m:Batch,_ eave:Double,_ roof:Int,_ wall:Int,concealedFront:Bool=false) {
+    func draw(_ m:Batch,_ eave:Double,_ roof:Int,_ wall:Int,concealedFront:Bool=false,customEaves:Bool=false) {
         let pts=positions(eave,eave)
         for i in stride(from:0,to:faces.count,by:3) {
             m.tri(pts[faces[i]],pts[faces[i+2]],pts[faces[i+1]],roof)
@@ -24,6 +24,7 @@ struct Roof: Decodable {
             if concealedFront && abs(dot(P(a.x,a.z)-Bank.centre,Bank.n))<0.001 &&
                 abs(dot(P(b.x,b.z)-Bank.centre,Bank.n))<0.001 {continue}
             m.quad(V(a.x,eave,a.z),V(b.x,eave,b.z),b,a,wall)
+            if customEaves {continue}
             let n=normalize(P(b.z-a.z,a.x-b.x))*0.065
             let lip=v(n,0.015)
             m.quad(a,b,b+lip,a+lip,roof)
