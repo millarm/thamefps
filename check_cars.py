@@ -3,7 +3,8 @@ import json
 import warnings
 import xml.etree.ElementTree as ET
 from itertools import combinations
-from shapely.geometry import Polygon
+from shapely.geometry import LineString, Point, Polygon
+from check_windows import height
 
 import numpy as np
 from pyproj import Transformer
@@ -21,7 +22,7 @@ def heights(grid,x,z):
 
 town=json.load(open('town.json'))
 probes=np.array(json.load(open('Vehicles.json')))
-assert probes.shape==(90,3) and np.isfinite(probes).all()
+assert probes.shape==(150,3) and np.isfinite(probes).all()
 centres=probes[:,[0,2]]
 bays=dict(zip(town['bayIDs'],np.array(town['bays'])))
 assert len(bays)==27 and set(town['charging'])==set(range(1559129773,1559129785))
@@ -43,7 +44,7 @@ mapped=[1038782275,1038782276,1038782278,1038782279,
         1038782282,1038782283,1038782285,1038782286,1038782287,1038782289,
         1559129773,1559129776,1559129777,1559129780,1559129781,1559129783]
 bodies=[]
-for key,p in zip(mapped,np.vstack((centres[:4],centres[78:]))):
+for key,p in zip(mapped,np.vstack((centres[:4],centres[78:90]))):
     bay=bays[key]
     sides=np.roll(bay,-1,axis=0)-bay
     axis=sides[np.argmax(np.linalg.norm(sides,axis=1))] if key in town['charging'] else sides[1]
@@ -57,6 +58,43 @@ for key,p in zip(mapped,np.vstack((centres[:4],centres[78:]))):
     assert Polygon(bay).covers(footprint(1.31,.768)),key
     # Conservatively include the plate faces and full mirror span.
     bodies.append(footprint(2.144,1.101))
+# Check the estimated Upper High Street layout independently against the
+# source parking polygon, the eight trees and every mapped aisle.
+def project(node):
+    return (np.asarray(nodes[str(node)])-town['origin'])*[69060,-111260]
+
+def way(key):
+    return np.array([project(n.get('ref')) for n in root.find(f"way[@id='{key}']").findall('nd')])
+
+lot=Polygon(way(37992314))
+trees=np.array([project(key) for key in [9543991212,9543991132,9543991047,9543991313,
+                                         9543991251,9543991176,9543991089,9543991127]])
+aisles=[LineString(way(i)) for i in [1035876476,*range(359269815,359269822)]]
+axis=np.diff(way(359269815),axis=0)[0]
+axis/=np.linalg.norm(axis)
+normal=axis[::-1]*[-1,1]
+slots=[]
+for tree,n in zip(trees,[9,9,8,7,6,5,3,2]):
+    for side in (-1,1):
+        for i in range(n):
+            pos=tree+axis*(1.46+2.49*(i+.5))+normal*2.42*side
+            slots.append(pos)
+assert len(slots)==98
+bounds=Polygon(town['boundary'])
+clearance=[]
+used=set()
+for p in centres[90:]:
+    nearest=np.linalg.norm(slots-p,axis=1)
+    assert nearest.min()<.025 and nearest.argmin() not in used
+    used.add(nearest.argmin())
+    envelope=Polygon([p+i*2.144*normal+j*1.101*axis for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]])
+    assert lot.covers(envelope) and bounds.covers(envelope)
+    assert all(envelope.distance(Point(tree))>1 for tree in trees)
+    clearance.append(min(envelope.distance(line) for line in aisles))
+    bodies.append(envelope)
+print('Upper High Street vehicles and minimum distance to aisle centreline',len(used),round(min(clearance),3))
+assert len(used)==60 and min(clearance)>2.8
+
 gap=min(a.distance(b) for a,b in combinations(bodies,2))
 print('Minimum separation of mapped vehicle envelopes (m)',round(gap,3))
 assert gap>.15
@@ -86,6 +124,26 @@ def image(name):
             return src.read([1,2,3])
 
 
+# Reproject occupied and empty bay centres into the high camera render.
+# Windscreens, roof edges and trim break up the surface more than the tarmac.
+eye=np.array([164.13,141.41])
+east=np.array([.78,.626])
+east/=np.linalg.norm(east)
+south=east[::-1]*[-1,1]
+plan=image('build/upperpark-plan.png').astype(float)
+focal=400/np.tan(np.deg2rad(27))
+samples=[[],[]]
+for i,p in enumerate(slots):
+    occupied=i in used
+    h=height(eye,base)+102-height(p,base)-(1.45 if occupied else .034)
+    x,y=np.rint([600,400]+focal*((p-eye)@np.stack([east,south]).T)/h).astype(int)
+    patch=plan[:,y-6:y+7,x-11:x+12]
+    assert patch.shape==(3,13,23)
+    samples[int(occupied)].append(patch.mean(axis=0).std())
+empty,parked=map(np.asarray,samples)
+print('Overhead median contrast, empty / occupied',np.median(empty),np.median(parked))
+assert (parked>10).sum()>=57 and np.median(parked)>np.median(empty)+10
+
 atlas=image('Vehicles.jpg')
 rows=len(probes)//6
 assert atlas.shape==(3,rows*128,4608)
@@ -94,7 +152,7 @@ sky,ground=faces[:,4].mean(axis=(1,2,3)),faces[:,5].mean(axis=(1,2,3))
 assert (sky-ground).min()>25
 assert faces[:,:4].std(axis=(2,3,4)).min()>18
 print('Vehicle views',len(faces)*6,'minimum sky to ground contrast',round((sky-ground).min(),2))
-for label in ['hatch-front','projector','hatch-nose','hatch-tail','hatch-side','alloy','parking','bays-west','bays-east','bays-post','bays-charge','bays-plan','start-5','stop-7','business-park']:
+for label in ['upperpark-swan','upperpark-west','upperpark-east','upperpark-aisle','hatch-front','projector','hatch-nose','hatch-tail','hatch-side','alloy','parking','bays-west','bays-east','bays-post','bays-charge','bays-plan','start-5','stop-7','business-park']:
     r,g,b=image('build/'+label+'.png')
     assert not np.any((r>248)&(g<5)&(b>248)),label
     if label=='hatch-tail':

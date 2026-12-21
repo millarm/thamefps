@@ -537,6 +537,11 @@ if CommandLine.arguments.contains("--test") {
             ("pearce-head",Pearce.at(0,5.7),Pearce.centre,1.67,0.671),
             ("pearce-garden",Pearce.at(0,4.4),Pearce.centre,19.5,-Double.pi/2),
             ("pearce-base",Pearce.at(0,3.55),Pearce.centre,1.58,-0.05),
+            ("upperpark-plan",P(164.13,141.41),P(164.13,141.41)+P(0.626,-0.78),102.0,-Double.pi/2),
+            ("upperpark-swan",P(127.07,126.5),P(153.95,101.88),1.69,0.043),
+            ("upperpark-east",P(122.46,107.06),P(206.1,176.8),5.31,-0.141),
+            ("upperpark-west",P(207.74,178.72),P(125,110),1.71,0.018),
+            ("upperpark-aisle",P(153.39,144.68),P(168.87,126.44),1.71,0.008),
             ("upper-high",P(121.91,132.55),P(89,105),1.67,-0.083),
             ("refuge",P(171.5,165.96),P(166.63,167.79),1.67,-0.235),
             ("southern-road",P(-135,173),P(-144.71,157.56),1.67,-0.12)] {

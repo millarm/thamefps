@@ -30,7 +30,8 @@ let viewpoints=[
     Viewpoint("Greyhound Walk",Greyhound.at(-4.3),Greyhound.at(4),0.125),
     Viewpoint("Ireton Court",P(261.45,-460.67),P(278.2,-448.1),-0.058),
     Viewpoint("Southern Road Rec",P(-171.75,235),P(-176,230),-0.155),
-    Viewpoint("Chinnor Bridge",P(976.22,797.46),P(995.93,802.25),0.074)
+    Viewpoint("Chinnor Bridge",P(976.22,797.46),P(995.93,802.25),0.074),
+    Viewpoint("Upper High Street",P(127.07,126.5),P(153.95,101.88),0.043)
 ]
 
 extension Run {

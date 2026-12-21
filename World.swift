@@ -674,6 +674,7 @@ final class World {
         for edge in parkEdges[PKey(floor(p/20))] ?? [] where edge.blocks(p) {return false}
         for (c,r) in churchCover[PKey(floor(p/20))] ?? [] where distance_squared(p,c)<r*r {return false}
         for (c,r) in trunks[PKey(floor(p/20))] ?? [] where distance_squared(p,c)<r*r {return false}
+        for car in vehicles.index[PKey(floor(p/20))] ?? [] where car.blocks(p) {return false}
         for (c,r) in obstacles where r>0 && distance(p,c)<r+0.32 {return false}
         func blocked(_ plan:[P])->Bool {
             if inside(p,plan) {return true}
@@ -816,6 +817,7 @@ final class World {
         parking()
         businessPark()
         additionalParking()
+        upperHighParking()
         furniture()
         cornmarketCrossing()
         for r in refuges {crossingIsland(r)}

@@ -25,6 +25,12 @@ extension World {
         for (p,r) in obstacles where r>0 {
             ctx.fillEllipse(in:CGRect(x:p.x-r,y:p.y-r,width:2*r,height:2*r))
         }
+        for car in vehicles.cars {
+            for x in MotorCar.centres {
+                let p=car.p+x*car.u
+                ctx.fillEllipse(in:CGRect(x:p.x-0.83,y:p.y-0.83,width:1.66,height:1.66))
+            }
+        }
         foliageShade(ctx)
         // Reserve the texture border for non-ground vertices and outlying streets.
         ctx.setFillColor(gray:1,alpha:1)
@@ -72,6 +78,19 @@ extension World {
         ctx.fill(CGRect(x:0,y:0,width:w,height:h))
         ctx.translateBy(x:Double(w)/2,y:Double(h)/2)
         ctx.scaleBy(x:2,y:-2)
+        // Outside the central contact map, soften the transition from
+        // daylight to the shaded ground under each parked vehicle.
+        for car in vehicles.cars {
+            ctx.saveGState()
+            ctx.translateBy(x:car.p.x,y:car.p.y)
+            ctx.rotate(by:atan2(car.u.y,car.u.x))
+            for i in 0..<5 {
+                let w=2.53-0.18*Double(i),h=1.19-0.113*Double(i)
+                ctx.setFillColor(gray:0.21,alpha:0.22)
+                ctx.fillEllipse(in:CGRect(x:-w,y:-h,width:2*w,height:2*h))
+            }
+            ctx.restoreGState()
+        }
         foliageShade(ctx)
         return ctx.makeImage()!
     }

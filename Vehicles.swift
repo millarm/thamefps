@@ -9,6 +9,12 @@ final class MotorCar {
     var vertices=[Vertex]()
     var hull=[(V,V,V)]()
     private var solid=true
+    static let centres=[-1.34,-0.65,0,0.65,1.34]
+    func blocks(_ q:P)->Bool {
+        let d=q-p
+        if length_squared(d)>6.25 {return false}
+        return Self.centres.contains {length_squared(d-u*$0)<1.15*1.15}
+    }
     var probe:V {v(p,base+1.24)}
     init(_ p:P,_ u:P,_ paint:Int,_ id:Int,_ survey:Survey,_ surface:Double) {
         self.p=p;self.u=u;self.n=P(-u.y,u.x);self.id=id;self.paint=paint
@@ -595,7 +601,7 @@ final class Vehicles {
 
 func checkCars() {
     let cars=world.vehicles.cars
-    precondition(cars.count==90)
+    precondition(cars.count==150)
     for car in cars {
         func point(_ x:Double,_ y:Double,_ z:Double)->V {car.world(V(x,y,z))}
         precondition(length(car.grade)<0.06)

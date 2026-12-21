@@ -8,6 +8,7 @@ extension World {
             (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x)
         }
         for lot in town.lots {
+            let paint=lot.first==UpperParking.corner ? 0x505054:0x67696a
             var poly=lot
             if edges(poly).reduce(0.0,{$0+area(.zero,$1.0,$1.1)})<0 {poly.reverse()}
             while poly.count>=3 {
@@ -17,7 +18,7 @@ extension World {
                     guard area(a,b,c)>0 else {continue}
                     if poly.contains(where:{p in p != a && p != b && p != c &&
                         area(a,b,p)>=0 && area(b,c,p)>=0 && area(c,a,p)>=0}) {continue}
-                    surface([a,c,b],0.034,0x67696a)
+                    surface([a,c,b],ParkingArea.level,paint)
                     poly.remove(at:i);found=true;break
                 }
                 if !found {break}
@@ -39,9 +40,8 @@ extension World {
             parkedCar(bay.reduce(P.zero,+)/4,axis,[0x48586b,0x963c37,0xe5e4dc,0x213d52][i])
         }
     }
-    func parkedCar(_ p:P,_ d:P,_ paint:Int) {
-        for x in [-1.34,-0.65,0,0.65,1.34] {obstacles.append((p+d*x,0.83))}
-        let surface=length(p)<180 ? ParkingArea.level:0.014
+    func parkedCar(_ p:P,_ d:P,_ paint:Int,_ paved:Double?=nil) {
+        let surface=paved ?? (length(p)<180 ? ParkingArea.level:0.014)
         let car=MotorCar(p,normalize(d),paint,vehicles.cars.count,survey,surface)
         vehicles.cars.append(car)
         let lo=PKey(floor((p-2.95)/20)),hi=PKey(floor((p+2.95)/20))
@@ -120,6 +120,30 @@ extension World {
         }
     }
 
+    func upperHighParking() {
+        let paints=[0x202d39,0xdedfdc,0x939c9e,0x374555,0x7d2c2d,0x1d3854,0x4c555b,
+                    0xebe6d9,0x424348,0xa03b34,0x295469,0x747574,0x223f39,0x252326]
+        // The mapped parking polygon ends at the stall heads. Continue
+        // asphalt to the service lane without paving the opposite footway.
+        let lane=town.roads.first{$0.points.first==P(122.62,81.98)}!.points
+        for (a,b) in zip(lane,lane.dropFirst()) {
+            let d=normalize(b-a), inset=P(-d.y,d.x)*2.65
+            ribbon(a+inset-d*0.19,b+inset+d*0.19,5.3,0.029,0x505054)
+        }
+        var colours=RandomStream(state:37992314)
+        for row in UpperParking.rows {
+            let end=row.at(0,row.count)
+            ribbon(row.at(0,0),end,0.085,0.055,0xe1dfd3)
+            for i in 0...row.count {
+                ribbon(row.at(-4.83,i),row.at(4.83,i),0.084,0.054,0xe1dfd3)
+            }
+            for (p,heading) in row.cars {
+                let colour=Int(colours.next()*Double(paints.count))
+                parkedCar(p,heading,paints[colour],ParkingArea.level)
+            }
+        }
+    }
+
     private func chargeMark(_ bay:[P]) {
         let c=bay.reduce(P.zero,+)/4
         let u=ParkingArea.longAxis(bay),n=P(-u.y,u.x)
@@ -180,7 +204,82 @@ private extension Front {
     }
 }
 
+// The OSM trees mark the ends of the double rows. Follow the direction
+// of aisle 359269815 and shorten the rows as the market narrows eastward.
+// Each string describes one side, from the tree towards the shopfronts.
+// i/o = nose in/out, . = vacant, - = aligned empty bays for walking across.
+enum UpperParking {
+    static let corner=P(220.49,184.69)
+    static let along=normalize(P(18.9,-22.15))
+    static let across=P(-along.y,along.x)
+    struct Row {
+        let tree:P, left:String, right:String
+        var count:Int {left.count}
+        func at(_ x:Double,_ i:Int)->P {tree+across*x+along*(1.46+2.49*Double(i))}
+        var cars:[(P,P)] {
+            var result=[(P,P)]()
+            for (side,bays) in [(-1.0,left),(1.0,right)] {
+                for (i,c) in bays.enumerated() where c=="i" || c=="o" {
+                    let p=at(2.42*side,i)+along*1.245
+                    result.append((p,across*(c=="i" ? -side:side)))
+                }
+            }
+            return result
+        }
+        init(_ tree:P,_ left:String,_ right:String) {
+            self.tree=tree;self.left=left;self.right=right
+            precondition(left.count==right.count)
+        }
+    }
+    static let rows=[
+        Row(P(120.88,121.52),"..-oooioo","oo-i..io."),
+        Row(P(133.25,131.49),"oiiio-ioo",".oii.-..o"),
+        Row(P(145.6,141.47),"o.-ioo..","oo-.oo.o"),
+        Row(P(158.19,151.17),"oooo-i.","oo..-io"),
+        Row(P(171.26,160.32),"ii-ooo","oi-ooo"),
+        Row(P(184.63,169.11),"oo.-.","io.-o"),
+        Row(P(198.14,177.74),"i-o",".-."),
+        Row(P(211.54,186.32),"i-","i-")
+    ]
+}
+
+private func checkUpperParking() {
+    let lot=world.town.lots.first{$0.first==UpperParking.corner}!
+    let rows=UpperParking.rows
+    precondition(rows.reduce(0){$0+2*$1.count}==98)
+    func walk(_ start:P,_ end:P) {
+        var run=Run(exploring:true)
+        run.position=start
+        for _ in 0..<900 {
+            let delta=end-run.position
+            if length(delta)<0.12 {return}
+            run.yaw=atan2(-delta.x,-delta.y)
+            _=run.advance(Run.step,Controls(move:P(0,1),sprint:true))
+        }
+        print("Parking walk stopped",start,end,run.position)
+        preconditionFailure("Blocked parking route")
+    }
+    for row in rows {
+        precondition(world.town.trees.contains(row.tree))
+        for x in [-4.83,4.83] {
+            for i in 0...row.count {precondition(inside(row.at(x,i),lot))}
+        }
+        let gap=Array(row.left).firstIndex(of:"-")!
+        precondition(Array(row.right)[gap]=="-")
+        let mid=row.at(0,gap)+UpperParking.along*1.245
+        walk(mid-UpperParking.across*6,mid+UpperParking.across*6)
+    }
+    let starts=[P(114.7,116.54),P(127.07,126.5),P(139.43,136.48),P(151.78,146.47),
+                P(164.61,155.88),P(177.91,164.75),P(191.35,173.46),P(204.92,182.03)]
+    for p in starts {
+        let end=world.town.roads.first{$0.points.first==p && $0.width==3.5}!.points.last!
+        walk(p,end);walk(end,p)
+    }
+    print("Validated 98 Upper High Street bays, 16 aisle runs and eight cross-row walks")
+}
+
 func checkParking() {
+    checkUpperParking()
     let town=world.town
     precondition(town.bays.count==27 && Set(town.bayIDs).count==27)
     precondition(Set(town.charging)==Set(ParkingArea.groups.flatMap{$0}))
