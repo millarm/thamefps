@@ -1,5 +1,6 @@
 """Audit the packaged frontages using the actual game strip sizes."""
 import json
+from marston import sections
 import numpy as np
 import shapely as sh
 
@@ -14,6 +15,8 @@ roads = [r for r in town['roads'] if r['width'] >= 3.5]
 lines = [sh.LineString(r['points']) for r in roads]
 streets = sh.STRtree(lines)
 
+pedestrian = {str(k) for _, k, _ in sections()}
+network = sh.STRtree([sh.LineString(r['points']) for r in town['roads']])
 paths = drives = 0
 for key, home in homes.items():
     a = np.array(home['a'])
@@ -40,6 +43,11 @@ for key, home in homes.items():
         # Project forward from the end of the rounded strip. A road centre
         # line must lie half its nominal width away along that projection.
         ray = sh.LineString([end, end + 10 * n])
+        if key in pedestrian:
+            assert any(abs(network.geometries[i].intersection(ray).distance(sh.Point(end))
+                           - town['roads'][i]['width']*.5) < .01
+                       for i in network.query(ray, predicate='intersects')), (key, j, 'street or footpath')
+            continue
         assert any(abs(lines[i].intersection(ray).distance(sh.Point(end)) - roads[i]['width'] * .5) < .01
                    for i in streets.query(ray, predicate='intersects')), (key, j, 'road')
 print(f"Verified {paths} approaches including {drives} driveways")

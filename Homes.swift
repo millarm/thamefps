@@ -5,6 +5,7 @@ import simd
 /// measured in the same winding as World.build. The road is on the +n side.
 struct Home:Decodable {
     let a,b:P, splits:[Double], style:String, runs:[Double], drives:[Bool]
+    let marston:Bool?
     var u:P {normalize(b-a)}
     var n:P {P(-u.y,u.x)}
     var limits:[Double] {[0]+splits+[distance(a,b)]}
@@ -477,4 +478,76 @@ func checkHomes() {
     precondition(world.contact(start,start-v(home.n*2,0))?.material == .glass)
     precondition(count==world.builtHomes && count>2000)
     print("Validated \(world.homes.count) street-facing walls and \(count) property bays")
+}
+
+extension World {
+    /// The stepped rows expose both long elevations to public paths.
+    /// Keep the short party walls and alley gables free of window panels.
+    func marstonWall(_ home:Home,_ id:Int,_ f:Front,_ width:Double,_ h:Double) {
+        let span=dot(home.u,f.u)
+        if abs(span)<0.01 {return}
+        let bays=home.runs.count
+        let probe=residential.register(f,2.7,"marston/\(id)")
+        let pitch=width/Double(bays)
+        let cream=0xe7e4d9
+        f.box(0,0.07,width,0.145,h-0.18,h,0x443d37)
+        for j in 0..<bays {
+            let x=(Double(j)+0.5)*pitch-width/2
+            let base=survey.height(f.point(x,0))-f.m.offset
+            let w=min(2.07,pitch*0.47)
+            for level in 0...1 {
+                let low=level==0 ? base+0.69:h-1.95
+                let top=level==0 ? base+2.14:h-0.54
+                let mid=x+(level==0 ? -0.29:0.19)
+                f.panel(mid,0.025,w+0.15,low-0.06,top+0.06,cream)
+                f.panel(mid,0.031,w,low,top,0x344451)
+                windows.add(residential.probes[probe],probe,f,mid,w,low,top,id+j+level*37)
+                f.box(mid,0.077,w+0.24,0.18,low-0.095,low,cream)
+                f.box(mid+0.12*w,0.074,0.055,0.043,low,top,cream)
+                f.box(mid,0.074,w,0.043,top-0.38,top-0.33,cream)
+            }
+            if j%2==0 {
+                f.rod(f.pos(x-pitch*0.5+0.085,0.088,base),f.pos(x-pitch*0.5+0.085,0.088,h-0.11),0.052,0x37332f)
+            }
+        }
+    }
+}
+
+func checkMarston() {
+    let a=P(794.18,-208.68), b=P(812.69,-231.67)
+    let blocks=world.homes.filter{$0.value.marston==true}
+    precondition(blocks.count==13 && blocks.values.reduce(0){$0+$1.runs.count}==41)
+    for (id,home) in blocks {
+        precondition(world.roofs[id]?.kind=="gable")
+        precondition(world.residential.probes.contains{$0.name=="marston/\(id)"})
+        precondition(world.homeFaces[id]!.filter{$0.finish == .wood && $0.half==0.527}.count>=home.runs.count)
+    }
+    let path=world.town.roads.first{$0.points.first==b && $0.points.last==a}!.points
+    precondition(path.count==4)
+    let side=normalize(P(a.y-b.y,b.x-a.x))
+    for route in [path,Array(path.reversed())] {
+        for shift in [-0.47,0,0.47] {
+            var walk=Run(exploring:true)
+            walk.position=route[0]+side*shift
+            for point in route.dropFirst() {
+                let goal=point+side*shift
+                let dir=normalize(goal-walk.position)
+                walk.yaw=atan2(-dir.x,-dir.y)
+                precondition(world.unobstructed(world.survey.point(walk.position,1.6),world.survey.point(goal,1.6)))
+                for _ in 0..<540 {
+                    precondition(world.clear(walk.position))
+                    if distance(walk.position,goal)<0.09 {break}
+                    _=walk.advance(Run.step,Controls(move:P(0,1)))
+                }
+                precondition(distance(walk.position,goal)<0.09,"Marston footpath obstructed at \(walk.position)")
+            }
+        }
+    }
+    let middle=(path[1]+path[2])*0.5
+    for sign in [-1.0,1.0] {
+        let start=world.survey.point(middle,1.6)
+        let hit=world.contact(start,start+v(side*sign,0)*4)!
+        precondition(hit.material == .stone && (0.95...1.5).contains(distance(hit.point,start)))
+    }
+    print("Validated 13 Marston gables, 41 bays, both passage walls and six uninterrupted walks")
 }

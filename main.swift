@@ -79,6 +79,7 @@ if CommandLine.arguments.contains("--test") {
     checkChurch()
     checkRoofs()
     checkHomes()
+    checkMarston()
     checkGarages()
     world.turf.check(world)
     checkContacts()
@@ -651,6 +652,10 @@ if CommandLine.arguments.contains("--test") {
             ("ireton",P(261.45,-460.67),P(278.2,-448.1),-0.058,63.0),
             ("ireton-back",P(281.16,-446.82),P(262.85,-459.15),-0.048,60.0),
             ("ireton-door",P(271.58,-453.21),P(275.41,-455.39),-0.094,48.0),
+            ("marston-path",P(794.18,-208.68),P(812.69,-231.67),0.13,63.0),
+            ("marston-return",P(812.69,-231.67),P(794.18,-208.68),0.10,61.0),
+            ("marston-row",P(765.3,-204.95),P(776.5,-233),0.09,53.0),
+            ("marston-east",P(804.65,-183.30),P(790,-184),0.07,52.0),
             ("maple-garage",P(-784.05,393.66),P(-786,382.9),0.045,38.0),
             ("brook-lane",P(-302.77,-159.91),P(-297.82,-164.6),0.128,57.0)
         ] {

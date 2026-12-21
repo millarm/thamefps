@@ -85,6 +85,11 @@ for key,t,raw in ways:
     if kind and kind not in ['construction','proposed','platform']:
         width={'trunk':8,'primary':8,'secondary':7,'tertiary':6.8,'residential':5.4,'unclassified':5.4,'service':3.5,'living_street':4}.get(kind,1.8)
         trail=kind=='cycleway' and t.get('surface')=='asphalt' and (t.get('name')=='Phoenix Trail' or key=='40467391')
+        # Follow the clear strip between the Marston Road roof returns.
+        # Preserve both junctions of the mapped path.
+        if key=='99843701':
+            assert pts==[(812.69, -231.67),(794.18, -208.68)]
+            pts=[pts[0],(808.92, -225.06),(798.89, -212.59),pts[1]]
         roads.append(dict(name='Phoenix Trail' if trail else t.get('name',''),points=pts,width=2.8 if trail else width))
         if t.get('surface')=='grass': roads[-1]['grass']=True
 for n in r.findall('node'):

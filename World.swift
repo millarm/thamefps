@@ -995,6 +995,10 @@ final class World {
             m.wall(a,c,storefront ? survey.height((a+c)/2)-ground+2.6:bottom,h,brick)
             if HighStreet.shop(b.id) && b.id != HighStreet.grocer {continue}
             if let block {officeWall(block,Front(m,(a+c)/2,u),len,h); continue}
+            if let home,home.marston==true {
+                marstonWall(home,b.id,Front(m,(a+c)/2,u),len,h)
+                continue
+            }
             if factory {
                 factoryWall(b,Front(m,(a+c)/2,u),len,h,ground)
                 continue

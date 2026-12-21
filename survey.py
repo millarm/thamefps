@@ -5,6 +5,7 @@ from scipy.ndimage import gaussian_filter, maximum_filter
 import rasterio, shapefile, shapely as sh
 from pyproj import Transformer
 from crowns import profiles
+import marston
 
 town=json.load(open('town.json'))
 lon,lat=town['origin']
@@ -69,6 +70,7 @@ with zipfile.ZipFile('build/os.zip') as archive:
         key=9000000000+len(extra)
         heights[key]=h
         extra.append(dict(id=key,name='',height=h[0],points=np.round(poly.exterior.coords[:-1],2).tolist()))
+marston.rebuild(extra,heights,roof)
 print('Additional OS footprints',len(extra))
 # First returns see more of the crown than the last returns used for roofs.
 # Require penetration nearby to suppress roofs, then sample in descending

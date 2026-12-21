@@ -5,6 +5,7 @@ columns of OS Open UPRN. No record keys or street numbers go into the game.
 """
 from collections import Counter, defaultdict
 import json
+import marston
 import xml.etree.ElementTree as ET
 import numpy as np
 import shapely as sh
@@ -118,6 +119,8 @@ for k,group in homes.items():
         drives.append(drive)
     plans[key]=dict(a=a.tolist(),b=c.tolist(),splits=splits.round(3).tolist(),style=style,runs=runs,drives=drives)
     names[key]=name
+marston.frontages(buildings,town['roads'],plans)
+for _,key,_ in marston.sections():names[key]='Marston Road'
 print(len(plans),'frontages,',sum(len(p['splits'])+1 for p in plans.values()),'bays')
 print(Counter(p['style'] for p in plans.values()),Counter(len(p['splits'])+1 for p in plans.values()))
 for name in ['Chinnor Road',"Queen's Road",'Cromwell Avenue','Maple Road','Windmill Road']:
