@@ -90,6 +90,7 @@ extension World {
             else if let home=homes[b.id], home.garageRun != nil, let i=Cromwell.ids.firstIndex(of:b.id) {
                 plans=[b.points,Cromwell.plan(home,i)]
             }
+            else if let home=homes[b.id], let wing=home.wing {plans=[b.points,wing.plan(home)]}
             else if let wings=swanPlans[b.id] {plans=wings}
             else if b.id==Greyhound.id {plans=greyhoundPlans}
             else if b.id==StMary.id {plans=[churchPlan]}

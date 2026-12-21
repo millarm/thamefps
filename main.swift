@@ -83,6 +83,7 @@ if CommandLine.arguments.contains("--test") {
     checkHomes()
     checkMarston()
     Cromwell.check(world)
+    Weldon.check(world)
     checkFootpathLinks()
     checkFittedFootways()
     checkGarages()
@@ -872,6 +873,23 @@ if CommandLine.arguments.contains("--test") {
                 let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
                 let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
                 try png.write(to:URL(fileURLWithPath:"build/drive-\(run.way).png"))
+            }
+        }
+        do {
+            let origin=P(819.9,82.66), u=normalize(P(800.71,35.18)-origin), n=P(-u.y,u.x)
+            for (name,x,z,target,depth,pitch,fov) in [
+                ("weldon-street",13.0,12.55,27.4,-3.3,0.101,37.0),
+                ("weldon-gable",31.5,10.22,30.1,-3.0,0.155,47.0),
+                ("weldon-bend",51.2,8.48,40.5,-4.7,0.108,40.0),
+                ("weldon-end",14.75,10.61,6.1,-2.62,0.124,44.0)] {
+                let p=origin+u*x+n*z, d=u*(target-x)+n*(depth-z)
+                precondition(world.clear(p))
+                camera.position=sc(world.survey.point(p,1.67))
+                camera.eulerAngles=sc(V(pitch,atan2(-d.x,-d.y),0))
+                camera.camera!.fieldOfView=fov
+                let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+                let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+                try png.write(to:URL(fileURLWithPath:"build/"+name+".png"))
             }
         }
         let origin=P(412.59,-475.63), axis=normalize(P(437.85,-524.42)-origin)

@@ -7,6 +7,7 @@ struct Home:Decodable {
     let a,b:P, splits:[Double], style:String, runs:[Double], drives:[Bool]
     let marston:Bool?
     let garageRun:Double?
+    let wing:WeldonWing?
     static func upperWindow(_ base:Double,_ eave:Double,_ peak:Double)->ClosedRange<Double>? {
         let room=eave-base
         guard room>4.37 && room+peak>5.04 else {return nil}
@@ -182,10 +183,11 @@ extension World {
         let peak=roofs[id]?.vertices.map(\.z).max() ?? 0
         let span=distance(home.a,home.b)
         let wall=Front(m,home.a,home.u)
-        let centre=home.point(home.garageRun==nil ? span/2:span*0.25,0)
+        let fraction=home.wing != nil ? (id%2==0 ? 0.763:0.237):(home.garageRun==nil ? 0.5:0.25)
+        let centre=home.point(span*fraction,0)
         let probe=residential.register(Front(m,centre,home.u),survey.height(centre)-ground+2.67,String(id))
-        if home.garageRun != nil {
-            cromwellEaves(wall,roofs[id]!,height)
+        if home.garageRun != nil || home.wing != nil {
+            fittedEaves(wall,roofs[id]!,height)
         } else {
             wall.box(span/2,0.097,span+0.07,0.204,height-0.155,height-0.052,cream)
             wall.box(span/2,0.185,span+0.09,0.102,height-0.105,height+0.015,iron)
@@ -360,10 +362,14 @@ extension World {
             }
             let w=cottage ? min(1.29,width*0.316):min(2.48,width*0.355)
             if home.garageRun != nil {window(-0.81,0.71,base+1.05,head)}
-            else {window(main,w,base+(lea ? 0.59:0.82),head)}
+            else if home.wing==nil {window(main,w,base+(lea ? 0.59:0.82),head)}
             if let upperRange {
                 let top=upperRange.upperBound, low=upperRange.lowerBound
-                if home.garageRun != nil {
+                if let wing=home.wing {
+                    let ridge=survey.height(home.point(wing.x,wing.depth))-ground+wing.peak
+                    window(door,1.54,low,top)
+                    window(wing.x-x,1.94,max(low,ridge+0.19),height-0.27)
+                } else if home.garageRun != nil {
                     // The taller garage ridges meet this wall. Put the main
                     // bedroom window above the entrance and lift the sill
                     // of the smaller light clear of the sloping roof.
@@ -398,6 +404,11 @@ extension World {
                 }
                 m.offset=ground
             }
+        }
+        if let wing=home.wing {
+            m.offset=0
+            weldonWing(home,id,wing,probe)
+            m.offset=ground
         }
         if let run=home.garageRun {
             m.offset=0

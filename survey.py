@@ -6,6 +6,7 @@ import rasterio, shapefile, shapely as sh
 from pyproj import Transformer
 from crowns import profiles
 import marston
+import weldon
 
 town=json.load(open('town.json'))
 lon,lat=town['origin']
@@ -123,6 +124,7 @@ def cromwell():
         else:extra[813]=block
 
 cromwell()
+weldon.rebuild(extra,heights,roof)
 print('Additional OS footprints',len(extra))
 # First returns see more of the crown than the last returns used for roofs.
 # Require penetration nearby to suppress roofs, then sample in descending

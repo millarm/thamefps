@@ -693,6 +693,7 @@ final class World {
             return false
         }
         for b in grid[SIMD2<Int>(floor(p/20))] ?? [] {
+            if let home=homes[b.id], let wing=home.wing, blocked(wing.plan(home)) {return false}
             if let home=homes[b.id], home.garageRun != nil,
                let i=Cromwell.ids.firstIndex(of:b.id), blocked(Cromwell.plan(home,i)) {return false}
             if let drive=drivePlans[b.id] {
@@ -942,7 +943,8 @@ final class World {
         return edges(b.points).contains{retailEdge($0.0,$0.1)} ? max(5.85,height):height
     }
     private func indexFootprint(_ b:Building) {
-        let pts=b.points
+        var pts=b.points
+        if let home=homes[b.id], let wing=home.wing {pts+=wing.plan(home)}
         let lo=SIMD2<Int>(floor((pts.reduce(pts[0],simd_min)-1)/20))
         let hi=SIMD2<Int>(floor((pts.reduce(pts[0],simd_max)+1)/20))
         for x in lo.x...hi.x {for y in lo.y...hi.y {grid[PKey(x,y),default:[]].append(b)}}
@@ -989,7 +991,7 @@ final class World {
             let jewels=b.id==Bazaar.jewels
             roofs[b.id]!.draw(m,h,jewels ? 0x854d3d:0x514f57,jewels ? 0xe9e5d9:0x928678)
             bazaar(b,m,h)
-        } else if let model=roofs[b.id] {model.draw(m,h,rowShop == nil ? roof:0x854d3d,EastRow.ids.contains(b.id) ? EastRow.brick(b.id):brick,concealedFront:b.id==Bank.id,customEaves:home?.garageRun != nil)}
+        } else if let model=roofs[b.id] {model.draw(m,h,rowShop == nil ? roof:0x854d3d,EastRow.ids.contains(b.id) ? EastRow.brick(b.id):brick,concealedFront:b.id==Bank.id,customEaves:home?.garageRun != nil || home?.wing != nil)}
         else if HighStreet.shop(b.id) {streetRoof(b,h){a,c,d,t in m.tri(a,c,d,t)}}
         else if !Cooperative.contains(b.id) {infillRoof(pts,m,h,roof,brick)}
         if b.id==158796971 {marketRoof(b,h){a,c,d,t in m.tri(a,c,d,t)}}
@@ -1074,7 +1076,7 @@ final class World {
                 if b.id==950078059 {petFront(front,len,h,ground);continue}
                 shop(b,front,len,h,ground)
             }
-            if home?.garageRun==nil {m.wall(a+n*0.09,c+n*0.09,h-0.19,h+0.05,0x423833)}
+            if home?.garageRun==nil && home?.wing==nil {m.wall(a+n*0.09,c+n*0.09,h-0.19,h+0.05,0x423833)}
             if len<2.1 || h<3 {continue}
             let count=max(1,Int(len/3.2))
             let floors=max(1,Int((h+0.4)/3))

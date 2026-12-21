@@ -320,7 +320,12 @@ extension HUD {
                 if let end=stream.last {points.append(end);stroke(path(points),0x588fb5,1.3)}
             }
             color(0x617078).setFill()
-            for b in town.buildings+world.survey.buildings+world.highStreetInfill() {path(b.points,true).fill()}
+            for b in town.buildings+world.survey.buildings+world.highStreetInfill() {
+                path(b.points,true).fill()
+                guard let home=world.homes[b.id] else {continue}
+                if let wing=home.wing {path(wing.plan(home),true).fill()}
+                if let i=Cromwell.ids.firstIndex(of:b.id) {path(Cromwell.plan(home,i),true).fill()}
+            }
             for road in town.roads {
                 stroke(path(road.points),road.grass==true ? 0x54735c:road.width>=6 ? 0xede2c9:road.width>=3 ? 0xa2b4b8:0x5d7979,max(0.45,road.width*scale))
             }

@@ -56,7 +56,7 @@ enum Cromwell {
 }
 
 extension World {
-    func cromwellEaves(_ f:Front,_ roof:Roof,_ h:Double) {
+    func fittedEaves(_ f:Front,_ roof:Roof,_ h:Double) {
         let points=roof.positions(h,h)
         let peak=points.map(\.y).max()!
         let ridge=points.filter{abs($0.y-peak)<0.001}
@@ -92,22 +92,30 @@ extension World {
         let depth=Cromwell.depth[i], half=Cromwell.half
         let c=home.b-home.u*2.04, mouth=c+home.n*depth
         let low=(2...3).contains(i)
-        let wall=home.brick(id), iron=0x332f2c, board=0xe6e1d3
         let plan=Cromwell.plan(home,i)
         for (a,b) in edges(plan) {barrier(a,b,0)}
         // Extend the block paving beneath the threshold to hide terrain seams.
         let end=c+home.n*run
         ribbon(mouth-home.n*0.14,end,2.96,0.043,0x645951)
         ribbon(mouth-home.n*0.10,end,2.75,0.054,0x98675a)
+        frontGable(home,id,mouth,depth,half,low ? 2.80:3.98,paint:Cromwell.paint[i])
+    }
+
+    /// The two nearby streets use the same brick returns and tiled verges.
+    /// A living-room bay takes the place of the steel door on shorter returns.
+    func frontGable(_ home:Home,_ id:Int,_ mouth:P,_ depth:Double,_ half:Double,_ peak:Double,
+                    paint:Int, bayProbe:Int?=nil) {
+        let low=peak<3
+        let wall=home.brick(id), iron=0x332f2c, board=0xe6e1d3
         parkMesh(mouth,home.u) { f in
             let m=f.m
             let eave=low ? 2.48:2.54
-            let peak=low ? 2.80:3.98
             let tile=low ? 0x494850:0x554847
             let back = -depth-0.015
             for s in [-1.0,1.0] {
                 f.box(s*(half-0.10),back/2,0.20,-back,-0.43,eave,wall)
-                f.box(1.48*s,-0.11,0.21,0.22,-0.38,2.28,wall)
+                let pier=half-1.30
+                f.box((half-pier/2)*s,-0.11,pier,0.22,-0.38,2.28,wall)
                 f.box(1.342*s,0.006,0.091,0.092,0.062,2.23,iron)
                 f.box(1.39*s,0.035,0.042,0.082,0.062,2.23,board)
             }
@@ -132,11 +140,15 @@ extension World {
                 for h in [0.42,1.94] {f.box(s*(half+0.04),-0.13,0.118,0.115,h,h+0.038,0x5e5853)}
             }
             f.rod(f.pos(0,back,peak),f.pos(0,0.19,peak),0.084,0x6a5046)
+            if let probe=bayProbe {
+                weldonWindow(f,id,probe,wall,board)
+                return
+            }
             m.contactFinish(.metal)
             f.box(0,-0.05,2.61,0.066,0.1,2.19,0x272d32)
             for j in 0..<12 {
                 let y=0.11+Double(j)*0.172
-                f.box(0,-0.009,2.582,0.032,y,y+0.162,Cromwell.paint[i])
+                f.box(0,-0.009,2.582,0.032,y,y+0.162,paint)
                 f.panel(0,0.009,2.567,y+0.143,y+0.16,0x858b89)
             }
             f.box(0,0.028,0.115,0.04,0.91,1.06,iron)

@@ -24,6 +24,13 @@ def geometry():
         length=np.linalg.norm(u)
         u/=length
         n=np.array([-u[1],u[0]])
+        if 'wing' in h:
+            wing=h['wing']
+            centre=a+wing['x']*u
+            front=centre+wing['depth']*n
+            obstacles.append(sh.LineString([centre,front]).buffer(wing['half']+.16,cap_style='flat'))
+            if wing['garage']:
+                obstacles.append(sh.LineString([front,wing['driveEnd']]).buffer(1.48))
         if 'garageRun' in h:
             centre=a+(length-2.04)*u
             obstacles.append(sh.LineString([centre,centre+n*3.4]).buffer(2.07,cap_style='flat'))
