@@ -84,13 +84,7 @@ extension World {
     func collegePaths() {
         func pave(_ x:Double,_ end:Double,_ d:Double,_ far:Double) {
             let a=College.at(x,d),b=College.at(end,d),c=College.at(end,far),e=College.at(x,far)
-            for t in [[a,b,c],[a,c,e]] {
-                let lo=PKey(floor(t.reduce(t[0],simd_min)/8)),hi=PKey(floor(t.reduce(t[0],simd_max)/8))
-                for i in lo.x...hi.x {for j in lo.y...hi.y {
-                    streetGrid[PKey(i,j),default:[]].append((t,0.137,.stone))
-                }}
-                surface(t,0.137,0x94897b)
-            }
+            stoneApron(a,b,c,e,0x94897b)
         }
         // Timber verge posts stand clear of both paved strips.
         for side in [-1.0,1.0] {
@@ -261,6 +255,9 @@ extension College {
             precondition(abs(hit.point.y-base-r.peak)<0.12,"Union roof \(i)")
         }
         try JSONEncoder().encode(triangles).write(to:URL(fileURLWithPath:"build/college-roofs.json"))
+        for p in [at(92.1,30.15),at(39,30.15),at(80,25.9),at(80,34.38)] {
+            precondition(world.footing(p) == .stone)
+        }
         let base=world.survey.height(blocks[8].centre)
         for d in [27.5,30.15,32.8] {
             let hit=world.contact(v(at(94,d),base+1.6),v(at(91.36,d),base+1.6))

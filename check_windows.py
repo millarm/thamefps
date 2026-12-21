@@ -272,7 +272,10 @@ def check():
             for span in range(2 if (i,j) in [(3,1),(4,3)] else 1):
                 union.add(f'union/{i}/{j}/{span}')
     assert {k for k in atlas if k.startswith('union/')}==union
-    assert len(atlas) == len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
+    oxford={f'oxford/{j}' for j in range(26) if j not in {1,3,7,9,11,14}}
+    oxford.update(['oxford/dormer/0','oxford/dormer/1'])
+    assert {k for k in atlas if k.startswith('oxford/')}==oxford
+    assert len(atlas) == len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():

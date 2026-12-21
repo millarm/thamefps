@@ -866,7 +866,7 @@ final class World {
     var cabinParts=[CornerPart](), endParts=[CornerPart]()
     var loadingParts=[CornerPart](), terraceParts=[CornerPart](), parkFronts=[CornerPart](), collegeFronts=[CornerPart]()
     var crossingParts=[CornerPart]()
-    var officeParts=[CornerPart]()
+    var officeParts=[CornerPart](), oxfordParts=[CornerPart]()
     var grocerBracket:CornerPart?
     var cycleParts=[CyclePart]()
     var cycleCeiling = -Double.infinity
@@ -977,7 +977,8 @@ final class World {
         try Crescent.fit(url,&mapped,&fitted,&localSurvey)
         ParkStreet.fit(&mapped,&fitted,&localSurvey)
         College.fit(&mapped,&fitted)
-        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens
+        Oxford.fit(&mapped,&fitted)
+        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting
         survey=localSurvey
         for office in Office.blocks {office.fit(&mapped,&fitted,survey)}
         HighStreet.fit(&mapped,&fitted)
@@ -1075,6 +1076,7 @@ final class World {
         streets(network)
         parkStreetPaving()
         collegePaths()
+        oxfordCourt()
         churchPavement(network)
         Wenman.local.draw(self)
         // The entire street must be indexed before choosing shop windows.
@@ -1217,6 +1219,7 @@ final class World {
         var sides=edges(pts)
         if sides.reduce(0.0,{$0+$1.0.x*$1.1.y-$1.1.x*$1.0.y})>0 {sides=edges(Array(pts.reversed()))}
         if ParkStreet.ranges.indices.contains(b.id-ParkStreet.first) {parkStreet(b,m);return}
+        if b.id==Oxford.id {oxfordHouse(m);return}
         if College.blocks.indices.contains(b.id-College.first) {college(b,m);return}
         if b.id==Crescent.pavilion {gardenRoom(b,m,h);return}
         if b.name=="The Crescent" {crescent(b,m,h);return}

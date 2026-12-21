@@ -41,6 +41,20 @@ extension World {
         return h<0.145 ? h:footwayRise(p,Crossing.rise(p,h))
     }
     func streetRise(_ p:P)->Double {streetLayer(p).0}
+    /// The renderer uses an upward normal. The street index tests the
+    /// opposite winding in east/south coordinates for footsteps and shots.
+    func stoneApron(_ a:P,_ b:P,_ c:P,_ d:P,_ tint:Int) {
+        for t in [[a,b,c],[a,c,d]] {
+            let u=t[1]-t[0],v=t[2]-t[0]
+            precondition(u.x*v.y-u.y*v.x<0)
+            let indexed=[t[0],t[2],t[1]]
+            let lo=PKey(floor(t.reduce(t[0],simd_min)/8)),hi=PKey(floor(t.reduce(t[0],simd_max)/8))
+            for i in lo.x...hi.x {for j in lo.y...hi.y {
+                streetGrid[PKey(i,j),default:[]].append((indexed,0.137,.stone))
+            }}
+            surface(t,0.137,tint)
+        }
+    }
     func streetLayer(_ p:P)->(Double,SurfaceKind?) {
         if let bridge=RoadBridge.nearby(p) {
             if Chinnor.stairs(p) != nil {return (0.05,.stone)}

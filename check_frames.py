@@ -12,7 +12,7 @@ def travel_timing(path, rows):
     """Separate arrival from the subsequent rotation at each destination."""
     sites = [int(row["site"]) for row in rows]
     arrivals = [0] + [i for i in range(1, len(rows)) if sites[i] != sites[i-1]]
-    if [sites[i] for i in arrivals] != list(range(28)):
+    if [sites[i] for i in arrivals] != list(range(29)):
         raise ValueError(f"{path}: missing, reordered or repeated tour stops")
     intervals = [float(row["interval_ms"]) for row in rows]
     jumps = [intervals[i] for i in arrivals[1:]]
@@ -197,7 +197,7 @@ def check_motion(path, rows):
           [("sample to GPU end", to_gpu), ("GPU end to presentation", to_display),
            ("presentation to notification", notifications)]))
     if sites:
-        if sites != set(range(28)) or len(camera) < 100:
+        if sites != set(range(29)) or len(camera) < 100:
             raise ValueError(f"{path}: incomplete tour")
         travel_timing(path, rows)
 
