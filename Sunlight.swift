@@ -28,7 +28,7 @@ final class Sunlight {
     private let leafPipeline:MTLRenderPipelineState
     private var leafTexture:MTLTexture?
     private var foliage=[Casters]()
-    let fine,wide:MTLTexture
+    let fine,wide,sky:MTLTexture
     let ground:Ground
     let moving:DroneShadow, debris:DroneShadow
     let mirror:DroneMirror
@@ -119,6 +119,11 @@ final class Sunlight {
         tex.usage=[.renderTarget]
         tex.width=Self.side/4;tex.height=Self.side/4
         patch=gpu.makeTexture(descriptor:tex)!
+        let skyDesc=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.rgba8Unorm,width:3200,height:4608,mipmapped:false)
+        skyDesc.storageMode = .private
+        skyDesc.usage=[.shaderRead,.shaderWrite]
+        sky=gpu.makeTexture(descriptor:skyDesc)!
+        StaticMesh.register(sky)
         // Four tiles along either axis and one diagonal corner. Bound the
         // working set even on a turn, sprint or fast travel between sites.
         let args=CommandLine.arguments
@@ -657,6 +662,113 @@ extension Sunlight {
                              "Incremental sunlight differs from a full redraw at \(p), step \(cell) m")
             }
             print("Validated eight bit-identical sunlight updates at \(cell) m spacing")
+        }
+    }
+}
+
+extension Sunlight {
+    /// A fixed, town-wide horizon estimate. Reuse the vertical projection of
+    /// the shadow casters, without the sun-ray projection or cutout foliage.
+    func bakeSky(_ survey:Survey) {
+        let start=CFAbsoluteTimeGetCurrent()
+        let desc=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.rg16Float,width:3200,height:3200,mipmapped:false)
+        desc.storageMode = .private
+        desc.usage=[.renderTarget,.shaderRead]
+        let top=device.makeTexture(descriptor:desc)!
+        let work=queue.makeCommandBuffer()!
+        let pass=MTLRenderPassDescriptor()
+        let color=pass.colorAttachments[0]!
+        color.texture=top
+        color.loadAction = .clear
+        color.storeAction = .store
+        color.clearColor=MTLClearColorMake(-100,-100,0,1)
+        let draw=work.makeRenderCommandEncoder(descriptor:pass)!
+        draw.label="Skyline elevation"
+        draw.setRenderPipelineState(pipeline)
+        var grid=SIMD4<Float>(0,0,2.0/3200,0)
+        draw.setVertexBytes(&grid,length:16,index:1)
+        for group in cells {
+            draw.setVertexBuffer(group.vertices,offset:0,index:0)
+            var origin=group.origin
+            draw.setVertexBytes(&origin,length:16,index:2)
+            draw.drawIndexedPrimitives(type:.triangle,indexCount:group.count,indexType:group.type,
+                                       indexBuffer:group.indices,indexBufferOffset:group.start,
+                                       instanceCount:1,baseVertex:0,baseInstance:1)
+        }
+        draw.endEncoding()
+        let source="""
+        #include <metal_stdlib>
+        using namespace metal;
+        kernel void horizons(texture2d<float,access::read> top [[texture(0)]],
+                              texture2d<float,access::write> sky [[texture(1)]],
+                              const device float *terrain [[buffer(0)]],
+                              uint2 id [[thread_position_in_grid]]) {
+            int2 cell=int2(id)+int2(0,448);
+            float2 q=clamp((float2(cell)+.5-1600.0)*.1+float2(155,110),0.0,float2(310,224));
+            int2 ij=min(int2(q),int2(309,223));
+            float2 uv=q-float2(ij);
+            int k=ij.y*311+ij.x;
+            float ground=uv.x+uv.y<=1 ?
+                (1-uv.x-uv.y)*terrain[k]+uv.x*terrain[k+1]+uv.y*terrain[k+311] :
+                (uv.x+uv.y-1)*terrain[k+312]+(1-uv.x)*terrain[k+311]+(1-uv.y)*terrain[k+1];
+            float2 levels=ground+float2(1.0,5.0);
+            float3 low=0, high=0;
+            // Keep the zeroth and first angular moments. These approximate
+            // the cosine-weighted half of the sky seen by a vertical wall.
+            for (int i=0;i<16;i++) {
+                float a=float(i)*0.392699082;
+                float2 ray=float2(cos(a),sin(a));
+                float2 slope=0;
+                const float steps[12]={1,2,3,4,5,6,8,10,13,16,21,27};
+                for (int j=0;j<12;j++) {
+                    int2 offset=int2(round(ray*steps[j]));
+                    int2 pixel=clamp(cell+offset,int2(0),int2(3199));
+                    float h=top.read(uint2(pixel)).g;
+                    float2 d=float2(offset);
+                    slope=max(slope,(h-levels)*rsqrt(dot(d,d)));
+                }
+                float2 loss=slope*rsqrt(1.0+slope*slope);
+                float3 weight=float3(1,ray)/16.0;
+                low+=weight*loss.x;
+                high+=weight*loss.y;
+            }
+            float4 bias=float4(0,.5,.5,(ground+16.0)/32.0);
+            sky.write(float4(low,0)+bias,id);
+            sky.write(float4(high,0)+bias,id+uint2(0,2304));
+        }
+        """
+        let functions=try! device.makeLibrary(source:source,options:nil)
+        let state=try! device.makeComputePipelineState(function:functions.makeFunction(name:"horizons")!)
+        let heights=survey.elevation.map{Float(Double($0)/100-survey.datum)}
+        precondition(heights.count==311*225)
+        let buffer=device.makeBuffer(bytes:heights,length:heights.count*4)!
+        let compute=work.makeComputeCommandEncoder()!
+        compute.label="Directional skylight"
+        compute.setComputePipelineState(state)
+        compute.setTexture(top,index:0)
+        compute.setTexture(sky,index:1)
+        compute.setBuffer(buffer,offset:0,index:0)
+        compute.dispatchThreadgroups(MTLSize(width:200,height:144,depth:1),
+                                     threadsPerThreadgroup:MTLSize(width:16,height:16,depth:1))
+        compute.endEncoding()
+        let export=CommandLine.arguments.contains("--render")
+        let bytes=3200*4608*4
+        var output:MTLBuffer?
+        if export {
+            output=device.makeBuffer(length:bytes,options:.storageModeShared)!
+            let copy=work.makeBlitCommandEncoder()!
+            copy.copy(from:sky,sourceSlice:0,sourceLevel:0,sourceOrigin:MTLOrigin(x:0,y:0,z:0),
+                      sourceSize:MTLSize(width:3200,height:4608,depth:1),to:output!,
+                      destinationOffset:0,destinationBytesPerRow:12800,destinationBytesPerImage:bytes)
+            copy.endEncoding()
+        }
+        work.commit()
+        work.waitUntilCompleted()
+        precondition(work.status == .completed)
+        print("Directional skylight",sky.allocatedSize,"bytes, GPU ms",(work.gpuEndTime-work.gpuStartTime)*1000,
+              "setup ms",(CFAbsoluteTimeGetCurrent()-start)*1000)
+        if let output {
+            try! Data(bytesNoCopy:output.contents(),count:bytes,deallocator:.none).write(to:URL(fileURLWithPath:"build/skyfield.bin"))
         }
     }
 }

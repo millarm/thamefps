@@ -1558,7 +1558,7 @@ In the courtyard, the café and optician divide the 14.61 m parcel edge equally.
 
 Use `build/glorias.png`, `build/cafe-return.png` and `build/cammack.png` to inspect the court at eye height. The four angled panes have independent three-direction reflection captures. The outermost one faces the passage wall at close range. The native tests check both the camera’s line to the pane and a standing view from the court. They also cast rays through all 11 window and door openings to verify glass impacts and check that movement stops at both projecting bays.
 
-The passage return needs a different reflection check. Capture 145 points directly at the brick wall, 36 cm from the camera. Its narrow range of colours fails the open-view contrast test. [check_windows.py](check_windows.py) retains that test for the other 239 images. For the wall it checks colour, texture and the perspective change in mortar spacing predicted from the mapped wall, camera angle and 78 mm courses. Seven of eight strips matched within 1.5 pixels. The eighth had a stronger peak at 28.1 pixels than the expected 22.7 pixels. The test rejected both a blank image and the earlier capture taken 34.6 cm out from the glass. The revised camera is 9.5 cm out.
+The passage return needs a different reflection check. Capture 145 points directly at the brick wall, 36 cm from the camera. Its narrow range of colours fails the open-view contrast test. [check_windows.py](check_windows.py) retains that test for the other 239 images. For the wall it checks colour, texture and the perspective change in mortar spacing predicted from the mapped wall, camera angle and 78 mm courses. The test projects each column onto the centre plane of its ten-pixel strip before averaging, so slanted mortar lines stay aligned in shade. Seven of eight strips matched within 1.5 pixels. The eighth had a stronger peak at 27.9 pixels than the expected 22.7 pixels. The test rejected both a blank image and the earlier capture taken 34.6 cm out from the glass. The revised camera is 9.5 cm out.
 
 Run the app with `--test --render`, then run `build/geo/bin/python -B check_greyhound.py`. Compare `build/greyhound.png`, `build/walk-in.png`, `build/walk-north.png`, `build/walk-out.png` and `build/greyhound-court.png`. The built-in checks walk both directions, cast six sightlines, test wall and ceiling contacts at eleven positions and check clearance at 200 samples on the next two footway segments. The central paving is lit using the same two footprints as player collision.
 
@@ -1792,14 +1792,14 @@ build/geo/bin/python -B check_cornmarket.py build/figure8.png
 
 The comparison uses identical crops of the registered 1100 × 778 images. The measurements are arithmetic means of the RGB channels in the files, on a scale of 0 to 255. Exposure, shadows and the reflected vehicles differ. The relative contrast divides the difference between the two windows by the difference between the centre window and the door.
 
-| Figure 8 detail | Photo | Previous render | Revised render |
-|---|---:|---:|---:|
-| Left display window | 100.24 | 120.88 | 112.77 |
-| Centre display window | 146.37 | 115.52 | 152.05 |
-| Door leaves | 33.19 | 30.30 | 51.67 |
-| Relative contrast | 0.408 | −0.063 | 0.391 |
+| Figure 8 detail | Photo | Previous render | Revised render | With directional skylight |
+|---|---:|---:|---:|---:|
+| Left display window | 100.24 | 120.88 | 112.77 | 112.49 |
+| Centre display window | 146.37 | 115.52 | 152.05 | 150.45 |
+| Door leaves | 33.19 | 30.30 | 51.67 | 50.90 |
+| Relative contrast | 0.408 | −0.063 | 0.391 | 0.381 |
 
-The revised display stands out from the left window as in the photo. The door is brighter than photographed. These three samples measure a local improvement only. In the closer game views the checker resolves the horizontal strokes on each of the four sheets and checks that the downpipe leaves the green plaque unobstructed. An earlier render failed that check where the pipe covered the middle 17 pixels of the plaque. The revised view has 48 contiguous green columns.
+The revised display stands out from the left window as in the photo. The door is brighter than photographed. Directional skylight brings the absolute values closer to the photograph while moving the relative contrast slightly further from it. These three samples measure a local improvement only. In the closer game views the checker resolves the horizontal strokes on each of the four sheets and checks that the downpipe leaves the green plaque unobstructed. An earlier render failed that check where the pipe covered the middle 17 pixels of the plaque. The revised view has 48 contiguous green columns.
 
 The 1080p M4 course 1 controller simulation cleared six drones in six shots with 60 shield remaining. All 865 frames presented at 52.10 fps, with ten intervals above 25 ms. The map tour presented 960 frames at 52.21 fps with nine such intervals, five while browsing. All 19 confirmations took one display interval. The Cornmarket preview correlated at 0.961 with its arrival view and at most 0.599 with any other arrival. These timings use simulated input.
 
@@ -1927,6 +1927,16 @@ The game camera and reflection cameras share a 400 m far plane. The daytime atmo
 After `--test --render`, run `build/geo/bin/python -B check_haze.py`. It checks the sky, four elevated views, the trees beyond Town Hall and a nearby canopy at the business park. The test counts pixels more than 20 brightness levels darker than the median in a 5 × 5 neighbourhood. The five skyline regions had 7,196 such pixels before the change and 40 afterwards. This metric also catches some ordinary edges. In two fixed middle-distance regions, the standard deviation of mean RGB increased from 16 to 27 at the business park and from 9.5 to 16 over the terraces. The check guards against obscuring those details by increasing haze.
 
 Two M4 Business Park controller replays with the revised atmosphere at 1920 × 1080 averaged 52.31 fps each. They presented all 2,945 frames. Both had an extended interval at the sunlight update around 6.98 s, measuring 75.89 and 37.95 ms. The second run’s longest interval was 56.92 ms at 0.68 s. Two 16-stop tours presented all 4,046 frames at 52.52 and 52.42 fps, with a worst interval of 132.82 ms at stop 09 on the repeat. A displayed frame can still arrive late. These runs show a timing problem during some lighting updates and do not isolate its cause.
+
+### Directional skylight on buildings
+
+[Sunlight.swift](Sunlight.swift) reuses the static opaque geometry to draw the town from overhead once at load time. A Metal compute pass scans 16 directions at 12 distances out to 27 m, looking for the steepest visible obstruction at 1 m and 5 m above the local terrain. The result stores the angular average and the first two directional coefficients of the sine of the horizon angle, together with the coarse survey elevation. The grid has one sample per metre. The two layers occupy 56.25 MiB. The temporary height buffer is released after loading.
+
+[World.swift](World.swift) samples the grid 82 cm out from each near-vertical face to avoid treating its own wall and eaves as an obstruction. The shader interpolates between the two heights and estimates the loss of light on the outward side using a first-order cosine approximation. It reduces diffuse sky light by up to 56% while preserving the separately calculated direct sun. The effect fades above 5 m and beyond 78 m, reaching zero at 10 m above terrain or 120 m from the camera. Reflections use the same model. The coarse projection misses narrow features and ignores cutout foliage. It cannot resolve openings under roofs or reproduce indirect light from neighbouring surfaces.
+
+Run `--test --render` and `build/geo/bin/python -B check_skylight.py`. The test reads the actual Metal output from `build/skyfield.bin`, compares the terrain channel to 69,440 survey locations and checks the direction and height response between the houses on Arnold Way. For matched images, first render with `--test --render --uniform-sky`, save `bell-passage.png`, `swan-court.png` and `arnold-centre.png` in another directory, then render normally and pass that directory to the checker with `--before`. The switch suppresses the wall adjustment while leaving the packaged reflections intact.
+
+On the M4 the 1080p Lea Park controller replay spent 193 ms setting up the skylight, including 55 ms of GPU work. In paired renders the median fall in mean RGB value on the two Bell Lane passage walls was 24 and 22 levels on a 0–255 scale. The sky and paving control patches had no median change. The sunlit Arnold Way wall patch changed by less than one level. These comparisons isolate the effect of this shader and do not measure photographic exposure accuracy.
 
 ### Static sunlight
 

@@ -119,10 +119,21 @@ def check_corner_reflection():
     rgb = read('Reflections.jpg', rasterio.windows.Window(256, 3072, 256, 256))
     image = rgb.mean(axis=0)
     assert image.std() > 7 and (rgb[0]-rgb[2]).mean() > 12
+    def pitch(x):
+        return .078*128*abs((facing + right*(x-128)/128) @ normal)/gap
+
     periods = []
     for x in range(70, 211, 20):
-        predicted = .078*128*abs((facing + right*(x-128)/128) @ normal)/gap
-        strip = image[:, x-5:x+5].mean(axis=1)
+        predicted = pitch(x)
+        # Rectify the oblique wall before averaging. A horizontal row
+        # otherwise mixes different brick courses at the top and bottom
+        # of each strip, obscuring the mortar signal in deep shade.
+        columns = np.arange(x-5, x+5)
+        scale = np.array([pitch(i+.5)/predicted for i in columns])
+        rows = np.arange(256)-127.5
+        rows = rows[abs(rows)*scale.max() <= 127.5]
+        y = rows[:, None]*scale+127.5
+        strip = map_coordinates(image, [y, np.broadcast_to(columns, y.shape)], order=1).mean(axis=1)
         spectrum = 2*abs(np.fft.rfft(strip-strip.mean(), n=4096))/len(strip)
         peak = 107 + np.argmax(spectrum[107:349])
         periods.append((predicted, 4096/peak, spectrum[peak]))

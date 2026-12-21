@@ -73,10 +73,13 @@ def check(photo=None):
     # Locate both inner jambs below the impost blocks. The view looks
     # obliquely into the passage, so the gate centre is not the arch centre.
     profile = red[553:605, 575:756].mean(axis=0)
-    opening = np.where(profile < 78)[0] + 575
+    # A single shaded brick can also cross the threshold. Only a
+    # continuous dark run can span the opening between the two jambs.
+    dark = np.where(profile < 78)[0] + 575
+    opening = max(np.split(dark, np.where(np.diff(dark) > 1)[0]+1), key=len)
+    assert len(opening) >= 132
     print("Carriage opening edges", opening.min(), opening.max())
     assert 596 <= opening.min() <= 604 and 739 <= opening.max() <= 750
-    assert len(opening) >= 132
     for cx, cy in [(167,353), (289,346), (399,339), (513,333), (661,322)]:
         band = green[cy-9:cy+10, cx-14:cx+14].mean(axis=1)
         assert abs(band.argmax()-9) <= 3 and band.max()-np.median(band) > 5

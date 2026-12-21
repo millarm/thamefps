@@ -88,6 +88,8 @@ final class Batch {
         let m=SCNMaterial(); m.isDoubleSided=true; m.lightingModel = .constant
         sunlight.bind(m)
         sunlight.ground.bind(m)
+        m.setValue(SCNMaterialProperty(contents:sunlight.sky),forKey:"streetSky")
+        let skyStrength=CommandLine.arguments.contains("--uniform-sky") ? "0.0":"0.56"
         m.setValue(SCNMaterialProperty(contents:sunlight.debris.texture),forKey:"debrisSun")
         m.setValue(SCNMaterialProperty(contents:sunlight.moving.texture),forKey:"droneSun")
         m.setValue(SCNMaterialProperty(contents:sunlight.flags.shadow.texture),forKey:"clothSun")
@@ -96,6 +98,7 @@ final class Batch {
         m.multiply.mipFilter = .linear
         m.shaderModifiers = [.surface: """
         #pragma arguments
+        texture2d<float> streetSky;
         texture2d<float> droneSun;
         texture2d<float> debrisSun;
         texture2d<float> clothSun;
@@ -695,6 +698,21 @@ final class Batch {
             col*=1.0+fade*(0.14*ridges-0.31*smoothstep(0.92,1.65,ridges));
         }
         float3 skyLight=mix(float3(0.218,0.191,0.173),float3(0.465,0.538,0.657),0.5+0.5*N.y);
+        // The nearest metre of roof is often our own overhang. Sample
+        // just outside the face, looking into its outward hemisphere.
+        if (abs(N.y)<0.42 && length(_surface.position)<120.0) {
+            constexpr sampler horizon(coord::normalized,filter::linear,address::clamp_to_edge);
+            float2 look=normalize(N.xz);
+            float2 addr=(p.xz+look*.82+float2(1600,1152))/float2(3200,4608);
+            addr.y=clamp(addr.y,.00012,.49988);
+            float4 low=streetSky.sample(horizon,addr);
+            float4 high=streetSky.sample(horizon,addr+float2(0,.5));
+            float height=p.y-(low.w*32.0-16.0);
+            float3 field=mix(low.xyz,high.xyz,saturate((height-1.0)*.25));
+            float loss=saturate(field.x+1.570796*dot(field.yz-.5,look));
+            float fadeSky=(1.0-smoothstep(5.0,10.0,height))*(1.0-smoothstep(78.0,120.0,length(_surface.position)));
+            skyLight*=1.0-\(skyStrength)*loss*fadeSky;
+        }
         float3 direct=float3(1.48,1.306,1.073)*cosSun*(1.0-occlusion);
         float3 daylight=(skyLight+direct)*(1.0-0.66*ambientBlock);
         if (all(paint==float3(197,150,88))) {
@@ -1083,6 +1101,7 @@ final class World {
         merchandise.removeAll()
         joinery.removeAll()
         tiles.removeAll()
+        sunlight.bakeSky(survey)
         triangles+=try vehicles.install(scene,sunlight,url.deletingLastPathComponent().appendingPathComponent("Vehicles.jpg"))
         if CommandLine.arguments.contains("--bake-cars") {return}
         let waterURL=url.deletingLastPathComponent().appendingPathComponent("Water.jpg")
