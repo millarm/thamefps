@@ -78,6 +78,9 @@ extension World {
         for part in crossingParts where part.intersects(rayMin,rayMax) {
             for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
         }
+        if let part=grocerBracket, part.intersects(rayMin,rayMax) {
+            for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
+        }
         // The racks are close to the start, but below most sightlines.
         // Cull each assembly before testing its open ironwork.
         if min(from.y,to.y)<cycleCeiling {

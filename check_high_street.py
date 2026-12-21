@@ -1,4 +1,4 @@
-"""Compare the front roof ranges hit in --test --render with the 2022 survey."""
+"""Check roof profiles against the 2022 survey and inspect the rendered grocery bracket."""
 import json
 from pathlib import Path
 
@@ -88,3 +88,33 @@ for i, name in enumerate(["110–111", "112"]):
           f"90th percentile {np.percentile(error,90):.3f} m, maximum {error.max():.3f} m")
     assert len(error) >= [45, 14][i] and distance.max() < 0.072
     assert np.median(error) < 0.5 and np.percentile(error,90) < 1.0
+
+# Compare the two pavement views of the grocery bracket. Mirror the west
+# view and find the straight cantilever before measuring the silhouette.
+# The crests must retain openings, even when their outlines stay intact.
+from PIL import Image
+from scipy.ndimage import label
+
+for side in ('east', 'west'):
+    with Image.open(f'build/forge-{side}.png') as image:
+        ink = np.asarray(image.convert('RGB')).max(axis=2) < 74
+    if side == 'west':
+        ink = ink[:, ::-1]
+    rail = 460 + ink[460:560, 600:944].sum(axis=1).argmax()
+    assert ink[rail, 600:944].mean() > 0.96
+    motif = ink[rail-165:rail+65]
+    # The inboard crest is higher because it grows from the brace.
+    heights = []
+    for left, right in [(596, 730), (750, 895)]:
+        crest = motif[:180, left:right]
+        heights.append(int(165 - np.nonzero(crest)[0].min()))
+        blobs, _ = label(~crest)
+        edges = np.unique(np.r_[blobs[0], blobs[-1], blobs[:, 0], blobs[:, -1]])
+        sizes = np.bincount(blobs.ravel())
+        sizes[edges] = sizes[0] = 0
+        assert np.count_nonzero(sizes >= 40) >= 2, (side, left, sizes)
+    pendant = np.nonzero(motif[:, 880:924])[0].max() - 165
+    tip = np.nonzero(motif[:, 930:])[1].max() + 930
+    print(f'Bracket {side} above rail {heights}, below {pendant}, tip x {tip}')
+    assert 136 <= heights[0] <= 170 and 77 <= heights[1] <= 105
+    assert 30 <= pendant <= 54 and 951 <= tip <= 989

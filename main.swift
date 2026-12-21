@@ -785,6 +785,8 @@ if CommandLine.arguments.contains("--test") {
         let bankImage=renderer.daylightShot(atTime:0,with:CGSize(width:1100,height:778),antialiasingMode:.multisampling4X)
         try NSBitmapImageRep(data:bankImage.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/bank-photo.png"))
         for (name,eye,aim,pitch,fov) in [
+            ("forge-east",HighStreet.point(-6.1,1.42),HighStreet.point(-0.86,1.33),0.731,21.0),
+            ("forge-west",HighStreet.point(4.3,1.42),HighStreet.point(-0.86,1.33),0.741,21.0),
             ("works-air",P(-205.84,208.02),P(-261.84,125.16),-0.11714,42.734),
             ("works-field",P(-220,174),P(-251,136),-0.042,46.0),
             ("works-road",P(-210,103),P(-227,117),-0.095,52.0),

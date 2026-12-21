@@ -63,6 +63,22 @@ enum HighStreet {
         let grocerFootprint=world.town.buildings.first{$0.id==grocer}!.points
         precondition(distance(grocerFootprint[8],shops.first{$0.id==law}!.points[3])<0.001)
         precondition(grocerFootprint[6]==world.town.buildings.first{$0.id==950078066}!.points[0])
+        // Shoot the rail, stem, spear and open sky between the crests
+        // from both directions along the pavement. Check depth as well as finish.
+        let rail=world.survey.height(point(-9.97/2,0))+5.97
+        for sign in [-1.0,1.0] {
+            func across(_ z:Double,_ h:Double)->Contact? {
+                let p=v(point(-0.86,z),rail+h), step=v(u*sign,0)
+                return world.contact(p-step*0.52,p+step*0.52)
+            }
+            for (z,h) in [(0.56,0.0),(2.028,0.073),(2.384,0.0),(1.03,0.548)] {
+                let hit=across(z,h)!
+                let depth=dot(P(hit.point.x,hit.point.z)-point(-0.86,z),u)*sign
+                precondition(hit.material == .metal && depth < -0.003 && depth > -0.04)
+            }
+            precondition(across(1.83,0.28)==nil && across(0.52,0.24)==nil)
+        }
+        print("Validated the grocer’s bracket, metal finials and open gaps in both directions")
         let post=lawWidth+dailyWidth/2-2.48
         precondition(!world.clear(point(post,1.22)) && world.clear(point(post,2.25)))
         for (x,y,depth) in [(lawWidth/2+2.56,1.36,-0.6375),(lawWidth/2-1.97,5.25,0.624),
@@ -279,27 +295,105 @@ private struct ShopRange {
             blade(half-0.22,2.81,0xd96121,"Sainsbury’s","Thame")
             f.panel(half-0.51,0.034,0.32,5.74,5.95,0x344354)
             e.chimney(half-0.32,-2.36,roof-0.23,roof+1.98,2)
+            let start=f.m.vert.count
             bracket(half-0.86,5.97)
+            world.grocerBracket=CornerPart(f.m,start,.metal)
         }
     }
-    // Wrought-iron bracket above the hanging grocery sign, reconstructed
-    // in the plane perpendicular to the shopfront from the council photo.
+    // Depth along the cantilever and rise above the main bar, in metres.
+    // The pair of floral crests and the pendant scroll are visible in
+    // the council's 2018 view looking up towards the adjoining oriels.
     func bracket(_ x:Double,_ y:Double) {
-        let side=Front(f.m,f.point(x,0),f.n)
-        let iron=Elevation(f:side,world:world,probe:view)
-        func line(_ a:P,_ b:P,_ width:Double=0.024) {iron.strip(a,b,0,width,0x262428)}
-        line(P(0,y),P(2.43,y),0.045)
-        line(P(0,y-0.59),P(1.05,y))
-        line(P(0,y+1.43),P(1.63,y))
-        line(P(0.31,y+0.83),P(1.23,y+0.83))
-        for (cx,cy,r) in [(0.64,0.39,0.385),(1.05,0.16,0.14),(1.84,0.185,0.18),(2.18,-0.094,0.096)] {
-            for s in [-1.0,1.0] {
-                func scroll(_ i:Int)->P {
-                    let t=Double(i)/35, a=9.42*t, radius=r*(1-0.84*t)
-                    return P(cx+s*radius*sin(a),y+cy-radius*cos(a))
-                }
-                for i in 0..<35 {line(scroll(i),scroll(i+1),0.017)}
+        let iron=0x29272a
+        func point(_ p:P,_ across:Double=0)->V {pt(x+across,p.x,y+p.y)}
+        func bar(_ a:P,_ b:P,_ radius:Double=0.012) {
+            f.rod(point(a),point(b),radius,iron,6)
+        }
+        // Sweep rectangular strip along the centreline. Adjacent spans
+        // share their end section even on the inside of a tight curl.
+        func forge(_ path:[P],_ width:Double=0.018) {
+            func section(_ i:Int)->[V] {
+                let t=normalize(path[min(i+1,path.count-1)]-path[max(0,i-1)])
+                let d=P(-t.y,t.x)*(width/2)
+                let p=path[i]
+                return [point(p-d,-0.012),point(p+d,-0.012),point(p+d,0.012),point(p-d,0.012)]
             }
+            var prev=section(0)
+            f.m.quad(prev[3],prev[2],prev[1],prev[0],iron)
+            for i in 1..<path.count {
+                let next=section(i)
+                for j in 0..<4 {
+                    let k=(j+1)%4
+                    f.m.quad(prev[j],prev[k],next[k],next[j],iron)
+                }
+                prev=next
+            }
+            f.m.quad(prev[0],prev[1],prev[2],prev[3],iron)
+        }
+        func curl(_ start:P,_ tangent:P,_ radius:Double,_ hand:Double) {
+            let normal=P(-tangent.y,tangent.x)*hand
+            var path=[P]()
+            for i in 0...28 {
+                let a=Double(i)*0.292
+                let r=radius*exp(-0.215*a)
+                path.append(start+normal*(radius-r*cos(a))+tangent*(r*sin(a)))
+            }
+            forge(path)
+        }
+        func lance(_ root:P,_ tip:P) {
+            let axis=normalize(tip-root), side=P(-axis.y,axis.x)
+            let mid=root+(tip-root)*0.37
+            let rim=[point(mid+side*0.032),point(mid,0.023),point(mid-side*0.032),point(mid,-0.023)]
+            for j in 0..<4 {
+                let a=rim[j], b=rim[(j+1)%4]
+                f.m.tri(point(root),a,b,iron)
+                f.m.tri(point(tip),b,a,iron)
+            }
+        }
+        func flower(_ base:P,_ height:Double) {
+            let stem=base+P(0,height)
+            bar(base,stem)
+            lance(stem,stem+P(0,0.128))
+            for s in [-1.0,1.0] {
+                let bud=stem+P(s*0.119,0.04)
+                let joint=base+P(0,height*0.54)
+                forge([joint,joint+P(s*0.046,0.079),bud])
+                curl(bud,P(s,0),0.076,-s)
+                let end=base+P(0.167*s,0)
+                forge([joint,joint+P(0.059*s,-0.072),end])
+                curl(end,P(s,0),0.071,s)
+            }
+        }
+        for h in [-0.59,0,1.43] {
+            f.box(x,0.032,0.079,0.055,y+h-0.058,y+h+0.058,iron)
+        }
+        bar(P(0,0),P(2.35,0),0.024)
+        bar(P(0,-0.59),P(1.05,0))
+        bar(P(0,1.43),P(1.83,0),0.017)
+        lance(P(2.32,0),P(2.48,0))
+        // Large ring tangent to the brace and the bottom rail.
+        let centre=P(1.03,0.274)
+        var hoop=[P]()
+        for i in 0...48 {
+            let a=Double(i)*Double.pi/24
+            hoop.append(centre+P(cos(a),sin(a))*centre.y)
+        }
+        forge(hoop,0.024)
+        for s in [-1.0,1.0] {
+            // The opposed volutes leave a strip of sky between each
+            // pair and the central spear, even at a grazing angle.
+            let start=centre+P(s*0.109,0)
+            bar(centre,start,0.009)
+            curl(start,P(s,0),0.098,s)
+            curl(start,P(s,0),0.098,-s)
+        }
+        bar(P(1.03,0),P(1.03,0.372),0.009)
+        lance(P(1.03,0.365),P(1.03,0.482))
+        flower(P(1.48,0.274),0.245)
+        flower(P(2.028,0),0.251)
+        curl(P(2.22,0),P(1,0),0.105,-1)
+        for z in [1.03,1.83,2.32] {
+            f.box(x,z,0.065,0.039,y-0.036,y+0.036,0x423e3d)
         }
     }
     func oriels(_ h:Double) {
