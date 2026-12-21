@@ -30,6 +30,7 @@ def audit():
     footprints.extend(sh.Polygon(p) for p in json.loads(Path('build/east-street.json').read_text()))
     footprints.extend(sh.Polygon(p) for p in json.loads(Path('build/keys.json').read_text()))
     footprints.extend(sh.Polygon(p) for p in json.loads(Path('build/park-court-plans.json').read_text()))
+    footprints.extend(sh.Polygon(p) for p in json.loads(Path('build/westgate-plans.json').read_text()))
     lon,lat=town['origin']
     tx=registration()
     east,north=tx.transform(lon,lat)

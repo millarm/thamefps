@@ -95,6 +95,8 @@ final class LiveProfile {
         Viewpoint("Cross Keys",CrossKeys.at(-1.12,-13.1),CrossKeys.at(-0.56,0),0.134),
         Viewpoint("Park Court",ParkCourt.at(25.02,19.7),ParkCourt.at(25.54,6.12),0.082),
         Viewpoint("Park Street terrace",ParkCourt.at(-4.81,26.45),ParkCourt.at(-17.8,12),0.131),
+        Viewpoint("Westgate Court",Westgate.at(11.16,-15.31),Westgate.at(12.54,0),0.139),
+        Viewpoint("Westgate garages",Westgate.at(12.54,24.78),Westgate.at(12.3,11.86),0.195),
         Viewpoint("Western Bypass",P(-952.39,-618.90),P(-1110,-570),-0.025),
         Viewpoint("Wenman Road",P(1088,1098.8),P(1110,1180),-0.06)
     ]

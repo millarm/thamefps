@@ -35,6 +35,13 @@ def lighting():
     obstacles += [sh.Point(g['x'],g['z']).buffer(g['radius']+.45) for g in load('gardens')]
     obstacles += [sh.LineString(r['points']).buffer(r['width']/2+.25) for r in town['roads'] if r['width']<3.5]
     obstacles += [sh.Point(t['centre']).buffer(7) for t in streets['refuges']]
+    # The full Westgate Court photograph shows a clear kerb across
+    # the frontage. Keep estimated columns outside that field of view.
+    origin = np.array([671.49494, 520.4722])
+    along = np.array([-.45213084, .89195163])
+    back = along[::-1]*[-1, 1]
+    obstacles.append(sh.Polygon([origin+along*x+back*d for x,d in
+                                 [(10.916,-19),(-8,0),(29,0)]]))
     avoid = sh.STRtree(obstacles)
     road = sh.STRtree(sh.polygons(np.array(streets['road'])))
     pavement = sh.STRtree(sh.polygons(np.array(streets['walk'])))

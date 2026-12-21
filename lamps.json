@@ -10,7 +10,7 @@
 {"source": 8118114, "street": "Oxford Road", "p": [-587.408, -120.115], "toward": [0.56269, 0.826668], "height": 8, "mapped": false},
 {"source": 39982644, "street": "Croft Road", "p": [649.758, 578.549], "toward": [0.892158, 0.451723], "height": 6, "mapped": false},
 {"source": 39982644, "street": "Croft Road", "p": [667.578, 557.701], "toward": [-0.892158, -0.451723], "height": 6, "mapped": false},
-{"source": 39982644, "street": "Croft Road", "p": [674.0, 530.968], "toward": [0.877109, 0.480291], "height": 6, "mapped": false},
+{"source": 39982644, "street": "Croft Road", "p": [681.605, 530.572], "toward": [-0.877109, -0.480291], "height": 6, "mapped": false},
 {"source": 39982644, "street": "Croft Road", "p": [692.483, 510.706], "toward": [-0.877109, -0.480291], "height": 6, "mapped": false},
 {"source": 39982644, "street": "Croft Road", "p": [699.274, 484.155], "toward": [0.890755, 0.454483], "height": 6, "mapped": false},
 {"source": 39982644, "street": "Croft Road", "p": [717.158, 463.362], "toward": [-0.890755, -0.454483], "height": 6, "mapped": false},

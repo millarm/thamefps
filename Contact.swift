@@ -133,6 +133,12 @@ extension World {
                 for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
             }
         }
+        let westgate=Westgate.at(13,15)
+        if distance_squared(westgate,simd_clamp(westgate,simd_min(origin,end),simd_max(origin,end)))<1024 {
+            for part in westgateParts where part.intersects(rayMin,rayMax) {
+                for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
+            }
+        }
         let alley=GasAlley.at(36,4)
         if distance_squared(alley,simd_clamp(alley,simd_min(origin,end),simd_max(origin,end)))<1849 {
             for part in alleyParts where part.intersects(rayMin,rayMax) {

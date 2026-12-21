@@ -16,7 +16,9 @@ final class DroneMirror {
     private let zBuffer:MTLTexture
     private(set) var keys=[Int]()
     func add(_ p:V,_ n:P,_ w:Double,_ h:Double,_ key:Int) {
-        precondition((0..<2560).contains(key))
+        // Lookup rows follow the four 256-square views. Both the encoder
+        // and the sampling shader address one texel per frontage.
+        precondition(key>=0 && key/texture.width < texture.height-256)
         let cell=PKey(floor(P(p.x,p.z)/24))
         grid[cell,default:[]].append(Pane(centre:p,n:v(n,0),half:P(w,h)*0.5,key:key))
     }

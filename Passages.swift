@@ -21,7 +21,7 @@ struct DrivePlan:Decodable {
 }
 
 extension World {
-    func coveredDrives(_ plan:DrivePlan,_ b:Building,_ m:Batch,_ h:Double,_ brick:Int) {
+    func coveredDrives(_ plan:DrivePlan,_ b:Building,_ m:Batch,_ h:Double,_ brick:Int,fascia:Bool=true) {
         let first=m.vert.count
         for run in plan.runs {
             let u=run.axis, n=run.normal, span=distance(run.a,run.b)
@@ -40,7 +40,7 @@ extension World {
                     let w=distance(start,end)
                     f.box(0,0.013,w,0.055,ceiling-0.018,ceiling+0.138,0xb5aa94)
                     f.box(0,0.054,w,0.056,ceiling+0.115,ceiling+0.16,0xe6d9c0)
-                    f.panel(0,0.09,w,h-0.19,h+0.05,0x423833)
+                    if fascia {f.panel(0,0.09,w,h-0.19,h+0.05,0x423833)}
                     let post=Front(m,q,normalize(q-p))
                     post.box(0.063,0,0.14,0.114,-0.62,ceiling,0xb6a993)
                     post.box(0.063,0,0.165,0.142,-0.62,floor+0.34,0x544e46)
@@ -76,7 +76,7 @@ extension World {
 }
 
 func checkPassages(_ world:World) {
-    precondition(world.driveShell.count==6)
+    precondition(world.driveShell.count==7)
     for plan in world.drivePlans.values {
         for run in plan.runs {
             let u=run.axis, mid=(run.a+run.b)/2
@@ -89,7 +89,7 @@ func checkPassages(_ world:World) {
             precondition((0.38...1.7).contains(top.point.y-eye.y))
             for side in [-run.normal,run.normal] {
                 precondition(!world.clear(mid+side*run.half))
-                let hit=world.contact(eye,eye+v(side,0)*2)!
+                let hit=world.contact(eye,eye+v(side,0)*(run.half+0.25))!
                 precondition(abs(distance(hit.point,eye)-run.half)<0.02)
             }
             var player=Run(exploring:true)
