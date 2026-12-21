@@ -167,11 +167,21 @@ struct Run {
     // A drag can arrive after mouse-down while Metal is waiting for the
     // next drawable. Only the leading shot belongs to the press direction.
     private(set) var mouseAim:P?
+    // Only a new physical press can reserve the next pulse. Repeated
+    // polls of a held button must never schedule a shot after release.
+    static let tapWindow=5*step
+    private var reservedPulse=false
+    mutating func triggerPress() {
+        pendingFire=true
+        reservedPulse = !exploring && cooldown>0 && cooldown<=Self.tapWindow &&
+                        ammo>0 && reload==0
+    }
     mutating func mousePress() {
         if !exploring && mouseAim==nil {mouseAim=P(yaw,pitch)}
-        pendingFire=true
+        triggerPress()
     }
     mutating func cancelTaps() {
+        reservedPulse=false
         pendingFire=false
         pendingReload=false
         mouseAim=nil
@@ -200,7 +210,8 @@ struct Run {
             remainder-=Self.step
             let tick=walking?.controls(input,ending:now-remainder,duration:Self.step,consume:true) ?? input
             update(tick,&cues)
-            cancelTaps()
+            if reservedPulse && result == .playing {pendingReload=false}
+            else {cancelTaps()}
         }
         return cues
     }
@@ -307,7 +318,7 @@ struct Run {
         if time>=90-1e-8 {result = .timeout; cues.append(.failure); return}
         let now=elapsed
         bursts.removeAll{now-$0.time >= $0.duration}
-        cooldown=max(0,cooldown-dt)
+        cooldown=cooldown<=dt+1e-10 ? 0:cooldown-dt
         kick*=exp(-dt*22); flash=max(0,flash-dt)
         scatter=max(0,scatter-dt)
         impact=max(0,impact-dt); hurt=max(0,hurt-dt)
@@ -323,7 +334,9 @@ struct Run {
             reload=Self.recharge; cues.append(.reload)
         }
         let dronePosition=target
-        if (input.fire || pendingFire) && cooldown<=0 && reload==0 && !(pressPose?.barrelBlocked ?? barrelBlocked) {
+        let clearBore = !(pressPose?.barrelBlocked ?? barrelBlocked)
+        reservedPulse = reservedPulse && cooldown>0 && reload==0 && clearBore
+        if (input.fire || pendingFire) && cooldown<=0 && reload==0 && clearBore {
             ammo-=1; shots+=1; cooldown=Self.pulseInterval; flash=Self.flashDuration; kick=1
             // The camera may have turned into cover after the press.
             // Keep the original bore clearance for the launch transform.
@@ -470,6 +483,58 @@ private func checkMousePress() {
         _=hit.advance(0.18,Controls(fire:true))
         precondition(hit.shots==2 && distance(normalize(hit.beamEnd-hit.eye),look)<0.001)
     }
+    // A real pulse leaves 0.04133 s after fourteen recovery ticks.
+    // The following press must fire once on tick nineteen, never earlier.
+    for rate in [30.0,52.7,60,120,144,240] {
+        var next=ready
+        next.turn(P(0,-0.43))
+        _=next.advance(Run.step,Controls(fire:true))
+        _=next.advance(14*Run.step,Controls())
+        let press=next.direction
+        next.mousePress()
+        next.turn(P(0.35,0))
+        var pulses=0
+        while next.elapsed-ready.elapsed<0.4 {
+            pulses+=next.advance(1/rate,Controls()).filter{$0 == .pulse}.count
+            if next.elapsed-ready.elapsed<20*Run.step-1e-8 {precondition(next.shots==1)}
+        }
+        precondition(pulses==1 && next.shots==2 && !next.pendingFire && next.mouseAim==nil)
+        precondition(distance(normalize(next.beamEnd-next.eye),press)<0.001)
+    }
+    var early=ready
+    early.cooldown=Run.tapWindow+0.001
+    early.mousePress()
+    _=early.advance(0.1,Controls())
+    precondition(early.shots==0 && !early.pendingFire)
+    var repeated=ready
+    repeated.cooldown=Run.tapWindow
+    repeated.mousePress()
+    _=repeated.advance(4*Run.step,Controls())
+    precondition(repeated.shots==0 && repeated.pendingFire)
+    repeated.mousePress()
+    _=repeated.advance(Run.step,Controls())
+    precondition(repeated.shots==1 && !repeated.pendingFire)
+    var stopped=ready
+    stopped.cooldown=Run.tapWindow
+    stopped.mousePress()
+    _=stopped.advance(Run.step,Controls())
+    stopped.cancelTaps()
+    _=stopped.advance(0.2,Controls())
+    precondition(stopped.shots==0 && stopped.mouseAim==nil)
+    var charging=ready
+    charging.ammo=5
+    charging.cooldown=Run.tapWindow
+    charging.mousePress()
+    _=charging.advance(Run.step,Controls(reload:true))
+    precondition(!charging.pendingFire && charging.reload>0 && charging.shots==0)
+    var corner=coverApproach(Bank.east-0.164,0.45)
+    corner.cooldown=Run.tapWindow
+    corner.mousePress()
+    _=corner.advance(Run.step,Controls())
+    corner.turn(P(.pi,0))
+    _=corner.advance(0.2,Controls())
+    precondition(corner.shots==0 && !corner.pendingFire)
+    print("Validated late taps at 30–240 Hz, recovery timing, aim, pause, recharge and cover")
     var blocked=coverApproach(Bank.east-0.164,0.45)
     blocked.mousePress()
     blocked.turn(P(.pi,0))

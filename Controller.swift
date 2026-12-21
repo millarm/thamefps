@@ -43,9 +43,11 @@ final class CombatButton {
 final class CombatTaps {
     private weak var pad:GCExtendedGamepad?
     private var trigger:CombatButton?, reload:CombatButton?
+    private var firing=false
 
     func bind(_ next:GCExtendedGamepad?) {
         guard next !== pad || (next==nil && trigger != nil) else {return}
+        firing=false
         trigger=nil
         reload=nil
         pad=next
@@ -55,7 +57,9 @@ final class CombatTaps {
         }
     }
     func apply(_ input:Controls,to run:inout Run) {
-        if trigger?.take(held:input.fire)==true {run.pendingFire=true}
+        let tap=trigger?.take(held:input.fire)==true
+        if tap || (input.fire && !firing) {run.triggerPress()}
+        firing=input.fire
         if reload?.take(held:input.reload)==true {run.pendingReload=true}
     }
 
@@ -113,6 +117,34 @@ final class CombatTaps {
         _=poll(Run.step)
         precondition(game.shots==0)
         taps.bind(nil)
+        // A short tap during the last five recovery ticks survives a
+        // released poll. Holding then releasing cannot queue a third shot.
+        taps.bind(pad)
+        game=Run()
+        game.cooldown=Run.tapWindow
+        pad.rightTrigger.setValue(1);pad.rightTrigger.setValue(0)
+        drain(2)
+        _=poll(4*Run.step)
+        precondition(game.shots==0 && game.pendingFire)
+        _=poll(Run.step)
+        precondition(game.shots==1 && !game.pendingFire)
+        pad.rightTrigger.setValue(1)
+        drain(3)
+        _=poll(19*Run.step)
+        _=poll(15*Run.step)
+        pad.rightTrigger.setValue(0)
+        drain(4)
+        _=poll(0.1)
+        precondition(game.shots==2 && !game.pendingFire)
+        pad.rightTrigger.setValue(1)
+        drain(5)
+        game.cooldown=Run.tapWindow
+        _=poll(Run.step)
+        pad.rightTrigger.setValue(0)
+        drain(6)
+        _=poll(0.1)
+        precondition(game.shots==3 && !game.pendingFire)
+        taps.bind(nil)
         // An Explore trigger tap operates the local button, with no shot.
         game=Pelican.approach(-1)
         taps.bind(pad)
@@ -134,7 +166,7 @@ final class ControllerReplay {
     var pad:GCExtendedGamepad {controller.extendedGamepad!}
     private(set) var sentTaps=0
     private var launchTime = -1.0, escape=P.zero
-    func input(_ run:Run,tapOnly:Bool=false)->Controls {
+    func input(_ run:Run,tapOnly:Bool=false,early:Bool=false)->Controls {
         let delta=run.target-run.eye,flat=P(delta.x,delta.z)
         let yaw=atan2(dot(flat,run.right),dot(flat,run.forward))
         let pitch=atan2(delta.y,length(flat))-run.pitch
@@ -165,7 +197,7 @@ final class ControllerReplay {
         if tapOnly {
             let input=Controls.gamepad(pad)
             precondition(!input.fire)
-            if aligned && run.cooldown<=0 && run.ammo>0 && run.reload<=0 && !run.pendingFire {
+            if aligned && run.cooldown<=(early ? Run.tapWindow:0) && run.ammo>0 && run.reload<=0 && !run.pendingFire {
                 // Both edges occur after this poll, before the next one.
                 // Only the asynchronous handler can carry the shot over.
                 pad.rightTrigger.setValue(1)

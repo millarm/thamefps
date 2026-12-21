@@ -50,7 +50,7 @@ The result shows time, shots and accuracy. The game stores the fastest successfu
 
 The game uses the first connected controller with an extended gamepad profile. Menu actions respond once per press. Pause takes precedence over a simultaneous resume press. Holding D-pad up while opening the map leaves the selection where it was.
 
-During combat, a quick right-trigger or X press can start and finish between two input polls. The game listens for these presses and carries one tap per action to the next physics step. Holding the trigger still gives continuous fire. Multiple taps of the same button within one poll interval merge. A shot denied by cover, cooldown or recharge expires on that step. Pausing discards pending combat actions and detaches the handlers. The map and menus retain their normal button polling.
+During combat, a quick right-trigger or X press can start and finish between two input polls. The game listens for these presses and carries one tap per action to the next physics step. Holding the trigger still gives continuous fire. Multiple taps of the same button within one poll interval merge. A fresh trigger press or click during the final five simulation ticks of weapon recovery (up to 41.7 ms) reserves one pulse. It fires as soon as the weapon is ready, even if you have already released the button. An earlier tap expires on the next step. Cover along the firing direction, a recharge or a pause cancels a reservation. Holding the trigger keeps the usual rate of fire and cannot build up extra shots. Pausing discards pending combat actions and detaches the handlers. The map and menus retain their normal button polling.
 
 ## Shield direction and controller vibration
 
@@ -220,7 +220,7 @@ On the M4 at 1920 × 1080 with 2× MSAA, High Street registered 14 keyboard tran
 
 ### Mouse aim between frames
 
-The first press before a physics step captures the current mouse aim. Later drags still turn the camera immediately. At the next 120 Hz step the game casts the shot from the updated eye position, checks the weapon against cover along the saved aim and applies the normal cooldown and reload rules. A denied click expires after that step. Held fire follows the new direction. Pausing discards any waiting press. Explore keeps its crossing-button behaviour.
+The first press before a physics step captures the current mouse aim. Later drags still turn the camera immediately. At the next 120 Hz step the game casts the shot from the updated eye position, checks the weapon against cover along the saved aim and applies the normal cooldown and reload rules. A reserved click keeps its original aim. Each waiting tick checks the muzzle again from the current eye position. Held fire follows the new direction after the first shot. Pausing discards any waiting press. Explore keeps its crossing-button behaviour.
 
 The native tests turn away after clicking on a drone and turn onto it after clicking at the ground. They also check the next held shot, the edge of the bank doorway and pausing. The live replay below makes a short turn away from the target on every click, checks that the new direction would miss and requires the course minimum shot count.
 
@@ -243,6 +243,15 @@ app=build/Thame.app/Contents/MacOS/Thame
 "$app" --live-profile --full-hd --controller-replay --tap-replay --course 5 --event-probe
 python3 -B check_events.py
 ```
+
+Add `--early-taps` to the controller tap replay on an armoured course to exercise the recovery window. The driver sends a press and release between polls as soon as the cooldown enters the window and aim is aligned. The run must receive at least one fresh tap with more than a physics tick of cooldown left, fire exactly once per tap, and clear the course with the minimum number of shots.
+
+```sh
+build/Thame.app/Contents/MacOS/Thame --live-profile --full-hd --course 3 --controller-replay --tap-replay --early-taps
+python3 -B check_frames.py build/live.csv
+```
+
+On the M4 at 1920 × 1080 the early-tap replay cleared Chinnor Road, Museum Run and Touchline with 12, 15 and 26 shots respectively. All 53 trigger taps produced a shot. Of those, 4, 4 and 8 arrived with more than a tick of recovery left. The three runs presented all 4,683 submissions at 52.46–52.56 fps with 16 intervals over 25 ms. Median polling to presentation was 36.51–36.53 ms. This measures a software gamepad snapshot. A physical controller was not connected.
 
 With `--tap-replay`, the test driver presses and releases the trigger after reading the controls. Every poll must see a released trigger. Only the GameController callback can carry a shot to the next poll. The run checks the number of taps against the number of shots and requires a clear with the minimum shot count. The probe messages measure main-queue responsiveness separately from these taps.
 
@@ -318,6 +327,18 @@ The frame audit counts earlier recorded frames whose presentation timestamps are
 On the M4, two 1080p Business Park replays both took a median 8.48 ms from input sampling to GPU completion. In the first replay, two earlier images were still awaiting presentation at 1,467 of 1,473 eligible polls. The median time from GPU completion to presentation was 46.89 ms. In the repeat, one earlier image was pending at 1,478 of 1,479 polls and the median was 27.87 ms. The difference was close to one display interval. These observations locate the variation after GPU completion but do not identify its cause.
 
 An experimental build waited for presentation callbacks before allowing more than two outstanding submissions. Three High Street trials achieved 51.68–52.22 fps and a median of 36.50–36.72 ms from sampling to presentation. Two uncapped trials achieved 52.16–52.40 fps and 36.67–36.68 ms. Neither control reproduced the longer queue. A one-submission limit dropped to 26.23 fps. The packaged game keeps the original scheduling policy.
+
+### Metal display link comparison
+
+I tested [CAMetalDisplayLink with a preferred latency of one frame](https://developer.apple.com/documentation/quartzcore/cametaldisplaylink/preferredframelatency) in a separate build. It supplied a drawable directly before polling and used command-buffer presentation with display sync. The comparison used the usual two textures and 2× MSAA at 1920 × 1080 on the M4. The table gives median time from poll to presentation, then intervals longer than 25 ms and skipped submissions. Each course ran with the experimental path first. Some runs overlapped compilation or offline tests, and previous sessions with the existing renderer have also recorded 55 ms medians.
+
+| Controller replay | Metal display link | Existing scheduler |
+|---|---|---|
+| Chinnor Road | 56.77 ms, 0 long, 0 skipped | 36.50 ms, 6 long, 0 skipped |
+| Museum Run | 56.78 ms, 2 long, 1 skipped | 36.58 ms, 1 long, 0 skipped |
+| High Street | 56.81 ms, 0 long, 0 skipped | 36.54 ms, 1 long, 0 skipped |
+
+A separate High Street run requesting two frames of latency skipped two submissions, including the final shot. The one-frame request gave even spacing on two courses but failed to reduce the measured delay. The game retains the existing scheduler.
 
 ### Recovery when display frames are delayed
 

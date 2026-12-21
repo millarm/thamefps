@@ -48,6 +48,8 @@ final class LiveProfile {
     // Exercise the same travel, simulation, sunlight and presentation paths as
     // normal play. Include the first frame after each long-distance jump.
     private let controller=CommandLine.arguments.contains("--controller-replay") ? ControllerReplay():nil
+    private let earlyTaps=CommandLine.arguments.contains("--early-taps")
+    private var recoveryPresses=0
     private let tapOnly=CommandLine.arguments.contains("--tap-replay")
     let keyReplay=CommandLine.arguments.contains("--key-replay")
     private let crouchReplay=CommandLine.arguments.contains("--crouch-replay")
@@ -122,9 +124,13 @@ final class LiveProfile {
             if let controller {
                 if tapOnly {
                     taps.bind(controller.pad)
+                    let pending=run.pendingFire
                     taps.apply(Controls.gamepad(controller.pad),to:&run)
+                    if !pending && run.pendingFire && run.cooldown>Run.step {
+                        recoveryPresses+=1
+                    }
                 }
-                return controller.input(run,tapOnly:tapOnly)
+                return controller.input(run,tapOnly:tapOnly,early:earlyTaps)
             }
             var input=replayInput(&run)
             input.crouch=low
@@ -213,6 +219,8 @@ final class LiveProfile {
                      "Use --key-replay on a mouse combat course")
         precondition(!flick || (controller==nil && !tour && !mapTour),
                      "Use --flick-replay on a mouse combat course")
+        precondition(!earlyTaps || (tapOnly && courseID != 0),
+                     "Use --early-taps with --tap-replay on a course with armoured drones")
         precondition(!tapOnly || (controller != nil && !tour && !mapTour),
                      "Use --tap-replay with --controller-replay on a combat course")
         precondition(!(resizeTest && resizeSweep) && (!(resizeTest || resizeSweep) || (targetSize==nil && !tour && !mapTour)),
@@ -468,6 +476,10 @@ final class LiveProfile {
             precondition(presses==run.shots && presses>0)
         }
         if tapOnly,let controller {
+            if earlyTaps {
+                print("Fresh taps received with more than one recovery tick left",recoveryPresses)
+                precondition(recoveryPresses>0)
+            }
             print("Between-poll trigger taps",controller.sentTaps,"shots",run.shots)
             precondition(controller.sentTaps==run.shots && run.shots>0)
         }
