@@ -97,6 +97,7 @@ if CommandLine.arguments.contains("--test") {
     checkPearce()
     checkPlayground()
     Crescent.check(world)
+    try ParkStreet.check(world)
     precondition(streetName(P(210,391))=="MAYS FIELD")
     checkRail()
     checkChinnor()
@@ -812,6 +813,13 @@ if CommandLine.arguments.contains("--test") {
             ("play-hop",PlayArea.at(27.32,2.1),PlayArea.at(27.32,4.4),1.62,-0.609),
             ("play-climb",PlayArea.at(10.43,8.35),PlayArea.at(8.67,16.9),1.67,0.07),
             ("play-gate",PlayArea.at(27.32,-2.16),PlayArea.at(27.32,13.8),1.67,0.027),
+            ("park-hog",ParkStreet.at(67.2,-13),ParkStreet.at(67.2,0),1.68,0.315),
+            ("park-sashes",ParkStreet.at(62.5,-5.7),ParkStreet.at(67.2,0),1.68,0.29),
+            ("park-corner",ParkStreet.at(3,-9.6),ParkStreet.at(22,-1),1.67,0.138),
+            ("park-terrace",ParkStreet.at(105,-5.4),ParkStreet.at(75,-1),1.67,0.118),
+            ("park-return",ParkStreet.at(150,-5.3),ParkStreet.at(122,0),1.67,0.157),
+            ("park-ridges",ParkStreet.at(71,-65),ParkStreet.at(71,4),79,-0.83),
+            ("park-nadir",ParkStreet.at(71,4),ParkStreet.at(71,3),118,-Double.pi/2),
             ("elms-gate",Elms.gate(0.22,8.35),Elms.centre,1.72,-0.004),
             ("elms-path",P(406.31,419.24),P(367.75,488.5),1.68,-0.09),
             ("elms-courts",Elms.pitch(14.9,39),Elms.pitch(14.9,13.9),32.0,-0.903),

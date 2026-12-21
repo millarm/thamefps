@@ -81,6 +81,7 @@ final class LiveProfile {
         Viewpoint("Play area",PlayArea.at(23.64,5.2),PlayArea.at(25.24,13.8),0.084),
         Viewpoint("Park footway",P(406.31,419.24),P(367.75,488.5)),
         Viewpoint("Games area",Elms.pitch(9.2,4.4),Elms.pitch(1,6.94),0.086),
+        Viewpoint("Park Street",ParkStreet.at(67.2,-10.65),ParkStreet.at(67.2,0),0.294),
         Viewpoint("Western Bypass",P(-952.39,-618.90),P(-1110,-570),-0.025),
         Viewpoint("Wenman Road",P(1088,1098.8),P(1110,1180),-0.06)
     ]

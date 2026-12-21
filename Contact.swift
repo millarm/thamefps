@@ -109,6 +109,12 @@ extension World {
                 for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
             }
         }
+        let park=ParkStreet.at(71,5)
+        if distance_squared(park,simd_clamp(park,simd_min(origin,end),simd_max(origin,end)))<6400 {
+            for part in parkFronts where part.intersects(rayMin,rayMax) {
+                for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
+            }
+        }
         for part in crossingParts where part.intersects(rayMin,rayMax) {
             for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
         }

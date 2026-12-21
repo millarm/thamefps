@@ -263,7 +263,9 @@ def check():
     assert {key for key in atlas if key.startswith("park/")} == {"park/pavilion"}
     coach={f'coach/{i}' for i in range(9200000110,9200000113)}
     assert {key for key in atlas if key.startswith("coach/")} == coach
-    assert len(atlas) == 1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
+    park_row={f'park-{side}/{i}' for side in ('street','rear') for i in range(12)}
+    assert {k for k in atlas if k.startswith(('park-street/','park-rear/'))}==park_row
+    assert len(atlas) == len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():
