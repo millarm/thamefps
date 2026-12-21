@@ -64,6 +64,7 @@ final class HUD:NSView {
         layer.contents=bitmap
     }
     var mapBase:NSImage?
+    var vibrationAvailable=false, vibrationEnabled=true
     var state=Run(), running=false, street="CORNMARKET"
     let white=color(0xf6f5ee), accent=color(0x87e8e2), orange=color(0xff9d60)
     private struct Key:Hashable {
@@ -157,6 +158,9 @@ final class HUD:NSView {
                 let fresh=newBest && r.result == .clear && !browsing
                 label(String(format:"%@  %.2f s",fresh ? "NEW BEST":"BEST",best),left+267,panel-33,12,fresh ? orange:accent)
             }
+            if vibrationAvailable {
+                label("V / RB   VIBRATION  "+(vibrationEnabled ? "ON":"OFF"),w-left,panel-33,12,accent,false,1)
+            }
             label(title,left,panel-84,40,white,true)
             let detail:String
             if r.result != .playing {
@@ -247,6 +251,24 @@ final class HUD:NSView {
                 label("CROUCHED",40,y+5,12,accent,true)
             }
             if r.hurt>0 {
+                // AppKit y points up. A pulse from behind belongs below the sight.
+                if let d=r.shieldDirection {
+                    let t=min(1,r.hurt/0.45)
+                    let a=atan2(d.y,d.x)*180/Double.pi
+                    let radius=min(116.0,h*0.205)+6*(1-t)
+                    let centre=NSPoint(x:cx,y:cy)
+                    let arc=NSBezierPath()
+                    arc.appendArc(withCenter:centre,radius:radius,startAngle:a-21,endAngle:a+21)
+                    let fade=min(1,t*1.6)
+                    dark.withAlphaComponent(0.8*fade).setStroke()
+                    arc.lineWidth=8;arc.stroke()
+                    color(0xff5448).withAlphaComponent(fade).setStroke()
+                    arc.lineWidth=4;arc.stroke()
+                    let notch=NSBezierPath()
+                    notch.appendArc(withCenter:centre,radius:radius,startAngle:a-3,endAngle:a+3)
+                    white.withAlphaComponent(fade).setStroke()
+                    notch.lineWidth=4;notch.stroke()
+                }
                 for i in 0..<18 {
                     let inset=Double(i)*3
                     let a=r.hurt*0.98*pow(1-Double(i)/18,2)

@@ -135,12 +135,13 @@ private final class Effects {
     private let indices=Dictionary(uniqueKeysWithValues:Cue.samples.enumerated().map {($1,$0)})
     private var playing=Array(repeating:Voice(),count:Effects.count)
 
-    func schedule(_ events:[Cue],_ pan:Float) {
+    func schedule(_ events:[Cue],_ pan:Float,_ shieldPan:Float) {
         pending.withLock { requests in
             for cue in events {
                 let x:Float
                 switch cue {
-                case .hit,.warning,.launch,.damage,.armour:x=max(-1,min(1,pan))
+                case .damage:x=max(-1,min(1,shieldPan))
+                case .hit,.warning,.launch,.armour:x=max(-1,min(1,pan))
                 case .step:x=cue.left==true ? -0.22:0.22
                 default:x=0
                 }
@@ -213,9 +214,9 @@ final class Soundscape {
         precondition(status == .success && buffer.frameLength==800)
         return buffer
     }
-    func play(_ events:[Cue],pan:Float) {
+    func play(_ events:[Cue],pan:Float,shieldPan:Float?=nil) {
         guard available && !events.isEmpty else {return}
-        effects.schedule(events,pan)
+        effects.schedule(events,pan,shieldPan ?? pan)
     }
 }
 
@@ -247,6 +248,14 @@ extension Soundscape {
             precondition(abs(stereo[0][i]-0.67*pulse[i])<0.00001)
             precondition(abs(stereo[1][i]-0.67*(pulse[i]+hit[i]))<0.00001)
         }
+        let separate=Soundscape(offline:true)
+        separate.play([.hit,.damage],pan:-1,shieldPan:1)
+        let mixed=try separate.render(), damage=Synthesis.samples(.damage)
+        for i in 0..<Int(mixed.frameLength) {
+            precondition(abs(mixed.floatChannelData![0][i]-0.67*hit[i])<0.00001)
+            precondition(abs(mixed.floatChannelData![1][i]-0.67*damage[i])<0.00001)
+        }
+        print("Verified independent stereo placement of simultaneous return fire and shield loss")
         print("Validated 12 idle voices and first-block pulse and hit mix",attack)
     }
 

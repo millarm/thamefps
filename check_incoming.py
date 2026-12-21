@@ -24,3 +24,23 @@ if __name__ == '__main__':
     assert len(start) < 10 and len(clear) < 10
     assert 20 < len(distant) < 125 and 475 < distant.mean() < 495
     assert 2000 < len(streak) < 4500 and np.ptp(streak) > 140 and streak.max() < 370
+
+    # Compare matched frames after eliminating the drone with a pulse still
+    # in flight. Its launch point must remain distinct from the next target.
+    y, x = np.indices((576, 1024))
+    x, y = x+0.5-512, 288-y-0.5
+    radius = np.hypot(x, y)
+    for name, dx, dy in [('front',0,1), ('right',1,0), ('rear',0,-1), ('left',-1,0)]:
+        image = read('shield-'+name)
+        control = read('shield-'+name+'-clear')
+        changed = np.max(np.abs(image-control), axis=2) > 5
+        red, green, blue = image.transpose(2, 0, 1)
+        ring = changed & (radius>110) & (radius<122)
+        paint = ring & (red>235) & (green<105) & (blue<95)
+        along, across = x*dx+y*dy, x*dy-y*dx
+        assert not changed[radius<110].any(), 'Shield arc obscures the sight'
+        assert 210 < paint.sum() < 370 and along[paint].min() > 104
+        assert abs(across[paint].mean()) < 2 and np.ptp(across[paint]) > 75
+        stripe = ring & (np.abs(across)<5) & (along>113) & (green>213) & (blue>210)
+        assert stripe.sum() >= 25
+        print(name, 'shield arc pixels', paint.sum(), 'centre highlight', stripe.sum())

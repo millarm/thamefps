@@ -137,6 +137,7 @@ if CommandLine.arguments.contains("--test") {
     checkController()
     checkCourses()
     checkPadNavigation()
+    try Rumble.check()
     precondition(heading(0)=="N" && heading(-Double.pi/2)=="E" && heading(0.78)=="NW")
     precondition(streetName(spawn)=="CORNMARKET" && streetName(route.last!)=="HIGH STREET")
     checkCars()

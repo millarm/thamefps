@@ -829,4 +829,21 @@ func renderIncoming(_ renderer:SCNRenderer) throws {
         precondition(equipment.incoming.isHidden == (i==0 || i==150))
     }
     precondition(run.shield==100)
+    var struck=chargedRun()
+    _=struck.advance(Run.step,Controls())
+    _=struck.advance(Run.step,Controls(fire:true))
+    for _ in 0..<120 where struck.shield==100 {_=struck.advance(Run.step,Controls())}
+    precondition(struck.shield==80 && struck.index==1)
+    let initial=struck.yaw
+    for (name,turn) in [("front",0.0),("right",0.5),("rear",1.0),("left",-0.5)] {
+        struck.yaw=initial+Double.pi*turn
+        camera.position=sc(struck.eye)
+        camera.eulerAngles=sc(V(struck.pitch,struck.yaw,0))
+        equipment.apply(struck)
+        let image=renderer.daylightShot(atTime:struck.elapsed,with:size,antialiasingMode:.multisampling4X)
+        hud.state=struck
+        try hud.snapshot(image,"shield-"+name)
+        hud.state.hurt=0
+        try hud.snapshot(image,"shield-"+name+"-clear")
+    }
 }

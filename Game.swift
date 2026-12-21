@@ -117,6 +117,13 @@ final class Game: MTKView {
         return viewpoints[hoverStop ?? adjacent].p
     }
     private let sounds=Soundscape()
+    private let rumble=ControllerRumble()
+    private func toggleVibration() {
+        guard !running,hud.vibrationAvailable else {return}
+        hud.vibrationEnabled.toggle()
+        UserDefaults.standard.set(!hud.vibrationEnabled,forKey:ControllerRumble.preference)
+        hud.needsDisplay=true
+    }
 
     override var acceptsFirstResponder:Bool {true}
     func setup(profileMode:Bool){
@@ -124,7 +131,10 @@ final class Game: MTKView {
         queue=commands
         lighting=ContactLight(device)
         StaticMesh.prepare(commands)
-        if !profileMode {hud.records = .load()}
+        if !profileMode {
+            hud.records = .load()
+            hud.vibrationEnabled = !UserDefaults.standard.bool(forKey:ControllerRumble.preference)
+        }
         renderer=SCNRenderer(device:device,options:nil)
         renderer.scene=world.scene;renderer.pointOfView=camera
         colorPixelFormat = .bgra8Unorm_srgb
@@ -201,7 +211,7 @@ final class Game: MTKView {
     func lostFocus() {
         if profile == nil && running {pause()}
     }
-    func shutdown() {taps.bind(nil);closed=true; heldForProbe=nil; clock.invalidate(); capture(false)}
+    func shutdown() {rumble.bind(nil);taps.bind(nil);closed=true; heldForProbe=nil; clock.invalidate(); capture(false)}
 
     private var renderSize:CGSize {
         if let fixed=profile?.targetSize {return fixed}
@@ -445,7 +455,8 @@ final class Game: MTKView {
         hud.state=shown
         hud.needsDisplay=true
     }
-    func pause(){
+    func pause(finish:Bool=false){
+        rumble.bind(nil,finish:finish)
         sounds.ambience.listen(nil)
         taps.bind(nil)
         run.cancelTaps()
@@ -469,6 +480,7 @@ final class Game: MTKView {
     }
     override func keyDown(with e:NSEvent){
         if profile != nil {if e.keyCode==53 {NSApp.terminate(nil)};return}
+        if e.keyCode==9 && !running && !e.isARepeat {toggleVibration();return}
         if e.keyCode==46 && !e.isARepeat {toggleMap();return}
         if hud.mapOpen {
             switch e.keyCode {
@@ -556,10 +568,17 @@ final class Game: MTKView {
     func tick(_ now:Double){
         let dt=now-last;last=now
         if window?.isKeyWindow != true {if running {pause()}; return}
-        let pad=GCController.controllers().first(where:{$0.extendedGamepad != nil})?.extendedGamepad
+        let controller=GCController.controllers().first(where:{$0.extendedGamepad != nil})
+        let pad=controller?.extendedGamepad
+        let available=controller?.haptics != nil
+        if hud.vibrationAvailable != available {
+            hud.vibrationAvailable=available
+            hud.needsDisplay=true
+        }
         if hud.mapOpen {hud.movePinCursor(Controls.gamepad(pad).look,dt)}
         switch navigation.poll(pad,running:running,mapOpen:hud.mapOpen) {
         case .pause:pause()
+        case .vibration:toggleVibration()
         case .start:start(explore:picker.preview==nil && run.exploring)
         case .switchMode:start(explore:picker.preview != nil || !run.exploring)
         case .openMap:toggleMap()
@@ -575,6 +594,7 @@ final class Game: MTKView {
         }
         if !running && picker.preview==nil && run.finishBurst(dt) {display(run)}
         guard running && !hud.mapOpen else {return}
+        rumble.bind(!run.exploring && hud.vibrationEnabled && available ? controller:nil)
         taps.bind(pad)
         var input=Controls.gamepad(pad)
         taps.apply(input,to:&run)
@@ -596,7 +616,8 @@ final class Game: MTKView {
         let delta=run.target-run.eye
         let pan=dot(P(delta.x,delta.z),run.right)/max(1,length(delta))
         let events=run.advance(dt,input,walking:walking,until:now)
-        sounds.play(events,pan:Float(pan))
+        sounds.play(events,pan:Float(pan),shieldPan:run.shieldPan)
+        rumble.play(events)
         let preview=walking?.controls(input,ending:now,duration:run.remainder,consume:false) ?? input
         let pose=run.view(preview)
         sounds.ambience.listen(pose)
@@ -608,7 +629,7 @@ final class Game: MTKView {
                 hud.records.save()
                 hud.newBest=true
             }
-            pause()
+            pause(finish:true)
         }
     }
 }

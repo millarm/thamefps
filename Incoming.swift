@@ -39,6 +39,9 @@ extension Run {
             incoming=nil
             shield=max(0,shield-20)
             hurt=0.45
+            let approach=P(-bolt.direction.x,-bolt.direction.z)
+            impactBearing=length_squared(approach)>1e-8 ? normalize(approach):.zero
+            shieldPan=Float(dot(right,impactBearing))
             cues.append(.damage)
             if shield==0 {result = .depleted; cues.append(.failure)}
         } else if b>=bolt.limit {
@@ -95,6 +98,26 @@ func checkIncoming() {
     var close=Run()
     close.incoming=Incoming(close.eye-Incoming.offset,close.eye,0)
     precondition(close.advance(Run.step,Controls()).contains(.damage))
+    precondition(close.shieldDirection==nil && close.shieldPan==0)
+    for hz in [30,60,120,144,240] {
+        var turned=launch
+        // Destroy the shooter, turn before impact, then face the old launch point.
+        precondition(turned.advance(Run.step,Controls(fire:true)).contains(.hit))
+        let yaw=turned.yaw
+        turned.yaw=yaw+Double.pi/2
+        for _ in 0..<hz where turned.shield==100 { _=turned.advance(1/Double(hz),Controls()) }
+        precondition(turned.shield==80 && turned.shieldPan>0.999)
+        for (shift,d) in [(0.0,P(0,1)),(0.5,P(1,0)),(1.0,P(0,-1)),(-0.5,P(-1,0))] {
+            turned.yaw=yaw+shift*Double.pi
+            precondition(distance(turned.shieldDirection!,d)<0.001)
+        }
+        let sample=turned.hurt
+        turned.remainder=Run.step/2
+        precondition(abs(turned.view(Controls()).hurt-sample+Run.step/2)<1e-8)
+        for _ in 0..<2 {_=turned.advance(0.25,Controls())}
+        precondition(turned.shieldDirection==nil)
+    }
+    print("Verified shield bearing through shooter destruction, turns and fade at five display rates")
     var counter=launch
     precondition(counter.advance(Run.step,Controls(fire:true)).contains(.hit))
     precondition(counter.incoming != nil && counter.index==1)

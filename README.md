@@ -44,12 +44,25 @@ The result shows time, shots and accuracy. The game stores the fastest successfu
 | Start, resume or retry | Click or Return | A |
 | Browse courses while paused | Left and right arrows | D-pad left and right |
 | Cancel preview | Escape | B |
+| Toggle vibration in menus, if supported | V | Right shoulder |
 | Pause and release cursor | Escape | Menu |
 | Switch modes while paused | E | Y |
 
 The game uses the first connected controller with an extended gamepad profile. Menu actions respond once per press. Pause takes precedence over a simultaneous resume press. Holding D-pad up while opening the map leaves the selection where it was.
 
 During combat, a quick right-trigger or X press can start and finish between two input polls. The game listens for these presses and carries one tap per action to the next physics step. Holding the trigger still gives continuous fire. Multiple taps of the same button within one poll interval merge. A shot denied by cover, cooldown or recharge expires on that step. Pausing discards pending combat actions and detaches the handlers. The map and menus retain their normal button polling.
+
+## Shield direction and controller vibration
+
+A red arc with a white centre mark points back along the pulse that struck your shield. A hit from behind appears below the sight. Turning moves the arc around the sight for 0.45 seconds. The orange chevron still points towards the current drone. If you destroyed the shooter before its pulse arrived, these can point in different directions. The strike sound uses the incoming bearing at impact, independently of the current target. A vertical or coincident strike has no horizontal direction, so the sound is centred and only the red screen edges flash.
+
+On a controller that reports haptics, press **V** or the **right shoulder button** on the start, pause or results screen to toggle vibration. The game remembers this setting on this Mac. Vibration starts enabled and only operates in challenges. You can feel a short recoil, a sharper second tap on armour or a heavier follow-through on a destroyed drone. Two light beats signal an attack warning. A shield hit overrides recoil. A low pulse starts a recharge and a short click ends it.
+
+[Rumble.swift](Rumble.swift) uses the active extended controller’s default actuator group. It prepares the seven Core Haptics patterns on a serial queue and drops feedback delayed more than 65 ms. A blocked trigger produces no recoil. Pausing, disconnecting or leaving the game releases the engine. A final course hit can finish for up to 200 ms on the results screen. An engine interruption invalidates the players for recreation on the next event. Controllers without haptics retain the visual and stereo cues.
+
+Run `build/Thame.app/Contents/MacOS/Thame --test --render`, then `build/geo/bin/python -B check_incoming.py`. The simulation checks a pulse that outlives its shooter at 30, 60, 120, 144 and 240 Hz. The offline mixer test separates simultaneous damage and return fire on opposite channels. The image test compares four matched pairs including `build/shield-right.png` and `build/shield-right-clear.png`. It checks the arc, centre highlight and unobstructed aim point. The native tests construct all patterns and exercise held buttons and an unsupported controller snapshot. These tests do not measure physical vibration or latency on a handheld controller.
+
+With directional shield feedback enabled, the six 1920 × 1080 M4 controller replays cleared 53 drones in 98 shots. The game presented all 8,773 submitted frames at 52.16–52.60 fps per course. There were 40 presentation gaps above 25 ms, with a maximum of 94.87 ms. Eight gaps coincided with drone destruction, though all 53 destruction frames stayed under 25 ms on the GPU. These runs used simulated inputs and audio with no controller connected. They exclude the cost of hardware haptic playback.
 
 ## First-person animation and cover
 

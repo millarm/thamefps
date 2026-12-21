@@ -153,6 +153,13 @@ struct Run {
     var bursts=[Breakup](), settling=0.0
     var hitPoint=V.zero, beamStart=V.zero, beamEnd=V.zero, splash=V.zero
     var incoming:Incoming?
+    // Preserve the launch bearing through a kill or target handoff.
+    var impactBearing=P.zero
+    var shieldPan:Float=0
+    var shieldDirection:P? {
+        guard hurt>0 && length_squared(impactBearing)>0 else {return nil}
+        return P(dot(right,impactBearing),dot(forward,impactBearing))
+    }
     var splashTime=0.0
     var surfaceHit:Contact?
     var scatter=0.0
@@ -219,6 +226,7 @@ struct Run {
         // events remain authoritative on the next completed step.
         pose.kick*=exp(-22*remainder)
         pose.flash=max(0,flash-remainder)
+        pose.hurt=max(0,hurt-remainder)
         pose.cooldown=max(0,cooldown-remainder)
         pose.reload=max(0,reload-remainder)
         if !exploring {

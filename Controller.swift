@@ -219,7 +219,7 @@ func checkController() {
 }
 
 enum PadAction:Hashable {
-    case start, switchMode, pause, openMap, cancel, travel, mark, clearMark, previous, next, courseLeft, courseRight
+    case start, switchMode, pause, vibration, openMap, cancel, travel, mark, clearMark, previous, next, courseLeft, courseRight
 }
 
 /// Resolve menu edges before applying movement. Holding A across a resume
@@ -229,6 +229,7 @@ struct PadNavigation {
     mutating func poll(_ pad:GCExtendedGamepad?,running:Bool,mapOpen:Bool)->PadAction? {
         guard let pad else {held.removeAll();return nil}
         var down=Set<PadAction>()
+        if pad.rightShoulder.isPressed {down.insert(.vibration)}
         if pad.buttonX.isPressed {down.insert(.mark)}
         if pad.buttonA.isPressed {down.insert(.start)}
         if pad.buttonY.isPressed {down.insert(.switchMode)}
@@ -245,6 +246,7 @@ struct PadNavigation {
             if pressed.contains(.courseLeft) {return .courseLeft}
             if pressed.contains(.courseRight) {return .courseRight}
             if pressed.contains(.switchMode) {return .switchMode}
+            if pressed.contains(.vibration) {return .vibration}
             return pressed.contains(.start) ? .start:nil
         }
         if pressed.contains(.pause) {return .pause}
@@ -266,6 +268,13 @@ func checkPadNavigation() {
     func action(_ running:Bool,_ map:Bool)->PadAction? {
         nav.poll(pad,running:running,mapOpen:map)
     }
+    pad.rightShoulder.setValue(1)
+    precondition(action(false,false) == .vibration && action(false,false)==nil)
+    pad.rightShoulder.setValue(0)
+    precondition(action(false,false)==nil)
+    pad.rightShoulder.setValue(1)
+    precondition(action(true,false)==nil && action(false,false)==nil)
+    pad.rightShoulder.setValue(0)
     pad.buttonY.setValue(1)
     precondition(action(true,true) == .clearMark && action(true,true)==nil)
     pad.buttonY.setValue(0)
