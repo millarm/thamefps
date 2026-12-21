@@ -794,6 +794,9 @@ if CommandLine.arguments.contains("--test") {
             ("crescent-room",P(158.9,298.0),P(143,285),1.67,0.016),
             ("crescent-lawn",P(179,326),P(158.5,294.5),1.67,-0.064),
             ("crescent-overview",P(183,312),P(183,313),114,-1.558),
+            ("gallery-photo",P(199.940987,335.647508),P(194.320677,375.250691),8.319743,-0.04242167),
+            ("gallery-walk",P(184,356),P(190,366),1.67,0.24),
+            ("terrace-plan",P(186,365),P(186,364),32,-Double.pi/2),
             ("crescent",P(178,330),P(187,373),1.67,0.075),
             ("coach-street",P(164.8,401.43),P(194,392),1.67,0.123),
             ("coach-entry",P(182.25,397.72),P(181.78,389.08),1.67,0.122),
@@ -851,9 +854,11 @@ if CommandLine.arguments.contains("--test") {
                 camera.position=sc(v(p,world.survey.height(PlayArea.tower)+rise))
                 camera.camera!.fieldOfView=44.00685
             }
+            if name=="gallery-photo" {camera.camera!.fieldOfView=61.006989}
             if name=="pearce" {camera.camera!.fieldOfView=28}
             if name=="pearce-head" {camera.camera!.fieldOfView=19}
-            let size=name=="play-photo" ? CGSize(width:1050,height:787):CGSize(width:1200,height:800)
+            let size=name=="gallery-photo" ? CGSize(width:1920,height:1080):
+                name=="play-photo" ? CGSize(width:1050,height:787):CGSize(width:1200,height:800)
             let shot=renderer.daylightShot(atTime:0,with:size,antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }

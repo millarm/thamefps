@@ -255,9 +255,11 @@ def check():
             continue
         plan = np.array(block['points'])
         for i, length in enumerate(np.linalg.norm(np.roll(plan,-1,axis=0)-plan,axis=1)):
+            if block['id']==9200000100 and i==len(plan)-1:
+                continue  # blank eastern flank above the garage link
             if length > 3.5:
                 crescent.add(f"crescent/{block['id']}/{i}")
-    assert len(crescent)==28 and {key for key in atlas if key.startswith('crescent/')} == crescent
+    assert len(crescent)==27 and {key for key in atlas if key.startswith('crescent/')} == crescent
     assert {key for key in atlas if key.startswith("park/")} == {"park/pavilion"}
     coach={f'coach/{i}' for i in range(9200000110,9200000113)}
     assert {key for key in atlas if key.startswith("coach/")} == coach

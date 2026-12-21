@@ -5,19 +5,53 @@ import simd
 /// the park villas, including the open courts between the two roof plates.
 enum Crescent {
     static let centre=P(178.5,326.5)
-    // Clipped low hedges around the park terraces, with breaks at each end.
-    static let gardens:[World.Verge] = {
+    // The front run of edges in each OS plan faces the park. Offset
+    // adjoining edges to their shared mitre so the slabs meet on bends.
+    struct Terrace {
+        let a,b,left,right:P
+        let first,last:Bool
+        init(_ points:[P],_ i:Int,_ count:Int) {
+            func normal(_ j:Int)->P {
+                let u=normalize(points[j+1]-points[j])
+                return P(-u.y,u.x)
+            }
+            func joint(_ j:Int)->P {
+                let u=normal(max(0,j-1)),v=normal(min(count-1,j))
+                return (u+v)/(1+dot(u,v))
+            }
+            a=points[i]; b=points[i+1]; left=joint(i); right=joint(i+1)
+            first=i==0; last=i==count-1
+        }
+        func start(_ depth:Double)->P {a+left*depth}
+        func end(_ depth:Double)->P {b+right*depth}
+        static let hedge=4.46
+        var screens:[(P,P)] {
+            var walls=[(a,start(Self.hedge))]
+            if last {walls.append((b,end(Self.hedge)))}
+            return walls
+        }
+    }
+    // Approximate offsets in metres from the OS chord midpoints.
+    // The upper lights in the photograph alternate across each pair.
+    static let upper=[-0.8,0.3,-1.62,0.55,-0.8,0.4]
+    static let narrow=[1.78,1.15,2.37]
+    static let bays=[9200000100:6,9200000102:3,9200000104:3]
+    static func gardens(_ town:Town)->[World.Verge] {
         var result=[World.Verge]()
-        for (start,end) in [(-0.02,0.44),(0.96,1.81),(2.83,3.26)] {
-            for angle in stride(from:start,through:end,by:0.032) {
-                let outward=P(cos(angle),sin(angle))
-                let p=centre+outward*37.3
-                result.append(World.Verge([p.x,p.y,1.02,0.49,-outward.y,outward.x]))
+        for b in town.buildings {
+            guard let count=bays[b.id] else {continue}
+            for i in 0..<count {
+                let t=Terrace(b.points,i,count)
+                let a=t.start(Terrace.hedge),d=t.end(Terrace.hedge)-a
+                let samples=Int(ceil(length(d)/0.94))
+                for j in 0..<samples {
+                    let p=a+d*((Double(j)+0.5)/Double(samples))
+                    result.append(World.Verge([p.x,p.y,1.22,0.44,d.x,d.y]))
+                }
             }
         }
         return result
-    }()
-
+    }
     struct RangePlan:Decodable {
         let id:Int, name:String, points:[P], height:Double, faces:[Int]
     }
@@ -123,6 +157,49 @@ enum Crescent {
     }
 
     static func check(_ world:World) {
+        var terraces=0,dividers=0
+        for b in world.town.buildings {
+            guard let count=bays[b.id] else {continue}
+            let base=world.survey.height(b.points.reduce(P.zero,+)/Double(b.points.count))
+            for i in 0..<count {
+                let t=Terrace(b.points,i,count),u=normalize(t.b-t.a)
+                let n=P(-u.y,u.x)
+                let mid=(t.a+t.b)/2
+                let rail=mid+n*Terrace.hedge
+                precondition(world.clear(rail+n*1.1) && !world.clear(rail))
+                let band=world.contact(v(mid+n*3,base+6.53),v(mid,base+6.53))!
+                precondition(abs(dot(P(band.point.x,band.point.z)-mid,n)-1.62)<0.012)
+                let length=distance(t.start(Terrace.hedge-0.18),t.end(Terrace.hedge-0.18))
+                let bars=Int(ceil(length/0.145))
+                let railStart=t.start(Terrace.hedge-0.18)
+                let post=railStart+u*(length*Double(bars/2)/Double(bars))
+                let y=base+max(world.survey.height(mid)-base,
+                               max(world.survey.height(t.start(Terrace.hedge)),world.survey.height(t.end(Terrace.hedge)))-base)+0.61
+                let ray=v(post,y),gap=v(u*(length/Double(bars)*0.5),0),step=v(n*0.065,0)
+                precondition(world.contact(ray+step,ray-step)?.material == .metal)
+                // A branch crosses the central gap of the middle west
+                // terrace. Test the timber there and open air below it.
+                let opening=ray+gap
+                if b.id==9200000104 && i==1 {
+                    precondition(world.contact(opening+step,opening-step)?.material == .wood)
+                } else {
+                    precondition(world.unobstructed(opening+step,opening-step))
+                }
+                let low=opening-V(0,0.31,0)
+                precondition(world.unobstructed(low+step,low-step))
+                for (a,b) in t.screens {
+                    let p=a+(b-a)*0.72,u=normalize(b-a),side=P(-u.y,u.x)
+                    let q=world.survey.point(p,0.89)
+                    let hit=world.contact(q-v(side*0.52,0),q+v(side*0.52,0))!
+                    precondition(hit.material == .stone && abs(distance(hit.point,q)-0.088)<0.002)
+                    precondition(!world.clear(p))
+                    dividers+=1
+                }
+                terraces+=1
+            }
+        }
+        precondition(terraces==12 && dividers==15)
+        print("Verified 12 gallery bands, garden fences and 15 stone terrace dividers")
         checkWalks(world)
         checkCourts(world)
         let roads=world.town.roads.filter{$0.name=="Mays Field"}
@@ -282,6 +359,63 @@ extension World {
         }
     }
 
+    private func terrace(_ t:Crescent.Terrace,_ m:Batch,_ floor:Double) {
+        let stone=0xb6a993,trim=0x343338
+        let depth=Crescent.Terrace.hedge
+        var first=m.vert.count
+        func collect(_ kind:SurfaceKind) {
+            terraceParts.append(CornerPart(m,first,kind))
+            first=m.vert.count
+        }
+        func slab(_ near:Double,_ far:Double,_ y:Double,_ top:Double,_ tint:Int) {
+            let a=t.start(near),b=t.end(near),c=t.end(far),d=t.start(far)
+            for (p,q) in [(a,d),(d,c),(c,b),(b,a)] {m.wall(p,q,y,top,tint)}
+            m.quad(v(a,top),v(d,top),v(c,top),v(b,top),tint)
+            m.quad(v(a,y),v(b,y),v(c,y),v(d,y),tint)
+        }
+        // Each patio steps with the ground. Keep the two floors above
+        // continuous across each range, with a dark channel below the glass.
+        let pad=max(floor,max(survey.height(t.start(depth)),survey.height(t.end(depth)))-m.offset)+0.065
+        turf.exclude([t.a,t.b,t.end(depth),t.start(depth)])
+        slab(0,depth,-0.65,pad,0xb7ada0)
+        slab(0,1.62,2.83,3.11,stone)
+        slab(0,1.62,5.83,6.21,stone)
+        slab(1.37,1.62,6.2,6.89,stone)
+        slab(1.345,1.65,6.89,6.96,trim)
+        slab(1.35,1.57,3.11,3.24,trim)
+        for (a,b) in t.screens {
+            let d=distance(a,b),wall=Front(m,(a+b)/2,b-a)
+            let top=survey.height(b)-m.offset+1.49
+            wall.box(0,0,d,0.176,-0.65,top,0xe1c296)
+            wall.box(0,0,d+0.026,0.21,top,top+0.058,stone)
+            wall.box((1.62-d)/2,0,1.62,0.26,top,5.85,stone)
+            wall.box((1.55-d)/2,0,1.55,0.16,6.21,8.52,0xe1c296)
+            wall.box((1.55-d)/2,0,1.58,0.19,8.52,8.56,trim)
+            barrier(a,b,0.105)
+        }
+        // The narrow opening on the left of each bay is bounded by
+        // a second pier. Intermediate piers support the balcony above.
+        let l=t.start(1.46),r=t.end(1.46),w=distance(l,r)
+        let face=Front(m,(l+r)/2,r-l)
+        for x in [-w/2+min(1.08,w*0.2),w*0.17] {
+            face.box(x,0,0.23,0.32,pad,5.86,stone)
+            face.box(x,0,0.266,0.35,2.79,2.85,stone)
+        }
+        collect(.stone)
+        // Slender metal railings just behind the clipped hedge. The
+        // player hull spans each panel. Shots can pass between uprights.
+        let a=t.start(depth-0.18),b=t.end(depth-0.18),span=distance(a,b)
+        let rail=Front(m,(a+b)/2,b-a)
+        let bars=Int(ceil(span/0.145))
+        for j in 0..<bars {
+            let x=(Double(j)/Double(bars)-0.5)*span
+            rail.box(x,0,0.019,0.023,pad,pad+1.06,trim)
+        }
+        for y in [pad+0.13,pad+1.005] {rail.box(0,0,span,0.037,y,y+0.032,trim)}
+        barrier(t.start(depth),t.end(depth),0.29)
+        collect(.metal)
+    }
+
     func crescent(_ b:Building,_ m:Batch,_ h:Double) {
         if Crescent.pairs.contains(b.id) || Crescent.links.contains(b.id) {
             crescentCourt(b,m,h)
@@ -313,31 +447,41 @@ extension World {
                 }
                 continue
             }
-            let park=r<45 && facing < -0.85
+            // The eastern end wall above the low link is blank in the
+            // oblique photograph. Keep its roof coping but omit the panes.
+            if b.id==9200000100 && i==b.points.count-1 {continue}
+            let park=i<(Crescent.bays[b.id] ?? 0)
             let probe=residential.register(f,4.6,"crescent/\(b.id)/\(i)",depth:park ? 2.2:0.55)
             let count=max(2,Int((w/(park ? 2.4:3.58)).rounded())), span=w/Double(count)
             for level in 0..<3 {
                 let low=Double(level)*3.11+(level==0 ? floor:0)
                 let high=Double(level)*3.11+(park && level==2 ? 2.37:2.68)
                 for j in 0..<count {
-                    let x=park && level==2 ? 0:(Double(j)+0.5)*span-w/2
+                    let upper=park && level==2
+                    let shift=upper && b.id==9200000100 ? Crescent.upper[i]:0
+                    let x=upper ? shift:(Double(j)+0.5)*span-w/2
                     if park && level==2 && j != count/2 {continue}
-                    let width=park && level==2 ? 2.52:min(2.64,span*(park ? 0.86:0.61))
+                    let width=upper ? (b.id==9200000100 ? 2.68:2.52):min(2.64,span*(park ? 0.86:0.61))
                     let sill=low+(park && level<2 ? 0.12:0.74)
                     f.box(x,0.036,width+0.16,0.12,sill-0.075,high+0.08,trim)
                     windows.add(residential.probes[probe],probe,f,x,width,sill,high,i*9+j+level,inset:0.11,office:true)
+                    if park {
+                        terraceParts.append(CornerPart(glassFrom:v(f.point(x-width/2,0.11),m.offset+sill),
+                                                     to:v(f.point(x+width/2,0.11),m.offset+sill),height:high-sill))
+                    }
                     f.box(x,0.128,0.054,0.045,sill,high,trim)
                 }
             }
             if park {
-                for y in [3.05,6.21] {f.box(0,0.78,w,1.62,y-0.22,y+0.06,stone)}
-                for j in 0...count {
-                    let x=Double(j)*span-w/2
-                    f.box(x,1.42,0.23,0.34,floor-0.53,6.22,stone)
+                // Three narrow lights alternate with the paired top windows.
+                if b.id==9200000100 && i%2==0 {
+                    let x=Crescent.narrow[i/2]
+                    f.box(x,0.036,0.93,0.12,6.32,8.48,trim)
+                    windows.add(residential.probes[probe],probe,f,x,0.78,6.4,8.39,i*9+6,inset:0.11,office:true)
+                    terraceParts.append(CornerPart(glassFrom:v(f.point(x-0.39,0.11),m.offset+6.4),
+                                                   to:v(f.point(x+0.39,0.11),m.offset+6.4),height:1.99))
                 }
-                for y in [3.21,4.09,6.38,7.19] {f.box(0,1.39,w,0.064,y,y+0.06,trim)}
-                f.box(0,1.45,w,0.27,5.74,6.84,stone)
-                f.box(0,1.45,w+0.03,0.31,6.84,6.91,trim)
+                terrace(Crescent.Terrace(b.points,i,Crescent.bays[b.id]!),m,floor)
             }
         }
     }

@@ -104,6 +104,11 @@ extension World {
         // The crossing's movement radius includes space to walk around the
         // signal box. Shots pass through the gaps between fittings.
         let rayMin=simd_min(from,to), rayMax=simd_max(from,to)
+        if distance_squared(Crescent.centre,simd_clamp(Crescent.centre,simd_min(origin,end),simd_max(origin,end)))<2025 {
+            for part in terraceParts where part.intersects(rayMin,rayMax) {
+                for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
+            }
+        }
         for part in crossingParts where part.intersects(rayMin,rayMax) {
             for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
         }

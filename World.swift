@@ -864,7 +864,7 @@ final class World {
     var trunks=[PKey:[(P,Double)]]()
     var parkEdges=[PKey:[ParkBarrier]]()
     var cabinParts=[CornerPart](), endParts=[CornerPart]()
-    var loadingParts=[CornerPart]()
+    var loadingParts=[CornerPart](), terraceParts=[CornerPart]()
     var crossingParts=[CornerPart]()
     var officeParts=[CornerPart]()
     var grocerBracket:CornerPart?
@@ -969,13 +969,13 @@ final class World {
             let p=clinic.at(Double(i)*0.81+0.83,2.81)
             return Verge([p.x,p.y,1.67+0.04*sin(Double(i)),0.53,clinic.u.x,clinic.u.y])
         }
-        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens
         woodland=try JSONDecoder().decode([SIMD4<Double>].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("woodland.json")))
         var localSurvey=try JSONDecoder().decode(Survey.self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("survey.json")))
         homes=try JSONDecoder().decode([Int:Home].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("homes.json")))
         var fitted=try JSONDecoder().decode([Int:Roof].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("roofs.json")))
         BertieCourt.fit(&localSurvey,&fitted)
         try Crescent.fit(url,&mapped,&fitted,&localSurvey)
+        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)
         survey=localSurvey
         for office in Office.blocks {office.fit(&mapped,&fitted,survey)}
         HighStreet.fit(&mapped,&fitted)
