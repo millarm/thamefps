@@ -273,9 +273,10 @@ final class Game: MTKView {
                 last=sampled
             }
         } else {tick(sampled)}
-        world.sunlight.prepare(camera.position,into:buffer,previewHint:previewHint)
+        let time=sceneClock.elapsed(sampled)
+        world.sunlight.prepare(camera.position,into:buffer,previewHint:previewHint,time:time)
         let viewport=hud.mapOpen ? hud.previewViewport(size):CGRect(origin:.zero,size:size)
-        lighting.render(renderer,sceneClock.elapsed(sampled),viewport,buffer,target,sampleCount)
+        lighting.render(renderer,time,viewport,buffer,target,sampleCount)
         let generation=poolGeneration
         outstanding+=1
         drawable.addPresentedHandler { [weak self] _ in

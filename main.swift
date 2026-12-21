@@ -41,10 +41,10 @@ func heading(_ yaw:Double)->String {
     return ["N","NE","E","SE","S","SW","W","NW"][(sector+8)%8]
 }
 
-if let i=CommandLine.arguments.firstIndex(of:"--brook-film") {
+if let i=CommandLine.arguments.firstIndex(where:{["--brook-film","--wind-film"].contains($0)}) {
     guard i+1<CommandLine.arguments.count,
           let pipe=FileHandle(forWritingAtPath:CommandLine.arguments[i+1]) else {throw CocoaError(.fileWriteUnknown)}
-    try brookFilm(pipe)
+    try landscapeFilm(pipe,wind:CommandLine.arguments[i]=="--wind-film")
     try pipe.close()
     exit(0)
 }
@@ -89,6 +89,7 @@ if CommandLine.arguments.contains("--test") {
     try Soundscape.checkVoiceStart()
     checkEquipment()
     world.sunlight.moving.checkMotion()
+    world.sunlight.flags.checkMotion()
     checkClearance()
     let stems=world.trunks.values.flatMap{$0}
     precondition(stems.count>2000)
@@ -717,6 +718,15 @@ if CommandLine.arguments.contains("--test") {
             let size=name=="works-air" ? CGSize(width:1500,height:844):CGSize(width:1200,height:800)
             let shot=renderer.daylightShot(atTime:0,with:size,antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
+        for garden in [false,true] {
+            world.sunlight.flags.frame(garden)
+            let place=garden ? "garden":"hotel"
+            for (i,t) in [0.0,0.245,0.53,0.83,0.0].enumerated() {
+                let frame=renderer.daylightShot(atTime:t,with:CGSize(width:960,height:540),antialiasingMode:.multisampling4X)
+                let png=NSBitmapImageRep(data:frame.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+                try png.write(to:URL(fileURLWithPath:"build/wind-\(place)-\(i).png"))
+            }
         }
         for (name,x,z,target,h,fov) in [("bank-stone",4.1,6.72,2.38,7.12,28.0),
                                        ("bank-crown",0.31,9.5,3.64,9.87,26.0),

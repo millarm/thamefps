@@ -134,7 +134,7 @@ func compareMotion(_ pipe:FileHandle) throws {
 
 /// Three real-time views of the reserve. Keep the eye on the same walking
 /// surface as Explore and use one simulation clock for wind and ripples.
-func brookFilm(_ pipe:FileHandle) throws {
+func landscapeFilm(_ pipe:FileHandle,wind:Bool) throws {
     let renderer=SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil)
     renderer.scene=world.scene;renderer.pointOfView=camera
     let size=NSSize(width:1920,height:1080)
@@ -144,40 +144,46 @@ func brookFilm(_ pipe:FileHandle) throws {
     var run=Run(exploring:true)
     run.travel(to:3)
     equipment.apply(run)
-    for frame in 0..<720 {
+    let names=wind ? ["THE SWAN  /  UPPER HIGH STREET","PEARCE MEMORIAL GARDENS"]:
+                     ["WATKINS BRIDGE","CUTTLE BROOK","PHOENIX TRAIL"]
+    for frame in 0..<(240*names.count) {
         try autoreleasepool {
             let time=Double(frame)/60
             let segment=frame/240, phase=Double(frame%240)/239
-            let t=phase*phase*(3-2*phase)
-            let p:P, yaw:Double, pitch:Double, fov:Double
-            switch segment {
-            case 0:
-                p=Watkins.point(0.41+t*8.92,0)
-                yaw=atan2(-Watkins.u.x,-Watkins.u.y)
-                pitch = -0.212+0.06*t
-                fov=59
-            case 1:
-                p=Watkins.point(4.33+1.4*t,0)
-                yaw=viewpoints[3].yaw+0.12-0.21*t
-                pitch = -0.28+0.15*t
-                fov=44
-            default:
-                p=viewpoints[4].p
-                yaw=viewpoints[4].yaw+0.22-0.46*t
-                pitch=viewpoints[4].pitch-0.09+0.112*t
-                fov=54
+            if wind {
+                world.sunlight.flags.frame(segment==1)
+            } else {
+                let t=phase*phase*(3-2*phase)
+                let p:P, yaw:Double, pitch:Double, fov:Double
+                switch segment {
+                case 0:
+                    p=Watkins.point(0.41+t*8.92,0)
+                    yaw=atan2(-Watkins.u.x,-Watkins.u.y)
+                    pitch = -0.212+0.06*t
+                    fov=59
+                case 1:
+                    p=Watkins.point(4.33+1.4*t,0)
+                    yaw=viewpoints[3].yaw+0.12-0.21*t
+                    pitch = -0.28+0.15*t
+                    fov=44
+                default:
+                    p=viewpoints[4].p
+                    yaw=viewpoints[4].yaw+0.22-0.46*t
+                    pitch=viewpoints[4].pitch-0.09+0.112*t
+                    fov=54
+                }
+                precondition(world.clear(p))
+                camera.position=sc(v(p,world.walkingHeight(p)+1.67))
+                camera.eulerAngles=sc(V(pitch,yaw,0))
+                camera.camera!.fieldOfView=fov
             }
-            precondition(world.clear(p))
-            camera.position=sc(v(p,world.walkingHeight(p)+1.67))
-            camera.eulerAngles=sc(V(pitch,yaw,0))
-            camera.camera!.fieldOfView=fov
             let image=renderer.daylightShot(atTime:time,with:size,antialiasingMode:.multisampling2X)
             let bitmap=NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:1920,pixelsHigh:1080,bitsPerSample:8,
                 samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:7680,bitsPerPixel:32)!
             NSGraphicsContext.saveGraphicsState()
             NSGraphicsContext.current=NSGraphicsContext(bitmapImageRep:bitmap)
             image.draw(in:NSRect(origin:.zero,size:size))
-            labels.drawLine(["WATKINS BRIDGE","CUTTLE BROOK","PHOENIX TRAIL"][segment],heading,labels.white,38,31,0,shadow:true)
+            labels.drawLine(names[segment],heading,labels.white,38,31,0,shadow:true)
             labels.drawLine("© OpenStreetMap contributors",attribution,labels.white,1882,31,1,shadow:true)
             NSGraphicsContext.restoreGraphicsState()
             try pipe.write(contentsOf:Data(bytesNoCopy:bitmap.bitmapData!,count:7680*1080,deallocator:.none))

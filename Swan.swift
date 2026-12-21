@@ -330,7 +330,10 @@ extension World {
             sign.swanBracket()
         }
         m.offset=ground
-        f.hotelFlag()
+        f.hotelSigns()
+        // The entire hoist lies on the angled mast, including the lower tie.
+        sunlight.flags.attach(scene,sunlight.fine,f.pos(0.52,1.99,ground+4.51545),
+                              v(-f.u,0),v(-f.n*0.47,-0.341818),1.16,phase:0)
     }
 }
 
@@ -392,17 +395,10 @@ private extension Front {
         rod(pos(0.52,0.36,3.33),pos(0.52,2.01,4.53),0.028,0x514539)
     }
 
-    func hotelFlag() {
+    func hotelSigns() {
         for side in [-1.0,1.0] {
             let board=Front(m,point(0.29,2.65),n*side)
             board.swanEmblem()
-        }
-        m.unionFlag { x,y in
-            // Hoist follows the inclined pole, with a folded fly falling
-            // towards the west wing. The fabric is decorative and permeable.
-            let fold=x*9.4+y*1.5
-            return pos(0.52-x*1.12,1.99-y*0.47+0.14*x*sin(fold),
-                       4.51-y*0.341-x*(0.322+0.082*cos(fold)))
         }
     }
 

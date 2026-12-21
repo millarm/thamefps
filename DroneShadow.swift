@@ -93,6 +93,19 @@ final class DroneShadow {
     func encode(_ work:MTLCommandBuffer) {
         let active=body?.isHidden==false
         let p=body?.simdWorldPosition ?? .zero
+        encode(work,p,active,"Moving drone silhouette") { encoder in
+            for (pivot,buffer,count) in parts {
+                var matrix=pivot.simdWorldTransform
+                encoder.setVertexBuffer(buffer,offset:0,index:0)
+                encoder.setVertexBytes(&matrix,length:64,index:1)
+                encoder.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:count)
+            }
+        }
+    }
+
+    /// The flag and drone use independent height maps with the same projection.
+    func encode(_ work:MTLCommandBuffer,_ p:SIMD3<Float>,_ active:Bool,_ label:String,
+                draw:(MTLRenderCommandEncoder)->Void) {
         var center=floor((SIMD2<Float>(p.x,p.z)+SIMD2<Float>(Sunlight.ray)*p.y)*64+0.5)/64
         let pass=MTLRenderPassDescriptor()
         let color=pass.colorAttachments[0]!
@@ -100,16 +113,11 @@ final class DroneShadow {
         color.loadAction = .clear; color.storeAction = .store
         color.clearColor=MTLClearColorMake(Double(center.x),Double(center.y),-100,active ? 1:0)
         let encoder=work.makeRenderCommandEncoder(descriptor:pass)!
-        encoder.label="Moving drone silhouette"
+        encoder.label=label
         if active {
             encoder.setRenderPipelineState(pipeline)
             encoder.setVertexBytes(&center,length:8,index:2)
-            for (pivot,buffer,count) in parts {
-                var matrix=pivot.simdWorldTransform
-                encoder.setVertexBuffer(buffer,offset:0,index:0)
-                encoder.setVertexBytes(&matrix,length:64,index:1)
-                encoder.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:count)
-            }
+            draw(encoder)
         }
         encoder.endEncoding()
         submissions+=1

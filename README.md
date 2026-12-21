@@ -792,6 +792,18 @@ The narrow shaft is unresolved in the one-metre surface model. The reconstructed
 
 After `--test --render`, run `build/geo/bin/python -B check_pearce.py`. Compare `build/pearce-road.png`, `build/pearce.png`, `build/pearce-side.png`, `build/pearce-head.png`, `build/pearce-base.png` and `build/pearce-garden.png`. The build checks the footway centreline, movement around the plinth, four step elevations, surface contacts on the shaft and plaques and clear rays through all four wheel openings. The stepped monument is solid for movement and cannot be climbed.
 
+### Wind at Pearce Gardens and the Swan
+
+Look up at the flagpole by the memorial or at the shorter angled pole over Swan Walk. Run `bash brook.sh --wind` after building to make `build/Thame-Wind.mp4`, an eight-second, 1080p60 close-up of both flags using the game renderer. Without the option, `bash brook.sh` still renders the reserve.
+
+[WindFlags.swift](WindFlags.swift) fixes the full hoist to each pole and integrates 64 equal-length segments along the centre of the fabric. A travelling wave changes their direction. A slower gust alters the sag and a small twist rotates the cross sections towards the free edge. Both use the same local game clock, with a different phase at each site. This is a prescribed wind animation. The direction, strength, cloth dimensions and stiffness are estimates. The fabric does not interact with projectiles or simulate tearing.
+
+The visible fabric and its light-space silhouette read the same positions and triangle indices. A 256 × 256 height map covers four metres around the active flag, independently of the moving drone shadow. The sites are far enough apart for only one to be within the 84 m update radius. Leaving both areas clears the texture once. The fabric disappears beyond 78 m and reflections capture its initial pose.
+
+Run `--test --render` and `build/geo/bin/python -B check_wind.py`. Each site has 241 sampled poses over ten seconds and 25 Metal shadow readbacks. Checks cover both ties, the centre and outer edge lengths, surface normals, changing shadow coverage and clearance at the edges of the shadow map. The two sets of `build/wind-*.png` show the same camera at four times and a return to the initial pose. Maximum measured edge strain was 4.08% at the Swan and 3.96% in the garden. The free corners moved up to 22.3 cm and 17.3 cm from their initial positions, respectively. The halyard lies on the northwest side of the garden mast, so the fabric now extends towards the memorial in the road view.
+
+The 1080p M4 map tour presented 912 frames at 52.70 fps including visits to both locations. No interval exceeded 25 ms. The Business Park controller replay presented 1,481 frames at 52.67 fps with one interval over 25 ms. That replay exercises combat away from both flags.
+
 ### Elms Park
 
 In Explore choose **06 Elms Park**. Face the stone piers across Park Street and enter through the pedestrian opening to the right of the closed iron gates. Follow the lamps to the open field. The multi-use courts are to the west, across the grass. Each court has a gap halfway along its outer sideline.
@@ -921,7 +933,7 @@ For a closer comparison use `build/swan-photo.png`. I estimated the camera from 
 
 [check_swan.py](check_swan.py) looks for the widest continuous white sill bands in nine strips through that view. It scales the 1,200 × 800 render back to the photograph’s pixel grid. The mean absolute vertical difference fell from 57.02 to 4.08 source pixels. The same image informed the window placement. This tests the fit of those sills in one projection and leaves differences in the roof, street furniture, vehicles, lighting and brick weathering.
 
-In `build/swan-iron.png`, look up at the two-sided enamel sign, scrolls and support wires. The swan is drawn from curved strips. The small Union flag shares its pattern with the flag at Pearce Gardens. Its folds are fixed and projectiles pass through the cloth. The metal board, hangers and rail use their rendered triangles for impact tests. Two entries on the directory board come from [Thame Town Council’s shopping guide](https://www.thametowncouncil.gov.uk/visit-thame/eat-drink-shop/). The lettering and directory combine references from different dates.
+In `build/swan-iron.png`, look up at the two-sided enamel sign, scrolls and support wires. The swan is drawn from curved strips. The small Union flag shares its pattern with the flag at Pearce Gardens. The cloth moves in the wind and projectiles pass through it. The metal board, hangers and rail use their rendered triangles for impact tests. Two entries on the directory board come from [Thame Town Council’s shopping guide](https://www.thametowncouncil.gov.uk/visit-thame/eat-drink-shop/). The lettering and directory combine references from different dates.
 
 The mapped route is 53.72 m long, with covered sections of 8.48 m and 7.52 m and a 127.51 m² courtyard. Run `--test --render` to exercise continuous first-person movement in both directions, check six lines of sight, wall and ceiling impacts, and save the street views plus `build/swan-inside.png`, `build/swan-court.png` and `build/swan-rear.png`.
 

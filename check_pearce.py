@@ -52,7 +52,10 @@ def elevation():
     print('Absolute vertical differences as percentages of the measured span',np.round(errors*100,2))
     assert errors.max()<.05
     # Red field in the flag and both silhouettes against the rear wall.
-    assert ((r>90)&(r>1.6*g)&(r>1.2*b))[95:225,:125].sum()>620
+    # The animated flag starts on the halyard side of the mast (x=119)
+    # and extends northwest, towards the memorial in this camera.
+    red=(r>90)&(r>1.6*g)&(r>1.2*b)
+    assert red[95:225,125:250].sum()>620 and red[95:225,:112].sum()<50
     for x in [244,953]:
         assert (r[516:606,x-20:x+20]<45).sum()>750
     r,g,b=read('build/pearce-garden.png')

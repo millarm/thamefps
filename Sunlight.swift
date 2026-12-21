@@ -30,6 +30,7 @@ final class Sunlight {
     let fine,wide:MTLTexture
     let ground:Ground
     let moving:DroneShadow
+    let flags:WindFlags
     private var centres=[P?](repeating:nil,count:2)
     private struct Casters {
         let vertices, indices:MTLBuffer
@@ -59,6 +60,7 @@ final class Sunlight {
         let gpu=MTLCreateSystemDefaultDevice()!
         ground=Ground(gpu)
         moving=DroneShadow(gpu)
+        flags=WindFlags(gpu)
         device=gpu;queue=gpu.makeCommandQueue()!
         let shader="""
         #include <metal_stdlib>
@@ -365,13 +367,17 @@ final class Sunlight {
         prepared+=1
         return work
     }
-    func prepare(_ eye:SCNVector3,into live:MTLCommandBuffer?=nil,previewHint:P?=nil) {
+    func prepare(_ eye:SCNVector3,into live:MTLCommandBuffer?=nil,previewHint:P?=nil,time:Double=0) {
         let xz=P(Double(eye.x),Double(eye.z))
         collect()
         let before=updates
         var work:MTLCommandBuffer?
-        if moving.needsPass {
+        if flags.needsUpdate(xz,time) {
             work=live ?? queue.makeCommandBuffer()!
+            flags.encode(work!,xz,time)
+        }
+        if moving.needsPass {
+            if work==nil {work=live ?? queue.makeCommandBuffer()!}
             moving.encode(work!)
         }
         for i in 0..<2 {
@@ -414,7 +420,7 @@ final class Sunlight {
 
 extension SCNRenderer {
     func daylightShot(atTime time:TimeInterval,with size:CGSize,antialiasingMode:SCNAntialiasingMode)->NSImage {
-        world.sunlight.prepare(pointOfView!.position)
+        world.sunlight.prepare(pointOfView!.position,time:time)
         return ContactLight.capture.shot(self,time,size,antialiasingMode)
     }
 }

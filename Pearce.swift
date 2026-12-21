@@ -286,15 +286,14 @@ extension World {
         parkMesh(mast,u,material:.metal) {f in
             f.rod(f.pos(0,0,0),f.pos(0,0,7.02),0.047,0xe6e1d3,12)
             f.rod(f.pos(0.078,0,0.89),f.pos(0.078,0,6.97),0.005,0xa39e92)
+            for h in [6.221,6.96] {
+                f.rod(f.pos(0.026,0,h),f.pos(0.089,0,h),0.012,0xc0ad86)
+                f.rod(f.pos(0.078,0,h-0.017),f.pos(0.078,0,h+0.017),0.012,0x645237)
+            }
             f.rod(f.pos(0,0,7.02),f.pos(0,0,7.114),0.064,0xb59146)
         }
-        let cloth=Front(tile(mast),mast,u)
-        let height=survey.height(mast)+6.96
-        func flag(_ x:Double,_ y:Double)->V {
-            let t=x*8+y*1.6
-            return cloth.pos(-0.045-x*1.39,x*0.135*sin(t),height-y*0.739-x*(0.283+0.088*cos(t)))
-        }
-        cloth.m.unionFlag(flag)
+        sunlight.flags.attach(scene,sunlight.fine,v(mast+u*0.078,survey.height(mast)+6.96),
+                              v(u,0),V(0,-0.739,0),1.48,phase:2.41)
     }
 }
 
@@ -327,20 +326,4 @@ func checkPearce() {
         precondition(abs(hit.point.y-g-0.216-Double(i)*0.141)<0.001)
     }
     print("Validated Pearce Memorial Gardens footway, four steps, plaques, shaft, wheel openings and cross height")
-}
-
-
-extension Batch {
-    /// Normalised coordinates from the top of the hoist to the lower fly.
-    func unionFlag(_ flag:(Double,Double)->V) {
-        for i in 0..<64 {for j in 0..<32 {
-            let x=Double(i)/64,y=Double(j)/32
-            let a=(x+1/128.0)*2-1,b=y+1/64.0-0.5
-            let diagonal=abs(abs(b)-abs(a)*0.5)
-            let red=abs(a)<0.103 || abs(b)<0.098 || (diagonal<0.064 && (a*b>0)==(abs(b)>abs(a)*0.5))
-            let white=abs(a)<0.157 || abs(b)<0.151 || diagonal<0.106
-            quad(flag(x,y),flag(x+1/64.0,y),flag(x+1/64.0,y+1/32.0),flag(x,y+1/32.0),
-                         red ? 0xbc2336:(white ? 0xe7e2d9:0x24355b))
-        }}
-    }
 }
