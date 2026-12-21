@@ -490,6 +490,34 @@ build/geo/bin/python -B check_map.py --overlay
 
 The test drives the normal map actions directly. It checks the player and camera positions while browsing, on arrival and after cancellation. It records every frame, including the first time the map opens. Each of the 20 visits takes 48 frames, covering 19 travel confirmations and a cancellation. The map opens on frame 5, changes selection on frame 12 and confirms or cancels on frame 28. The last visit also sets and removes a waypoint on frames 36 and 45. The first visit also moves back up on frame 18. The image check reads the live 1080p Metal attachment, checks the preview bounds and compares the brook with two independently rendered map captures. With `--verify-overlay`, the first opening saves the live Town Hall preview to `build/map-opening.png`. The audit compares this crop against the Town Hall and Cuttle Brook reference renders. The fourth visit also captures both AppKit layers in `build/map-overlay.png`. The app combines them with the Metal frame in `build/map-composite.png` after profiling. The audit checks the preview opening, the player arrow at the museum, all 19 list rows, the Cuttle Brook highlight and the visible preview. These images show the app’s layers before desktop composition. Use `--verify-frame` and omit `--overlay` from the Python command for timing runs to avoid reading the layers during the tour.
 
+#### Measuring when a selection becomes visible
+
+The map audit measures the time from the simulated action after drawable acquisition to the first presented frame showing that selection. It stops looking at the next action. If the system skips the original frame, the report gives the first visible frame alongside the original CPU and GPU timings. The frame audit still rejects the trace. On the earlier failed Upper High Street visit, frame 828 took 193.60 ms on the GPU. Frame 830 was the first one displayed, 283.11 ms after selection. The display gap was 265.63 ms. These timings exclude physical controller and monitor response.
+
+For renderer comparisons, keep two-tile sunlight preparation enabled on both paths. Run the candidate, control, control and candidate in that order, saving the CSV after each launch. Use `build/geo/bin/python -B check_preview.py --paired --enabled candidate1.csv candidate2.csv --control control1.csv control2.csv`. Add `--quick` for four `--quick-browse` runs. The comparison checks the batch sizes and matches the number of tiles installed at each selection. Keep the executable and flags with the traces as the CSV alone cannot identify the build.
+
+The render test now captures every Explore card. The image audit averages each preview crop and each full-size arrival into 64 × 36 RGB samples. Each card must have a correlation above 0.70 with its own arrival and rank it first among all 19 arrivals. These 361 comparisons test camera placement and selection within the game. They cannot establish whether the scenery matches a real photograph.
+
+In the 173-car build every preview ranked its own arrival first. Greyhound Walk scored 0.755 against its arrival and 0.209 against the next closest view. The other 18 matches ranged from 0.950 to 0.986. The final live overlay run presented 960 of 960 frames at 52.49 fps with four display intervals over 25 ms.
+
+#### Testing additional startup rendering
+
+I tested drawing all 19 destinations to the temporary preview attachment during launch, finishing on Town Hall and waiting for each additional draw. The control prepared only Town Hall. Both used the same two-tile sunlight preparation while browsing. All 7,680 frames appeared in eight M4 runs at 1920 × 1080. The regular and rapid tours each ran twice per configuration, with the control in the middle two launches of each group.
+
+| Measurement | Town Hall only | All destinations |
+|---|---:|---:|
+| Initial preview setup across the four runs | 99–122 ms | 383–1,535 ms |
+| Regular selection CPU after acquisition, median | 6.77 ms | 3.99 ms |
+| Regular selection response, median / maximum | 36.62 / 131.42 ms | 36.53 / 74.06 ms |
+| Regular selection gaps above 25 ms | 11 of 42 | 8 of 42 |
+| Rapid selection response, median / maximum | 36.54 / 93.11 ms | 36.54 / 150.33 ms |
+| Rapid selection gaps above 25 ms | 11 of 316 | 11 of 316 |
+| Rapid confirmation gaps above 25 ms | 0 of 2 | 2 of 2 |
+
+All 76 regular confirmations took one display interval. The additional startup draws reduced CPU time on first visits. They added launch time and left the largest rapid browsing stalls unresolved, so the game retains the Town Hall startup draw.
+
+#### Earlier map timing results
+
 Three fresh 1080p launches per version on the M4 used the same map actions and timing harness with frame capture off. The baseline was `22a20ad` with that harness added. The new build prepares the base image during setup, outside the measured frames. Each version presented all 1,728 submitted frames. The table counts display intervals longer than 25 ms.
 
 | Action | Previous map | Live preview |

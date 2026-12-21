@@ -251,12 +251,10 @@ if CommandLine.arguments.contains("--test") {
             backdrop.unlockFocus()
             try overlay.snapshot(backdrop,name)
         }
-        try mapShot(hud,"map")
-        hud.selection=3
-        try mapShot(hud,"map-brook")
-        for i in 11..<viewpoints.count {
+        for i in viewpoints.indices {
             hud.selection=i
-            try mapShot(hud,"map-stop-\(i+1)")
+            let name=i==0 ? "map":(i==3 ? "map-brook":"map-stop-\(i+1)")
+            try mapShot(hud,name)
         }
         let smallMap=HUD(frame:NSRect(x:0,y:0,width:800,height:540))
         smallMap.running=true;smallMap.state=hud.state;smallMap.mapOpen=true

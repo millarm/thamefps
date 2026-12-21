@@ -15,11 +15,58 @@ from check_frames import audit
 STOPS=19
 
 
+def actions(quick=False):
+    if quick:
+        end = 48*(STOPS+1)-5
+        return {'open': [5], 'browse': list(range(11,end,6)), 'confirm': [end]}
+    return {
+        'open': [48*i+5 for i in range(STOPS+1)],
+        'reopen for waypoint': [48*STOPS+32,48*STOPS+41],
+        'browse': sorted([48*i+12 for i in range(STOPS+1)]+[18]),
+        'confirm': [48*i+28 for i in range(STOPS)],
+        'cancel': [48*STOPS+28],
+        'mark and unmark': [48*STOPS+36,48*STOPS+45],
+    }
+
+
+def response(rows, quick=False):
+    """Time the first presentation of each action before rejecting skipped frames."""
+    # A later action supersedes the image. Never credit a subsequent
+    # selection or closed map for a preview that was never displayed.
+    events = sorted((i, label) for label, indices in actions(quick).items() for i in indices)
+    for (i, label), end in zip(events, [n for n, _ in events[1:]]+[len(rows)]):
+        row = rows[i]
+        shown = next((j for j in range(i, end) if float(rows[j]['presented_s'])>0), None)
+        if shown is None:
+            print(f"{label} frame {i} never displayed before frame {end}")
+            continue
+        sample = float(row['draw_s'])*1000 + float(row['acquire_ms'])
+        delay = float(rows[shown]['presented_s'])*1000 - sample
+        yield label, i, shown, delay
+
+
+def report_response(rows, quick=False):
+    samples = list(response(rows, quick))
+    for label in actions(quick):
+        times = [ms for name, _, _, ms in samples if name==label]
+        if times:
+            print(f"{label} sample to first presentation (ms), {len(times)} shown,"
+                  f" median {np.median(times):.2f}, max {max(times):.2f}")
+    for label, i, shown, delay in samples:
+        if i==shown and float(rows[i]['interval_ms'])<=25 and delay<55:
+            continue
+        row = rows[i]
+        cpu = float(row['encode_ms'])-float(row['acquire_ms'])
+        print(f"  {label} frame {i} first shown at {shown}, {delay:.2f} ms,"
+              f" original CPU after acquisition {cpu:.2f} ms, GPU {float(row['gpu_ms']):.2f} ms")
+
+
 def timing(path):
-    audit(path)
     with path.open(newline="") as stream:
         rows = list(csv.DictReader(stream))
     assert len(rows)==48*(STOPS+1)
+    report_response(rows)
+    audit(path)
     if 'map_visible' in rows[0]:
         for i,row in enumerate(rows):
             stop,step=divmod(i,48)
@@ -35,12 +82,7 @@ def timing(path):
         block=rows[i*48:(i+1)*48]
         updates=[int(r['sunlight_updates']) for r in block]
         assert updates[27]>updates[4] and updates[28]==updates[27]
-    for label,indices in [('open',[48*i+5 for i in range(STOPS+1)]),
-                          ('reopen for waypoint',[48*STOPS+32,48*STOPS+41]),
-                          ('browse',[48*i+12 for i in range(STOPS+1)]+[18]),
-                          ('confirm',[48*i+28 for i in range(STOPS)]),
-                          ('cancel',[48*STOPS+28]),
-                          ('mark and unmark',[48*STOPS+36,48*STOPS+45])]:
+    for label,indices in actions().items():
         gaps=np.array([float(rows[i]['interval_ms']) for i in indices])
         print(label,len(indices),'frames, over 25 ms',sum(gaps>25),'maximum',round(gaps.max(),2))
         if 'sunlight_hits' in rows[0]:
@@ -104,13 +146,17 @@ def compare():
     a,b=read('map-brook'),read('map')
     assert np.array_equal(a[:,80:470,30:180],b[:,80:470,30:180])
     assert np.mean(abs(brook-hall))>20
-    # New menu previews should match the corresponding full-size arrival.
-    for i in range(12,STOPS+1):
-        card=read('map-stop-'+str(i),(710,73,290,157))
-        arrival=read('stop-'+str(i),(0,0,1024,576))
-        score=np.corrcoef(card.ravel(),arrival.ravel())[0,1]
-        print('Preview vs arrival',i,round(score,3))
-        assert score>.7
+    # Sky, paving and vegetation recur across town. Each card must match
+    # its own arrival more closely than every other destination.
+    names = {1:'map', 4:'map-brook'}
+    cards = [read(names.get(i, f'map-stop-{i}'), (710,73,290,157)).ravel()
+             for i in range(1,STOPS+1)]
+    arrivals = [read(f'stop-{i}', (0,0,1024,576)).ravel() for i in range(1,STOPS+1)]
+    scores = np.corrcoef(cards+arrivals)[:STOPS,STOPS:]
+    for i, row in enumerate(scores):
+        print('Preview vs arrival',i+1,round(row[i],3),
+              'next best',round(np.delete(row,i).max(),3))
+        assert row[i]>.7 and row[i]>np.delete(row,i).max(), (i+1,row)
     # Orange waypoint dots on the pin and list row, plus the walking arrow.
     def orange(name):
         r,g,b=read(name)
