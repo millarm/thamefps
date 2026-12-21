@@ -70,7 +70,8 @@ extension World {
 }
 
 struct Survey: Decodable {
-    let elevation:[Int], roofs:[Int:P], trees:[V], radii:[Double], crowns:[[Int]]
+    let elevation:[Int], roofs:[Int:P]
+    var trees:[V], radii:[Double], crowns:[[Int]]
     var buildings:[Building]
     func sample(_ i:Int, _ j:Int)->Double {
         Double(elevation[j*311+i]-elevation[110*311+155])/100

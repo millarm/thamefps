@@ -33,7 +33,7 @@ motor=[]; joins=defaultdict(list); walks=[]; surfaces=[]; circles=[]
 for r in town['roads']:
     if r['width']<3.5:continue
     pts=tuple(map(tuple,r['points']))
-    t=ways[pts]
+    t={'highway':'service','sidewalk':'no'} if 'osRoad' in r else ways[pts]
     line=sh.LineString(pts)
     ring=t.get('junction')=='roundabout'
     one=t.get('oneway')=='yes'
@@ -141,7 +141,8 @@ road=road.difference(bulb)
 # road and building vertices. Widths are estimates, narrower at the pair
 # of opposing one-way drives to leave a supporting pier between them.
 passages={}
-buildings=town['buildings']+json.load(open('survey.json'))['buildings']
+crescent=json.load(open('crescent.json'))['blocks']
+buildings=town['buildings']+json.load(open('survey.json'))['buildings']+crescent
 plans={b['id']:sh.Polygon(b['points']).buffer(0) for b in buildings}
 boundary=sh.Polygon(town['boundary']).buffer(0)
 axes=sh.STRtree([line for line,_,_ in motor])
@@ -240,6 +241,22 @@ def mesh(g,precision=5):
     assert area.min()>-.001 and abs(area.sum()-g.area)<.1,(area.min(),area.sum(),g.area)
     return tri[area>1e-6].tolist()
 
+# Infill from each row of garage thresholds to the nearest carriageway.
+# Retain a separate material, sharing the asphalt height at the join.
+from shapely.ops import nearest_points
+mays=sh.MultiLineString([r['points'] for r in town['roads'] if 'osRoad' in r])
+forecourts=[]
+for block in crescent:
+    if block['height']>4:continue
+    count={9200000101:6,9200000103:3,9200000105:2,9200000106:0}[block['id']]
+    front=block['points'][:count+1]
+    for a,b in zip(front,front[1:]):
+        c,d=[nearest_points(mays,sh.Point(pt))[0].coords[0] for pt in (b,a)]
+        forecourts.append(sh.Polygon([a,b,c,d]))
+drives=sh.union_all(forecourts).difference(road)
+assert len(list(polys(drives)))==3 and drives.intersection(walk).area<.001
+assert all(drives.intersection(plans[b['id']]).area<.001 for b in crescent)
+print('Garage forecourt area',round(drives.area,2))
 # Join ordinary footways before offsetting the edging. This keeps junctions
 # open and the edging continuous around turns. Keep the centre and bespoke
 # bridge approaches separate. Surface tags are sparse outside the centre.
@@ -299,7 +316,7 @@ paint=[np.round(a,4).tolist() for a in paint if valid.contains(sh.LineString(a))
 bars=[np.round(a,4).tolist() for a in bars if valid.contains(sh.LineString(a))]
 print('Ways',len(motor),'minis',len(minis),'roundabout ways',len(circles),'road m²',round(road.area),'walk m²',round(walk.area))
 print('Centre dashes',len(paint),'entry bars',len(bars),'edge metres',round(walk.length))
-data=dict(paths=paths,passages=passages,road=mesh(road)+mesh(apron),walk=mesh(walk),walls=walls,kerbs=kerbs,paint=paint,bars=bars,
+data=dict(paths=paths,drives=mesh(drives),passages=passages,road=mesh(road)+mesh(apron),walk=mesh(walk),walls=walls,kerbs=kerbs,paint=paint,bars=bars,
           refuges=refuges,minis=list(minis),source=list(minis.values()),attribution=town['attribution'])
 print('Road triangles',len(data['road']),'walk triangles',len(data['walk']),'wall points',sum(map(len,walls)))
 with open('streets.json','w') as f:json.dump(data,f,separators=(',',':'))

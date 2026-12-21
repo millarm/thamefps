@@ -96,6 +96,8 @@ if CommandLine.arguments.contains("--test") {
     checkSouthernWorks()
     checkPearce()
     checkPlayground()
+    Crescent.check(world)
+    precondition(streetName(P(210,391))=="MAYS FIELD")
     checkRail()
     checkChinnor()
     checkWatkins()
@@ -638,7 +640,7 @@ if CommandLine.arguments.contains("--test") {
         }
         let blades=world.scene.rootNode.childNode(withName:"Ground blades",recursively:false)!
         let lea=world.homes[9000000464]!
-        let seam=P(178,378.041)
+        let seam=P(178,338.041)
         for (label,p,time,off) in [
             ("meadow",seam-P(0.00005,0),0.0,false),
             ("meadow-bare",seam-P(0.00005,0),0.0,true),
@@ -781,6 +783,9 @@ if CommandLine.arguments.contains("--test") {
             ("rail-deck",Rail.point(13.71,-0.83),Rail.point(0,-0.61),1.67,-0.095),
             ("rail-brook",Rail.point(8.27,-11.65),Rail.point(9.07,-4),1.86,-0.082),
             ("rail-overview",Rail.point(4,-21),Rail.point(6,-6),22.0,-0.88),
+            ("crescent",P(178,330),P(187,373),1.67,0.075),
+            ("mays-field",P(150,404),P(199,392),1.67,0.045),
+            ("mays-west",P(109.27,354.9),P(120,331),1.67,0.1),
             ("play-photo",PlayArea.at(21.025,3.8),PlayArea.at(21.025,3.8)+PlayArea.u*0.36799-PlayArea.n*0.92982,1.284,-0.011925),
             ("play-chute",PlayArea.at(28.20,7.99),PlayArea.at(29.16,12.1),1.59,-0.141),
             ("play-panel",PlayArea.at(27.71,10.69),PlayArea.at(28,13.8),1.44,-0.023),

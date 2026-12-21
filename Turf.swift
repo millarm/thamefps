@@ -77,10 +77,10 @@ final class Turf {
             cover.getBytes(&value,bytesPerRow:1,from:MTLRegionMake2D(Int(q.x),Int(q.y),1,1),mipmapLevel:0)
             return Int(value)
         }
-        let targets=[spawn,P(-18,-5),Elms.pitch(8,3),PlayArea.at(26.1,13.8),Elms.footway[2],Elms.gate(0,-3),Rail.point(Rail.centre(-6),-6),Rail.point(Rail.stair(-8),-8),P(-488.35,377.83)]
+        let targets=[P(178,378),P(210,391),spawn,P(-18,-5),Elms.pitch(8,3),PlayArea.at(26.1,13.8),Elms.footway[2],Elms.gate(0,-3),Rail.point(Rail.centre(-6),-6),Rail.point(Rail.stair(-8),-8),P(-488.35,377.83)]
         for p in targets {precondition(sample(p)==0,"Grass on hard surface or water at \(p)")}
         precondition(sample(P(-1400,75))==0 && sample(P(-1394,75))==148)
-        let meadow=sample(P(178,378)), lawn=sample(P(405,431))
+        let meadow=sample(P(178,338)), lawn=sample(P(405,431))
         print("Meadow and park lawn mask samples",meadow,lawn)
         precondition(meadow==148 && lawn==64)
         let leafy=world.canopySamples.filter {sample(P($0.x,$0.y))==255}.count

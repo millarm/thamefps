@@ -964,12 +964,13 @@ final class World {
             let p=clinic.at(Double(i)*0.81+0.83,2.81)
             return Verge([p.x,p.y,1.67+0.04*sin(Double(i)),0.53,clinic.u.x,clinic.u.y])
         }
-        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+BertieCourt.hedge+screen
+        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens
         woodland=try JSONDecoder().decode([SIMD4<Double>].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("woodland.json")))
         var localSurvey=try JSONDecoder().decode(Survey.self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("survey.json")))
         homes=try JSONDecoder().decode([Int:Home].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("homes.json")))
         var fitted=try JSONDecoder().decode([Int:Roof].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("roofs.json")))
         BertieCourt.fit(&localSurvey,&fitted)
+        try Crescent.fit(url,&mapped,&fitted,&localSurvey)
         survey=localSurvey
         for office in Office.blocks {office.fit(&mapped,&fitted,survey)}
         HighStreet.fit(&mapped,&fitted)
@@ -1206,6 +1207,7 @@ final class World {
         defer {m.offset=0}
         var sides=edges(pts)
         if sides.reduce(0.0,{$0+$1.0.x*$1.1.y-$1.1.x*$1.0.y})>0 {sides=edges(Array(pts.reversed()))}
+        if b.name=="The Crescent" {crescent(b,m,h);return}
         if b.id==BertieCourt.cabin {entranceCabin(b,m,h);return}
         if b.id==SouthernWorks.scouts {scoutHall(b,m,h);return}
         if let plan=garages[b.id] {garage(plan,b,m,h);return}

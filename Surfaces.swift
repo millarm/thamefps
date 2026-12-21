@@ -38,7 +38,7 @@ extension World {
 
 func checkSurfaces() throws {
     let places:[(P,SurfaceKind)]=[(spawn,.asphalt),(P(-18,-5),.stone),
-        (Bazaar.at(9.4,6.7),.setts),(P(405,431),.grass),(P(178,378),.grass),
+        (Bazaar.at(9.4,6.7),.setts),(P(405,431),.grass),(P(178,338),.grass),
         (Watkins.point(4.27,0),.wood),(Rail.point(7,0),.asphalt)]
     for (p,kind) in places {
         precondition(world.footing(p)==kind,"Unexpected footing at \(p)")

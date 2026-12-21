@@ -134,7 +134,10 @@ for n in r.findall('node'):
     if n.find("tag[@v='tree']") is not None:
         p=xy(nodes[n.get('id')])
         if inside(p): trees.append(p)
+# The development postdates the OSM road extract.
+crescent=json.load(open("crescent.json"))
+roads.extend(crescent["roads"])
 assert inside((0,0)) and not inside((0,-1000)) and len(buildings)>1000
 print(len(buildings),'footprints',len(roads),'ways',len(trees),'trees')
 with open('town.json','w') as f:
-    json.dump(dict(origin=[lon,lat],boundary=boundary,industrial=[int(i) for i,t,_ in ways if t.get("building")=="industrial" and any(map(inside,lines[int(i)]))],greens=greens,rough=rough,churchyard=lines[40521399][:-1],streams=streams,closure=[closureStart,closureEnd],buildings=buildings,roads=roads,trees=trees,lots=lots,bays=bays,bayIDs=bayIDs,charging=charging,attribution='© OpenStreetMap contributors, ODbL 1.0 https://www.openstreetmap.org/copyright'),f,separators=(',',':'))
+    json.dump(dict(origin=[lon,lat],boundary=boundary,industrial=[int(i) for i,t,_ in ways if t.get("building")=="industrial" and any(map(inside,lines[int(i)]))],greens=greens,rough=rough,churchyard=lines[40521399][:-1],streams=streams,closure=[closureStart,closureEnd],buildings=buildings,roads=roads,trees=trees,lots=lots,bays=bays,bayIDs=bayIDs,charging=charging,attribution='© OpenStreetMap contributors, ODbL 1.0 https://www.openstreetmap.org/copyright | '+crescent['attribution']),f,separators=(',',':'))

@@ -36,7 +36,7 @@ struct Streets:Decodable {
     let paths:Paths
     let passages:[Int:DrivePlan]
     let refuges:[Refuge]
-    let road,walk,walls,paint,bars:[[P]]
+    let road,drives,walk,walls,paint,bars:[[P]]
     let kerbs:[[Bool]]
     let minis:[P]
     static let raised=0.148
@@ -66,6 +66,7 @@ extension World {
             for t in triangles {surface([t[0],t[2],t[1]],0.04,tint)}
         }
         for t in data.road {surface([t[0],t[2],t[1]],0.05,0x505054,road:true)}
+        for t in data.drives {surface([t[0],t[2],t[1]],0.05,0x948778,road:true)}
         for t in data.walk {
             let lo=PKey(floor(t.reduce(t[0],simd_min)/8)),hi=PKey(floor(t.reduce(t[0],simd_max)/8))
             for x in lo.x...hi.x {for y in lo.y...hi.y {streetGrid[PKey(x,y),default:[]].append((t,Streets.raised,.asphalt))}}
