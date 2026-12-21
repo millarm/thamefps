@@ -17,7 +17,7 @@ final class Glazing {
         probes.append(Probe(centre:v(f.point(0,depth),y+f.m.offset),normal:f.n,name:name))
         return probes.count-1
     }
-    func pane(_ index:Int,_ f:Front,_ x:Double,_ width:Double,_ low:Double,_ high:Double) {
+    func pane(_ index:Int,_ f:Front,_ x:Double,_ width:Double,_ low:Double,_ high:Double,lowGlare:Bool=false) {
         let probe=probes[index]
         mirror?.add(v(f.point(x,0.174),(low+high)*0.5+f.m.offset),f.n,width,high-low,index)
         for (i,h) in [(-1.0,low),(1,low),(1,high),(1,high),(-1,high),(-1,low)] {
@@ -25,7 +25,10 @@ final class Glazing {
             let pos=v(f.point(dx,0.174),h+f.m.offset)
             points.append(sc(pos))
             normals.append(sc(v(f.n,0)))
-            uv.append(CGPoint(x:Double(index)*64+32+dot(pos-probe.centre,v(f.u,0)),y:pos.y-probe.centre.y))
+            // The unsigned coordinate contains the atlas cell and the
+            // lateral offset. Its sign selects the display glass finish.
+            let packed=Double(index)*64+32+dot(pos-probe.centre,v(f.u,0))
+            uv.append(CGPoint(x:lowGlare ? -packed:packed,y:pos.y-probe.centre.y))
         }
     }
     func bake(_ scene:SCNScene,_ sunlight:Sunlight,columns:Int=4,size:Int=256,file:String="Reflections.jpg") throws {
@@ -83,6 +86,8 @@ final class Glazing {
         #pragma transparent
         #pragma body
         float2 packedUV = _surface.diffuseTexcoord;
+        bool lowGlare=packedUV.x<0.0;
+        packedUV.x=abs(packedUV.x);
         float index = floor(packedUV.x/64.0);
         float offset = packedUV.x-index*64.0-32.0;
         float3 eyeRay = normalize((scn_frame.inverseViewTransform * float4(_surface.position,0.0)).xyz);
@@ -105,7 +110,8 @@ final class Glazing {
         float3 mirrorRay=R;
         \(mirror == nil ? "" : DroneMirror.sample)
         float3 glass=street*tint;
-        float alpha=0.27+0.59*pow(1.0-abs(dot(eyeRay,N)),3.0);
+        float fresnel=pow(1.0-abs(dot(eyeRay,N)),3.0);
+        float alpha=lowGlare ? 0.085+0.775*fresnel:0.27+0.59*fresnel;
         _output.color=float4((glass+float3(0.012,0.021,0.029))*alpha,alpha);
         """]
         return material

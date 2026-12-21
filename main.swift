@@ -1110,6 +1110,9 @@ if CommandLine.arguments.contains("--test") {
         for (name,x,z,target,pitch,fov) in [
             ("mend",4.93,12.4,4.93,0.205,45.0),
             ("mend-shop",6.3,5.95,6.3,0.006,44.0),
+            ("mend-leather",4.15,2.56,4.15,-0.155,47.0),
+            ("mend-watches",8.30,2.72,8.30,-0.135,47.0),
+            ("mend-door",Mend.door,1.72,Mend.door,-0.095,70.0),
             ("mend-side",2.5,4.45,6.45,0.115,53.0),
             ("mend-row",0.9,17.2,9.85,0.21,45.0)] {
             let p=Mend.at(x,z), d=Mend.at(target,0)-p
