@@ -869,6 +869,7 @@ final class World {
     var keysParts=[CornerPart]()
     var courtParts=[CornerPart]()
     var westgateParts=[CornerPart]()
+    var corbettsParts=[CornerPart]()
     var alleyParts=[CornerPart]()
     var seymourParts=[CornerPart]()
     var lodgeParts=[CornerPart]()
@@ -989,10 +990,11 @@ final class World {
         CrossKeys.fit(&mapped,&fitted)
         ParkCourt.fit(&mapped,&fitted,&localSurvey)
         Westgate.fit(&mapped,&fitted)
+        Corbetts.fit(&mapped,&fitted,&localSurvey)
         Oxford.fit(&mapped,&fitted)
         Summersbee.fit(&mapped,&fitted)
         Windmill.fit(&localSurvey,&fitted)
-        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds+GasAlley.shrubs+ParkCourt.beds+Westgate.beds
+        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds+GasAlley.shrubs+ParkCourt.beds+Westgate.beds+Corbetts.beds
         survey=localSurvey
         for office in Office.blocks {office.fit(&mapped,&fitted,survey)}
         HighStreet.fit(&mapped,&fitted)
@@ -1098,6 +1100,7 @@ final class World {
         keysForecourt()
         courtPaving()
         westgateGarden()
+        corbettsGround()
         oxfordCourt()
         pearcePaths()
         summerGarden()
@@ -1211,6 +1214,7 @@ final class World {
         if CrossKeys.ranges.indices.contains(b.id-CrossKeys.first) {return b.height}
         if ParkCourt.ranges.indices.contains(b.id-ParkCourt.first) {return b.height}
         if Westgate.sections.indices.contains(b.id-Westgate.first) {return b.height}
+        if Corbetts.rows.indices.contains(b.id-Corbetts.first) {return b.height}
         if b.id==Barns.id || ChurchCorner.houses.contains(b.id) || b.id==Birdcage.id || b.id==SixBells.id || b.id==BellsRow.id {return roofs[b.id]!.base}
         if Bazaar.contains(b.id) {return roofs[b.id]!.base}
         if b.id==EastRow.optician || SwanRow.shops[b.id] != nil {return roofs[b.id]!.base}
@@ -1256,6 +1260,7 @@ final class World {
         if CrossKeys.ranges.indices.contains(b.id-CrossKeys.first) {crossKeys(b,m);return}
         if ParkCourt.ranges.indices.contains(b.id-ParkCourt.first) {parkCourt(b,m);return}
         if Westgate.sections.indices.contains(b.id-Westgate.first) {westgate(b,m);return}
+        if Corbetts.rows.indices.contains(b.id-Corbetts.first) {corbetts(b,m);return}
         if b.id==Oxford.id {oxfordHouse(m);return}
         if College.blocks.indices.contains(b.id-College.first) {college(b,m);return}
         if b.id==Crescent.pavilion {gardenRoom(b,m,h);return}

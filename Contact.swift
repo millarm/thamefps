@@ -139,6 +139,14 @@ extension World {
                 for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
             }
         }
+        for centre in [Corbetts.south.at(12,5),Corbetts.north.at(7,-4)] {
+            if distance_squared(centre,simd_clamp(centre,simd_min(origin,end),simd_max(origin,end)))<484 {
+                for part in corbettsParts where part.intersects(rayMin,rayMax) {
+                    for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
+                }
+                break
+            }
+        }
         let alley=GasAlley.at(36,4)
         if distance_squared(alley,simd_clamp(alley,simd_min(origin,end),simd_max(origin,end)))<1849 {
             for part in alleyParts where part.intersects(rayMin,rayMax) {

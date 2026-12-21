@@ -447,7 +447,10 @@ extension World {
                 // The garden photograph shows a clear stem below the small
                 // tree beside the Summersbee Court terrace.
                 let gardenTree=distance_squared(p,Summersbee.at(31.7,18.1))<0.04
-                let solid=gardenTree || pollard || (h>=6 && inside(p,town.boundary))
+                // The young Corbetts street trees stand directly in
+                // walkable forecourts, including two below six metres.
+                let forecourt=Corbetts.stems.contains(crown)
+                let solid=gardenTree || pollard || forecourt || (h>=6 && inside(p,town.boundary))
                 let first=m.vert.count
                 defer {if solid {registerTrunk(p,trunkWidth,m,first)}}
                 var rng=RandomStream(state:UInt64(abs(Int(t.x*12345+t.y*117))))
@@ -460,13 +463,13 @@ extension World {
                     continue
                 }
                 // Keep the measured tree and its crown above the shopping walk.
-                let walk=gardenTree || distance_squared(p,P(12.44,-48.89))<0.01
+                let walk=forecourt || gardenTree || distance_squared(p,P(12.44,-48.89))<0.01
                 if !walk,let profile=shapes[t] {
                     matureTree(profile,m,base,lean,h,radius,trunkWidth,tint,&rng,&near,&far)
                     mature+=1
                     continue
                 }
-                let half=h*(walk ? 0.32:(h<7 ? 0.56:0.43))
+                let half=forecourt ? (h-1.89)*0.51:h*(walk ? 0.32:(h<7 ? 0.56:0.43))
                 let centre=base+lean+V(0,h-half*0.91,0)
                 for j in 0..<3 {
                     let a=angle+Double(j)*Double.pi/3

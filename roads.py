@@ -196,6 +196,14 @@ if apron.intersection(road).is_empty:
     apron=sh.LineString([b,a]).buffer(.85,single_sided=True)
 assert apron.intersection(road).area>9 and apron.intersection(parking).area<.001
 walk=walk.difference(parking.union(apron))
+# The automatic 1.6 m pavement would cross the end wall of the
+# five townhouses. Keep the side lane and taper the footway at both ends.
+def corbetts(x,d):
+    return (-76.46306748-.3838216*x-.92340727*d,500.81720581+.92340727*x-.3838216*d)
+corner_plot=sh.Polygon([corbetts(x,d) for x,d in
+                        [(23,-5.22),(25.35,-1.62),(25.35,9.21),(23,14.18)]])
+assert road.disjoint(corner_plot) and 7<walk.intersection(corner_plot).area<15
+walk=walk.difference(corner_plot)
 apron=apron.difference(road)
 def polys(g):
     if g.geom_type=='Polygon':

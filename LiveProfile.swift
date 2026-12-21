@@ -97,6 +97,8 @@ final class LiveProfile {
         Viewpoint("Park Street terrace",ParkCourt.at(-4.81,26.45),ParkCourt.at(-17.8,12),0.131),
         Viewpoint("Westgate Court",Westgate.at(11.16,-15.31),Westgate.at(12.54,0),0.139),
         Viewpoint("Westgate garages",Westgate.at(12.54,24.78),Westgate.at(12.3,11.86),0.195),
+        Viewpoint("Corbetts Way",Corbetts.south.at(9.808,-15.098),Corbetts.south.at(12.544,0),0.18),
+        Viewpoint("Corbetts green",Corbetts.north.at(6.11,-19.14),Corbetts.north.at(6.73,-8.51),0.19),
         Viewpoint("Western Bypass",P(-952.39,-618.90),P(-1110,-570),-0.025),
         Viewpoint("Wenman Road",P(1088,1098.8),P(1110,1180),-0.06)
     ]
