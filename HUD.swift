@@ -258,6 +258,10 @@ final class HUD:NSView {
                 label("M / D-pad up  Town map",w-128,h-57,14,white,true,0.5)
             }
             if r.exploring {
+                if r.nearButton && r.crossing.tick==0 {
+                    fill(cx-128,52,256,38,dark,0.84)
+                    label("Click / RT   Press crossing button",cx,66,14,white,true,0.5)
+                }
                 if let guide=r.guide {
                     fill(cx-108,h-73,216,48,dark,0.84)
                     let d=guide.direction,side=P(d.y,-d.x)

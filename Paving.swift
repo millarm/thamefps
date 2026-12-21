@@ -1,4 +1,4 @@
-import Foundation
+import SceneKit
 import simd
 
 struct Paving:Decodable {
@@ -176,6 +176,8 @@ enum Crossing {
     static let along=normalize(P(0.76,22.21)-centre)
     static let across=P(-along.y,along.x)
     static func point(_ x:Double,_ z:Double)->P {centre+across*x+along*z}
+    static func buttonAxis(_ sign:Double)->P {(-along*0.8+across*0.6)*sign}
+    static func post(_ sign:Double)->P {point(sign*(sign>0 ? 4.24:3.86),sign*1.94)}
     static func rise(_ p:P,_ h:Double)->Double {
         if h<0.145 || distance_squared(p,centre)>50 {return h}
         let delta=p-centre
@@ -202,13 +204,18 @@ extension World {
         let pt=Crossing.point, paint=0xe1dfd3, metal=0x323535
         for sign in [-1.0,1.0] {
             let kerb=sign>0 ? 3.78:3.4
-            let p=pt(sign*(kerb+0.46),sign*1.94)
+            let p=Crossing.post(sign)
             let m=tile(p)
             m.offset=survey.height(p)+streetRise(p)
             let post=Front(m,p,Crossing.across*sign)
-            post.box(0,0,0.12,0.12,-0.13,3.54,metal)
-            post.box(0,0,0.19,0.19,-0.07,0.34,0x1e2224)
-            post.box(0,0,0.168,0.168,3.54,3.61,0x141619)
+            func column(_ low:Double,_ top:Double,_ radius:Double,_ finish:Int) {
+                post.rod(v(p,low),v(p,top),radius,finish,20)
+            }
+            column(-0.13,3.54,0.068,metal)
+            column(-0.07,0.34,0.095,0x1e2224)
+            column(0.33,0.37,0.10,0x282e2e)
+            column(3.54,3.61,0.084,0x141619)
+            for y in [0.915,1.235,1.695,2.14] {column(y,y+0.026,0.077,0x565c5a)}
             for s in [-1.0,1.0] {
                 let f=Front(m,p,Crossing.across*s)
                 f.box(0,0.15,0.47,0.18,2.19,3.48,0x171c1d)
@@ -217,19 +224,35 @@ extension World {
                 for k in 0..<3 {
                     let y=2.46+Double(k)*0.37
                     f.circle(0,0.26,y,0.149,0x080c0f)
-                    f.circle(0,0.269,y,0.114,[0x33ea93,0x47361d,0x49221c][k])
-                    f.box(0,0.333,0.29,0.174,y+0.129,y+0.151,0x121717)
+                    f.circle(0,0.269,y,0.114,[0x15382e,0x47361d,0x49221c][k])
+                    // The hood wraps around the lens and projects over its top.
+                    func hood(_ i:Int,_ rim:Bool)->V {
+                        let angle=Double(i)*Double.pi/24
+                        let depth=rim ? 0.317+0.13*sin(angle):0.252
+                        return f.pos(cos(angle)*0.141,depth,y+sin(angle)*0.141)
+                    }
+                    for i in 0..<24 {
+                        m.quad(hood(i,false),hood(i,true),hood(i+1,true),hood(i+1,false),0x111618)
+                    }
                 }
             }
-            let push=Front(m,p,-Crossing.along*sign)
+            let push=Front(m,p,Crossing.buttonAxis(sign))
             push.box(0,0.13,0.206,0.18,0.87,1.29,0xdfa426)
             push.panel(0,0.225,0.175,0.91,1.25,0x1b2022)
-            push.circle(0,0.234,1.0,0.055,0xc0c1ba)
+            for x in [-0.073,0.073] {
+                for y in [0.925,1.233] {push.circle(x,0.228,y,0.005,0x999d98)}
+            }
+            push.rod(push.pos(0,0.222,1),push.pos(0,0.243,1),0.057,0x727975,32)
+            push.circle(0,0.245,1,0.052,0xb7b9b2)
+            push.circle(0,0.247,1,0.045,0x181b1c)
             push.panel(0,0.236,0.13,1.13,1.214,0x372319)
-            push.box(0,0.19,0.38,0.26,1.6,2.23,0x191d1f)
-            push.circle(0,0.329,2.095,0.042,0xeb4936)
-            push.panel(0,0.33,0.067,1.95,2.05,0xeb4936)
-            for leg in [-0.043,0.043] {push.panel(leg,0.33,0.034,1.86,1.96,0xeb4936)}
+            let pedestrian=Front(m,p,-Crossing.along*sign)
+            pedestrian.box(0,0.19,0.38,0.26,1.6,2.23,0x191d1f)
+            pedestrian.figure(false,0.331,0x462823)
+            pedestrian.figure(true,0.331,0x17372e)
+            pedestrian.box(0,0.368,0.38,0.101,2.218,2.237,0x121717)
+            pedestrian.box(0,0.368,0.38,0.101,1.909,1.929,0x121717)
+            push.sign("PUSH",0.112,0.033,0.23,1.093,0xebe9d8)
             m.offset=0
             obstacles.append((p,0.15))
             addCover(p,0.148,3.63)
@@ -258,5 +281,180 @@ extension World {
                 }
             }
         }
+    }
+}
+
+/// Only Explore can request a crossing. Clock in whole simulation steps so
+/// display refresh, pausing and opening the map do not affect the sequence.
+struct Pelican {
+    enum Lamp:CaseIterable {case trafficGreen, amber, trafficRed, standing, walking, wait}
+    private(set) var tick=0
+    private var held=false
+    private(set) var side=0.0
+    var lamps:Set<Lamp> {
+        switch tick {
+        case 0: return [.trafficGreen,.standing]
+        case 1...240: return [.trafficGreen,.standing,.wait]
+        case 241...600: return [.amber,.standing,.wait]
+        case 601...720: return [.trafficRed,.standing,.wait]
+        case 721...1440: return [.trafficRed,.walking]
+        default: return ((tick-1441)/60)%2==0 ? []:[.amber,.walking]
+        }
+    }
+    mutating func update(_ down:Bool,_ nearby:Double) {
+        if tick>0 {tick=tick==1920 ? 0:tick+1}
+        else if down && !held && nearby != 0 {tick=1;side=nearby}
+        held=down
+    }
+}
+
+extension Run {
+    var nearButton:Bool {buttonSide != 0}
+    var buttonSide:Double {
+        guard exploring && distance_squared(position,Crossing.centre)<42 else {return 0}
+        for sign in [-1.0,1.0] {
+            let delta=Crossing.post(sign)-position
+            let d=length(delta)
+            let axis=Crossing.buttonAxis(sign)
+            if d<1.6 && dot(delta,P(-axis.y,axis.x)) < -0.25 && dot(delta,forward)>0.68*d {return sign}
+        }
+        return 0
+    }
+}
+
+/// Each aspect has one mesh spanning both kerbs. It sits just in front of
+/// the unlit lens. The posts and hoods remain in the static shadow mesh.
+final class CrossingLights {
+    private var nodes=[Pelican.Lamp:SCNNode]()
+    private var buttons=[(SCNNode,V,V,Double)]()
+    private var last = -1
+    private var lastSide=0.0
+    init(_ world:World) {
+        for lamp in Pelican.Lamp.allCases {
+            let batch=Batch()
+            for sign in [-1.0,1.0] {
+                let p=Crossing.post(sign)
+                batch.offset=world.survey.height(p)+world.streetRise(p)
+                let face=Front(batch,p,-Crossing.along*sign)
+                switch lamp {
+                case .trafficGreen,.amber,.trafficRed:
+                    let y=lamp == .trafficGreen ? 2.46:lamp == .amber ? 2.83:3.20
+                    for side in [-1.0,1.0] {
+                        Front(batch,p,Crossing.across*side).circle(0,0.274,y,0.111,0xffffff)
+                    }
+                case .standing,.walking:
+                    face.figure(lamp == .walking,0.337,0xffffff)
+                case .wait:
+                    Front(batch,p,Crossing.buttonAxis(sign)).sign("WAIT",0.125,0.051,0.242,1.172,0xffcb53)
+                }
+            }
+            let node=SCNNode()
+            if !batch.vert.isEmpty {
+                let points=batch.vert.map{sc(V($0.pos))}
+                let g=SCNGeometry(sources:[SCNGeometrySource(vertices:points)],
+                                  elements:[SCNGeometryElement(indices:points.indices.map{Int32($0)},primitiveType:.triangles)])
+                node.geometry=g
+            }
+            for label in batch.labels {node.addChildNode(label)}
+            let tint:Int
+            switch lamp {
+            case .trafficGreen,.walking:tint=0x40ffac
+            case .standing,.trafficRed:tint=0xff4933
+            case .wait,.amber:tint=0xffbd38
+            }
+            for item in [node]+batch.labels {
+                guard let geometry=item.geometry else {continue}
+                let lit=SCNMaterial()
+                lit.lightingModel = .constant
+                lit.isDoubleSided=true
+                lit.diffuse.contents=color(tint)
+                geometry.materials=[lit]
+                item.castsShadow=false
+            }
+            nodes[lamp]=node
+            world.scene.rootNode.addChildNode(node)
+        }
+        for sign in [-1.0,1.0] {
+            let p=Crossing.post(sign), axis=Crossing.buttonAxis(sign)
+            let normal=v(P(-axis.y,axis.x),0)
+            let cap=SCNCylinder(radius:0.039,height:0.024)
+            cap.radialSegmentCount=32
+            let node=part(cap,.zero,0xbfc4bd,world.scene.rootNode)
+            node.simdOrientation=simd_quatf(from:SIMD3<Float>(0,1,0),to:SIMD3<Float>(normal))
+            let rest=world.survey.point(p,world.streetRise(p)+1)+normal*0.252
+            buttons.append((node,rest,normal,sign))
+        }
+        display(Pelican())
+    }
+    func display(_ state:Pelican) {
+        guard last != state.tick || lastSide != state.side else {return}
+        for (cap,rest,normal,sign) in buttons {
+            let press=sign==state.side && (1...18).contains(state.tick)
+            cap.position=sc(press ? rest-normal*0.013:rest)
+        }
+        lastSide=state.side
+        let lit=state.lamps
+        for (lamp,node) in nodes {node.isHidden = !lit.contains(lamp)}
+        last=state.tick
+    }
+}
+
+private extension Front {
+    func figure(_ walking:Bool,_ z:Double,_ ink:Int) {
+        let y=walking ? 1.753:2.068
+        func stroke(_ x:Double,_ a:Double,_ x2:Double,_ b:Double,_ w:Double) {
+            let d=normalize(P(a-b,x2-x))*w*0.5
+            func pt(_ u:Double,_ h:Double,_ side:Double)->V {pos(u+side*d.x,z,y+h+side*d.y)}
+            m.quad(pt(x,a,1),pt(x2,b,1),pt(x2,b,-1),pt(x,a,-1),ink)
+        }
+        circle(walking ? 0.023:0,z,y+0.086,0.029,ink)
+        stroke(walking ? 0.012:0,0.048,0,-0.035,0.048)
+        for side in [-1.0,1.0] {
+            let reach=walking ? 0.078:0.048
+            stroke(0,0.039,side*0.045,0.019,0.021)
+            stroke(side*0.045,0.023,side*reach,walking && side>0 ? 0.036:-0.034,0.020)
+            stroke(side*0.01,-0.024,side*(walking ? 0.069:0.022),-0.123,0.026)
+        }
+    }
+}
+
+extension Pelican {
+    static func approach(_ sign:Double)->Run {
+        var walk=Run(exploring:true)
+        let facing=(Crossing.across*0.26+Crossing.along)*sign
+        walk.position=Crossing.post(sign)-facing*1.28
+        walk.yaw=atan2(-facing.x,-facing.y)
+        return walk
+    }
+    static func check() {
+        for sign in [-1.0,1.0] {
+            var walk=approach(sign)
+            precondition(world.clear(walk.position) && walk.nearButton)
+            var back=walk
+            back.yaw += .pi
+            _=back.advance(Run.step,Controls(fire:true))
+            precondition(!back.nearButton && back.crossing.tick==0)
+            var distant=walk
+            distant.position=Crossing.centre
+            _=distant.advance(Run.step,Controls(fire:true))
+            precondition(!distant.nearButton && distant.crossing.tick==0)
+            _=walk.advance(Run.step/2,Controls(fire:true))
+            precondition(walk.view(Controls()).crossing.tick==0)
+            _=walk.advance(Run.step/2,Controls())
+            precondition(walk.crossing.tick==1 && walk.crossing.side==sign)
+            let expected:[Int:Set<Lamp>]=[1:[.standing,.trafficGreen,.wait],
+                241:[.standing,.amber,.wait],601:[.standing,.trafficRed,.wait],
+                721:[.walking,.trafficRed],1441:[],1501:[.walking,.amber],
+                1921:[.standing,.trafficGreen]]
+            for i in 1...1940 {
+                if let lit=expected[i] {precondition(walk.crossing.lamps==lit)}
+                _=walk.advance(Run.step,Controls(fire:true))
+            }
+            precondition(walk.crossing.tick==0 && walk.shots==0 && walk.ammo==12)
+            _=walk.advance(Run.step,Controls())
+            _=walk.advance(Run.step,Controls(fire:true))
+            precondition(walk.crossing.tick==1)
+        }
+        print("Verified both Cornmarket requests, tap capture, clearance flashes and held-button lockout")
     }
 }

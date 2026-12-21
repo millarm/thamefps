@@ -113,7 +113,17 @@ final class CombatTaps {
         _=poll(Run.step)
         precondition(game.shots==0)
         taps.bind(nil)
-        print("Validated gamepad taps between polls, held trigger, corner denial and handler lifetime")
+        // An Explore trigger tap operates the local button, with no shot.
+        game=Pelican.approach(-1)
+        taps.bind(pad)
+        pad.rightTrigger.setValue(1);pad.rightTrigger.setValue(0)
+        drain(2)
+        _=poll(Run.step/2)
+        precondition(game.pendingFire && game.crossing.tick==0)
+        _=poll(Run.step/2)
+        precondition(game.crossing.tick==1 && game.shots==0 && game.crossing.side == -1)
+        taps.bind(nil)
+        print("Validated gamepad taps between polls, held trigger, corner denial, crossing request and handler lifetime")
     }
 }
 

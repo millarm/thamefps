@@ -353,7 +353,11 @@ final class Game: MTKView {
         if travel && hud.mapOpen {run.travel(to:hud.selection);streetUpdate=0}
         hoverStop=nil
         hud.mapOpen.toggle()
-        if hud.mapOpen {sounds.ambience.listen(nil)}
+        if hud.mapOpen {
+            sounds.ambience.listen(nil)
+            taps.bind(nil)
+            run.pendingFire=false;run.pendingReload=false
+        }
         if profile==nil {capture(!hud.mapOpen)}
         if hud.mapOpen {showDestination()} else {display(run)}
         keys.removeAll();firing=false;aiming=false;run.velocity = .zero
@@ -485,7 +489,7 @@ final class Game: MTKView {
         }
         guard running && !hud.mapOpen else {return}
         func key(_ n:UInt16)->Double {keys.contains(n) ? 1:0}
-        taps.bind(run.exploring ? nil:pad)
+        taps.bind(pad)
         var input=Controls.gamepad(pad)
         taps.apply(input,to:&run)
         input.move+=P(key(2)-key(0),key(13)-key(1))

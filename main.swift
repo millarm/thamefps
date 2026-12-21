@@ -15,6 +15,7 @@ camera.camera!.fieldOfView=67
 camera.position=sc(world.survey.point(spawn,1.67))
 camera.eulerAngles=SCNVector3(0,0.53,0)
 world.scene.rootNode.addChildNode(camera)
+let crossingLights=CrossingLights(world)
 let equipment=Equipment(camera,world.scene)
 let gun=equipment.weapon, drone=equipment.drone
 
@@ -104,6 +105,7 @@ if CommandLine.arguments.contains("--test") {
     checkMarket()
     checkStreets()
     checkRetail()
+    Pelican.check()
     Cooperative.check(world)
     Greyhound.check(world)
     Swan.check(world)
@@ -825,6 +827,32 @@ if CommandLine.arguments.contains("--test") {
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             let data=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
             try data.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
+        var walk=Pelican.approach(1), previousTick=0
+        for (tick,label) in [(0,"idle"),(1,"wait"),(241,"amber"),(601,"stop"),(721,"walk"),(1441,"dark"),(1501,"flash"),(1921,"reset")] {
+            for frame in previousTick..<tick {_=walk.advance(Run.step,Controls(fire:frame==0))}
+            precondition(walk.crossing.tick==tick%1921)
+            previousTick=tick
+            equipment.apply(walk)
+            hud.state=walk
+            for (name,p,look,fov,pitch) in [
+                ("post",Crossing.point(1.34,1.94),Crossing.post(1),44.0,0.0),
+                ("road",Crossing.point(-1.0,-7.2),Crossing.post(-1),27.0,0.17)] {
+                let d=look-p
+                camera.position=sc(world.survey.point(p,1.67))
+                camera.eulerAngles=sc(V(pitch,atan2(-d.x,-d.y),0))
+                camera.camera!.fieldOfView=fov
+                let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling4X)
+                let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+                try png.write(to:URL(fileURLWithPath:"build/pelican-"+name+"-"+label+".png"))
+            }
+            if tick==0 {
+                camera.position=sc(walk.eye)
+                camera.eulerAngles=sc(V(-0.15,walk.yaw,0))
+                camera.camera!.fieldOfView=67
+                let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling4X)
+                try hud.snapshot(shot,"pelican-prompt")
+            }
         }
         camera.camera!.fieldOfView=67; camera.eulerAngles.x=0
         gun.isHidden=false; drone.isHidden=false

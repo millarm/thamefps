@@ -292,6 +292,7 @@ final class Equipment {
         }
     }
     func apply(_ run:Run) {
+        crossingLights.display(run.crossing)
         sparks.isHidden=run.impact<=0 || run.exploring
         if !sparks.isHidden {
             sparks.position=sc(run.hitPoint)

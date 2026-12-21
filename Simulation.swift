@@ -58,6 +58,7 @@ struct Run {
     var barrelBlocked=false
     static let step=1.0/120.0
     var elevated:RoadBridge?
+    var crossing=Pelican()
     var exploring=false
     var waypoint:Int?
     var courseID=0, damage=0
@@ -174,6 +175,7 @@ struct Run {
             footIndex=(footIndex+1)%6
         }
         if exploring {
+            crossing.update(input.fire || pendingFire,buttonSide)
             if let waypoint,distance_squared(position,viewpoints[waypoint].p)<9 {self.waypoint=nil}
             return
         }
