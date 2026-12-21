@@ -11,6 +11,7 @@ private final class FrameSample: @unchecked Sendable {
     let sunlightUpdates=world.sunlight.updates, sunlightSlides=world.sunlight.slides
     let prepared=world.sunlight.prepared, hits=world.sunlight.hits, immediate=world.sunlight.immediate
     let prefetchGPU=world.sunlight.prefetchGPU, prefetchErrors=world.sunlight.prefetchErrors
+    var busyAcquisition=false, direct=false, cadenceProbe=false
     var encoded=0.0, pixels=CGSize.zero, resizeTick=0
     let yaw=Double(camera.eulerAngles.y)
     let site:Int, fixedYaw:Double
@@ -49,6 +50,12 @@ final class LiveProfile {
     private let taps=CombatTaps()
     let mapTour=CommandLine.arguments.contains("--map-tour")
     var mapFrame:Int {frames.count}
+    private let probeCadence=CommandLine.arguments.contains("--cadence-probe")
+    // Let one display tick pass during each of eight separated waits.
+    // The test drives the real pending flag, never the switch itself.
+    var holdForRefresh:Bool {
+        probeCadence && (8...64).contains(frames.count) && frames.count%8==0
+    }
     private let tour=CommandLine.arguments.contains("--tour")
     private var sites:[Viewpoint] {Self.tourStops}
     static let tourStops=viewpoints+[
@@ -138,6 +145,10 @@ final class LiveProfile {
     init(_ hud:HUD) {
         self.hud=hud
         if CommandLine.arguments.contains("--event-probe") {startProbe()}
+        if probeCadence {
+            precondition(!CommandLine.arguments.contains("--inline-wait") && !resizeTest && !resizeSweep)
+            print("Synthetic acquisition probe active. Exclude this run from normal gameplay measurements.")
+        }
         precondition(!mapTour || !tour)
         precondition(!tapOnly || (controller != nil && !tour && !mapTour),
                      "Use --tap-replay with --controller-replay on a combat course")
@@ -159,7 +170,7 @@ final class LiveProfile {
         warmup+=1
         return !finished && warmup>35 && now-begin>1.0
     }
-    func record(_ start:Double,_ sampled:Double,_ run:Run,_ buffer:MTLCommandBuffer,_ drawable:CAMetalDrawable) {
+    func record(_ start:Double,_ sampled:Double,_ run:Run,_ buffer:MTLCommandBuffer,_ drawable:CAMetalDrawable,_ cadence:DrawableCadence) {
         if verifyFrame && (mapTour ? frames.count==3*48+22:warmup==20) {
             if mapTour && verifyOverlay {
                 // Capture the actual two AppKit layers. Read the Metal preview
@@ -189,6 +200,8 @@ final class LiveProfile {
         item.timing(buffer,drawable)
         frames.append(item)
         let actual=CGSize(width:drawable.texture.width,height:drawable.texture.height)
+        item.cadenceProbe=probeCadence
+        item.busyAcquisition=cadence.missed;item.direct=cadence.direct
         item.pixels=actual
         item.resizeTick=sweepTick
         if let requested=targetSize, actual != requested {
@@ -220,6 +233,12 @@ final class LiveProfile {
         }
     }
     private func report(_ run:Run) {
+        if probeCadence {
+            precondition(frames.count>65 && stride(from:8,through:64,by:8).allSatisfy{frames[$0].busyAcquisition})
+            if !CommandLine.arguments.contains("--streak-only") && !CommandLine.arguments.contains("--shared-transaction") {
+                precondition(frames[65].direct)
+            }
+        }
         if resizeSweep {
             precondition(sweepTick==120 && resizeCount>0 && resolution==frames[0].pixels)
             print("Verified \(resizeCount) drawable changes across \(sweepTick) resize ticks")
@@ -251,7 +270,7 @@ final class LiveProfile {
             catch {print(error);exit(3)}
         }
         let start=frames[0].start
-        var output="frame,simulation_s,draw_s,encode_ms,gpu_ms,presented_s,draw_to_present_ms,interval_ms,callback,error,sunlight_updates,acquire_ms,sample_to_present_ms,sample_interval_ms,gpu_end_s,notified_s,site,fixed_yaw_rad,camera_yaw_rad,width_px,height_px,resize_tick,sunlight_slides,sunlight_prepared,sunlight_hits,sunlight_immediate,prefetch_gpu_ms,prefetch_errors\n"
+        var output="frame,simulation_s,draw_s,encode_ms,gpu_ms,presented_s,draw_to_present_ms,interval_ms,callback,error,sunlight_updates,acquire_ms,sample_to_present_ms,sample_interval_ms,gpu_end_s,notified_s,site,fixed_yaw_rad,camera_yaw_rad,width_px,height_px,resize_tick,sunlight_slides,sunlight_prepared,sunlight_hits,sunlight_immediate,prefetch_gpu_ms,prefetch_errors,busy_acquisition,direct_presentation,cadence_probe\n"
         var delivered=[Double](), gpu=[Double](), latency=[Double](), response=[Double](), cadence=[Double](), errors=0, skipped=0, pending=0
         var mapIntervals=[Double]()
         for (i,s) in frames.enumerated() {
@@ -267,7 +286,7 @@ final class LiveProfile {
             let period=i>0 ? (s.sampled-frames[i-1].sampled)*1000:0
             if time>0 {response.append(sampleTime)}
             if i>0 {cadence.append(period)}
-            output+="\(i),\(s.simulation),\(s.start-start),\(s.encoded*1000),\(cost*1000),\(time>0 ? time-start:0),\(time>0 ? (time-s.start)*1000:0),\(interval),\(callback),\(error),\(s.sunlightUpdates),\(wait),\(sampleTime),\(period),\(end-start),\(notified-start),\(s.site),\(s.fixedYaw),\(s.yaw),\(Int(s.pixels.width)),\(Int(s.pixels.height)),\(s.resizeTick),\(s.sunlightSlides),\(s.prepared),\(s.hits),\(s.immediate),\(s.prefetchGPU*1000),\(s.prefetchErrors)\n"
+            output+="\(i),\(s.simulation),\(s.start-start),\(s.encoded*1000),\(cost*1000),\(time>0 ? time-start:0),\(time>0 ? (time-s.start)*1000:0),\(interval),\(callback),\(error),\(s.sunlightUpdates),\(wait),\(sampleTime),\(period),\(end-start),\(notified-start),\(s.site),\(s.fixedYaw),\(s.yaw),\(Int(s.pixels.width)),\(Int(s.pixels.height)),\(s.resizeTick),\(s.sunlightSlides),\(s.prepared),\(s.hits),\(s.immediate),\(s.prefetchGPU*1000),\(s.prefetchErrors),\(s.busyAcquisition),\(s.direct),\(s.cadenceProbe)\n"
         }
         let path=mapTour ? "build/map-tour.csv":(tour ? "build/tour.csv":"build/live.csv")
         do {try output.write(toFile:path,atomically:true,encoding:.utf8)}
@@ -342,6 +361,9 @@ final class LiveProfile {
             precondition(controller.sentTaps==run.shots && run.shots>0)
         }
         let completed=mapTour ? (frames.count==48*(viewpoints.count+1) && run.exploring && !hud.mapOpen) : tour ? (siteStarts.count==sites.count && run.exploring):(run.result == .clear && run.index==run.course.anchors.count && run.shots==run.course.minimumShots)
-        exit(completed && delivered.count>100 && errors==0 && hud.paints>100 && pending==0 && (!verifyFrame || pixels != nil) ? 0:2)
+        // A callback with presentedTime == 0 reports a discarded frame.
+        // Leave the trace on disk for diagnosis but fail the profile.
+        let allPresented=delivered.count==frames.count && delivered.count>100 && failures==0 && errors==0
+        exit(completed && allPresented && hud.paints>100 && (!verifyFrame || pixels != nil) ? 0:2)
     }
 }

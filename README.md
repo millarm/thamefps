@@ -172,11 +172,30 @@ On the M4, two 1080p Business Park replays both took a median 8.48 ms from input
 
 An experimental build waited for presentation callbacks before allowing more than two outstanding submissions. Three High Street trials achieved 51.68–52.22 fps and a median of 36.50–36.72 ms from sampling to presentation. Two uncapped trials achieved 52.16–52.40 fps and 36.67–36.68 ms. Neither control reproduced the longer queue. A one-submission limit dropped to 26.23 fps. The packaged game keeps the original scheduling policy.
 
-### Recovery from sustained half-rate presentation
+### Recovery when display frames are delayed
 
 On one M4 display session the nominal refresh interval was 18.97 ms. The two-drawable layer began taking about 20.2 ms to return a texture. With presentation tied to the AppKit transaction, every second display callback found a request outstanding. The 1080p High Street run delivered all 447 frames at 26.35 fps, with 55.62 ms median sampling to presentation. The 16-stop tour and map test both ran at the same half rate. Simply remembering the last missed tick still yielded 26.35 fps twice. Using three textures in a shared transaction raised the rate but skipped presentations on two trials.
 
-[Game.swift](Game.swift) now counts distinct drawable waits that span a display callback. After eight consecutive such waits, it switches to command-buffer presentation for the rest of that session. The layer retains two textures and display synchronisation. One prolonged stall counts once. A timely acquisition resets the streak. The built-in tests cover these cases and the one-way switch. Add `--shared-transaction` to a live profile to disable recovery for comparison. The switch runs between acquisitions. It does not synchronise the AppKit overlay to the same transaction as the Metal image, so the two layers can differ by a frame. The profiler verifies Metal presentation, HUD draw activity and the live preview image. It cannot independently verify the composite on the physical display.
+[Game.swift](Game.swift) tracks the last 64 attempts to acquire a Metal drawable. A wait that spans one or more display callbacks counts once. After eight such waits in that window, the next acquisition switches to command-buffer presentation for the rest of the session. This catches bursts separated by timely frames. Older waits expire, and the layer keeps two textures and display synchronisation. Direct presentation can put the AppKit overlay one frame out of step with the Metal image. The profiler checks the Metal frames, HUD draw activity and preview contents. It cannot verify the final composite on the physical display.
+
+A previous Lea Park replay had 79 intervals above 25 ms in 1,705 frames. The late frames had a median GPU time of 6.56 ms. Using the older trace to estimate a blocked wait from acquisition above 15 ms and a gap above 28 ms between draw starts, the new rule would first trigger at frame 146 and the consecutive rule at frame 988. These are estimates from recorded timings. A different presentation path could change later waits.
+
+New CSV files mark each interrupted acquisition in `busy_acquisition` and the presentation mode for that frame in `direct_presentation`. `check_frames.py` reports the first observed trigger for both policies, checks that the active policy never returns to shared presentation and separates the timing by mode. A wait on one frame can trigger the switch on the next. Warm-up draws and abandoned resize requests are outside the CSV. The live profiler now exits with a failure if a drawable is unavailable, skipped or missing its presentation callback.
+
+For a controlled check, run the map test below. Save a copy of `build/map-tour.csv` before repeating with `--streak-only` for the previous eight-consecutive rule. Use `--shared-transaction` to disable switching entirely. The probe holds the drawable until a display callback has occurred on frames 8, 16, 24, 32, 40, 48, 56 and 64. It leaves the main thread free and skips the hold if the actual wait already crossed a callback. The CSV marks these runs with `cadence_probe`. Omit the probe for normal frame-rate measurements.
+
+```sh
+build/Thame.app/Contents/MacOS/Thame --live-profile --full-hd --map-tour --verify-overlay --cadence-probe
+build/geo/bin/python -B check_map.py --overlay
+```
+
+On the M4 both controlled runs presented 816 frames and passed the 16-stop preview checks. The window reached eight busy waits on both traces by frame 49, including delays outside the controlled holds. The new policy switched at frame 49. The previous policy stayed in shared presentation. The runs had 11 and 21 intervals over 25 ms respectively. The imposed delays count towards these totals. These two runs establish that the switch works under intermittent pressure. They do not establish an average improvement in ordinary play.
+
+Two ordinary 1080p Lea Park controller runs per policy completed all ten drones in 19 shots with 80 shield. The window runs presented 1,774 and 1,780 frames at 52.38 and 52.56 fps with 11 and 5 intervals over 25 ms. The two complete consecutive-rule runs presented 1,776 and 1,777 frames at 52.38 fps with 9 and 11 long intervals. Another consecutive-rule run skipped its first frame during a 159.20 ms GPU stall and failed the trace audit. The normal map tours had 8 and 12 long intervals respectively. Neither trigger fired in any of the complete ordinary runs. Differences between those runs should not be attributed to the recovery change.
+
+A further controlled run on the signed build presented all 816 frames and verified all 16 map rows. It switched at frame 33, including waits from warm-up. The CSV alone first reached eight at frame 41. The continuous resize check also passed all four legs, with 40 size changes and 17.72 fps during the 2.26 seconds of resizing. The resulting 56.92 ms intervals are still visible during window changes.
+
+The earlier sustained half-rate comparison used the consecutive rule.
 
 | High Street trial at 1080p | Frames presented / submitted | Presented fps | Median sample to presentation | Intervals over 25 ms |
 |---|---:|---:|---:|---:|

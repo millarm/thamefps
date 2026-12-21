@@ -13,14 +13,18 @@ struct SceneClock {
 /// Count separate waits which each span a refresh. One long GPU stall,
 /// however many display callbacks it blocks, is only one observation.
 struct DrawableCadence {
-    private var missed=false, streak=0
-    private(set) var direct=false
+    private var recent:UInt64=0
+    private(set) var missed=false, direct=false
     mutating func busy() {missed=true}
-    mutating func begin()->Bool {
-        guard !direct else {return false}
-        streak=missed ? streak+1:0
+    mutating func begin(streakOnly:Bool=false)->Bool {
+        guard !direct else {missed=false;return false}
+        recent=(recent<<1) | (missed ? 1:0)
         missed=false
-        if streak<8 {return false}
+        // An uninterrupted half-rate sequence is only one possible failure.
+        // Several short bursts also cost refreshes, even if they rarely
+        // span eight acquisitions in a row. Expire old observations.
+        let delayed=streakOnly ? (recent & 255)==255:recent.nonzeroBitCount>=8
+        guard delayed else {return false}
         direct=true
         return true
     }
@@ -29,11 +33,19 @@ struct DrawableCadence {
         for _ in 0..<20 {test.busy()}
         precondition(!test.begin())
         for _ in 0..<6 {test.busy();precondition(!test.begin())}
-        precondition(!test.begin())
+        for _ in 0..<64 {precondition(!test.begin())}
         for _ in 0..<7 {test.busy();precondition(!test.begin())}
         test.busy()
         precondition(test.begin() && test.direct)
         for _ in 0..<16 {test.busy();precondition(!test.begin())}
+        var burst=DrawableCadence(),control=DrawableCadence(),sparse=DrawableCadence()
+        for i in 0..<320 {
+            if i%10==0 {sparse.busy()}
+            precondition(!sparse.begin())
+            if i%8==0 {burst.busy();control.busy()}
+            precondition(burst.begin()==(i==56) && !control.begin(streakOnly:true))
+        }
+        for i in 0..<8 {control.busy();precondition(control.begin(streakOnly:true)==(i==7))}
     }
 }
 
@@ -44,9 +56,10 @@ final class Game: MTKView {
     // thread. Never queue another wait behind a stalled frame.
     private let acquisition=DispatchQueue(label:"uk.thame.drawable",qos:.userInteractive)
     private var pending=false, closed=false
+    private var heldForProbe:(()->Void)?
     private var outstanding=0, poolGeneration=0
     private var resizeSince:Double?
-    private var inlineWait=false, keepTransaction=false
+    private var inlineWait=false, keepTransaction=false, streakOnly=false
     private var cadence=DrawableCadence()
     private var clock:CADisplayLink!
     private var lighting:ContactLight!
@@ -87,6 +100,7 @@ final class Game: MTKView {
         hud.installMapBackdrop(in:self)
         if profileMode {
             inlineWait=CommandLine.arguments.contains("--inline-wait")
+            streakOnly=CommandLine.arguments.contains("--streak-only")
             profile=LiveProfile(hud)
             if profile!.verifyFrame {framebufferOnly=false}
             print("Profiling \(device.name), \(sampleCount)× MSAA, audio engine running: \(sounds.active), connected controllers: \(GCController.controllers().count)")
@@ -107,7 +121,7 @@ final class Game: MTKView {
     func lostFocus() {
         if profile == nil && running {pause()}
     }
-    func shutdown() {taps.bind(nil);closed=true; clock.invalidate(); capture(false)}
+    func shutdown() {taps.bind(nil);closed=true; heldForProbe=nil; clock.invalidate(); capture(false)}
 
     private var renderSize:CGSize {
         if let fixed=profile?.targetSize {return fixed}
@@ -120,18 +134,19 @@ final class Game: MTKView {
         beginFrame()
     }
     private func beginFrame() {
-        guard !pending else {cadence.busy();profile?.busyTick();return}
+        guard !pending else {
+            cadence.busy()
+            profile?.busyTick()
+            if let release=heldForProbe {
+                heldForProbe=nil
+                release()
+            }
+            return
+        }
         let now=CACurrentMediaTime()
         guard let surface=layer as? CAMetalLayer else {profile?.missingDrawable();return}
         let size=renderSize
         guard size.width>0 && size.height>0 else {return}
-        // Keep the HUD and game in one transaction unless the compositor
-        // repeatedly holds a drawable past the next refresh. Change the
-        // presentation path only between waits and keep display sync on.
-        if !keepTransaction && cadence.begin() {
-            surface.presentsWithTransaction=false
-            if profile != nil {print("Switched to direct Metal presentation after eight consecutive busy refreshes")}
-        }
         // Changing the texture pool invalidates already submitted images.
         // Leave the previous size in place until the compositor retires it.
         // Keep processing AppKit events and coalesce changes to the latest
@@ -148,21 +163,36 @@ final class Game: MTKView {
         resizeSince=nil
         if drawableSize != size {drawableSize=size}
         if surface.drawableSize != size {surface.drawableSize=size}
+        // Keep the HUD and game in one transaction unless the compositor
+        // repeatedly holds a drawable past the next refresh. Change the
+        // presentation path only between waits and keep display sync on.
+        if keepTransaction {cadence=DrawableCadence()}
+        else if cadence.begin(streakOnly:streakOnly) {
+            surface.presentsWithTransaction=false
+            if profile != nil {print("Switched to direct Metal presentation after eight busy acquisitions")}
+        }
         if inlineWait {renderFrame(surface.nextDrawable(),now);return}
         pending=true
         acquisition.async { [weak self] in
             autoreleasepool {
                 let drawable=surface.nextDrawable()
                 DispatchQueue.main.async { [weak self] in
-                    guard let self else {return}
-                    self.pending=false
-                    // A live resize can replace the backing store while we wait.
-                    // Retry on the next display tick without advancing the game.
-                    guard surface === self.layer, surface.drawableSize==size, self.renderSize==size else {return}
-                    self.renderFrame(drawable,now)
+                    guard let self,!self.closed else {return}
+                    if self.profile?.holdForRefresh==true && !self.cadence.missed {
+                        self.heldForProbe={ [weak self] in self?.acquired(drawable,surface,size,now) }
+                    } else {
+                        self.acquired(drawable,surface,size,now)
+                    }
                 }
             }
         }
+    }
+    private func acquired(_ drawable:CAMetalDrawable?,_ surface:CAMetalLayer,_ size:CGSize,_ now:Double) {
+        pending=false
+        // A live resize can replace the backing store while we wait.
+        // Retry on the next display tick without advancing the game.
+        guard surface === layer, surface.drawableSize==size,renderSize==size else {return}
+        renderFrame(drawable,now)
     }
     private func renderFrame(_ acquired:CAMetalDrawable?,_ now:Double) {
         guard !closed else {return}
@@ -199,7 +229,7 @@ final class Game: MTKView {
                 }
             }
         }
-        profile?.record(now,sampled,run,buffer,drawable)
+        profile?.record(now,sampled,run,buffer,drawable,cadence)
         defer {world.sunlight.prefetch()}
         if cadence.direct {
             buffer.present(drawable)

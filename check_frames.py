@@ -163,6 +163,48 @@ def audit_tiles(path, rows):
                   f" max {max(gpu):.2f} ms, {sum(x>25 for x in intervals)} intervals over 25 ms")
 
 
+def presentation_modes(path, rows):
+    """Report observed recovery and the first trigger for either policy.
+
+    A busy wait on frame i affects frame i+1. Warm-up draws and discarded
+    drawables during live resize are not in the CSV, so the first observable
+    trigger need not be the frame on which the switch occurred.
+    """
+    if 'busy_acquisition' not in rows[0]:
+        return
+    probe = rows[0].get('cadence_probe', 'false')
+    if probe not in ('true', 'false') or any(r.get('cadence_probe', 'false') != probe for r in rows):
+        raise ValueError(f'{path}: inconsistent cadence probe markers')
+    if probe == 'true':
+        print('  Synthetic acquisition probe, exclude from normal gameplay measurements')
+        if any(rows[i]['busy_acquisition'] != 'true' for i in range(8, 65, 8)):
+            raise ValueError(f'{path}: missing controlled busy acquisition')
+    window = streak = switch = None
+    recent = 0
+    for i, row in enumerate(rows):
+        if any(row[key] not in ('true', 'false') for key in ('busy_acquisition', 'direct_presentation')):
+            raise ValueError(f'{path}: invalid presentation mode data at {i}')
+        if row['direct_presentation'] == 'true':
+            if switch is None:
+                switch = i
+        elif switch is not None:
+            raise ValueError(f'{path}: returned to shared transaction at {i}')
+        if window is None and bin(recent).count('1') >= 8:
+            window = i
+        if streak is None and recent & 255 == 255:
+            streak = i
+        recent = ((recent << 1) | (row['busy_acquisition'] == 'true')) & ((1 << 64)-1)
+    print(f'  first direct frame {switch}, observed window trigger {window}, streak trigger {streak}')
+    for label, group in [('shared', rows[:switch]), ('direct', rows[switch:] if switch is not None else [])]:
+        if not group:
+            continue
+        delays = [1000*(float(r['presented_s'])-float(r['gpu_end_s'])) for r in group]
+        busy = sum(r['busy_acquisition'] == 'true' for r in group)
+        late = sum(float(r['interval_ms']) > 25 for r in group)
+        print(f'  {label}: {len(group)} frames, {busy} busy waits, {late} intervals over 25 ms, '
+              f'median GPU end to presentation {statistics.median(delays):.2f} ms')
+
+
 def audit(path):
     with path.open(newline="") as stream:
         rows = list(csv.DictReader(stream))
@@ -228,6 +270,7 @@ def audit(path):
     depth = presentation_depth(rows)
     print("  earlier frames awaiting presentation at poll (frames: polls): " +
           ", ".join(f"{n}: {depth[n]}" for n in sorted(depth)))
+    presentation_modes(path, rows)
     audit_tiles(path, rows)
     check_motion(path, rows)
 
