@@ -76,7 +76,7 @@ final class HouseWindows {
         precondition(texture.width==72*96 && texture.height==((probes+23)/24)*96)
         let material=Self.material(texture,mirror)
         for (key,vertices) in cells {
-            let g=StaticMesh.geometry(vertices)
+            let g=StaticMesh.geometry(vertices,preserveFaces:true)
             g.materials=[material]
             g.levelsOfDetail=[SCNLevelOfDetail(geometry:nil,worldSpaceDistance:100)]
             let node=SCNNode(geometry:g)

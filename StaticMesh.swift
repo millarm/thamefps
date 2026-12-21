@@ -10,6 +10,22 @@ struct Vertex:Equatable {
     var normal:SIMD3<Float> { [nx,ny,nz] }
     var rgb:SIMD3<Float> { [r,g,b] }
     var uv:SIMD2<Float> { [s,t] }
+    // Hashing only selects a starting slot. Compare every bit before
+    // sharing, including signed zeros, normals and material coordinates.
+    fileprivate var bucket:Int {
+        var h=x.bitPattern &* 0x9e3779b1
+        h=(h ^ y.bitPattern) &* 0x85ebca77
+        h=(h ^ z.bitPattern) &* 0xc2b2ae3d
+        h=(h ^ nx.bitPattern ^ ny.bitPattern ^ nz.bitPattern) &* 0x9e3779b1
+        h=(h ^ s.bitPattern ^ t.bitPattern ^ r.bitPattern) &* 0x85ebca77
+        return Int(h ^ (h >> 16))
+    }
+    fileprivate func identical(to other:Vertex)->Bool {
+        x.bitPattern==other.x.bitPattern && y.bitPattern==other.y.bitPattern && z.bitPattern==other.z.bitPattern &&
+        nx.bitPattern==other.nx.bitPattern && ny.bitPattern==other.ny.bitPattern && nz.bitPattern==other.nz.bitPattern &&
+        r.bitPattern==other.r.bitPattern && g.bitPattern==other.g.bitPattern && b.bitPattern==other.b.bitPattern &&
+        s.bitPattern==other.s.bitPattern && t.bitPattern==other.t.bitPattern
+    }
     // Opaque batches use zero for ordinary geometry, negative material
     // IDs for walls, and ground-map coordinates for paving ribbons.
     var isPaving:Bool {s > -0.5 && (s != 0 || t != 0)}
@@ -47,40 +63,65 @@ enum StaticMesh {
     static func report() {
         print("Static mesh upload: \(input) source vertices, \(stored) stored, \(bytes) bytes including indices")
     }
-    static func geometry(_ vertices:[Vertex], sunlight:Sunlight?=nil, origin:V = .zero, foliage:Bool=false)->SCNGeometry {
-        if vertices.count<=65536 {return upload(vertices,UInt16.self,sunlight,origin,foliage)}
-        return upload(vertices,UInt32.self,sunlight,origin,foliage)
-    }
-    private static func upload<I:FixedWidthInteger & UnsignedInteger>(_ vertices:[Vertex],_ type:I.Type,_ sunlight:Sunlight?,_ origin:V,_ foliage:Bool)->SCNGeometry {
-        let stride=MemoryLayout<Vertex>.stride
-        precondition(stride==44 && !vertices.isEmpty && vertices.count%3==0)
-        var points=[Vertex]()
+    static func geometry(_ vertices:[Vertex], sunlight:Sunlight?=nil, origin:V = .zero, foliage:Bool=false, preserveFaces:Bool=false)->SCNGeometry {
+        precondition(MemoryLayout<Vertex>.stride==44 && !vertices.isEmpty && vertices.count%3==0)
+        // Intern complete corners within this draw only. Keep the original
+        // triangle order, including overlapping paint and two-sided leaves.
+        let capacity=1 << (Int.bitWidth-(vertices.count+vertices.count/2).leadingZeroBitCount)
+        var slots=[Int32](repeating:-1,count:preserveFaces ? 0:capacity)
+        var points=[Vertex](), order=[UInt32]()
         points.reserveCapacity(vertices.count)
-        let indexSize=MemoryLayout<I>.stride
-        let indices=gpu.makeBuffer(length:vertices.count*indexSize,options:.storageModeShared)!
-        let out=indices.contents().bindMemory(to:I.self,capacity:vertices.count)
+        order.reserveCapacity(vertices.count)
         var lo=SIMD3<Float>(repeating:Float.infinity), hi = -lo
-        var i=0
-        while i<vertices.count {
-            // Batch.quad emits ABC, CDA. Only share the corners when all
-            // attributes match. Folded quads retain their two face normals.
-            let paired=i+5<vertices.count && vertices[i+2]==vertices[i+3] && vertices[i]==vertices[i+5]
-            let base=points.count
-            for j in 0..<(paired ? 4:3) {
-                let v=vertices[i+(j==3 ? 4:j)]
-                lo=simd_min(lo,v.pos);hi=simd_max(hi,v.pos)
-                points.append(v)
+        if preserveFaces {
+            // Keep the original grouping for glazing, reflective bodywork and
+            // detailed masonry. Reindexing these can shift highlight edges.
+            var i=0
+            while i<vertices.count {
+                let paired=i+5<vertices.count && vertices[i+2]==vertices[i+3] && vertices[i]==vertices[i+5]
+                let base=UInt32(points.count)
+                for j in 0..<(paired ? 4:3) {
+                    let v=vertices[i+(j==3 ? 4:j)]
+                    lo=simd_min(lo,v.pos);hi=simd_max(hi,v.pos)
+                    points.append(v)
+                }
+                order.append(base);order.append(base+1);order.append(base+2)
+                if paired {
+                    order.append(base+2);order.append(base+3);order.append(base)
+                }
+                i+=paired ? 6:3
             }
-            out[i]=I(base);out[i+1]=I(base+1);out[i+2]=I(base+2)
-            if paired {
-                out[i+3]=I(base+2);out[i+4]=I(base+3);out[i+5]=I(base)
+        } else {
+            for v in vertices {
+                var slot=v.bucket & (capacity-1)
+                while slots[slot]>=0 && !points[Int(slots[slot])].identical(to:v) {
+                    slot=(slot+1) & (capacity-1)
+                }
+                if slots[slot]<0 {
+                    slots[slot]=Int32(points.count)
+                    lo=simd_min(lo,v.pos);hi=simd_max(hi,v.pos)
+                    points.append(v)
+                }
+                order.append(UInt32(slots[slot]))
             }
-            i+=paired ? 6:3
         }
+        let geometry:SCNGeometry
+        if (preserveFaces ? vertices.count:points.count)<=65536 {
+            geometry=upload(vertices,points,order.map{UInt16($0)},sunlight,origin,foliage)
+        } else {
+            geometry=upload(vertices,points,order,sunlight,origin,foliage)
+        }
+        geometry.boundingBox=(sc(V(lo)),sc(V(hi)))
+        return geometry
+    }
+    private static func upload<I:FixedWidthInteger & UnsignedInteger>(_ vertices:[Vertex],_ points:[Vertex],_ order:[I],_ sunlight:Sunlight?,_ origin:V,_ foliage:Bool)->SCNGeometry {
+        let stride=MemoryLayout<Vertex>.stride, indexSize=MemoryLayout<I>.stride
+        let indices=order.withUnsafeBytes {gpu.makeBuffer(bytes:$0.baseAddress!,length:$0.count,options:.storageModeShared)!}
         let buffer=points.withUnsafeBytes {gpu.makeBuffer(bytes:$0.baseAddress!,length:$0.count,options:.storageModeShared)!}
         if validate {
             // Read the actual uploaded buffers, including large town tiles
             // that need 32-bit indices and small cells using 16-bit indices.
+            let out=indices.contents().bindMemory(to:I.self,capacity:order.count)
             let uploaded=buffer.contents().bindMemory(to:Vertex.self,capacity:points.count)
             for i in vertices.indices {
                 let j=Int(out[i])
@@ -88,14 +129,12 @@ enum StaticMesh {
             }
         }
         register(buffer);register(indices)
-        sunlight?.include(vertices,buffer,indices,type,origin,foliage)
+        sunlight?.include(vertices,buffer,indices,I.self,origin,foliage)
         input+=vertices.count;stored+=points.count;bytes+=buffer.length+indices.length
         let sources:[SCNGeometrySource]=[SCNGeometrySource.Semantic.vertex,.normal,.color,.texcoord].enumerated().map { j,kind in
             SCNGeometrySource(buffer:buffer,vertexFormat:j==3 ? .float2:.float3,semantic:kind,vertexCount:points.count,dataOffset:j*12,dataStride:stride)
         }
         let element=SCNGeometryElement(buffer:indices,primitiveType:.triangles,primitiveCount:vertices.count/3,bytesPerIndex:indexSize)
-        let geometry=SCNGeometry(sources:sources,elements:[element])
-        geometry.boundingBox=(sc(V(lo)),sc(V(hi)))
-        return geometry
+        return SCNGeometry(sources:sources,elements:[element])
     }
 }

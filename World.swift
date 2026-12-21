@@ -1035,7 +1035,7 @@ final class World {
             triangles+=turf.install(scene,survey,sunlight)
         }
         for m in tiles.values where !m.vert.isEmpty {
-            let g=StaticMesh.geometry(m.vert,sunlight:sunlight)
+            let g=StaticMesh.geometry(m.vert,sunlight:sunlight,preserveFaces:m.central)
             g.materials=[m.central ? light:shade]
             triangles+=m.vert.count/3
             for label in m.labels {root.addChildNode(label)}

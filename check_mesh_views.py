@@ -31,6 +31,8 @@ def compare(before, after, views=VIEWS):
         raise ValueError("Supply the saved reference directory and the new capture directory")
     failed = []
     different = total = 0
+    if not views:
+        raise ValueError("No reference images")
     for name in views:
         old, new = (load(folder / (name + ".png")) for folder in (before, after))
         if old.shape != new.shape:
@@ -54,7 +56,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("before", type=Path)
     parser.add_argument("after", type=Path, nargs="?", default=Path("build"))
-    parser.add_argument("--surfaces", action="store_true",
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument("--all", action="store_true", help="Check every PNG in the reference directory")
+    selection.add_argument("--surfaces", action="store_true",
                         help="Check all Explore stops plus material and window close-ups")
     args = parser.parse_args()
-    compare(args.before, args.after, SURFACES if args.surfaces else VIEWS)
+    views = SURFACES if args.surfaces else VIEWS
+    if args.all:
+        views = sorted(p.stem for p in args.before.glob("*.png"))
+    compare(args.before, args.after, views)

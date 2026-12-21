@@ -669,7 +669,7 @@ final class Vehicles {
                 }
                 car.vertices=shell
             }
-            let g=StaticMesh.geometry(car.vertices,sunlight:sun)
+            let g=StaticMesh.geometry(car.vertices,sunlight:sun,preserveFaces:true)
             g.materials=[m]
             let node=SCNNode(geometry:g)
             node.castsShadow=false
@@ -684,7 +684,7 @@ final class Vehicles {
                 cabin.castsShadow=false
                 node.addChildNode(cabin)
                 cabins.append(cabin)
-                let panes=StaticMesh.geometry(glass,sunlight:sun)
+                let panes=StaticMesh.geometry(glass,sunlight:sun,preserveFaces:true)
                 func window(_ material:SCNMaterial,_ order:Int)->SCNNode {
                     let layer=SCNNode(geometry:panes.copy() as? SCNGeometry)
                     layer.geometry!.materials=[material]
