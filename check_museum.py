@@ -50,15 +50,25 @@ def roof():
     # the regular pitch of the lead joints and the ten glazed bays.
     focal=400/np.tan(np.deg2rad(28.5))
     for name,left,right,threshold,pitch,level,count in [
-            ('lead',405,478,90,.593,7.184,21),
+            ('lead-west',405,478,90,.593,7.184,21),
+            ('lead-east',720,795,90,.593,7.184,21),
             ('west',536,578,220,.624,8.64,11),
             ('east',622,657,200,.624,8.64,11)]:
         profile=plan[:,left:right].mean(axis=1)
         # Contact shading on the glazing introduces secondary peaks at
         # pane centres. The bars have at least 20 levels of prominence
         # in both lighting modes. Retain the joint test on the lead.
-        ix=find_peaks(profile,prominence=8 if name=="lead" else 19,height=threshold,distance=16)[0]
+        lead=name.startswith("lead-")
+        ix=find_peaks(profile,prominence=8 if lead else 19,height=threshold,distance=16)[0]
         ix=ix[(ix>70)&(ix<730)]
+        if lead:
+            # A broad highlight midway between seams can have high
+            # prominence. A 41 mm cap projects to only 2.2 pixels and
+            # has dark edges. Require that local contrast on both runs.
+            contrast=profile[ix]-(profile[ix-4]+profile[ix+4])/2
+            ix=ix[contrast>20]
+            expected=399.5+np.arange(-10,11)*pitch*focal/(21-level)
+            assert len(ix)==21 and np.max(abs(ix-expected))<1.5
         print(name,len(ix),'bars, median spacing',np.median(np.diff(ix)),'px')
         assert len(ix)==count
         assert np.max(abs(np.diff(ix)-pitch*focal/(21-level)))<2.1
