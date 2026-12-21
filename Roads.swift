@@ -32,6 +32,7 @@ struct Refuge:Decodable {
 }
 
 struct Streets:Decodable {
+    let passages:[Int:DrivePlan]
     let refuges:[Refuge]
     let road,walk,walls,paint,bars:[[P]]
     let kerbs:[[Bool]]

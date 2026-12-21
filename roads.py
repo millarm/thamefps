@@ -1,7 +1,7 @@
 """Rebuild continuous motor roads, pavements and markings from thame.osm.
 
 Uses the same rounded local metres and way selection as town.json. Run after
-map.py and paving.py. The inputs do not survey lane widths or kerb positions.
+map.py, survey.py and paving.py. The inputs do not survey lane widths or kerb positions.
 """
 import json
 from collections import defaultdict
@@ -21,8 +21,9 @@ def tags(n):
 def pos(n):
     return round((float(n.get('lon'))-lon)*69060,2),round((lat-float(n.get('lat')))*111260,2)
 nodes={n.get('id'):pos(n) for n in root.findall('node')}
-ways={tuple(nodes[n.get('ref')] for n in w.findall('nd')):tags(w)
+highways={tuple(nodes[n.get('ref')] for n in w.findall('nd')):w
       for w in root.findall('way') if w.find("tag[@k='highway']") is not None}
+ways={pts:tags(w) for pts,w in highways.items()}
 islands={pos(n):int(n.get('id')) for n in root.findall('node') if tags(n).get('highway')=='crossing' and tags(n).get('crossing:island')=='yes'}
 minis={pos(n):int(n.get('id')) for n in root.findall('node') if tags(n).get('highway')=='mini_roundabout'}
 domain=sh.box(-1549,-1099,1549,1139)
@@ -105,6 +106,38 @@ margin=sh.Polygon([horse(.14,0),horse(-1.33,0),horse(-.67,-12),
 road=road.difference(margin.union(sh.Polygon(pub)))
 outer=outer.union(pubWalk).union(lane.buffer(-1.48,single_sided=True)).union(margin)
 assert road.intersection(sh.Polygon(pub)).area<.001
+# Keep each mapped drive through a building open. Both portals are shared
+# road and building vertices. Widths are estimates, narrower at the pair
+# of opposing one-way drives to leave a supporting pier between them.
+passages={}
+buildings=town['buildings']+json.load(open('survey.json'))['buildings']
+plans={b['id']:sh.Polygon(b['points']).buffer(0) for b in buildings}
+boundary=sh.Polygon(town['boundary']).buffer(0)
+axes=sh.STRtree([line for line,_,_ in motor])
+blockers=[]
+for bid,plan in plans.items():
+    if not plan.intersects(boundary) or not plan.intersects(road):continue
+    cuts=[]; runs=[]
+    for i in sorted(axes.query(plan,predicate='intersects')):
+        line,_,t=motor[i]
+        if line.intersection(plan).length<.01:continue
+        assert t.get('tunnel') in ('yes','building_passage') or t.get('covered')=='yes',bid
+        a,b=line.coords
+        assert a in plan.exterior.coords and b in plan.exterior.coords
+        way=int(highways[a,b].get('id'))
+        half=1.28 if t.get('oneway')=='yes' else 1.45
+        cuts.append(line.buffer(half,cap_style='square'))
+        runs.append(dict(way=way,a=a,b=b,half=half))
+    if cuts:
+        plan=plan.difference(sh.union_all(cuts))
+        assert len(plan.geoms)==len(cuts)+1 and all(not p.interiors for p in plan.geoms)
+        passages[bid]=dict(runs=runs,solids=[list(p.exterior.coords[:-1]) for p in plan.geoms])
+    blockers.append(plan)
+assert len(passages)==5 and sum(len(p['runs']) for p in passages.values())==6
+# Clip both layers together, avoiding raised strips inside thresholds.
+occupied=sh.union_all(blockers)
+road=road.difference(occupied)
+outer=outer.difference(occupied)
 walk=outer.difference(road).difference(central)
 # Keep service entrances, parking and hand-built market paving open.
 parking=sh.union_all([sh.Polygon(p).buffer(0) for p in town['lots']+town['bays']])
@@ -200,7 +233,7 @@ paint=[np.round(a,4).tolist() for a in paint if valid.contains(sh.LineString(a))
 bars=[np.round(a,4).tolist() for a in bars if valid.contains(sh.LineString(a))]
 print('Ways',len(motor),'minis',len(minis),'roundabout ways',len(circles),'road m²',round(road.area),'walk m²',round(walk.area))
 print('Centre dashes',len(paint),'entry bars',len(bars),'edge metres',round(walk.length))
-data=dict(road=mesh(road)+mesh(apron),walk=mesh(walk),walls=walls,kerbs=kerbs,paint=paint,bars=bars,
+data=dict(passages=passages,road=mesh(road)+mesh(apron),walk=mesh(walk),walls=walls,kerbs=kerbs,paint=paint,bars=bars,
           refuges=refuges,minis=list(minis),source=list(minis.values()),attribution=town['attribution'])
 print('Road triangles',len(data['road']),'walk triangles',len(data['walk']),'wall points',sum(map(len,walls)))
 with open('streets.json','w') as f:json.dump(data,f,separators=(',',':'))

@@ -77,7 +77,7 @@ extension World {
                 f.sign("Opticians",1.04,0.126,0.21,top-0.341,cream,2.14)
             }
         } else if !name.isEmpty {f.sign(name.uppercased(),width*0.82,0.335,0.21,top-0.34,cream)}
-        let bays=max(2,Int((width-0.35)/1.62))
+        let bays=b.id==1038773717 ? 6:max(2,Int((width-0.35)/1.62))
         let step=(width-0.38)/Double(bays)
         let shopSeed=b.id%31
         let apparel=["Fat Face","White Stuff","Oxfam","Mountain Warehouse","Florence Nightingale"].contains(name)

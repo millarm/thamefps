@@ -117,6 +117,7 @@ if CommandLine.arguments.contains("--test") {
     checkBank()
     Mend.check(world)
     try BlackHorse.check(world)
+    checkPassages(world)
     checkBellLane()
     playtest()
     checkIncoming()
@@ -859,6 +860,27 @@ if CommandLine.arguments.contains("--test") {
             let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
             try png.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
+        for plan in world.drivePlans.values {
+            for run in plan.runs {
+                let d=run.axis
+                let p=run.a-d*(world.clear(run.a-d*4) ? 4:1)
+                camera.position=sc(world.survey.point(p,1.67))
+                camera.eulerAngles=sc(V(0.065,atan2(-d.x,-d.y),0))
+                camera.camera!.fieldOfView=60
+                let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+                let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+                try png.write(to:URL(fileURLWithPath:"build/drive-\(run.way).png"))
+            }
+        }
+        let drive=world.drivePlans[1038773717]!.runs[0]
+        let approach=drive.b+drive.axis*6
+        precondition(world.clear(approach))
+        camera.position=sc(world.survey.point(approach,1.67))
+        camera.eulerAngles=sc(V(0.13,atan2(drive.axis.x,drive.axis.y),0))
+        camera.camera!.fieldOfView=58
+        let reverseShot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+        let reversePNG=NSBitmapImageRep(data:reverseShot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+        try reversePNG.write(to:URL(fileURLWithPath:"build/drive-high-street.png"))
         var walk=Pelican.approach(1), previousTick=0
         for (tick,label) in [(0,"idle"),(1,"wait"),(241,"amber"),(601,"stop"),(721,"walk"),(1441,"dark"),(1501,"flash"),(1921,"reset")] {
             for frame in previousTick..<tick {_=walk.advance(Run.step,Controls(fire:frame==0))}

@@ -150,7 +150,11 @@ extension World {
                             }
                         }
                     }
-                    for (a,c) in edges(homePlans[b.id] ?? b.points) {
+                    let drive=drivePlans[b.id]
+                    if let shell=driveShell[b.id] {for (a,c,d) in shell {cast(a,c,d)}}
+                    for (start,end) in edges(homePlans[b.id] ?? b.points) {
+                        let a=drive?.trim(start,toward:end) ?? start
+                        let c=drive?.trim(end,toward:start) ?? end
                         if Bazaar.isFront(b,c,a) {continue}
                         if b.id==Mend.id && a==Mend.right {continue}
                         if b.id==Bank.id && a==Bank.left {continue}

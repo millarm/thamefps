@@ -15,7 +15,7 @@ extension World {
         ctx.setFillColor(gray:0.42,alpha:1)
         for b in town.buildings+survey.buildings+highStreetInfill() {
             if !b.points.contains(where:{abs($0.x)<132 && abs($0.y)<132}) {continue}
-            let plans=b.id==Greyhound.id ? greyhoundPlans:[b.points]
+            let plans=b.id==Greyhound.id ? greyhoundPlans:drivePlans[b.id]?.solids ?? [b.points]
             for plan in plans {
                 ctx.beginPath()
                 ctx.addLines(between:plan.map{CGPoint(x:$0.x,y:$0.y)})

@@ -693,6 +693,10 @@ final class World {
             return false
         }
         for b in grid[SIMD2<Int>(floor(p/20))] ?? [] {
+            if let drive=drivePlans[b.id] {
+                if drive.solids.contains(where:blocked) {return false}
+                continue
+            }
             let plan:[P]
             switch b.id {
             case Bazaar.jewels,Bazaar.agent:plan=bazaarPlans[b.id] ?? b.points
@@ -725,6 +729,7 @@ final class World {
     var bazaarShell=[Int:[(V,V,V,SurfaceKind)]]()
     var eastStacks=[(V,V,V)]()
     var greyhoundShell=[(V,V,V)]()
+    var drivePlans=[Int:DrivePlan](), driveShell=[Int:[(V,V,V)]]()
     var swanPlans=[Int:[[P]]](), swanShell=[Int:[(V,V,V)]]()
     var greyhoundPlans=[[P]]()
     var bellShell=[Int:[(V,V,V)]]()
@@ -817,6 +822,7 @@ final class World {
         let pavingURL=url.deletingLastPathComponent().appendingPathComponent("paving.json")
         let streetsURL=url.deletingLastPathComponent().appendingPathComponent("streets.json")
         let network=try JSONDecoder().decode(Streets.self,from:Data(contentsOf:streetsURL))
+        drivePlans=network.passages
         refuges=network.refuges
         marketSurfaces(try JSONDecoder().decode(Paving.self,from:Data(contentsOf:pavingURL)))
         streets(network)
@@ -986,7 +992,11 @@ final class World {
         else if !Cooperative.contains(b.id) {infillRoof(pts,m,h,roof,brick)}
         if b.id==158796971 {marketRoof(b,h){a,c,d,t in m.tri(a,c,d,t)}}
         if Cooperative.contains(b.id) {cooperative(b,m,ground,h)}
-        for (a,c) in sides {
+        let drive=drivePlans[b.id]
+        if let drive {coveredDrives(drive,b,m,h,brick)}
+        for (start,end) in sides {
+            let a=drive?.trim(start,toward:end) ?? start
+            let c=drive?.trim(end,toward:start) ?? end
             if let shop=rowShop, (a==shop.a && c==shop.b) || (a==shop.b && c==shop.a) {
                 m.wall(a,c,-0.65,h,brick)
                 swanFront(shop,m)
@@ -1098,7 +1108,7 @@ final class World {
                         let span=facade.opening(bottom,top,door,seed,storefront)
                         if street && !door && top<11.5 {
                             if capture==nil {
-                                let key="street/\(b.id)/\(pts.firstIndex(of:a)!)"
+                                let key="street/\(b.id)/\(pts.firstIndex(of:start)!)"
                                 capture=residential.register(Front(m,centre,u),min(4.0,h*0.54),key)
                             }
                             let i=capture!
