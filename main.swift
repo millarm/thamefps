@@ -277,6 +277,25 @@ if CommandLine.arguments.contains("--test") {
         try NSBitmapImageRep(data:view.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/aim.png"))
         hud.state=sight
         try hud.snapshot(view,"sights")
+        // Hold the camera, target and weapon still to isolate lens transmission.
+        equipment.pane.isHidden=true
+        let bare=renderer.daylightShot(atTime:0,with:hud.bounds.size,antialiasingMode:.multisampling4X)
+        try NSBitmapImageRep(data:bare.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/aim-bare.png"))
+        equipment.pane.isHidden=false
+        for rounds in [0,3,7,11] {
+            var partial=sight
+            partial.ammo=rounds
+            equipment.apply(partial)
+            let gauge=renderer.daylightShot(atTime:0,with:hud.bounds.size,antialiasingMode:.multisampling4X)
+            try NSBitmapImageRep(data:gauge.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/aim-\(rounds).png"))
+        }
+        var aimedShot=sight
+        _=aimedShot.advance(Run.step,Controls(aim:true,fire:true))
+        precondition(aimedShot.shots==1 && aimedShot.kick>0)
+        equipment.apply(aimedShot)
+        hud.state=aimedShot
+        let recoil=renderer.daylightShot(atTime:0,with:hud.bounds.size,antialiasingMode:.multisampling4X)
+        try hud.snapshot(recoil,"sights-recoil")
         var pulse=Run()
         pulse.pitch = -0.21
         camera.camera!.fieldOfView=67

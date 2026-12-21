@@ -72,6 +72,9 @@ struct WeaponPose {
 }
 
 final class Equipment {
+    let pane=SCNNode()
+    private var gauge:SCNMaterial!
+    private(set) var displayedCharge = -1
     let weapon=SCNNode(), drone=SCNNode(), muzzle=SCNNode(), lens=SCNNode()
     let breakup=BreakupDisplay()
     let sparks=SCNNode(), battery=SCNNode(), slide=SCNNode()
@@ -196,10 +199,9 @@ final class Equipment {
         box(V(0.066,0.02,0.092),V(0,0.046,0.014),ink,weapon)
         for s in [-1.0,1.0] {
             box(V(0.009,0.052,0.048),V(s*0.029,0.078,0.014),steel,weapon)
-            box(V(0.005,0.025,0.004),V(s*0.029,0.075,0.04),amber,weapon,true)
         }
         box(V(0.064,0.009,0.048),V(0,0.104,0.014),ink,weapon)
-        box(V(0.036,0.006,0.011),V(0,0.04,0.099),amber,weapon,true)
+        box(V(0.04,0.004,0.014),V(0,0.039,0.099),ink,weapon)
         // Rear housing, latch, optical adjustment turrets and recessed rail.
         box(V(0.071,0.025,0.135),V(0,0.017,0.164),0x212a32,weapon)
         box(V(0.046,0.006,0.104),V(0,0.031,0.175),ink,weapon)
@@ -218,9 +220,8 @@ final class Equipment {
             }
         }
         box(V(0.064,0.007,0.021),V(0,0.107,0.012),steel,weapon)
-        for x in [-0.019,0.019] {
-            _=tube(0.003,0.004,V(x,0.046,0.062),steel,weapon)
-        }
+        sightHardware()
+        finishReceiver()
         weapon.addChildNode(muzzle); muzzle.position=sc(WeaponPose.bore)
         part(SCNSphere(radius:0.038),.zero,0x93f6ff,muzzle,true).scale=SCNVector3(1,1,2.4)
         for i in 0..<5 {
@@ -261,6 +262,8 @@ final class Equipment {
         // Flattened clones expose their batched materials after commit.
         SCNTransaction.flush()
         world.sunlight.lightEquipment(weapon)
+        installPane()
+        installGauge()
         world.sunlight.lightEquipment(drone)
         // Emissive indicators have no solid surface or shadow. Each cracked
         // armour layer extinguishes one ring around the exposed central lens.
@@ -271,6 +274,133 @@ final class Equipment {
         }
         apply(Run())
     }
+    // All solids below are merged with the receiver. The clear pane is
+    // installed separately after batching so it keeps its own depth state.
+    private func sightHardware() {
+        let graphite=0x29343e, rim=0x667581, recess=0x0b1219
+        func screw(_ x:Double,_ y:Double,_ z:Double,_ r:Double) {
+            _=tube(r,0.0016,V(x,y,z),recess,weapon)
+            _=tube(r*0.81,0.0012,V(x,y,z+0.0011),rim,weapon)
+            let socket=tube(r*0.46,0.0006,V(x,y,z+0.0017),recess,weapon)
+            (socket.geometry as! SCNCylinder).radialSegmentCount=6
+        }
+        for s in [-1.0,1.0] {
+            // Retaining strips and mitred corners around the lens.
+            box(V(0.0026,0.044,0.008),V(s*0.024,0.078,0.03),graphite,weapon)
+            for t in [-1.0,1.0] {
+                let clip=box(V(0.012,0.005,0.009),V(s*0.021,0.078+t*0.019,0.03),graphite,weapon)
+                clip.eulerAngles.z = -s*t*Double.pi/4
+                screw(s*0.0286,0.078+t*0.018,0.038,0.0021)
+            }
+            box(V(0.0062,0.023,0.003),V(s*0.029,0.076,0.039),recess,weapon)
+            for i in 0..<3 {
+                box(V(0.0024,0.0045,0.0016),V(s*0.029,0.07+Double(i)*0.006,0.041),amber,weapon,true)
+            }
+            // Fine flutes on each exposed adjustment wheel.
+            for i in 0..<24 {
+                let a=Double(i)*Double.pi/12
+                let ridge=box(V(0.011,0.0014,0.0016),V(s*0.037,0.067+0.012*cos(a),0.009+0.012*sin(a)),graphite,weapon)
+                ridge.eulerAngles.x=a
+            }
+            screw(s*0.019,0.046,0.061,0.0037)
+            box(V(0.002,0.002,0.09),V(s*0.024,0.03,0.177),rim,weapon)
+            // Stepped rear cover and side fasteners.
+            box(V(0.006,0.019,0.006),V(s*0.029,0.016,0.231),graphite,weapon)
+            screw(s*0.029,0.02,0.234,0.0023)
+        }
+        box(V(0.046,0.0028,0.009),V(0,0.0988,0.03),graphite,weapon)
+        box(V(0.046,0.0028,0.009),V(0,0.0568,0.03),graphite,weapon)
+        box(V(0.05,0.018,0.007),V(0,0.016,0.232),recess,weapon)
+        for j in 0..<3 {
+            box(V(0.041,0.0016,0.003),V(0,0.011+Double(j)*0.0045,0.236),steel,weapon)
+        }
+        // Recessed emitter on the sight base.
+        box(V(0.023,0.008,0.003),V(0,0.046,0.061),graphite,weapon)
+        box(V(0.016,0.0045,0.002),V(0,0.046,0.063),recess,weapon)
+        box(V(0.007,0.0014,0.0012),V(0,0.046,0.064),cyan,weapon,true)
+    }
+
+    // One draw for twelve lamps. Use sight-local millimetres on every face
+    // of the bevelled strip to keep the segments continuous around its lip.
+    private func installGauge() {
+        let bar=box(V(0.036,0.005,0.01),V(0,0.042,0.099),amber,weapon,true)
+        let m=bar.geometry!.firstMaterial!
+        m.lightingModel = .constant
+        m.shaderModifiers=[.fragment:"""
+        #pragma arguments
+        float remaining;
+        #pragma body
+        float x=(scn_node.inverseModelViewTransform*float4(_surface.position,1)).x;
+        float slot=clamp(x/0.003+6.0,0.001,11.999);
+        float edge=min(fract(slot),1.0-fract(slot));
+        float w=clamp(0.5*fwidth(slot),0.015,0.13);
+        float mask=smoothstep(0.105-w,0.105+w,edge);
+        float3 led=remaining<=3.0 ? float3(1,0.065,0.015):float3(1,0.31,0.035);
+        float3 lit=slot<remaining ? led:float3(0.058,0.048,0.037);
+        _output.color=float4(mix(float3(0.006,0.011,0.017),lit,mask),1);
+        """]
+        gauge=m
+    }
+
+    private func installPane() {
+        let g=SCNPlane(width:0.049,height:0.044)
+        let m=SCNMaterial()
+        m.lightingModel = .constant
+        m.writesToDepthBuffer=false
+        m.blendMode = .alpha
+        m.shaderModifiers=[.fragment:"""
+        #pragma transparent
+        #pragma body
+        float2 uv=_surface.diffuseTexcoord*2.0-1.0;
+        float3 ray=normalize(_surface.position);
+        float3 n=normalize(_surface.normal);
+        float oblique=1.0-saturate(-dot(ray,n));
+        float3 reflected=(scn_frame.inverseViewTransform*float4(reflect(ray,n),0.0)).xyz;
+        float sky=smoothstep(-0.15,0.18,reflected.y);
+        float rim=smoothstep(0.45,1.05,max(abs(uv.x),abs(uv.y)));
+        float glint=smoothstep(0.60,0.9,uv.x*0.38-uv.y+ray.x);
+        float3 coat=mix(float3(0.016,0.067,0.099),float3(0.12,0.37,0.49),sky);
+        coat+=glint*float3(0.29,0.35,0.34);
+        float alpha=0.045+rim*0.16+glint*0.095+min(0.28,oblique*1.6);
+        _output.color=float4(coat*alpha,alpha);
+        """]
+        g.materials=[m]
+        pane.geometry=g
+        pane.position=sc(V(0,0.078,0.026))
+        pane.castsShadow=false
+        weapon.addChildNode(pane)
+    }
+
+    // Object-space grain stays attached through recoil and recharge.
+    private func finishReceiver() {
+        var finished=0
+        for node in weapon.childNodes {
+            guard let m=node.geometry?.firstMaterial, m.shaderModifiers?.isEmpty != false else {continue}
+            if let tint=m.emission.contents as? NSColor, tint.usingColorSpace(.sRGB)?.brightnessComponent ?? 0 > 0 {continue}
+            finished+=1
+            m.shaderModifiers=[.surface:"""
+            #pragma body
+            float3 q=(scn_node.inverseModelViewTransform*float4(_surface.position,1)).xyz;
+            float3 N=normalize(_surface.normal);
+            float3 localNormal=normalize((scn_node.inverseModelViewTransform*float4(N,0)).xyz);
+            float bevel=saturate((1.0-max(max(abs(localNormal.x),abs(localNormal.y)),abs(localNormal.z)))*6.0);
+            float3 cell=fract(floor(q*1150.0)*float3(0.1031,0.1030,0.0973));
+            cell+=dot(cell,cell.yxz+33.33);
+            float grain=fract((cell.x+cell.y)*cell.z)-0.5;
+            grain*=1.0-smoothstep(0.65,1.8,length(fwidth(q))*1150.0);
+            float3 R=(scn_frame.inverseViewTransform*float4(reflect(normalize(_surface.position),N),0)).xyz;
+            float sky=smoothstep(-0.12,0.4,R.y);
+            float fresnel=pow(1.0-saturate(dot(-normalize(_surface.position),N)),3.0);
+            float metal=1.0-smoothstep(0.26,0.45,_surface.diffuse.r);
+            float edge=0.022*bevel+0.033*fresnel+0.004;
+            _surface.diffuse.rgb*=1.0+grain*0.23;
+            _surface.diffuse.rgb+=metal*edge*(0.5+sky+grain*0.45)*float3(0.78,0.9,1.0);
+            _surface.specular.rgb*=0.52+bevel*0.45+grain*0.31;
+            """]
+        }
+        precondition(finished>80)
+    }
+
     func ray(_ node:SCNNode,_ a:V,_ b:V,_ radius:Double) {
         let span=b-a
         node.isHidden=radius<=0 || length_squared(span)<1e-8
@@ -377,6 +507,10 @@ final class Equipment {
         if !muzzle.isHidden {muzzle.scale=sc(V(repeating:sqrt(run.flash/Run.flashDuration)))}
         effects(run)
         let charge=run.reload>0 ? Int(ramp(0.40,0.68)*12):run.ammo
+        if charge != displayedCharge {
+            gauge.setValue(NSNumber(value:Float(charge)),forKey:"remaining")
+            displayedCharge=charge
+        }
         for (i,node) in cells.enumerated() {node.isHidden=(i%6)*2>=charge}
         drone.isHidden=run.exploring || run.result == .clear
         for (i,pivot) in shields.enumerated() {pivot.isHidden=run.core<=i+1}
@@ -538,6 +672,11 @@ func checkEquipment() {
     for _ in 0..<80 {_=run.advance(Run.step,Controls(aim:true))}
     precondition(run.zoom>0.99 && run.sprinting<0.001)
     equipment.apply(run)
+    for rounds in 0...12 {
+        run.ammo=rounds
+        equipment.apply(run)
+        precondition(equipment.displayedCharge==rounds)
+    }
     let sight=equipment.weapon.convertPosition(sc(V(0,0.078,0.014)),to:camera)
     precondition(abs(sight.x)<0.0001 && abs(sight.y)<0.0001)
     equipment.apply(Run(exploring:true))

@@ -320,12 +320,26 @@ final class HUD:NSView {
                     fill(cx-9,cy-2.5,18,5,dark,0.85)
                     fill(cx-8,cy-1.5,16,3,orange)
                 } else {
-                    let radius=7+5*r.kick-4*r.zoom
+                    // Keep the core visible inside the optic, including during recoil.
+                    let radius=7+5*r.kick+6*r.zoom
+                    let arms=1-0.82*r.zoom
                     for sign in [-1.0,1.0] {
-                        fill(cx+sign*radius-3,cy-1.6,6,3.2,dark,0.74)
-                        fill(cx-1.6,cy+sign*radius-3,3.2,6,dark,0.74)
-                        fill(cx+sign*radius-2,cy-0.8,4,1.6,white)
-                        fill(cx-0.8,cy+sign*radius-2,1.6,4,white)
+                        fill(cx+sign*radius-3,cy-1.6,6,3.2,dark,0.74*arms)
+                        fill(cx-1.6,cy+sign*radius-3,3.2,6,dark,0.74*arms)
+                        fill(cx+sign*radius-2,cy-0.8,4,1.6,white,arms)
+                        fill(cx-0.8,cy+sign*radius-2,1.6,4,white,arms)
+                    }
+                    if r.zoom>0 && r.impact<=0 {
+                        for start in [20.0,110,200,290] {
+                            let arc=NSBezierPath()
+                            arc.appendArc(withCenter:NSPoint(x:cx,y:cy),radius:radius,startAngle:start,endAngle:start+50)
+                            dark.withAlphaComponent(0.72*r.zoom).setStroke()
+                            arc.lineWidth=3
+                            arc.stroke()
+                            accent.withAlphaComponent(0.92*r.zoom).setStroke()
+                            arc.lineWidth=1.45
+                            arc.stroke()
+                        }
                     }
                     fill(cx-1.8,cy-1.8,3.6,3.6,dark,0.82)
                     fill(cx-1,cy-1,2,2,accent)
