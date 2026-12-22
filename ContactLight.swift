@@ -166,25 +166,32 @@ final class ContactLight {
         float2 rotation=float2(cos(angle),sin(angle));
         float radial=fract(dot(position.xy,float2(.75487767,.56984029)));
         float radius=clamp(0.59/scale,3.0,48.0);
-        const float2 rays[8]={float2(1,0),float2(.707,.707),float2(0,1),float2(-.707,.707),
-                              float2(-1,0),float2(-.707,-.707),float2(0,-1),float2(.707,-.707)};
-        for (int i=0;i<8;i++) {
-            float horizon=0;
+        // A ray and its opposite share their rotation and sample radii.
+        // Round before mirroring, then clip each direction independently.
+        const float2 rays[4]={float2(1,0),float2(.707,.707),float2(0,1),float2(-.707,.707)};
+        float3 steps=(float3(0,1,2)+radial)/3.0;
+        float3 radii=max(1.0,radius*steps*steps);
+        #pragma clang loop unroll(full)
+        for (int i=0;i<4;i++) {
+            float2 horizon=0;
             float2 ray=rays[i];
             float2 dir=float2(ray.x*rotation.x-ray.y*rotation.y,dot(ray,rotation.yx));
+            #pragma clang loop unroll(full)
             for (int j=0;j<3;j++) {
-                float step=(float(j)+radial)/3.0;
-                float r=max(1.0,radius*step*step);
-                int2 q=clamp(p+int2(round(dir*r)),bounds.xy,bounds.zw);
-                float sampleZ=depthAt(z,q,lens);
-                float3 d=eye*(sampleZ-centre)+float3(float2(q-p)*(sampleZ/lens.z),0);
-                float dist2=dot(d,d);
-                float angle=(dot(n,d)-(.002+scale*.12))*rsqrt(max(dist2,1e-8));
-                float falloff=saturate(1.0-dist2*1.6);
-                horizon=max(horizon,(angle-.06)*falloff);
+                int2 delta=int2(round(dir*radii[j]));
+                #pragma clang loop unroll(full)
+                for (int k=0;k<2;k++) {
+                    int2 q=clamp(p+(k==0 ? delta:-delta),bounds.xy,bounds.zw);
+                    float sampleZ=depthAt(z,q,lens);
+                    float3 d=eye*(sampleZ-centre)+float3(float2(q-p)*(sampleZ/lens.z),0);
+                    float dist2=dot(d,d);
+                    float angle=(dot(n,d)-(.002+scale*.12))*rsqrt(max(dist2,1e-8));
+                    float falloff=saturate(1.0-dist2*1.6);
+                    horizon[k]=max(horizon[k],(angle-.06)*falloff);
+                }
                 dir=float2(.966*dir.x-.259*dir.y,.259*dir.x+.966*dir.y);
             }
-            sum+=horizon;
+            sum+=horizon.x+horizon.y;
         }
         float fade=smoothstep(.72,1.3,centre)*(1.0-smoothstep(22.0,37.0,centre));
         return half4(1.0-min(.57,sum*.139)*fade);

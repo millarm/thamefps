@@ -42,9 +42,40 @@ def compare(control, current):
         assert .015<coverage<.55
 
 
+def compare_samples(control, current):
+    """Check a shader revision against fixed captures with shading enabled."""
+    if control.samefile(current):
+        raise ValueError("Save the reference captures in a separate directory")
+    names = ['street', 'museum', 'thatch', 'thatch-sign', 'gameplay', 'map-compact']
+    for i in range(1, 20):
+        names.append(f'stop-{i}')
+        names.append({1: 'map', 4: 'map-brook'}.get(i, f'map-stop-{i}'))
+    pixels = changed = peak = 0
+    for name in names:
+        before = read(control / (name + '.png'))
+        after = read(current / (name + '.png'))
+        if before.shape != after.shape:
+            raise ValueError(f'{name} dimensions changed')
+        delta = np.abs(after - before).max(axis=0)
+        # Allow isolated edge variation. Reject a widespread one-level
+        # shift as well as a large local change, even in a single view.
+        count = np.count_nonzero(delta)
+        peak = max(peak, int(delta.max()))
+        if delta.max() > 10 or count > delta.size / 1000:
+            y, x = np.unravel_index(delta.argmax(), delta.shape)
+            raise ValueError(f'{name} changed at {count}/{delta.size} pixels, '
+                             f'peak {delta[y, x]:.0f} at ({x}, {y})')
+        changed += count
+        pixels += delta.size
+    print(f'{len(names)} views, {changed}/{pixels} pixels changed, peak RGB difference {peak}')
+
+
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('control',type=Path)
     parser.add_argument('--current',type=Path,default=Path('build'))
+    parser.add_argument('--equivalent', action='store_true',
+                        help='compare two shaded builds at fixed camera positions')
     args=parser.parse_args()
-    compare(args.control,args.current)
+    check = compare_samples if args.equivalent else compare
+    check(args.control,args.current)

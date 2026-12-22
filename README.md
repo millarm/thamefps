@@ -2351,6 +2351,35 @@ build/geo/bin/python -B check_contact_light.py build/contact-control
 
 On an M4 at 1920 × 1080 with 2× MSAA, a simulated controller replay of Museum Run presented all 1,513 frames at 52.67 fps. It cleared eight drones in 15 shots. One presentation interval reached 37.95 ms. Median GPU time was 7.00 ms against 5.74 ms in the preceding build on the same route. A separate 16-stop tour presented all 2,032 frames at 52.70 fps, with no presentation intervals over 25 ms. These are individual runs on a display refreshing at about 52.7 Hz.
 
+#### Paired contact samples
+
+Each pair of opposite rays shares the rotated offsets at three distances. The shader rounds each offset once, then clips the positive and negative positions separately to the viewport. This matters at the edges of the small map previews. Each ray still has its own horizon and the filter still uses all nine neighbouring pixels.
+
+For a visual regression check, save the shaded PNGs from `--test --render` before rebuilding, then repeat the same render with the new executable. Use a fresh reference directory and the same Mac, town data and camera settings.
+
+```sh
+mkdir -p build/shaded-before
+cp build/*.png build/shaded-before/
+# Rebuild and rerun --test --render before comparing
+build/geo/bin/python -B check_contact_light.py --equivalent build/shaded-before
+```
+
+The check covers 19 street views, their 19 map previews, the compact map, gameplay, High Street, the museum and two views of The Thatch. A view fails if more than one pixel in a thousand changes or any RGB channel changes by more than ten levels out of 255. This allows isolated differences while detecting a broad brightness shift or local defects.
+
+The 44 views had 334 changed pixels out of 26,904,960 and a peak channel difference of nine. Repeating the previous executable against its own reference changed 223 pixels in these views. Across the wider set of 890 captures, 5,675 of 747,023,117 pixels differed between releases. The largest change was on the paving behind Swan Walk in `swan-rear.png`, where 261 pixels changed within columns 491–693 and rows 638–676, by up to 28 levels. Both builds reproduced their own paving colours on a second render. Older captures also vary there. The cause is unresolved.
+
+I ran Museum Run with `--live-profile --full-hd --controller-replay --course 3` on the M4 with audio, 2× MSAA and a 52.7 Hz display. The original and paired shaders used the same two-drawable presentation policy. All six replays cleared eight drones in 15 shots. Times below cover the entire GPU frame.
+
+| Run | Original median GPU ms | Paired median GPU ms | Original gaps over 25 ms | Paired gaps over 25 ms |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 10.56 | 10.36 | 89 | 33 |
+| 2 | 10.23 | 10.26 | 49 | 55 |
+| 3 | 10.89 | 10.27 | 101 | 86 |
+
+Results varied between launches. The paired version had fewer long intervals in two of the three comparisons. The packaged build presented all 1,446 frames at 50.14 fps, with 74 intervals over 25 ms and 55.06 ms median control sampling to presentation. The controller was simulated. Separate trials with three drawables produced only one or two long intervals but raised median sampling to presentation to 73–74 ms. The game keeps two drawables.
+
+The 60-stop tour presented 7,559 of 7,559 frames at 52.28 fps. Of 62 intervals over 25 ms, 30 followed jumps between locations. No Metal errors or missing callbacks occurred in either packaged replay.
+
 ### Fine surface detail in motion
 
 The daylight shader in [World.swift](World.swift) samples a fixed pattern on the model. The general surface grain uses 48 cells per metre, the green flecks 13 and the Elms Park rubber 209. At close range the shader estimates how much of a screen pixel lies in each of up to four adjacent cells. Beyond a footprint of 0.85 cells along the larger axis, the result progressively approaches the average, reaching it at 2.25 cells. At grazing angles this approximation removes some detail along the shorter axis. It uses no previous frames.
