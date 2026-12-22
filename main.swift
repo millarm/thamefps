@@ -301,8 +301,8 @@ if CommandLine.arguments.contains("--test") {
                 }
                 menu.state=r
             }
-            if id==4 || r.course.pitch != nil || r.course.garden || r.course.arcade {
-                let prefix=r.course.arcade ? "walk-":id==4 ? "course-":r.course.garden ? "circuit-":"touchline-"
+            if id==4 || r.course.pitch != nil || r.course.garden || r.course.arcade || r.course.market {
+                let prefix=r.course.market ? "market-run-":r.course.arcade ? "walk-":id==4 ? "course-":r.course.garden ? "circuit-":"touchline-"
                 let compact=HUD(frame:NSRect(x:0,y:0,width:800,height:540))
                 compact.state=r;compact.browsing=true
                 try compact.snapshot(shot,prefix+"compact")
@@ -316,6 +316,8 @@ if CommandLine.arguments.contains("--test") {
                     if run.result == .clear {frame="win"}
                     // Wait for the next aim press. Zoom still lingers on
                     // the preceding kill while the pilot starts walking.
+                    else if r.course.market && input.aim && !input.fire && run.zoom>0.71,
+                            let site=[1:"bakery",5:"return",9:"pub"][run.index], !frames.contains(site) {frame=site}
                     else if r.course.arcade && input.aim && !input.fire && run.zoom>0.68,
                             let site=[1:"hotel",3:"shops",4:"turn",6:"passage",8:"lane"][run.index], !frames.contains(site) {frame=site}
                     else if r.course.garden && run.zoom>0.79,

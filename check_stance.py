@@ -20,7 +20,15 @@ def check(name, fraction):
         # The orange core must remain visible through the cyan sight arcs.
         assert amber[280:296, 504:520].sum() > 45 and 25 < sight < 90
     if name == 'fire':
-        assert sight > 100, 'Missing diagonal hit marks'
+        # A destroyed core shows four continuous orange diagonals.
+        # Check each stroke separately so the explosion cannot pass alone.
+        core = (red > 248) & (abs(green-157) < 6) & (abs(blue-96) < 6)
+        for dx in (-1, 1):
+            for dy in (-1, 1):
+                x = 512 if dx == 1 else 511
+                y = 288 if dy == 1 else 287
+                assert all(core[y+dy*i, x+dx*i] for i in range(10,18))
+                assert not core[y+dy*19, x+dx*19]
     print(f'{name}: gauge {gauge}, crouch label {label}, warning {warning}, sight {sight}')
 
 

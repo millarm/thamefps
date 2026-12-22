@@ -433,7 +433,8 @@ final class HUD:NSView {
                 }
                 let danger=r.damageWarning
                 let pulse=r.pulseWarning
-                if pulse != nil || danger {
+                let sheltered=r.inCover
+                if pulse != nil || danger || sheltered {
                     // Keep the label readable above bright roofs and sky.
                     fill(cx-66,cy+51,132,22,dark,0.87)
                 }
@@ -465,6 +466,12 @@ final class HUD:NSView {
                         tip.close();tip.lineJoinStyle = .round
                         dark.setStroke();tip.lineWidth=3;tip.stroke()
                         orange.setFill();tip.fill()
+                    }
+                } else if sheltered {
+                    label("IN COVER",cx,cy+56,12,accent,true,0.5)
+                    if r.lock>0 {
+                        fill(cx-66,cy+48,132,3,dark,0.8)
+                        fill(cx-66,cy+48,132*r.lock/2.45,3,accent)
                     }
                 } else if r.lock>0 {
                     fill(cx-66,cy+48,132,3,dark,0.8)

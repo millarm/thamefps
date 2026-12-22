@@ -19,11 +19,42 @@ struct Incoming {
         stop=world.contact(source,source+direction*end)
         limit=stop.map{distance(source,$0.point)} ?? end
     }
+    // Check only ticks which can actually overlap the stationary shield.
+    // Use the same start-of-tick visibility ray as the moving damage sweep.
+    func threatens(_ centre:V,_ travelled:Double,_ along:Double)->Bool {
+        let radius=Self.shieldRadius
+        let perpendicular=distance_squared(centre,point(along))
+        guard perpendicular<=radius*radius else {return false}
+        let half=sqrt(max(0,radius*radius-perpendicular))
+        let entry=max(travelled,along-half), exit=min(limit,along+half)
+        guard entry<=exit else {return false}
+        // With the centre on the unobstructed part of the launch ray the
+        // original static-world trace already establishes visibility.
+        if perpendicular<1e-14 && along>=travelled && along<limit {return true}
+        let stride=speed*Run.step
+        var a=max(0,ceil(entry/stride)-1)*stride
+        repeat {
+            if world.unobstructed(point(a),centre) {return true}
+            a+=stride
+        } while a<=exit && a<limit
+        return false
+    }
     func travel(_ time:Double)->Double {min(limit,max(0,time-launched)*speed)}
     func point(_ metres:Double)->V {origin+direction*metres}
 }
 
 extension Run {
+    func canBeTargeted(from source:V)->Bool {
+        let view=eye
+        return world.unobstructed(view,source) && world.unobstructed(source,view-Incoming.offset)
+    }
+    // Reporting protection is only appropriate before launch. A pulse
+    // already in flight may approach from a different direction.
+    var inCover:Bool {
+        guard !exploring,result == .playing,incoming==nil,grace<=0,lowered>0.5 else {return false}
+        let source=target
+        return distance_squared(eye,source)<32*32 && !canBeTargeted(from:source)
+    }
     struct PulseWarning {
         let remaining:Double, danger:Bool, bearing:P?
     }
@@ -37,9 +68,7 @@ extension Run {
         guard travelled<bolt.limit else {return nil}
         let centre=eye-Incoming.offset
         let along=dot(centre-bolt.origin,bolt.direction)
-        let nearest=min(bolt.limit,max(travelled,along))
-        let closest=bolt.point(nearest)
-        let danger=distance_squared(closest,centre)<=Incoming.shieldRadius*Incoming.shieldRadius
+        let danger=bolt.threatens(centre,travelled,along)
         // A retreating player can still be hit past the initial aim point.
         let end=min(bolt.limit,danger ? max(along,travelled):bolt.range)
         guard danger || travelled<end else {return nil}
@@ -95,7 +124,60 @@ func chargedRun()->Run {
     return run
 }
 
+/// A real firing position at the open end of the terrace.
+func marketCover() -> Run {
+    var run=Run.challenge(courses.firstIndex{$0.market}!)
+    run.position=Birdcage.at(0.84,4.25)
+    run.floorOffset=world.streetRise(run.position)-0.05
+    let d=run.target-run.eye
+    run.yaw=atan2(-d.x,-d.z)
+    run.pitch=atan2(d.y,hypot(d.x,d.z))
+    return run
+}
+
+private func checkMarketCover() {
+    let stand=marketCover()
+    for j in 0...44 {
+        let z=5.93-min(1,Double(j)/28)*1.68
+        let x=0.04+max(0,Double(j-28))*0.05
+        precondition(world.clear(Birdcage.at(x,z)))
+    }
+    precondition(world.clear(stand.position))
+    for hz in [30,60,120,144,240] {
+        let dt=1/Double(hz)
+        var run=stand
+        run.lock=1.65
+        for _ in 0..<hz {_=run.advance(dt,Controls(crouch:true))}
+        let peek=world.unobstructed(run.target,run.eye)
+        let hit=world.contact(run.target,run.eye-Incoming.offset)
+        precondition(peek && hit?.material == .wood && run.shield==100 && run.lock==0)
+        precondition(run.barrelBlocked && run.inCover)
+        var flying=run
+        flying.incoming=Incoming(run.target,run.eye,run.elapsed)
+        precondition(!flying.inCover)
+        for _ in 0..<hz {_=run.advance(dt,Controls())}
+        precondition(run.lock>0.6 && !run.barrelBlocked && !run.inCover)
+    }
+    // A close pane cuts the flight less than one shield radius away.
+    // The projected sphere overlaps the pane, but the shot stays outside.
+    var glass=Run()
+    glass.position=Bakery.at(13.45,0.37)
+    glass.floorOffset=world.streetRise(glass.position)-0.05
+    let source=v(Bakery.at(13.45,0.06),glass.eye.y-Incoming.offset.y)
+    let bolt=Incoming(source,glass.eye,0)
+    precondition(world.clear(glass.position) && bolt.stop?.material == .glass)
+    precondition(bolt.range-bolt.limit<Incoming.shieldRadius)
+    glass.incoming=bolt
+    for _ in 0..<24 where glass.incoming != nil {
+        precondition(glass.pulseWarning?.danger==false)
+        _=glass.advance(Run.step,Controls())
+    }
+    precondition(glass.shield==100 && glass.incoming==nil && glass.marks.last?.hit.material == .glass)
+    print("Verified close glass warning and terrace cover at five display rates")
+}
+
 func checkIncoming() {
+    checkMarketCover()
     var launch=chargedRun()
     let events=launch.advance(Run.step,Controls())
     precondition(events == [.launch] && launch.shield==100 && launch.lock==0)
@@ -114,6 +196,19 @@ func checkIncoming() {
     precondition(probe.pulseWarning==nil)
     probe=launch;probe.result = .clear
     precondition(probe.pulseWarning==nil)
+    // During the High Street sidestep the signal post briefly masks
+    // the camera but leaves a clear path to the lower aim point.
+    var crossing=launch, maskedTicks=0
+    for _ in 1..<150 {
+        let previous=crossing.lock
+        _=crossing.advance(Run.step,Controls(move:P(1,0)))
+        if !world.unobstructed(crossing.eye,crossing.target) &&
+            world.unobstructed(crossing.target,crossing.eye-Incoming.offset) {
+            maskedTicks+=1
+            precondition(crossing.lock<=previous)
+        }
+    }
+    precondition(maskedTicks>0 && abs(crossing.lock-101*Run.step)<1e-8)
     print("High Street launch",bolt.range,bolt.limit,bolt.range/bolt.speed)
     for hz in [30,60,120,144] {
         for moving in [false,true] {

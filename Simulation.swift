@@ -390,8 +390,9 @@ struct Run {
             }
         }
         if grace>0 {return}
-        // A visible drone charges a pulse. Breaking line of sight dissipates it.
-        if distance(eye,dronePosition)<32 && world.unobstructed(eye,dronePosition) {
+        // An occluded camera must never be charged through a gap below
+        // eye level. A clear view over a planter can still mask the shield.
+        if distance_squared(eye,dronePosition)<32*32 && canBeTargeted(from:dronePosition) {
             let previous=lock
             lock+=dt
             if previous<1.55 && damageWarning {cues.append(.warning)}

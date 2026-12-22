@@ -931,6 +931,27 @@ func renderIncoming(_ renderer:SCNRenderer) throws {
     let size=CGSize(width:1024,height:576)
     let hud=HUD(frame:NSRect(origin:.zero,size:size))
     hud.running=true
+    // Match the HUD and weapon to the same simulated pose either side
+    // of the planter. The launch warning takes priority while in flight.
+    var cover=marketCover()
+    for i in 0...198 {
+        let input=Controls(aim:i>=135,crouch:i>=46 && i<135)
+        let d=cover.target-cover.eye
+        cover.yaw=atan2(-d.x,-d.z)
+        cover.pitch=atan2(d.y,hypot(d.x,d.z))
+        _=cover.advance(Run.step,input)
+        guard let label=[45:"stand",126:"duck",198:"rise"][i] else {continue}
+        precondition(cover.inCover == (i==126) && cover.barrelBlocked == (i==126))
+        camera.position=sc(cover.eye)
+        camera.eulerAngles=sc(V(cover.pitch,cover.yaw,0))
+        camera.camera!.fieldOfView=67-24*cover.zoom
+        equipment.apply(cover)
+        hud.state=cover
+        hud.street=streetName(cover.position)
+        let shot=renderer.daylightShot(atTime:cover.elapsed,with:size,antialiasingMode:.multisampling4X)
+        try hud.snapshot(shot,"market-cover-"+label)
+    }
+    hud.street=streetName(spawn)
     var run=chargedRun()
     let flight=distance(run.target,run.eye-Incoming.offset)/48
     let arrival=Int(max(0.24,flight)/Run.step)

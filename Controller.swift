@@ -257,7 +257,13 @@ final class ControllerReplay {
         } else {
             pad.leftThumbstick.setValueForXAxis(0,yAxis:close || abs(yaw)>0.42 ? 0:1)
         }
-        pad.leftThumbstickButton?.setValue(close || passage != nil ? 0:1)
+        let sprint:Bool
+        if run.course.market && run.index>0 {
+            // Release sprint before the turn. Braking and aim settling
+            // still go through the ordinary fixed-step movement controls.
+            sprint=distance(run.position,run.course.anchors[run.index-1])>2.25
+        } else {sprint = !close && passage==nil}
+        pad.leftThumbstickButton?.setValue(sprint ? 1:0)
         pad.leftTrigger.setValue(close ? 1:0)
         let aligned=close && run.zoom>0.8 && error<(run.course.garden ? 0.014:0.028)
         if tapOnly {

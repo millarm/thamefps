@@ -9,6 +9,27 @@ struct Course {
     var pitch:Field?=nil
     var garden=false
     var arcade=false
+    var market=false
+    static func cornmarket()->Course {
+        // Leave the pub through the gap between the planters. Follow
+        // Cornmarket's bend, then fly back on the near side of the road.
+        let line=[P(6.14,15.0),P(-7,12.9),P(-20,10.43),P(-34,7.53),P(-47,4.76),
+                  P(-33,5.08),P(-19,7.95),P(-5,10.77),P(6.1,13.2),P(6.1,7.94)]
+        return Course(name:"Cornmarket",briefing:"Leave the terrace. Sweep right past the bakery, then turn back to the pub.",
+                      start:Birdcage.at(6.12,1.77),anchors:line.map{Birdcage.at($0.x,$0.y)},
+                      armour:[2,1,2,2,3,2,2,1,2,3],rate:1.9,sway:1.11,market:true)
+    }
+    private func marketFlight(_ i:Int,_ travel:P,_ phase:Double)->V {
+        let lateral=P(-travel.y,travel.x)
+        // Low crossing targets at the ends. A climbing bank signals the
+        // turnaround and gives a different sightline on the return leg.
+        let turn=i==4 || i==5
+        let span=i==9 ? 0.61:sway
+        let sweep=span*sin(phase)*(i%2==0 ? 1.0:-1.0)
+        let centre=anchors[i]+lateral*sweep+travel*(0.39*cos(phase))
+        let lift=turn ? 3.93+1.41*cos(phase):2.43+0.76*sin(2*phase)
+        return world.survey.point(centre,lift)
+    }
     static func swanWalk()->Course {
         let path=Swan.route
         return Course(name:"Swan Walk",briefing:"Push through both archways. Track low drones under cover and high ones over the lane.",
@@ -70,6 +91,7 @@ struct Course {
         let j=min(i,anchors.count-1)
         let phase=seconds*rate+Double(j)*1.13
         let travel=normalize(anchors[j]-(j==0 ? start:anchors[j-1]))
+        if market {return marketFlight(j,travel,phase)}
         if arcade {return passageFlight(j,travel,phase)}
         if garden {
             // Fly a vertical figure eight. Keep the low points near the
@@ -124,7 +146,8 @@ let courses=[
                     P(-5,17),P(-27,21),P(-42,5),P(-21,0),P(1,-1),P(23,1)].map{Field.rugby.at($0.x,$0.y)},
            armour:[1,2,2,3,2,2,2,3,2,2,2,3],rate:1.48,sway:2.46,pitch:.rugby),
     Course.crescentCircuit(world.town),
-    Course.swanWalk()
+    Course.swanWalk(),
+    Course.cornmarket()
 ]
 
 extension Run {
@@ -132,7 +155,7 @@ extension Run {
     // The test pilot advances from opening to opening, still aiming at
     // the moving target. Do not cut diagonally through the shop returns.
     var passageMove:P? {
-        guard course.arcade else {return nil}
+        guard course.arcade || course.market else {return nil}
         let station=index==0 ? course.start:course.anchors[index-1]
         let delta=station-position, d=length(delta)
         if d<0.32 {return .zero}
@@ -175,9 +198,18 @@ struct CourseRecords {
 
 // A clear shot to the core can still leave a rotor embedded in a
 // shopfront. Sample both edges of the banked rotor disc for all yaws.
-private func checkArcade(_ c:Course) {
-    for k in 1...6 {
-        precondition(streetName((Swan.route[k]+Swan.route[k+1])/2)=="SWAN WALK")
+private func checkRotorPaths(_ c:Course) {
+    if c.market {
+        // Keep the briefing consistent with the direction at the exit.
+        let out=normalize(c.anchors[0]-c.start)
+        let right=P(-out.y,out.x)
+        precondition(dot(right,c.anchors[1]-c.anchors[0])>10)
+        precondition(dot(c.anchors[4]-c.anchors[3],c.anchors[5]-c.anchors[4])<0)
+    }
+    if c.arcade {
+        for k in 1...6 {
+            precondition(streetName((Swan.route[k]+Swan.route[k+1])/2)=="SWAN WALK")
+        }
     }
     for i in c.anchors.indices {
         for j in 0..<48 {
@@ -193,7 +225,7 @@ private func checkArcade(_ c:Course) {
             }
         }
     }
-    print("Swan Walk",c.distanceMetres,"m, both passages and all nine rotor paths clear")
+    print(c.name,c.distanceMetres,"m,",c.anchors.count,"rotor paths clear")
 }
 
 func checkCourses() {
@@ -233,7 +265,7 @@ func checkCourses() {
     }
 
     for (id,c) in courses.enumerated() where id>0 {
-        if c.arcade {checkArcade(c)}
+        if c.arcade || c.market {checkRotorPaths(c)}
         precondition(c.armour.count==c.anchors.count)
         precondition(c.armour.allSatisfy{(1...3).contains($0)})
         for (i,p) in c.anchors.enumerated() {
@@ -268,6 +300,7 @@ func checkCourses() {
                 precondition(world.clear(run.position))
                 if run.result != .playing {break}
             }
+            if c.market {print("Cornmarket pilot",hz,run.result,run.index,run.shots,run.shield,run.position)}
             if c.garden {
                 print("Crescent replay",hz,run.result,run.index,run.position,run.shots,run.shield,c.distanceMetres,"m",launches,"launches",dodges,"dodged")
             }
