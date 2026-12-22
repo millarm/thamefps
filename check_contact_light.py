@@ -1,5 +1,6 @@
 """Measure changes in fixed gameplay and High Street captures with contact light."""
 from pathlib import Path
+from check_frames import MAP_STOPS
 import argparse
 import numpy as np
 from check_windows import read
@@ -47,7 +48,7 @@ def compare_samples(control, current):
     if control.samefile(current):
         raise ValueError("Save the reference captures in a separate directory")
     names = ['street', 'museum', 'thatch', 'thatch-sign', 'gameplay', 'map-compact']
-    for i in range(1, 20):
+    for i in range(1, MAP_STOPS+1):
         names.append(f'stop-{i}')
         names.append({1: 'map', 4: 'map-brook'}.get(i, f'map-stop-{i}'))
     pixels = changed = peak = 0

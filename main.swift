@@ -22,6 +22,7 @@ let equipment=Equipment(camera,world.scene)
 let gun=equipment.weapon, drone=equipment.drone
 
 func streetName(_ p:P)->String {
+    if let name=SportsPlaces.name(p) {return name}
     if distance_squared(p,Swan.route[3])<625 && Swan.contains(p) {return "SWAN WALK"}
     for (field,name) in zip(Field.all,["FOOTBALL PITCH","RUGBY PITCH","HOCKEY PITCH","CRICKET SQUARE"]) where field.contains(p) {
         return name
