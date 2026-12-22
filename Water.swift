@@ -13,7 +13,7 @@ final class Water {
     private(set) var triangles=0
     private(set) var nodes=[SCNNode]()
 
-    func reach(_ a:V,_ b:V,spacing:Double,guide:((Double)->V)?=nil)->(V,V,V)->Void {
+    func reach(_ a:V,_ b:V,spacing:Double,flowing:Bool=true,guide:((Double)->V)?=nil)->(V,V,V)->Void {
         let start=P(a.x,a.z), delta=P(b.x-a.x,b.z-a.z)
         let count=max(1,Int(ceil(length(delta)/spacing)))
         var previous=start
@@ -24,7 +24,7 @@ final class Water {
             let t=Double(i)/Double(count)
             let p=guide?(t) ?? (a+(b-a)*t)
             let next=P(p.x,p.z)
-            if i>0 {audioSegments.append((previous,next))}
+            if flowing && i>0 {audioSegments.append((previous,next))}
             previous=next
             stations.append(p+V(0,0.19,0))
         }

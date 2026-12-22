@@ -146,6 +146,13 @@ extension World {
             closest=t
             normal=normalize(dot(n,delta)>0 ? -n:n)
         }
+        if abs(delta.y)>1e-10 && min(origin.x,end.x)<(-358) && max(origin.x,end.x)>(-376)
+            && min(origin.y,end.y)<192 && max(origin.y,end.y)>170 {
+            let t=(Wetlands.local.level-survey.datum+0.006-from.y)/delta.y
+            if t>=0 && t<=1 && inside(origin+ray*t,Wetlands.local.rings[0]) {
+                accept(t,V(0,1,0),.water)
+            }
+        }
         func det(_ a:P,_ b:P)->Double {a.x*b.y-a.y*b.x}
         func cast(_ a:V,_ b:V,_ c:V,_ material:SurfaceKind = .stone) {
             let u=b-a, w=c-a, p=cross(delta,w), divisor=dot(u,p)

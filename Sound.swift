@@ -61,7 +61,7 @@ enum Synthesis {
                 case .wood:
                     value=body*0.86+0.24*scuff+0.19*ring(155+3*k,18)
                     value+=0.11*ring(349+7*k,29)+0.09*ring(223+4*k,30,toe)
-                case .glass,.metal:preconditionFailure("Unsupported walking surface")
+                case .glass,.metal,.water:preconditionFailure("Unsupported walking surface")
                 }
             case .hit:
                 value=0.27*ring(984,18)+0.20*ring(1476,17,0.036)+0.9*low*exp(-t*18)+0.19*ring(58,14)
@@ -78,6 +78,9 @@ enum Synthesis {
                     case .stone,.setts:
                         value=0.33*crack+0.13*ring(2140,19,0.038)+0.19*ring(640,43,0.047)
                         value+=0.15*low*exp(-age*14)+0.14*latch(kind == .stone ? 0.083:0.061)
+                    case .water:
+                        value=0.86*thud+0.29*(noise-low)*exp(-age*18)+0.4*low*exp(-age*9)
+                        value+=0.12*ring(515,38,0.073)+0.09*ring(782,47,0.101)
                     case .grass:value=1.44*thud+0.58*low*exp(-age*16)+0.081*crack
                     case .wood:
                         value=0.26*crack+0.29*ring(274,22,0.032)+0.18*ring(558,31,0.034)+0.67*thud

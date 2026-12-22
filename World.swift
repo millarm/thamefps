@@ -949,6 +949,7 @@ final class World {
     }
     func clear(_ p:P)->Bool {
         if !inside(p,town.boundary) || SouthernWorks.contains(p) {return false}
+        if Wetlands.blocks(p) {return false}
         if Rail.near(p) && Rail.inChannel(p) {return false}
         for edge in parkEdges[PKey(floor(p/20))] ?? [] where edge.blocks(p) {return false}
         for (c,r) in churchCover[PKey(floor(p/20))] ?? [] where distance_squared(p,c)<r*r {return false}

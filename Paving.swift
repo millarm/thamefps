@@ -80,6 +80,8 @@ extension World {
             if side(a,b) >= -1e-8 && side(b,c) >= -1e-8 && side(c,a) >= -1e-8 {return (h==Streets.raised ? footwayRise(p,h):marketRise(p,h),material)}
         }
         if distance_squared(p,Elms.centre)<75,let h=Elms.apron(p) {return (h,.asphalt)}
+        // Keep the grass contact plane from masking shallow water at the rim.
+        if Wetlands.nearPond(p) && inside(p,Wetlands.local.rings[0]) {return (0,nil)}
         return (0.05,nil)
     }
     func marketSurfaces(_ paving:Paving) {
