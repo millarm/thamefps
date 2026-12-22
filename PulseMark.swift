@@ -29,6 +29,7 @@ struct PulseMark {
 
 extension Run {
     mutating func recordMark(_ hit:Contact,_ direction:V,incoming:Bool=false) {
+        guard hit.material != .water else {return}
         if marks.count==PulseMark.capacity {marks.removeFirst()}
         marks.append(PulseMark(hit,direction,elapsed,incoming))
     }

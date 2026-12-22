@@ -96,13 +96,14 @@ enum Cue: Hashable {
     static let samples:[Cue] = {
         var list:[Cue]=[.pulse,.hit,.reload,.ready,.step(.asphalt,0,1),.step(.asphalt,1,1),
                          .warning,.damage,.success,.failure,.scatter(.stone,1),.armour]
-        for kind in SurfaceKind.allCases {
+        for kind in SurfaceKind.allCases where kind != .water {
             if kind != .stone {list.append(.scatter(kind,1))}
             if kind.walkable {
                 for i in 0..<6 where kind != .asphalt || i>=2 {list.append(.step(kind,i,1))}
             }
         }
         list.append(.launch)
+        list.append(.scatter(.water,1))
         return list
     }()
 }

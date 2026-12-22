@@ -104,7 +104,8 @@ struct Survey: Decodable {
     }()
     static let patches=[(P(-680,470),P(-630,530),0.5),(P(-510,340),P(-450,420),0.5),
                         (P(680,810),P(770,980),2.0),(P(960,770),P(1030,830),0.5),
-                        (P(550,690),P(620,750),0.5)]
+                        (P(550,690),P(620,750),0.5),
+                        (P(-390,160),P(-340,210),0.5),(P(-930,-360),P(-800,-260),1.0)]
     static func patch(_ p:P)->Int? {
         for (i,pair) in patches.enumerated() {
             let (lo,hi,_)=pair
@@ -118,7 +119,15 @@ struct Survey: Decodable {
             let q=(p-lo)/step
             let i=Int(q.x), j=Int(q.y), k=j*width+i
             let x=q.x-Double(i), y=q.y-Double(j)
-            let h=id==0 ? Self.trail:(id==1 ? Banks.local.elevation:(id==2 ? Self.yard:(id==3 ? Self.chinnor:Self.parkRoad)))
+            let h:[Int]
+            switch id {
+            case 0:h=Self.trail
+            case 1:h=Banks.local.elevation
+            case 2:h=Self.yard
+            case 3:h=Self.chinnor
+            case 4:h=Self.parkRoad
+            default:h=Wetlands.local.patches[id-5]
+            }
             if x+y<=1 {return ((1-x-y)*Double(h[k])+x*Double(h[k+1])+y*Double(h[k+width]))/2000-datum}
             return ((x+y-1)*Double(h[k+width+1])+(1-x)*Double(h[k+width])+(1-y)*Double(h[k+1]))/2000-datum
         }
@@ -247,6 +256,7 @@ extension World {
             }
         }
         watkinsBridge()
+        reservePond()
     }
 }
 

@@ -167,6 +167,7 @@ if CommandLine.arguments.contains("--test") {
     try Nightingale.check(world)
     checkContacts()
     try checkSurfaces()
+    checkWetlands()
     checkMarks()
     try Soundscape.checkVoiceStart()
     checkEquipment()

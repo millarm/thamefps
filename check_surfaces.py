@@ -9,9 +9,9 @@ from scipy.io import wavfile
 warnings.filterwarnings("ignore", message=r"Chunk \(non-data\) not understood.*",
                         category=wavfile.WavFileWarning)
 rate, audio = wavfile.read(Path('build/surfaces.wav'))
-assert rate == 48000 and audio.shape == (37*19200, 2)
+assert rate == 48000 and audio.shape == (38*19200, 2)
 assert np.all(np.isfinite(audio)) and 0.1 < np.max(np.abs(audio)) < 1
-bursts = audio.astype(float).reshape(37, 19200, 2)
+bursts = audio.astype(float).reshape(38, 19200, 2)
 # Each buffer was scheduled at the start of its 400 ms slot. The attack
 # must arrive within a millisecond of its authored time. Scatter clips
 # leave 32 ms for the initial weapon pulse before the debris sound.
@@ -28,19 +28,21 @@ assert min(balance[:30:2]) > 1 and max(balance[1:30:2]) < -1
 assert np.max(np.abs(balance[30:])) < 0.1
 mono = bursts.mean(axis=2)
 assert np.max(np.abs(mono[:, -720:])) < 0.0001
-names = ['asphalt', 'stone', 'setts', 'grass', 'wood', 'metal', 'glass']
+names = ['asphalt', 'stone', 'setts', 'grass', 'wood', 'metal', 'glass', 'water']
+assert len(names)==len(mono)-30
+assert np.max(np.abs(np.corrcoef(mono[30:])[-1,:-1]))<.85
 for i, name in enumerate(names[:5]):
     voices = mono[6*i:6*i+6]
     correlations = np.corrcoef(voices)
     largest = np.max(np.abs(correlations-np.eye(6)))
     assert largest < 0.95
     print(f'{name} steps, maximum correlation between takes {largest:.3f}')
-# Distinct modes in the wood, metal and glass impact tails. Ignore
+# Distinct modes in the wood, metal, glass and water impact tails. Ignore
 # attacks, where the broadband pulse masks the ringing frequencies.
 tails = np.abs(np.fft.rfft(mono[30:, 3600:13200], axis=1))
 peaks = np.argmax(tails, axis=1)*rate/9600
 print('Dominant impact decay frequencies (Hz)', peaks)
-for i, expected in [(4, 274), (5, 1190), (6, 2795)]:
+for i, expected in [(4, 274), (5, 1190), (6, 2795), (7, 515)]:
     assert abs(peaks[i]-expected) <= 5
 print(f'Peak {np.max(np.abs(audio)):.3f}, alternating footstep balance {balance[0]:.1f} / {balance[1]:.1f} dB')
 

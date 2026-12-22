@@ -2,8 +2,8 @@ import Foundation
 import simd
 
 enum SurfaceKind:Int,CaseIterable {
-    case asphalt, stone, setts, grass, wood, metal, glass
-    var walkable:Bool {self != .metal && self != .glass}
+    case asphalt, stone, setts, grass, wood, metal, glass, water
+    var walkable:Bool {self != .metal && self != .glass && self != .water}
 
     // Two fragment tones, scale along each local axis, launch speed.
     var debris:(Int,Int,V,Double) {
@@ -11,6 +11,7 @@ enum SurfaceKind:Int,CaseIterable {
         case .asphalt:return (0x666466,0x948677,V(1.7,0.42,1.3),0.67)
         case .stone:return (0xd4c4a4,0x94836d,V(2.2,0.52,1.5),0.83)
         case .setts:return (0xabb4be,0x807970,V(1.7,0.57,1.4),0.82)
+        case .water:return (0xa5d4cb,0xe3fbff,V(0.61,1.58,0.61),1.06)
         case .grass:return (0x819447,0x614529,V(1.6,0.52,1.3),0.48)
         case .wood:return (0xb48457,0xe6bf8c,V(0.79,1.11,0.71),0.79)
         case .metal:return (0xffb33e,0xffedb5,V(0.84,1.51,0.84),1.25)
@@ -70,7 +71,7 @@ func checkSurfaces() throws {
         precondition(walk(hz,start,Bazaar.n,false)==steps)
         precondition(walk(hz,Watkins.point(1,0),Watkins.u,true)==deck)
     }
-    precondition(Set(Cue.samples).count==47)
+    precondition(Set(Cue.samples).count==48 && Cue.samples.last == .scatter(.water,1))
     print("Validated seven surface probes and fixed-tick footsteps at 4–144 Hz")
     if CommandLine.arguments.contains("--render") {try Soundscape.surfaceDemo()}
 }

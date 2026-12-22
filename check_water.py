@@ -56,6 +56,17 @@ def check_atlas():
         dist = np.linalg.norm(positions[:,[0,2]]-bridge,axis=1)
         assert dist.min() < 1.65
         ids.append(dist.argmin())
+    # The five still-water camera centres share one level. Check the
+    # captures as well as coordinates, including the final atlas row.
+    pond = np.array([[-367,174+3.5*i] for i in range(5)])
+    pond_ids = []
+    for point in pond:
+        dist = np.linalg.norm(planar-point,axis=1)
+        assert np.count_nonzero(dist<.001)==1
+        pond_ids.append(dist.argmin())
+    assert np.ptp(positions[pond_ids,1])<.0001
+    ids.extend(pond_ids)
+    ids.append(len(positions)-1)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', NotGeoreferencedWarning)
         with rasterio.open('Water.jpg') as src:
