@@ -12,6 +12,7 @@ import arnold
 import blake
 import terraces
 import stock
+import clipped
 
 town=json.load(open('town.json'))
 lon,lat=town['origin']
@@ -61,6 +62,7 @@ for b,p in zip(town['buildings'],original):
 print('OSM roof matches',len(heights),'hall',heights.get(220669954))
 extra=[]
 estate=[]
+dropped=[]
 with zipfile.ZipFile('build/os.zip') as archive:
     name=next(k for k in archive.namelist() if k.endswith('SP_Building.shp'))
     data=io.BytesIO(archive.read(name))
@@ -70,8 +72,10 @@ with zipfile.ZipFile('build/os.zip') as archive:
         poly=sh.Polygon(np.stack([x,y],axis=1)).buffer(0)
         if poly.geom_type!='Polygon' or poly.area<20 or not boundary.contains(poly):continue
         if stock.member(poly):estate.append(poly)
-        if any(poly.intersection(original[j]).area>0.5 for j in index.query(poly)):continue
-        if any(poly.intersection(roads.geometries[j]).area>1 for j in roads.query(poly)):continue
+        if (any(poly.intersection(original[j]).area>0.5 for j in index.query(poly)) or
+            any(poly.intersection(roads.geometries[j]).area>1 for j in roads.query(poly))):
+            if not stock.member(poly):dropped.append(poly)
+            continue
         h=roof(poly)
         if not h:continue
         key=9000000000+len(extra)
@@ -147,6 +151,7 @@ outdated=stock.outdated(height.shape,pixel,extra)
 height[outdated]=0
 first[outdated]=0
 terraces.rebuild(extra,heights,town,height,first,pixel,local,roof,addresses,boundary,refined)
+clipped.rebuild(extra,heights,dropped,town,roof,addresses)
 print('Additional OS footprints',len(extra))
 # First returns see more of the crown than the last returns used for roofs.
 # Require penetration nearby to suppress roofs, then sample in descending

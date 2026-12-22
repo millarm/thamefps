@@ -129,7 +129,7 @@ extension World {
 
 func checkFrontages(_ world:World) {
     let f=Frontages.local
-    precondition(f.tiled.count==15)
+    precondition(f.tiled.count==16)
     for id in f.tiled {
         // The strip stops shots well above head height and leaves the way in clear.
         let home=world.homes[id]!, middle=home.point(distance(home.a,home.b)/2,0.4), ground=world.survey.height(middle)
