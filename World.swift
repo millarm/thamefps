@@ -85,7 +85,50 @@ final class Batch {
     func wall(_ a:P,_ b:P,_ low:Double,_ high:Double,_ tint:Int){
         quad(v(a,low),v(b,low),v(b,high),v(a,high),tint)
     }
-    static func material(_ light:CGImage,_ sunlight:Sunlight)->SCNMaterial {
+    /// Most dense scenery is either upright or level. Each kind has a version
+    /// of the shader without the sections that can never apply to it.
+    enum Part:CaseIterable {case other,wall,level}
+    struct Finish {
+        let materials:[Part:SCNMaterial]
+        init(_ light:CGImage,_ sunlight:Sunlight,_ turf:Turf) {
+            materials=Dictionary(uniqueKeysWithValues:Part.allCases.map{part in
+                let m=Batch.material(light,sunlight,part)
+                turf.bind(m)
+                return (part,m)
+            })
+        }
+    }
+    /// Colours tested by the removed sections. Triangles using them keep the full shader.
+    private static let special:Set<Int> = [
+        0x644d40,0x513b30,0x927c48,0x638445,0x688948,0x899453,0xb7a66f,0x448568,0xdad7be,0xb8bdbe,0xb8bebe,0xb7bdbe,0x9ca6a8,
+        0x675039,0x38393a,0x467c93,0x788c64]
+    private static let roofs:Set<Int> = [
+        0xaaa79a,0x493733,0x4e5056,0x514f57,0x454451,0x554847,0x494850,0x494b51,0x854d3d,0x774736,0x704739,0x593a30,0x524638]
+    static func part(_ v:Vertex)->Part {
+        let y=abs(v.normal.y)
+        guard y<0.049 || y>0.961 else {return .other}
+        func byte(_ x:Float)->Int {Int((sqrt(max(0,x))*255).rounded())}
+        let paint=byte(v.rgb.x)<<16 | byte(v.rgb.y)<<8 | byte(v.rgb.z)
+        if special.contains(paint) {return .other}
+        if y<0.049 {return paint==0x89935a ? .other:.wall}
+        return v.uv.x < -0.4 || roofs.contains(paint) ? .other:.level
+    }
+    /// Triangles keep their order. Small groups stay with the full shader.
+    static func parts(_ vertices:[Vertex])->[(Part,[Vertex])] {
+        var groups=[Part:[Vertex]]()
+        for i in stride(from:0,to:vertices.count,by:3) {groups[part(vertices[i]),default:[]].append(contentsOf:vertices[i..<i+3])}
+        if groups.contains(where:{$0.key != .other && $0.value.count<600}) {
+            let small=Set(groups.filter{$0.key != .other && $0.value.count<600}.map(\.key))
+            var next=[Part:[Vertex]]()
+            for i in stride(from:0,to:vertices.count,by:3) {
+                let p=part(vertices[i])
+                next[small.contains(p) ? .other:p,default:[]].append(contentsOf:vertices[i..<i+3])
+            }
+            groups=next
+        }
+        return Part.allCases.compactMap{p in groups[p].map{(p,$0)}}
+    }
+    static func material(_ light:CGImage,_ sunlight:Sunlight,_ part:Part = .other)->SCNMaterial {
         let m=SCNMaterial(); m.isDoubleSided=true; m.lightingModel = .constant
         sunlight.bind(m)
         sunlight.ground.bind(m)
@@ -98,7 +141,7 @@ final class Batch {
         m.multiply.contents=light
         m.multiply.wrapS = .clamp; m.multiply.wrapT = .clamp
         m.multiply.mipFilter = .linear
-        m.shaderModifiers = [.surface: """
+        var source="""
         #pragma arguments
         texture2d<float> streetSky;
         texture2d<float> droneSun;
@@ -821,7 +864,33 @@ final class Batch {
             lit=mix(lit,env,0.57)+float3(0.75,0.7,0.62)*spec;
         }
         _surface.diffuse.rgb = lit;
-        """]
+        """
+        func cut(_ from:String,_ to:String) {
+            guard let a=source.range(of:from)?.lowerBound,
+                  let b=source.range(of:to,range:a..<source.endIndex)?.lowerBound else {preconditionFailure("Surface shader section \(from)")}
+            source.replaceSubrange(a..<b,with:"")
+        }
+        if part != .other {
+            cut("if (all(paint==float3(184,189,190)) ||","bool laidSlate=")
+            cut("if ((slate || clay) && normal.y>0.29","bool blocks=")
+            cut("if (all(paint==float3(100,77,64)) ||","bool cutGrass=")
+            cut("if (cutGrass) {","if (turf) {")
+            cut("if (all(paint==float3(56,57,58)) ||","float3 lit=")
+        }
+        if part == .wall {
+            cut("if (normal.y > 0.96 && col.r<0.24","// Outside corners can")
+            cut("if (normal.y>0.95 && (blocks ||","bool yard=")
+            cut("if (turf) {","if (normal.y>0.95 && (road ||")
+            cut("if (normal.y>0.95 && (road ||","bool kerbFace=")
+            cut("if (normal.y > 0.95 && !cutGrass","// Static sunlight and skylight")
+            cut("if (length(_surface.position)<44.0 && N.y>0.6)","if (fade>0.0 && (all(paint==float3(82")
+        }
+        if part == .level {
+            cut("if (normal.y < 0.15 && windowPane)","if (normal.y > 0.96 && col.r<0.24")
+            cut("if (finish>10.0) {","bool laidSlate=")
+            cut("// The nearest metre of roof is often","float3 direct=")
+        }
+        m.shaderModifiers=[.surface:source]
         return m
     }
 }
@@ -1262,27 +1331,33 @@ final class World {
         for sign in miniSigns {sign.install(self)}
         turf.finish()
         triangles+=sunlight.flags.triangles
-        let light=Batch.material(contactMap(),sunlight), shade=Batch.material(woodlandLight(),sunlight)
-        turf.bind(light);turf.bind(shade)
+        let light=Batch.Finish(contactMap(),sunlight,turf), shade=Batch.Finish(woodlandLight(),sunlight,turf)
+        let whole=CommandLine.arguments.contains("--one-shader")
         if !CommandLine.arguments.contains("--bake-glass") && !CommandLine.arguments.contains("--bake-homes") {
             triangles+=turf.install(scene,survey,sunlight)
         }
-        for m in tiles.values where !m.vert.isEmpty {
-            let g=StaticMesh.geometry(m.vert,sunlight:sunlight,preserveFaces:m.central)
-            g.materials=[m.central ? light:shade]
+        for (key,m) in tiles where !m.vert.isEmpty {
             triangles+=m.vert.count/3
             for label in m.labels {root.addChildNode(label)}
-            root.addChildNode(SCNNode(geometry:g))
+            // Extra draws only pay for themselves in and around the centre.
+            let near=m.central || max(abs(key.x),abs(key.y))<=4 && m.vert.count>60_000
+            for (part,vertices) in near && !whole ? Batch.parts(m.vert):[(.other,m.vert)] {
+                let g=StaticMesh.geometry(vertices,sunlight:sunlight,preserveFaces:m.central)
+                g.materials=[(m.central ? light:shade).materials[part]!]
+                root.addChildNode(SCNNode(geometry:g))
+            }
             m.vert.removeAll()
         }
         for (key,batch) in joinery {
-            let g=StaticMesh.geometry(batch.vert,sunlight:sunlight,origin:v(P(key)*32+16,0))
-            g.materials=[light]
-            g.levelsOfDetail=[SCNLevelOfDetail(geometry:nil,worldSpaceDistance:81)]
-            let node=SCNNode(geometry:g)
-            node.position=sc(v(P(key)*32+16,0))
-            node.castsShadow=false
-            root.addChildNode(node)
+            for (part,vertices) in whole ? [(.other,batch.vert)]:Batch.parts(batch.vert) {
+                let g=StaticMesh.geometry(vertices,sunlight:sunlight,origin:v(P(key)*32+16,0))
+                g.materials=[light.materials[part]!]
+                g.levelsOfDetail=[SCNLevelOfDetail(geometry:nil,worldSpaceDistance:81)]
+                let node=SCNNode(geometry:g)
+                node.position=sc(v(P(key)*32+16,0))
+                node.castsShadow=false
+                root.addChildNode(node)
+            }
             triangles+=batch.vert.count/3
             batch.vert.removeAll()
         }

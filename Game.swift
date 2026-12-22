@@ -313,6 +313,7 @@ final class Game: MTKView {
     private var clock:CADisplayLink!
     private var lighting:ContactLight!
     private var renderer:SCNRenderer!
+    private var budget=FrameBudget()
     private var queue:MTLCommandQueue!
     private var profile:LiveProfile?
     private var testing=false
@@ -618,7 +619,16 @@ final class Game: MTKView {
         let time=sceneClock.elapsed(sampled)
         world.sunlight.prepare(camera.position,into:buffer,previewHint:previewHint,time:time)
         let viewport=hud.mapOpen ? hud.previewViewport(size):CGRect(origin:.zero,size:size)
-        lighting.render(renderer,time,viewport,buffer,target,sampleCount)
+        let scale=hud.mapOpen ? 1:budget.scale, period=clock.targetTimestamp-clock.timestamp
+        lighting.render(renderer,time,viewport,buffer,target,sampleCount,scale:scale)
+        profile?.scales.append(scale)
+        buffer.addCompletedHandler { [weak self] b in
+            let cost=b.gpuEndTime-b.gpuStartTime
+            DispatchQueue.main.async { [weak self] in
+                guard let self,!self.closed,!self.hud.mapOpen else {return}
+                self.budget.complete(cost,period,drawn:scale)
+            }
+        }
         let generation=poolGeneration
         outstanding+=1
         if running && !run.exploring && !immediateInput && !inlineWait {
