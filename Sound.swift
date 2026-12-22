@@ -124,6 +124,7 @@ private final class Effects {
     static let count=12
     struct Voice {
         var clip = -1, offset=0
+        var echoes=PassageSound.Taps()
         var left:Float=0, right:Float=0
     }
     struct Requests {
@@ -132,10 +133,19 @@ private final class Effects {
     }
     let pending=OSAllocatedUnfairLock(initialState:Requests())
     private let clips=Cue.samples.map(Synthesis.samples)
+    // Prefilter reflected paths once, outside the render callback.
+    private lazy var reflected=clips.map { pcm -> [Float] in
+        var state:Float=0
+        return pcm.map { sample in
+            state+=0.38*(sample-state)
+            return state
+        }
+    }
+    init() {_ = reflected.count}
     private let indices=Dictionary(uniqueKeysWithValues:Cue.samples.enumerated().map {($1,$0)})
     private var playing=Array(repeating:Voice(),count:Effects.count)
 
-    func schedule(_ events:[Cue],_ pan:Float,_ shieldPan:Float) {
+    func schedule(_ events:[Cue],_ pan:Float,_ shieldPan:Float,_ echoes:PassageSound.Taps) {
         pending.withLock { requests in
             for cue in events {
                 let x:Float
@@ -148,6 +158,11 @@ private final class Effects {
                 // Keep centre gain at unity, attenuate the far ear only.
                 requests.slots[requests.next]=Voice(clip:indices[cue.sample]!,
                     left:cue.gain*(1-max(x,0)),right:cue.gain*(1+min(x,0)))
+                switch cue {
+                case .pulse,.step,.reload:
+                    requests.slots[requests.next].echoes=echoes
+                default:break
+                }
                 requests.next=(requests.next+1)%Self.count
             }
         }
@@ -164,14 +179,29 @@ private final class Effects {
         right.update(repeating:0,count:frames)
         for i in 0..<Self.count where playing[i].clip>=0 {
             let voice=playing[i], pcm=clips[voice.clip]
-            let n=min(frames,pcm.count-voice.offset)
+            let n=max(0,min(frames,pcm.count-voice.offset))
             for j in 0..<n {
                 let sample=pcm[voice.offset+j]
                 left[j]+=sample*voice.left
                 right[j]+=sample*voice.right
             }
-            playing[i].offset+=n
-            if playing[i].offset==pcm.count {playing[i].clip = -1}
+            let taps=voice.echoes
+            if taps.tail>0 {
+                let bounced=reflected[voice.clip]
+                for k in 0..<8 {
+                    let start=voice.offset-Int(taps.delays[k])
+                    let first=max(0,-start),end=min(frames,pcm.count-start)
+                    if first>=end {continue}
+                    let l=taps.left[k]*voice.left,r=taps.right[k]*voice.right
+                    for j in first..<end {
+                        let sample=bounced[start+j]
+                        left[j]+=sample*l
+                        right[j]+=sample*r
+                    }
+                }
+            }
+            playing[i].offset+=frames
+            if playing[i].offset>=pcm.count+taps.tail {playing[i].clip = -1}
         }
     }
 }
@@ -214,9 +244,9 @@ final class Soundscape {
         precondition(status == .success && buffer.frameLength==800)
         return buffer
     }
-    func play(_ events:[Cue],pan:Float,shieldPan:Float?=nil) {
+    func play(_ events:[Cue],pan:Float,shieldPan:Float?=nil,listener:Run?=nil) {
         guard available && !events.isEmpty else {return}
-        effects.schedule(events,pan,shieldPan ?? pan)
+        effects.schedule(events,pan,shieldPan ?? pan,listener.map(PassageSound.reflections) ?? PassageSound.Taps())
     }
 }
 

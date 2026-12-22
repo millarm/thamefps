@@ -59,10 +59,11 @@ struct AcousticMap {
 struct AmbienceMix:Sendable {
     // Road, running water, leaves, calls
     var left=SIMD4<Float>.zero, right=SIMD4<Float>.zero, air:Float=0
+    var rotor=RotorMix()
     static let quiet=AmbienceMix()
 }
 
-/// The game thread publishes just two gain vectors and a master level.
+/// The game thread publishes layer gains and rotor parameters together.
 /// A missed nonblocking read holds the previous mix for one audio block.
 final class Ambience {
     private let map=AcousticMap(world)
@@ -83,7 +84,11 @@ final class Ambience {
         var mix=AmbienceMix.quiet
         if let run,run.result == .playing {
             mix=map.levels(run.position,run.right)
-            if !run.exploring {mix.air=run.damageWarning || run.incoming != nil ? 0.39:0.72}
+            if !run.exploring {
+                mix.air=run.damageWarning || run.incoming != nil ? 0.39:0.72
+                mix.rotor=RotorMix.track(run)
+            }
+            if let (_,depth)=PassageSound.at(run.position) {mix.air*=1-0.60*depth}
         }
         mailbox.withLock{ [mix] in $0=mix}
     }
@@ -94,6 +99,7 @@ final class Ambience {
 private final class OutdoorVoice: @unchecked Sendable {
     var target=AmbienceMix.quiet
     private var current=AmbienceMix.quiet
+    private let motors=[RotorVoice(),RotorVoice()]
     private var rng=RandomStream(state:41921)
     private var low=SIMD4<Float>.zero, high=SIMD4<Float>.zero, rumble=SIMD4<Float>.zero
     private var spray=SIMD2<Float>.zero, bank=SIMD2<Float>.zero
@@ -184,6 +190,11 @@ private final class OutdoorVoice: @unchecked Sendable {
             left[i]=(air.x+diffuse.x+simd_dot(current.left,layers))*current.air
             right[i]=(air.y+diffuse.y+simd_dot(current.right,layers))*current.air
             frame &+= 1
+        }
+        // Separate releases prevent a kill on one side from sweeping
+        // across the listener when the next target appears on the other.
+        for slot in 0...1 {
+            motors[slot].write(left,right,n,target.rotor.slot==slot ? target.rotor:RotorMix())
         }
     }
 }

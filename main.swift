@@ -86,9 +86,11 @@ if CommandLine.arguments.contains("--grain-study") {
     exit(0)
 }
 
+if CommandLine.arguments.contains("--acoustics") {try Soundscape.checkAcoustics();exit(0)}
 if CommandLine.arguments.contains("--test") {
     Synthesis.validate()
     checkAmbience()
+    try Soundscape.checkAcoustics()
     checkMap()
     DrawableCadence.check()
     InputTiming.check()
