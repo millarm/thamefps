@@ -6,7 +6,9 @@ import simd
 /// outline is surveyed. The garages follow the general character of the
 /// street, and their sizes and colours are estimates.
 enum AbingdonClose {
-    static let id=9610000005
+    // The map scripts leave out every id written in full in the game code,
+    // as a building with its own model. This one still needs its house data.
+    static let id=9_610_000_000+5
     static let depth=0.8, half=1.42
     static func bays(_ home:Home)->[Double] {
         let l=home.limits

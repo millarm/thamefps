@@ -8,6 +8,7 @@ import glob
 import json
 import re
 import marston
+import nelson
 import weldon
 import arnold
 import blake
@@ -97,6 +98,7 @@ for k,group in homes.items():
     style='brick'
     if name in ['Chinnor Road',"Queen's Road","King's Road",'Wellington Street','Park Street','East Street'] and pitch<6.45:
         style='cottage'
+    elif nelson.owns(key):style='cottage'
     elif name=='Cromwell Avenue' or (np.mean(group[:,1]) < -200 and np.mean(group[:,0])>0):style='lea'
     elif np.mean(group[:,0]) < -630:style='vale'
     elif np.mean(group[:,1])>250:style='south'
@@ -183,7 +185,8 @@ for k,group in loose.items():
     splits=np.arange(1,bays)*length/bays
     centre=np.mean(group,axis=0)
     style='brick'
-    if centre[1]<-200 and centre[0]>0:style='lea'
+    if nelson.owns(key):style='cottage'
+    elif centre[1]<-200 and centre[0]>0:style='lea'
     elif centre[0]<-630:style='vale'
     elif centre[1]>250:style='south'
     runs=[]

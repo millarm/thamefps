@@ -247,7 +247,7 @@ extension World {
             mesh.offset=ground
             let f=Front(mesh,pos-(P(key)*32+16),home.u)
             let paint=cottage && seed%3==0 ? [0x9cad9e,0x93aabb,0xd3cdbf][seed%7%3]:[0x304b46,0x243b51,0x702e26,0x3c4748,0x627b75,0x2d303c,0x566976][seed%7]
-            let render=tiled || id != 331922862 && cottage && (home.splits.count<3 || id==804674813) && seed%4 != 0
+            let render=tiled || !NelsonStreet.cottages.contains(id) && id != 331922862 && cottage && (home.splits.count<3 || id==804674813) && seed%4 != 0
             let finish=render ? [0xe3dac4,0xe8e5da,0xc9c4b4][seed%3]:home.brick(id)
             let centreX=x+door
             let recess = !abingdon && lea && home.runs.count>=3 && width>=4.18 && upper && home.runs[j]>2 &&
