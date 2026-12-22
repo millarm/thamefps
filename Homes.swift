@@ -440,8 +440,9 @@ final class DoorAudit {
     }
     func check() {
         print("Fitted doors",count,"previously raised",raised,"buried",buried,"north rise",northRise ?? -1)
-        // The Lower School replaced 64 generated doors with modelled entrances.
-        precondition(count>4450 && raised>400 && buried>400)
+        // Both Lord Williams's sites now have modelled entrances in place of
+        // generated doors: 64 at the Lower School and 130 at the Upper School.
+        precondition(count>4300 && raised>380 && buried>370)
         precondition((0.105...0.115).contains(northRise ?? -1))
     }
 }
