@@ -11,6 +11,7 @@ import broadwaters
 import arnold
 import blake
 import terraces
+import stock
 
 town=json.load(open('town.json'))
 lon,lat=town['origin']
@@ -59,6 +60,7 @@ for b,p in zip(town['buildings'],original):
         if h:heights[b['id']]=h
 print('OSM roof matches',len(heights),'hall',heights.get(220669954))
 extra=[]
+estate=[]
 with zipfile.ZipFile('build/os.zip') as archive:
     name=next(k for k in archive.namelist() if k.endswith('SP_Building.shp'))
     data=io.BytesIO(archive.read(name))
@@ -67,6 +69,7 @@ with zipfile.ZipFile('build/os.zip') as archive:
         x,y=local(*np.array(feature.points).T)
         poly=sh.Polygon(np.stack([x,y],axis=1)).buffer(0)
         if poly.geom_type!='Polygon' or poly.area<20 or not boundary.contains(poly):continue
+        if stock.member(poly):estate.append(poly)
         if any(poly.intersection(original[j]).area>0.5 for j in index.query(poly)):continue
         if any(poly.intersection(roads.geometries[j]).area>1 for j in roads.query(poly)):continue
         h=roof(poly)
@@ -137,6 +140,12 @@ with rasterio.open('build/first.tif') as canopy:
 addresses=(np.loadtxt('build/thame-points.csv',delimiter=',')[:,::-1]-[lon,lat])*[69060,-111260]
 # Leave alone every outline the estate modules above have refined.
 refined={b['id'] for b in extra if drawn.get(b['id'])!=b['points']}
+stock.rebuild(extra,heights,estate,town,addresses)
+refined|={b['id'] for b in extra if stock.owns(b['id'])}
+# The surface here shows a factory that has gone. Treat it as bare ground.
+outdated=stock.outdated(height.shape,pixel,extra)
+height[outdated]=0
+first[outdated]=0
 terraces.rebuild(extra,heights,town,height,first,pixel,local,roof,addresses,boundary,refined)
 print('Additional OS footprints',len(extra))
 # First returns see more of the crown than the last returns used for roofs.
@@ -145,6 +154,7 @@ print('Additional OS footprints',len(extra))
 with rasterio.open('build/first.tif') as first:
     assert first.transform==dtm.transform and first.crs.to_epsg()==27700
     top=first.read(1)-ground
+top[outdated]=0
 assert -5<top.min() and top.max()<100
 from scipy.ndimage import uniform_filter
 penetration=uniform_filter((top-height>1.0).astype(np.float32),5)

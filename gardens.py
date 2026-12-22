@@ -9,6 +9,7 @@ import rasterio
 from scipy.ndimage import uniform_filter
 from scipy.spatial import cKDTree
 import shapely as sh
+import stock
 
 
 def geometry():
@@ -69,6 +70,7 @@ def candidates():
         height=high-ground.read(1)
         spread=high-last.read(1)
         grid=first.transform
+        height[stock.outdated_cells(height.shape,grid)]=0
     # Require evidence of penetration through vegetation. Low solid returns
     # alone could represent parked cars, sheds or boundary walls.
     canopy=(height>.39)&(height<3.25)

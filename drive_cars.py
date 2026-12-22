@@ -10,6 +10,7 @@ import shapely as sh
 
 from check_windows import height, load
 from national_grid import registration
+import stock
 
 
 def drives(homes):
@@ -34,11 +35,14 @@ def fit():
         assert dsm.transform == dtm.transform
         surface = dsm.read(1)-dtm.read(1)
         inv = ~dtm.transform
+        old = stock.outdated_cells(surface.shape,dtm.transform)
+        surface[old] = 0
 
     with rasterio.open('build/first.tif') as first, rasterio.open('build/ground.tif') as dtm:
         assert first.transform == dtm.transform
         canopy = first.read(1)-dtm.read(1)
         transform = dtm.transform
+        canopy[old] = 0
 
     def support(p,n,u):
         # Require individual cells in the body envelope, not merely an

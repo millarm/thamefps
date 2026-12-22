@@ -39,6 +39,7 @@ struct Home:Decodable {
     }
     func brick(_ id:Int)->Int {
         if MapleRoad.ids.contains(id) {return id%2==0 ? 0xa65a3f:0x9f5340}
+        if StockRoad.contains(id) {return StockRoad.brick(id,StockRoad.tall)}
         switch style {
         case "cottage":return [0x9f4f37,0xa05039,0xad5941,0x964632][id%4]
         case "lea":return [0xb57453,0xa45a3d,0xb06548,0xb47054][id%4]
@@ -234,6 +235,7 @@ extension World {
             let main = -side*min(0.224*width,2.52)
             let upperRange=Home.upperWindow(base,height,peak)
             let upper=upperRange != nil
+            let town3=StockRoad.contains(id) && height>=StockRoad.tall
             let storey=upper ? min(3.12,max(2.29,room*0.5)):2.58
             let head=base+min(2.2,max(1.82,room-0.24))
             let front=Front(m,pos,home.u)
@@ -282,7 +284,7 @@ extension World {
                 let low=max(head+0.13,base+storey-0.33), top=max(low+0.42,min(height-1.9,base+storey+0.30))
                 strip=(min(strip?.0 ?? low,low),max(strip?.1 ?? top,top))
             }
-            let boarding = !tiled && home.garageRun==nil && upper && (lea || (home.style=="south" && id%3==0))
+            let boarding = !tiled && !StockRoad.contains(id) && home.garageRun==nil && upper && (lea || (home.style=="south" && id%3==0))
             if boarding {
                 let w=lea ? min(width*0.36,2.18):width-0.07
                 let offset=lea ? main:0
@@ -380,6 +382,12 @@ extension World {
             }
             let w=cottage ? min(1.29,width*0.316):tiled ? min(2.75,width*0.42):min(2.48,width*0.355)
             if home.garageRun != nil {window(-0.81,0.71,base+1.05,head)}
+            else if home.wing==nil && town3 {
+                // The pairs beside the green have a garage under the first floor.
+                f.box(main,0.045,2.42,0.07,base,base+2.2,cream)
+                f.box(main,0.07,2.2,0.06,base+0.03,base+2.1,0x2f3336)
+                for i in 1..<5 {f.box(main,0.103,2.16,0.012,base+0.42*Double(i)-0.008,base+0.42*Double(i)+0.008,0x202427)}
+            }
             else if home.wing==nil {window(main,w,base+(lea ? 0.59:0.82),head)}
             if let upperRange {
                 let top=upperRange.upperBound, low=upperRange.lowerBound
@@ -397,6 +405,10 @@ extension World {
                 } else {
                     window(main,w,low,top)
                     if width>4.95 && !cottage {window(door,min(1.28,width*0.2),low+0.145,top)}
+                    if town3 {
+                        window(main,w,low+2.6,min(top+2.55,height-0.34))
+                        window(door,min(1.28,width*0.2),low+2.75,min(top+2.55,height-0.34))
+                    }
                 }
             }
             if width>8.05 {
