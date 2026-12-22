@@ -202,7 +202,7 @@ final class HUD:NSView {
             label("← →   COURSE",left+183,54,14,white)
             label("E / Y   "+(r.exploring ? "CHALLENGE":"EXPLORE"),left+335,54,14,white)
             if browsing {label("ESC / B   BACK",left+512,54,14,orange)}
-            label("WASD  Move    Shift  Sprint    C  Crouch    RMB  Aim    LMB  Fire    R  Reload    Esc  Pause",left,22,11,white)
+            label("WASD  Move    Shift  Sprint    C  Crouch    Q / RMB  Aim    Space / LMB  Fire    R  Reload    Esc  Pause",left,22,11,white)
             if !r.exploring {
                 if !browsing,!r.splits.isEmpty,r.index==r.splits.count {
                     // Results retain the opponent from before a new record.
@@ -421,8 +421,8 @@ final class HUD:NSView {
             }
             if r.exploring {
                 if r.nearButton && r.crossing.tick==0 {
-                    fill(cx-128,52,256,38,dark,0.84)
-                    label("Click / RT   Press crossing button",cx,66,14,white,true,0.5)
+                    fill(cx-158,52,316,38,dark,0.84)
+                    label("Space / Click / RT   Press crossing button",cx,66,14,white,true,0.5)
                 }
                 if let guide=r.guide {
                     fill(cx-108,h-73,216,48,dark,0.84)

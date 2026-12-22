@@ -9,7 +9,7 @@ open build/Thame.app
 
 Press **E** or controller **Y** at the start screen to explore without a weapon, targets or time limit. The display shows your location (Swan Walk, a sports pitch or the nearest named road within 45 m), compass heading and ground elevation in metres above Ordnance Datum. Pause before switching modes. Entering Explore from a challenge starts you at Cornmarket.
 
-In Explore, approach either yellow button box at the Cornmarket crossing and face it from the dropped kerb. Click or squeeze the right trigger when prompted. The button moves, **WAIT** lights up and both signal posts change together.
+In Explore, approach either yellow button box at the Cornmarket crossing and face it from the dropped kerb. Press **Space**, click or squeeze the right trigger when prompted. The button moves, **WAIT** lights up and both signal posts change together.
 
 Press **M** or D-pad up in Explore to open the north-up map and release the mouse pointer. The orange arrow shows your location and heading. Click a numbered pin or destination row, or use the up and down arrows or D-pad, to preview a stop. The live view above the list looks out from the selected arrival point. Choose **Travel** with Return or A to go there. Close the map with M, Escape or B to stay where you are. The map is disabled during challenges.
 
@@ -58,7 +58,8 @@ Existing times from older builds still count. Their individual splits become ava
 | Move and look | WASD and mouse | Left and right sticks |
 | Sprint | Shift | Press left stick |
 | Crouch | Hold C | Hold left shoulder |
-| Aim and fire | Right and left mouse buttons | Left and right triggers |
+| Aim | Hold Q or the right mouse button | Left trigger |
+| Fire | Space or the left mouse button | Right trigger |
 | Reload | R | X |
 | Start, resume or retry | Click or Return | A |
 | Browse courses while paused | Left and right arrows | D-pad left and right |
@@ -67,6 +68,8 @@ Existing times from older builds still count. Their individual splits become ava
 | Open aiming settings in menus | Tab or click Aiming | X |
 | Pause and release cursor | Escape | Menu |
 | Switch modes while paused | E | Y |
+
+**Playing on a Mac trackpad** — Press Return to start. Move one finger to look, hold **Q** to aim and tap **Space** to shoot. Keep Space down for repeated shots. You can also hold Q and click. Releasing one control leaves the other active if both are down. Pausing clears held mouse and keyboard actions. These shortcuts use the physical Q and Space positions on a US keyboard.
 
 The game uses the first connected controller with an extended gamepad profile. Menu actions respond once per press, except for holding left or right to adjust an aiming slider. Pause takes precedence over a simultaneous resume press. Holding D-pad up while opening the map leaves the selection where it was.
 
@@ -291,6 +294,21 @@ python3 -B check_events.py
 The live replay sends timestamped AppKit key events directly to the movement reader. The opening D press lasts 4.17 ms and ends before the first poll. The test checks the resulting sidestep velocity before driving the course with W presses and releases. It keeps the simulated mouse and sprint controls. This does not measure a hardware keyboard or the delay through the operating system’s event queue.
 
 On the M4 at 1920 × 1080 with 2× MSAA, High Street registered 14 keyboard transitions, cleared six drones in six shots and presented 876 of 876 frames. Museum Run registered 18 transitions, cleared eight drones in 15 shots and presented 1,521 of 1,521 frames. Both ran at 52.64 fps, with one and two presentation intervals above 25 ms respectively. The same display settings gave about 36 ms median sampling to presentation in these runs and about 55 ms in the previous session. The unmodified input path also measured 36 ms during the comparison, so the change in presentation time cannot be attributed to keyboard handling.
+
+### Keyboard aim and fire
+
+The first press of Space or the primary mouse button saves the direction under the reticle. Auto-repeat and pressing the second control during a hold cannot queue another tap. The native tests deliver a Space press and release between polls, then check that a subsequent turn leaves the shot on target at 30, 52.7, 60, 120, 144 and 240 Hz. They also check mixed key and mouse holds, cancellation, controller input and both crossing buttons.
+
+```sh
+app=build/Thame.app/Contents/MacOS/Thame
+"$app" --live-profile --full-hd --course 3 --trackpad-replay --crouch-replay --event-probe
+python3 -B check_frames.py build/live.csv
+python3 -B check_events.py build/live.csv build/events.csv
+```
+
+The replay uses synthetic AppKit key events for movement, crouching, Q and Space. It steers the camera programmatically. It cannot measure physical trackpad response or macOS palm rejection.
+
+On the M4 at 1080p with 2× MSAA and audio, Museum Run registered eight Q presses and eight Space presses across 50 timed key events. The keyboard and virtual controller replays both crouched, stood up, cleared eight drones in 15 shots and retained 100 shield. The keyboard run presented all 1,429 frames at 48.87 fps with 112 intervals over 25 ms. The virtual controller presented all 1,428 at 48.77 fps with 115 long intervals. Five of 15 shot frames exceeded 25 ms on each run.
 
 ### Mouse aim between frames
 
