@@ -72,6 +72,39 @@ def frontage():
     print('Separate red valances',awnings.tolist())
 
 
+def entrance():
+    from scipy.signal import find_peaks
+    rgb=np.asarray(Image.open('build/bakery-entry.png').convert('RGB'),float)
+    assert rgb.shape==(800,1200,3)
+    # Detect each lower light between its jambs, below the meeting rail.
+    r,g,b=rgb[180:230,440:760].mean(axis=0).T
+    glass=(b-r>9)&(r<130)
+    edges=np.flatnonzero(np.diff(np.r_[False,glass,False])).reshape(-1,2)+440
+    panes=edges[np.diff(edges,axis=1).ravel()>20]
+    assert panes.shape==(3,2),panes
+    # Highlights on the four flutes give an independent scale for the bay.
+    brackets=[]
+    for left in (455,678):
+        line=rgb[328:370,left:left+63,0].mean(axis=0)
+        peaks=find_peaks(line,distance=9,prominence=14)[0]+left
+        assert len(peaks)==4,peaks
+        brackets.append(peaks.mean())
+    # Page 4, original 1120 px photograph. The camera is a little off
+    # axis, so report approximate alignment in the reference image.
+    centres=panes.mean(axis=1)-0.5
+    scale=(571-476)/(brackets[1]-brackets[0])
+    mapped=476+(centres-brackets[0])*scale
+    error=abs(mapped-[490,524,565])
+    print('Bay lights on bracket scale',mapped.round(1),'residuals',error.round(1))
+    print('Outer spacing in bracket widths',round((centres[2]-centres[0])*scale/95,3))
+    assert error.max()<7.5
+    assert abs((mapped[2]-mapped[0])-75)<6
+    r,g,b=rgb[420:443,577:621].transpose(2,0,1)
+    shield=(g-r>14)&(b-r>10)
+    assert shield.sum()>180 and abs(np.nonzero(shield)[1].mean()+577-599)<3
+
+
 if __name__=='__main__':
     roof()
     frontage()
+    entrance()

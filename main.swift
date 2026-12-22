@@ -1593,6 +1593,8 @@ if CommandLine.arguments.contains("--test") {
         for (name,x,z,target,depth,pitch,fov) in [
             ("bakery",13.18,15.2,13.18,0.0,0.225,45.0),
             ("bakery-corner",23.9,6.4,17.42,-1.7,0.335,65.0),
+            ("bakery-skyline",30.96,10.76,18.96,-1.24,0.227,42.0),
+            ("bakery-entry",23.2,3.0,18.96,-1.24,0.269,61.0),
             ("bakery-wing",3.3,9.2,9.8,0.0,0.236,57.0)] {
             let p=Bakery.at(x,z), d=Bakery.at(target,depth)-p
             print("Bakery camera",name,world.clear(p))

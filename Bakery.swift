@@ -155,7 +155,31 @@ extension World {
             for y in [2.56,2.81] {f.panel(x,0.20,width,y,y+0.018,white)}
             collect(.wood)
         }
-        for x in [1.16,2.33] {sash(angle,x,0.93,false)}
+        // A shallow three-sided bay sits over the entrance. Keep each
+        // pane in its own plane so its reflection and shot normal turn
+        // towards the adjacent street even at the edge of the glass.
+        let cheeks=[(0.61,0.02),(1.26,0.365),(2.24,0.365),(2.89,0.02)]
+        for ((x,z),(xx,zz)) in zip(cheeks,cheeks.dropFirst()) {
+            let a=entry.point(x,z), b=entry.point(xx,zz)
+            let face=Front(m,a,b-a), length=distance(a,b)
+            let bay=Elevation(f:face,world:self,probe:angle.probe)
+            let mid=length/2, width=length-0.18
+            for (bottom,top,depth,tint) in [(4.17,4.24,0.098,stone),(4.24,4.54,0.042,red),
+                                             (4.54,4.62,0.106,stone),(4.62,6.69,0.029,stone)] {
+                face.box(mid,depth/2-0.055,length+depth*0.32,depth+0.11,bottom,top,tint)
+            }
+            for y in [4.17,6.69] {
+                m.quad(v(entry.point(x,-0.01),y),v(a,y),v(b,y),v(entry.point(xx,-0.01),y),stone)
+            }
+            collect(.stone)
+            bay.window(mid,0.056,width,4.67,6.47,1,2,white)
+            collect(.wood,true)
+            for s in [-1.0,1.0] {
+                face.panel(mid+s*width/6,0.11,0.014,5.6,6.46,white)
+            }
+            for y in [5.82,6.05,6.28] {face.panel(mid,0.11,width-0.1,y,y+0.014,white)}
+            collect(.wood)
+        }
         for x in [2.01,4.44] {
             sash(lane,x,1.18)
             lane.window(x,0.072,1.2,1.13,3.1,2,2,white)
@@ -185,10 +209,55 @@ extension World {
         entry.box(1.75,0.094,1.96,0.201,0.08,3.42,stone)
         for x in [0.76,2.74] {
             entry.box(x,0.163,0.33,0.34,0.05,3.43,stone)
-            entry.box(x,0.205,0.43,0.42,0.03,0.61,0xb29975)
-            for k in 0..<5 {entry.box(x,0.208+Double(k)*0.022,0.37,0.39,3.31+Double(k)*0.17,3.48+Double(k)*0.17,light)}
-            entry.circle(x,0.345,3.12,0.113,0x96765a)
+            entry.box(x,0.205,0.43,0.42,0.03,0.54,0xb29975)
+            for (y,width,z,high) in [(0.54,0.416,0.399,0.61),(0.61,0.382,0.376,0.69),
+                                     (3.28,0.414,0.416,3.36),(3.36,0.447,0.435,3.43),
+                                     (4.003,0.474,0.556,4.09),(4.09,0.521,0.584,4.17)] {
+                entry.box(x,z/2,width,z,y,high,light)
+            }
+            for s in [-1.0,1.0] {
+                entry.box(x+s*0.139,0.342,0.032,0.027,0.695,3.278,0xc3a17a)
+                entry.circle(x+s*0.125,0.371,3.227,0.074,0x89694e)
+                entry.circle(x+s*0.125,0.373,3.227,0.052,light)
+                entry.circle(x+s*0.125,0.375,3.227,0.029,0xa58361)
+            }
+            // Four convex flutes on each scroll bracket. The projecting
+            // lip carries the angled sill of the brick bay above.
+            for j in 0...3 {
+                let centre=x+Double(2*j-3)*0.051
+                func rib(_ i:Int,_ k:Int)->V {
+                    let t=Double(i)/8, a=Double(k)*Double.pi/4
+                    let z=0.396+0.109*t+0.041*cos(t*2*Double.pi)
+                    return entry.pos(centre-0.048*cos(a),z+0.048*sin(a),3.42+t*0.598)
+                }
+                for i in 0..<8 {for k in 0..<4 {
+                    m.quad(rib(i,k),rib(i,k+1),rib(i+1,k+1),rib(i+1,k),0xcca881)
+                }}
+            }
+            entry.box(x,0.266,0.39,0.229,3.42,4.01,0x937255)
+            for i in 0..<8 {
+                let a=Double(i)*Double.pi/4
+                entry.circle(x+0.065*cos(a),0.361,3.061+0.072*sin(a),0.034,0xb18a63)
+            }
+            entry.circle(x,0.367,3.061,0.049,light)
+            for j in 0..<3 {entry.circle(x,0.359,2.89+Double(j)*0.047,0.016+0.005*Double(j),0x96765a)}
         }
+        // The small shield is visible in the street photos. Its heraldry
+        // is indistinct, so use inset fields without invented lettering.
+        func shield(_ width:Double,_ z:Double,_ tint:Int) {
+            let p=entry.pos(1.75,z,3.047)
+            let outline=[(-1.0,1.0),(1.0,1.0),(0.91,-0.31),(0.63,-0.82),(0.0,-1.15),
+                         (-0.63,-0.82),(-0.91,-0.31),(-1.0,1.0)].map { x,y in
+                entry.pos(1.75+x*width,z,3.047+y*width*1.14)
+            }
+            for (a,b) in zip(outline,outline.dropFirst()) {m.tri(p,b,a,tint)}
+        }
+        shield(0.151,0.212,white)
+        shield(0.117,0.216,0x52757b)
+        entry.panel(1.75,0.219,0.014,2.927,3.176,0xd7b972)
+        entry.panel(1.75,0.22,0.218,3.078,3.093,0xd7b972)
+        entry.box(1.75,0.184,1.53,0.154,2.538,2.61,0xab8764)
+        entry.box(1.75,0.17,1.61,0.166,2.61,2.659,light)
         collect(.stone)
         entry.box(1.75,0.218,1.47,0.069,0.02,2.58,white)
         entry.panel(1.75,0.259,1.18,0.28,2.36,0xded6c3)
@@ -197,8 +266,6 @@ extension World {
             entry.panel(2.05,0.285,0.385,y+0.031,y+0.69,white)
         }
         entry.panel(2.03,0.29,0.21,1.61,1.88,0x6a6862)
-        entry.circle(1.75,0.211,3.01,0.142,white)
-        entry.circle(1.75,0.218,3.01,0.114,0x54747f)
         for x in [1.15,1.75,2.35] {entry.box(x,0.262,0.065,0.055,0.22,2.41,white)}
         collect(.wood)
         entry.panel(1.46,0.269,0.46,0.36,2.32,0x344451)
@@ -207,9 +274,15 @@ extension World {
         entry.rod(entry.pos(1.67,0.31,0.99),entry.pos(1.67,0.31,1.46),0.019,0x96794b)
         collect(.metal)
         // The clipped corner continues above the roof as a brick parapet.
-        entry.box(1.748,-0.09,3.36,0.26,8.09,9.08,red)
-        entry.box(1.748,-0.086,3.49,0.34,9.08,9.23,stone)
-        for x in [0.143,3.353] {entry.box(x,-0.57,0.15,0.96,8.1,9.08,red)}
+        let crown=[(0.39,-0.443),(1.18,0.04),(2.32,0.04),(3.11,-0.443)]
+        for ((x,z),(xx,zz)) in zip(crown,crown.dropFirst()) {
+            let a=entry.point(x,z), b=entry.point(xx,zz)
+            let wall=Front(m,a,b-a), span=distance(a,b)
+            wall.box(span/2,-0.143,span+0.013,0.286,8.09,9.31,red)
+            wall.box(span/2,-0.131,span+0.056,0.362,9.31,9.464,stone)
+            wall.box(span/2,-0.125,span+0.088,0.413,9.464,9.51,0x806b57)
+        }
+        for x in [0.50,3.0] {entry.box(x,-0.91,0.24,0.94,8.1,9.31,red)}
         collect(.stone)
         for x in Bakery.dormers {
             f.box(x,-1.47,1.21,1.68,8.46,9.89,0xbdb9ae)
@@ -219,7 +292,33 @@ extension World {
             front.window(x,-0.611,1.11,8.66,9.79,4,4,white)
             collect(.wood,true)
         }
-        for (x,z,top) in [(8.98,-3.12,11.87),(18.93,-3.61,11.92)] {
+        // Long return dormer facing the Birdcage, behind the end stack.
+        side.box(3.49,-1.62,3.54,1.71,8.48,9.91,0xccc6b7)
+        side.box(3.49,-1.55,3.71,1.89,9.91,10.01,0x59575a)
+        side.box(3.49,-0.688,3.65,0.154,9.84,9.925,white)
+        collect(.stone)
+        for x in [2.35,3.49,4.63] {
+            lane.window(x,-0.755,1.01,8.68,9.8,3,4,white)
+            collect(.wood,true)
+        }
+        let diamond=entry.pos(1.75,0.052,8.69)
+        m.quad(diamond-V(0,0.164,0),diamond+v(entry.u*0.126,0),
+               diamond+V(0,0.164,0),diamond-v(entry.u*0.126,0),light)
+        collect(.stone)
+        // The small projecting sign is visible on the approach from
+        // the Town Hall, just beyond the joint with the low white wing.
+        let blade=Front(m,f.point(8.54,0.829),f.n)
+        blade.box(0,0,1.036,0.081,3.495,4.061,0x947b63)
+        for s in [-1.0,1.0] {
+            let face=Front(m,blade.origin,blade.u*s)
+            face.panel(0,0.042,0.998,3.517,4.04,white)
+            face.sign("G A I L’S",0.857,0.16,0.047,3.793,0x8c2930)
+        }
+        collect(.wood)
+        f.box(8.54,0.824,0.071,1.263,4.112,4.166,black)
+        for z in [0.431,1.22] {f.box(8.54,z,0.028,0.038,4.058,4.117,black)}
+        collect(.metal)
+        for (x,z,top) in [(8.98,-3.12,11.87),(19.73,-2.89,11.92)] {
             f.box(x,z,0.79,0.77,8.24,top,red)
             f.box(x,z,0.96,0.94,top-0.36,top-0.26,stone)
             f.box(x,z,1.02,0.99,top-0.13,top,0x826954)
@@ -316,6 +415,24 @@ extension Bakery {
         }
         for i in 0...90 {precondition(world.clear(at(8.5+Double(i)*0.1,1.72)))}
         let q=(corner+end)/2, out=normalize(P(corner.y-end.y,end.x-corner.x))
+        let along=normalize(end-corner)
+        for (x,z,turn) in [(0.935,0.1925,0.345/0.65),(1.75,0.365,0.0),(2.565,0.1925,-0.345/0.65)] {
+            let p=corner+along*x+out*z
+            let normal=normalize(out-turn*along)
+            let hit=world.contact(v(p+normal*1.1,y+5.23),v(p-normal*0.15,y+5.23))!
+            precondition(hit.material == .glass && dot(hit.normal,v(normal,0))>0.99999)
+            precondition(abs(dot(hit.point-v(p,y+5.23),v(normal,0))-0.068)<0.001)
+        }
+        let bracket=corner+along*0.811
+        let hit=world.contact(v(bracket+out,y+3.69),v(bracket,y+3.69))!
+        precondition(hit.material == .stone && dot(hit.point-v(bracket,y),v(out,0))>0.44)
+        for sign in [-1.0,1.0] {
+            let origin=at(8.54+sign*0.75,0.83), target=at(8.54,0.83)
+            let hit=world.contact(v(origin,y+3.72),v(target,y+3.72))!
+            precondition(hit.material == .wood)
+            precondition(world.contact(v(origin,y+4.14),v(target,y+4.14))?.material == .metal)
+        }
+        print("Verified three bakery bay glass planes, stone bracket, blade and rail")
         precondition(world.clear(q+out) && !world.clear(q-out*0.1))
         print("Verified 3 Cornmarket roof step, four display panes, awnings and corner approach")
     }
