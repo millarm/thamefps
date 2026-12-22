@@ -11,7 +11,7 @@ private final class FrameSample: @unchecked Sendable {
     let sunlightUpdates=world.sunlight.updates, sunlightSlides=world.sunlight.slides
     let prepared=world.sunlight.prepared, hits=world.sunlight.hits, immediate=world.sunlight.immediate
     let prefetchGPU=world.sunlight.prefetchGPU, prefetchErrors=world.sunlight.prefetchErrors
-    var mapVisible=false
+    var mapVisible=false, windowVisible=false
     var busyAcquisition=false, direct=false, cadenceProbe=false
     var simulated=0.0, shots=0, bursts=0, cleared=0
     var pollWait=0.0, encoded=0.0, pixels=CGSize.zero, resizeTick=0
@@ -380,6 +380,7 @@ final class LiveProfile {
         frames.append(item)
         let actual=CGSize(width:drawable.texture.width,height:drawable.texture.height)
         item.mapVisible=hud.mapOpen
+        item.windowVisible=hud.window?.occlusionState.contains(.visible)==true
         item.cadenceProbe=probeCadence
         item.busyAcquisition=cadence.missed;item.direct=cadence.direct
         item.pixels=actual
@@ -424,6 +425,7 @@ final class LiveProfile {
             print("Verified \(resizeCount) drawable changes across \(sweepTick) resize ticks")
         }
         if resizeTest {precondition(resizeCount==18,"Incomplete drawable resize test")}
+        hud.reportPaint()
         world.sunlight.mirror.report()
         print("HUD paint calls including warm-up: \(hud.paints)")
         if mapTour && verifyOverlay {
@@ -460,12 +462,17 @@ final class LiveProfile {
             catch {print(error);exit(3)}
         }
         let start=frames[0].start
-        var output="frame,simulation_s,draw_s,encode_ms,gpu_ms,presented_s,draw_to_present_ms,interval_ms,callback,error,sunlight_updates,acquire_ms,sample_to_present_ms,sample_interval_ms,gpu_end_s,notified_s,site,fixed_yaw_rad,camera_yaw_rad,width_px,height_px,resize_tick,sunlight_slides,sunlight_prepared,sunlight_hits,sunlight_immediate,prefetch_gpu_ms,prefetch_errors,busy_acquisition,direct_presentation,cadence_probe,map_visible,simulation_ms,shots,active_bursts,drones_cleared,poll_wait_ms,camera_east_m,camera_south_m,camera_height_m,camera_pitch_rad,street\n"
+        var output="frame,simulation_s,draw_s,encode_ms,gpu_ms,presented_s,draw_to_present_ms,interval_ms,callback,error,sunlight_updates,acquire_ms,sample_to_present_ms,sample_interval_ms,gpu_end_s,notified_s,site,fixed_yaw_rad,camera_yaw_rad,width_px,height_px,resize_tick,sunlight_slides,sunlight_prepared,sunlight_hits,sunlight_immediate,prefetch_gpu_ms,prefetch_errors,busy_acquisition,direct_presentation,cadence_probe,map_visible,simulation_ms,shots,active_bursts,drones_cleared,poll_wait_ms,camera_east_m,camera_south_m,camera_height_m,camera_pitch_rad,street,window_visible\n"
         var delivered=[Double](), gpu=[Double](), latency=[Double](), response=[Double](), cadence=[Double](), errors=0, skipped=0, pending=0
+        var hidden=0, hiddenSkipped=0
         var mapIntervals=[Double]()
         for (i,s) in frames.enumerated() {
             let (time,cost,error,callback,end,notified)=s.read()
             let interval=time>0 && !delivered.isEmpty ? (time-delivered.last!)*1000:0
+            if !s.windowVisible {
+                hidden+=1
+                if time<=0 && callback {hiddenSkipped+=1}
+            }
             if mapTour {mapIntervals.append(interval)}
             if error {errors+=1}
             if cost>0 {gpu.append(cost*1000)}
@@ -479,7 +486,7 @@ final class LiveProfile {
             // Resolve names after the replay so the lookup cannot delay a frame.
             let street=streetName(P(Double(s.eye.x),Double(s.eye.z))).replacingOccurrences(of:"\"",with:"\"\"")
             output+="\(i),\(s.simulation),\(s.start-start),\(s.encoded*1000),\(cost*1000),\(time>0 ? time-start:0),\(time>0 ? (time-s.start)*1000:0),\(interval),\(callback),\(error),\(s.sunlightUpdates),\(wait),\(sampleTime),\(period),\(end-start),\(notified-start),\(s.site),\(s.fixedYaw),\(s.yaw),\(Int(s.pixels.width)),\(Int(s.pixels.height)),\(s.resizeTick),\(s.sunlightSlides),\(s.prepared),\(s.hits),\(s.immediate),\(s.prefetchGPU*1000),\(s.prefetchErrors),\(s.busyAcquisition),\(s.direct),\(s.cadenceProbe),\(s.mapVisible),\(s.simulated*1000),\(s.shots),\(s.bursts),\(s.cleared),\(s.pollWait*1000),"
-            output+="\(s.eye.x),\(s.eye.z),\(s.eye.y),\(s.pitch),\"\(street)\"\n"
+            output+="\(s.eye.x),\(s.eye.z),\(s.eye.y),\(s.pitch),\"\(street)\",\(s.windowVisible)\n"
         }
         let path=mapTour ? "build/map-tour.csv":(tour ? "build/tour.csv":"build/live.csv")
         do {try output.write(toFile:path,atomically:true,encoding:.utf8)}
@@ -512,6 +519,7 @@ final class LiveProfile {
         } else {
             print("Live Metal run: \(Int(resolution.width)) × \(Int(resolution.height)), \(run.index) drones, \(run.shots) shots, \(run.shield) shield.")
         }
+        print("Window not visible at submission:",hidden,"frames,",hiddenSkipped,"skipped")
         print("Display ticks while a drawable was pending: \(busy)")
         print("Submitted \(frames.count), presented \(delivered.count), skipped \(skipped), missing callbacks \(pending), unavailable drawables \(failures), Metal errors \(errors).")
         func summary(_ name:String,_ times:[Double]) {

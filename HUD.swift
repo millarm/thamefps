@@ -34,6 +34,56 @@ final class HUD:NSView {
         let aim=P(yaw,atan2(d.y,length(flat))-run.pitch)
         return length_squared(aim)>1e-10 ? normalize(aim):P(1,0)
     }
+    private let partialHUD=CommandLine.arguments.contains("--partial-hud") && CommandLine.arguments.contains("--live-profile")
+    // Invalidate both ends of a transition. AppKit unions outstanding
+    // requests when several simulation updates precede one paint.
+    func playRegions(_ next:Run)->[NSRect] {
+        let w=bounds.width, h=bounds.height
+        guard running, !mapOpen, aimEditor==nil, !next.exploring, !state.exploring,
+              state.result == .playing, next.result == .playing,
+              next.hurt<=0, state.hurt<=0, w>0, h>0 else {return [bounds]}
+        // The top strip includes the extended split panel at the ring road.
+        var regions=[NSRect(x:0,y:h-168,width:w,height:168)]
+        let turning=Self.turnHint(next,w/h) != nil || Self.turnHint(state,w/h) != nil
+        let radius=turning ? max(132,ceil(min(h*0.27,w*0.31))+18):132
+        regions.append(NSRect(x:w/2-radius,y:h/2-radius,width:2*radius,height:2*radius).integral)
+        if state.shield != next.shield || state.stance != next.stance {
+            regions.append(NSRect(x:20,y:22,width:190,height:92))
+        }
+        if state.ammo != next.ammo || state.reload != next.reload {
+            regions.append(NSRect(x:w-208,y:22,width:190,height:64))
+        }
+        return regions.map{$0.intersection(bounds)}.filter{!$0.isEmpty}
+    }
+
+    func play(_ pose:Run) {
+        if !partialHUD {needsDisplay=true}
+        else {for rect in playRegions(pose) {setNeedsDisplay(rect)}}
+        running=true
+        state=pose
+    }
+
+    private let profilePaint=CommandLine.arguments.contains("--live-profile")
+    private var measuredPaints=0, measuredFraction=0.0
+    private func recordPaint() {
+        guard running, !state.exploring, !mapOpen, bounds.width>0, bounds.height>0 else {return}
+        var rects:UnsafePointer<NSRect>?, count=0
+        getRectsBeingDrawn(&rects,count:&count)
+        guard let rects,count>0 else {return}
+        // AppKit can include backing-store padding outside the view.
+        let area=UnsafeBufferPointer(start:rects,count:count).reduce(0.0){sum,rect in
+            let clipped=rect.intersection(bounds)
+            return sum+clipped.width*clipped.height
+        }
+        measuredFraction+=area/(bounds.width*bounds.height)
+        measuredPaints+=1
+    }
+    func reportPaint() {
+        if measuredPaints>0 {
+            let percent=100*measuredFraction/Double(measuredPaints)
+            print("Combat HUD:",measuredPaints,"paints, mean AppKit dirty area",percent,"%")
+        }
+    }
     private(set) var paints=0
     var records=CourseRecords()
     var newBest=false
@@ -147,6 +197,7 @@ final class HUD:NSView {
     }
     override func draw(_ dirtyRect:NSRect) {
         paints+=1
+        if profilePaint {recordPaint()}
         if !running || state.exploring || state.result != .playing {sight=SightGuide()}
         if let aimEditor {drawAim(aimEditor);return}
         if mapOpen {drawMap();return}
@@ -606,5 +657,67 @@ final class HUD:NSView {
             }
         }
         label("© OpenStreetMap contributors",w-16,6,10,white,false,1)
+    }
+}
+
+extension HUD {
+    /// Compare a retained, partially cleared transparent overlay against a
+    /// fresh full paint. Exercise odd window sizes and Retina backing pixels.
+    static func checkPlayRegions() {
+        for (w,h,scale) in [(801,541,1),(960,540,2),(1920,1080,1)] {
+            let frame=NSRect(x:0,y:0,width:w,height:h)
+            let live=HUD(frame:frame), reference=HUD(frame:frame)
+            let width=w*scale, height=h*scale, bytes=width*height*4
+            func canvas()->NSBitmapImageRep {
+                NSBitmapImageRep(bitmapDataPlanes:nil,pixelsWide:width,pixelsHigh:height,bitsPerSample:8,
+                    samplesPerPixel:4,hasAlpha:true,isPlanar:false,colorSpaceName:.deviceRGB,bytesPerRow:4*width,bitsPerPixel:32)!
+            }
+            let retained=canvas(), fresh=canvas()
+            func paint(_ hud:HUD,_ image:NSBitmapImageRep,_ regions:[NSRect]) {
+                NSGraphicsContext.saveGraphicsState()
+                defer {NSGraphicsContext.restoreGraphicsState()}
+                let context=NSGraphicsContext(bitmapImageRep:image)!
+                NSGraphicsContext.current=context
+                let cg=context.cgContext
+                cg.scaleBy(x:CGFloat(scale),y:CGFloat(scale))
+                cg.addRects(regions);cg.clip()
+                cg.clear(frame)
+                hud.draw(frame)
+            }
+            var run=Run()
+            var partial=0
+            for i in 0..<18 {
+                switch i {
+                case 1:run.yaw+=Double.pi
+                case 2:run.yaw-=Double.pi;run.kick=1;run.ammo-=1
+                case 3:run.zoom=1;run.kick=0;run.lock=1.8
+                case 4:run.barrelBlocked=true;run.reload=0.9
+                case 5:run.reload=0.2;run.shield-=20
+                case 6:run.reload=0;run.ammo=12;run.barrelBlocked=false
+                case 7:run.hurt=0.3;run.impactBearing=P(1,0)
+                case 8:run.hurt=0
+                case 9:run=Run.challenge(2)
+                case 10:run.index=1;run.time=22
+                case 11:run.exploring=true
+                case 12:run=Run()
+                case 13...16:
+                    var controls=Controls()
+                    controls.crouch=i<16
+                    _=run.advance(0.1,controls)
+                default:run=Run()
+                }
+                live.street=i%2==0 ? "HIGH STREET":"CORNMARKET"
+                reference.street=live.street
+                let regions=live.playRegions(run)
+                if regions != [frame] {partial+=1}
+                live.state=run;live.running=true
+                reference.state=run;reference.running=true
+                paint(live,retained,regions);paint(reference,fresh,[frame])
+                precondition(memcmp(retained.bitmapData!,fresh.bitmapData!,bytes)==0,
+                             "HUD mismatch at \(w)x\(h) @\(scale)x, step \(i)")
+            }
+            precondition(partial>=12)
+            print("Verified HUD redraws",width,height,partial,"partial paints")
+        }
     }
 }

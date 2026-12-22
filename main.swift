@@ -95,6 +95,7 @@ if CommandLine.arguments.contains("--test") {
     Synthesis.validate()
     checkAmbience()
     try Soundscape.checkAcoustics()
+    HUD.checkPlayRegions()
     SightGuide.check()
     checkMap()
     WalkGrid.check()

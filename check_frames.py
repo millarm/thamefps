@@ -468,11 +468,29 @@ def report_streets(rows):
               f" longest {float(worst['interval_ms']):.2f} ms at frame {worst['frame']}")
 
 
+def visibility_counts(rows):
+    """Distinguish occlusion at submission from missing presentation callbacks."""
+    counts = Counter()
+    for r in rows:
+        visibility = r["window_visible"]
+        if visibility not in ("true", "false"):
+            raise ValueError(f"invalid window visibility at {r['frame']}")
+        status = "presented" if float(r["presented_s"]) > 0 else (
+            "skipped" if r["callback"] == "true" else "pending")
+        counts[visibility, status] += 1
+    return counts
+
+
 def audit(path):
     with path.open(newline="") as stream:
         rows = list(csv.DictReader(stream))
     if len(rows) < 100:
         raise ValueError(f"{path}: incomplete run")
+    if "window_visible" in rows[0]:
+        counts = visibility_counts(rows)
+        for visible, label in [("true", "visible"), ("false", "occluded")]:
+            print(f"  window {label} at submission, " + ", ".join(
+                f"{counts[visible, state]} {state}" for state in ("presented", "skipped", "pending")))
     # Preserve the combat diagnostics even if the presentation audit fails.
     combat_timing(path, rows)
     response, intervals, cadence = [], [], []
