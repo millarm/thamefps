@@ -6,6 +6,7 @@ import json, math
 import xml.etree.ElementTree as E
 import numpy as np, rasterio, shapely as sh
 from national_grid import registration
+from solar_sites import recover
 
 town=json.load(open('town.json'));survey=json.load(open('survey.json'));roofs=json.load(open('roofs.json'))
 lon,lat=town['origin'];grid=registration(legacy=True)
@@ -69,8 +70,8 @@ for b in town['buildings']:
     x,y=np.meshgrid(np.arange(p.bounds[0],p.bounds[2],.5),np.arange(p.bounds[1],p.bounds[3],.5))
     k=sh.contains_xy(p,x,y);h=height(x[k],y[k]);top=float(np.percentile(h,90))
     if 1.5<top<3.6:low.append([b['id'],round(max(2.05,min(top,2.6)),2)])
-json.dump(dict(solar=solar,lines=lines,hedge=hedge,low=low,
-    attribution='© OpenStreetMap contributors, ODbL 1.0. Contains Environment Agency data © 2022.'),
+json.dump(dict(solar=solar,sites=recover(town,survey,solar),lines=lines,hedge=hedge,low=low,
+    attribution='© OpenStreetMap contributors, ODbL 1.0. Contains OS data © Crown copyright and database right 2026. Contains Environment Agency data © 2022.'),
     open('outer.json','w'),separators=(',',':'),ensure_ascii=False)
 print(len(solar),'arrays,',sum(s[3] for s in solar),'modules,',unknown,'without a count;',len(lines),'lines,',
       sum(map(len,lines)),'poles;',len(hedge),'hedge plants;',len(low),'outbuildings',low)

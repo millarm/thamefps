@@ -3,11 +3,18 @@ import simd
 
 /// Mapped features outside the centre. outer.py writes this file.
 struct Outer: Decodable {
+    struct Site:Decodable {let building:Building, roof:Roof, home:Home}
+    let sites:[Site]
     let solar:[[Double]], lines:[[P]], hedge:[[Double]], low:[[Double]]
     static let local:Outer=try! JSONDecoder().decode(Outer.self,from:Data(contentsOf:
         Bundle.main.url(forResource:"outer",withExtension:"json")!))
-    /// Single-storey outbuildings whose outline has no mapped height.
+    /// Restore surveyed roof runs and adjust low outbuilding heights.
     static func fit(_ town:inout Town,_ roofs:inout [Int:Roof]) {
+        for site in local.sites {
+            precondition(roofs[site.building.id]==nil)
+            town.buildings.append(site.building)
+            roofs[site.building.id]=site.roof
+        }
         let heights=Dictionary(uniqueKeysWithValues:local.low.map{(Int($0[0]),$0[1])})
         for (i,b) in town.buildings.enumerated() {
             guard let h=heights[b.id],let r=roofs[b.id] else {continue}
@@ -24,11 +31,13 @@ private struct ModuleLayout {
 }
 struct SolarArray {
     let centre:V, normal:V, modules:Int, mapped:Int
+    let building:Int, source:P, centres:[V]
 }
 
 extension World {
     func solarRoofs(_ buildings:[Building]) {
         let long=1.70, wide=1.02, gap=0.02
+        var occupied=[Int:[(V,V,V,Double,Double)]]()
         for row in Outer.local.solar {
             let p=P(row[0],row[1]), bearing=row[2]*Double.pi/180, count=Int(row[3])
             let facing=P(sin(bearing),-cos(bearing))
@@ -41,6 +50,9 @@ extension World {
             let near=buildings.filter{distance_squared($0.points[0],p)<14400 && roofs[$0.id] != nil}
                 .map{($0,reach($0))}.min{$0.1<$1.1}
             guard let (b,off)=near, off<3.5, let roof=roofs[b.id] else {solarMissing.append((p,true));continue}
+            // Node 9767513565 lists 1,012 units on a small domestic roof.
+            // Keep the roof, withhold the array pending a corrected count.
+            if p==P(560.32,294.98) && count==1012 {solarMissing.append((p,false));continue}
             let ground=survey.height(b.points.reduce(P.zero,+)/Double(b.points.count))
             let pts=roof.positions(wallHeight(b),ground+wallHeight(b))
             // Join the triangles of each plane.
@@ -86,6 +98,12 @@ extension World {
                 }
                 func free(_ q:P,_ w:Double,_ h:Double)->Bool {
                     for x in [-0.5,0,0.5] {for y in [-0.5,0,0.5] where !covered(q+P(x*(w+0.24),y*(h+0.24))) {return false}}
+                    if let existing=occupied[b.id] {
+                        for (mid,axis,rise,hw,hh) in existing where abs(dot(axis,c))>0.999 && abs(dot(rise,up))>0.999 {
+                            let d=flat(mid)-q
+                            if abs(d.x)<hw+w/2 && abs(d.y)<hh+h/2 {return false}
+                        }
+                    }
                     return !stacks.contains{abs($0.x-q.x)<w/2+0.12 && abs($0.y-q.y)<h/2+0.12}
                 }
                 let lo=tris.reduce(P(1e9,1e9)){simd_min($0,simd_min($1.0,simd_min($1.1,$1.2)))}
@@ -133,6 +151,30 @@ extension World {
                     func ring(_ q:P)->Double {max(abs(q.y-target.y)*1.9,abs(q.x-target.x))+abs(q.y-target.y)*0.01}
                     cells.sort{ring($0.0)<ring($1.0)}
                     cells=Array(cells.prefix(count))
+                    // A point near an eave can put every row of a grid
+                    // centred on the pin just outside the usable slope.
+                    // Try translated grids in both orientations on small
+                    // roofs, keeping the original layout on ties.
+                    if count<=40 && cells.count<count {
+                        for portrait in [true,false] {
+                            let w=portrait ? wide:long, h=portrait ? long:wide
+                            let pitch=P(w+gap,h+gap)
+                            let end=SIMD2<Int>(floor((hi-lo)/pitch))
+                            for du in 0..<4 {for dv in 0..<4 {
+                                let inset=lo+P(w,h)/2+P(repeating:0.12)
+                                let start=inset+pitch*P(Double(du),Double(dv))/4
+                                var grid=[(P,Bool)]()
+                                for i in 0...end.x {for j in 0...end.y {
+                                    let q=start+pitch*P(Double(i),Double(j))
+                                    if distance_squared(q,target)<64 && free(q,w,h) {grid.append((q,portrait))}
+                                }}
+                                if grid.count>cells.count {
+                                    grid.sort{ring($0.0)<ring($1.0)}
+                                    cells=Array(grid.prefix(count))
+                                }
+                            }}
+                        }
+                    }
                     if cells.isEmpty {return nil}
                     best=layout(20+Double(count-cells.count)*0.5,cells)
                 }
@@ -142,9 +184,12 @@ extension World {
             guard let r=chosen else {solarMissing.append((p,false));continue}
             let m=tile(p)
             var middle=V.zero
+            var centres=[V]()
             for (q,portrait) in r.cells {
                 let half=P(portrait ? wide:long,portrait ? long:wide)/2
                 let mid=r.origin+r.across*q.x+r.up*q.y
+                occupied[b.id,default:[]].append((mid,r.across,r.up,half.x,half.y))
+                centres.append(mid)
                 middle+=mid/Double(r.cells.count)
                 func at(_ x:Double,_ y:Double,_ h:Double)->V {mid+r.across*x+r.up*y+r.normal*h}
                 let top=0.115, rim=0.032
@@ -152,7 +197,22 @@ extension World {
                     m.quad(at(x0,y0,top),at(x1,y0,top),at(x1,y1,top),at(x0,y1,top),tint)
                 }
                 let x=half.x,y=half.y
-                face(-x+rim,-y+rim,x-rim,y-rim,0x1b2738)
+                // Fine busbars and the central cell gap sit in the panel
+                // plane. Split the dark silicon to avoid coplanar overlays.
+                let across=portrait ? x:y, along=portrait ? y:x
+                func strip(_ a:Double,_ b:Double,_ low:Double,_ high:Double,_ color:Int) {
+                    if portrait {face(a,low,b,high,color)} else {face(low,a,high,b,color)}
+                }
+                let span=(across-rim)*2/6
+                for i in 0..<6 {
+                    let a=rim-across+Double(i)*span, b=a+span
+                    let tint=(i+Int(abs(q.x)))%3==0 ? 0x1b293b:0x192637
+                    let edge=i==5 ? b:b-0.004
+                    strip(a,edge,rim-along,-0.006,tint)
+                    strip(a,edge,0.006,along-rim,tint)
+                    if i<5 {strip(edge,b,rim-along,along-rim,0x414d59)}
+                    strip(a,edge,-0.006,0.006,0x65707a)
+                }
                 for s in [-1.0,1.0] {
                     face(-x,s*y-(s>0 ? rim:0),x,s*y+(s>0 ? 0:rim),0x7f868c)
                     face(s*x-(s>0 ? rim:0),-y+rim,s*x+(s>0 ? 0:rim),y-rim,0x7f868c)
@@ -162,7 +222,7 @@ extension World {
                     m.quad(at(a.x,a.y,0.02),at(b.x,b.y,0.02),at(b.x,b.y,top),at(a.x,a.y,top),0x383c40)
                 }
             }
-            solarArrays.append(SolarArray(centre:middle,normal:r.normal,modules:r.cells.count,mapped:count))
+            solarArrays.append(SolarArray(centre:middle,normal:r.normal,modules:r.cells.count,mapped:count,building:b.id,source:p,centres:centres))
         }
     }
 }
@@ -170,10 +230,27 @@ extension World {
 func checkSolar() {
     let arrays=world.solarArrays
     precondition(arrays.count+world.solarMissing.count==Outer.local.solar.count)
-    // Newer houses absent from both outlines leave some arrays without a
-    // roof. Others face across a fitted ridge. Neither is forced to fit.
+    let sites=Outer.local.sites
+    for site in sites {
+        let b=site.building
+        let centre=b.points.reduce(P.zero,+)/Double(b.points.count)
+        precondition(!world.clear(centre) && b.points.allSatisfy{inside($0,world.town.boundary)})
+        let others=world.town.buildings+world.survey.buildings
+        for other in others where other.id != b.id && distance_squared(other.points[0],centre)<10000 {
+            let overlap=b.points.contains{inside($0,other.points)} || other.points.contains{inside($0,b.points)}
+            precondition(!overlap,"Overlapping buildings \(b.id) and \(other.id)")
+        }
+        for a in arrays where a.building==b.id {
+            print("Recovered solar",b.id,a.source,a.modules,a.mapped)
+            for p in a.centres {
+                let hit=world.contact(p+V(0,0.3,0),p-V(0,0.3,0))
+                precondition(abs((hit?.point.y ?? -1000)-p.y)<0.035,"Unsupported panel at \(p)")
+            }
+        }
+    }
+    for (p,missing) in world.solarMissing {print("Unresolved solar",p,missing ? "building":"layout or count")}
     let unmapped=world.solarMissing.filter{$0.1}.count
-    precondition(arrays.count>=110,"Placed only \(arrays.count) arrays")
+    precondition(arrays.count>=133,"Placed only \(arrays.count) arrays")
     var clear=0
     for a in arrays {
         precondition(a.modules>0 && a.modules<=a.mapped && a.normal.y>0.35)
@@ -188,5 +265,5 @@ func checkSolar() {
         guard let b=world.town.buildings.first(where:{$0.id==Int(row[0])}) else {continue}
         precondition(world.wallHeight(b)<3,"Outbuilding \(b.id)")
     }
-    print("Placed \(arrays.count) of \(Outer.local.solar.count) mapped solar arrays with \(arrays.reduce(0){$0+$1.modules}) of \(arrays.reduce(0){$0+$1.mapped}) modules. \(unmapped) have no mapped building and \(world.solarMissing.count-unmapped) have no matching slope")
+    print("Placed \(arrays.count) of \(Outer.local.solar.count) mapped solar arrays with \(arrays.reduce(0){$0+$1.modules}) of \(arrays.reduce(0){$0+$1.mapped}) modules. \(unmapped) have no mapped building and \(world.solarMissing.count-unmapped) lack a supported layout or count")
 }
