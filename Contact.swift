@@ -139,6 +139,13 @@ extension World {
                 for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
             }
         }
+        let moats=Moats.at(7,4)
+        if distance_squared(moats,simd_clamp(moats,simd_min(origin,end),simd_max(origin,end)))<225 ||
+            distance_squared(Moats.end(7,8),simd_clamp(Moats.end(7,8),simd_min(origin,end),simd_max(origin,end)))<225 {
+            for part in moatsParts where part.intersects(rayMin,rayMax) {
+                for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
+            }
+        }
         let michaelis=Michaelis.at(11,3.5)
         if distance_squared(michaelis,simd_clamp(michaelis,simd_min(origin,end),simd_max(origin,end)))<225 {
             for part in michaelisParts where part.intersects(rayMin,rayMax) {

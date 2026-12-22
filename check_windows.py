@@ -315,7 +315,10 @@ def check():
     michaelis={f'michaelis/{i}-{side}' for i in range(5) for side in ('front','rear')}
     michaelis.update(['michaelis/2-dormer','michaelis/4-bay'])
     assert {k for k in atlas if k.startswith('michaelis/')}==michaelis
-    assert len(atlas) == len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
+    moats={'moats/'+k for k in ['0-front','0-side','0-rear','1-front','1-side','2-porch','3-garden','4-garden']}
+    moats.update('moats/'+k for k in ['5-front','5-rear','5-gable','6-return','7-return','7-link'])
+    assert {k for k in atlas if k.startswith('moats/')}==moats
+    assert len(atlas) == len(moats)+len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():

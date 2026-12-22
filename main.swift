@@ -105,6 +105,7 @@ if CommandLine.arguments.contains("--test") {
     try CrossKeys.check(world)
     try ParkCourt.check(world)
     try Westgate.check(world)
+    try Moats.check(world)
     try Michaelis.check(world)
     try GrainStore.check(world)
     try Wellington.check(world)
@@ -828,6 +829,12 @@ if CommandLine.arguments.contains("--test") {
             ("play-hop",PlayArea.at(27.32,2.1),PlayArea.at(27.32,4.4),1.62,-0.609),
             ("play-climb",PlayArea.at(10.43,8.35),PlayArea.at(8.67,16.9),1.67,0.07),
             ("play-gate",PlayArea.at(27.32,-2.16),PlayArea.at(27.32,13.8),1.67,0.027),
+            ("moats-end",Moats.end(24.418,4.367),Moats.end(12.55,1.648),0.675,0.14288),
+            ("moats-drive",Moats.end(29,3.84),Moats.end(12.55,6.6),1.69,0.14),
+            ("moats-photo",Moats.at(-0.215,-12.033),Moats.at(4.44,-0.035),0.492,0.10096),
+            ("moats-lane",Moats.at(16.9,-6.84),Moats.at(10.21,0.28),1.69,0.182),
+            ("moats-aerial",Moats.at(-86.495,-127),Moats.at(-3.132,10.05),56.751,-0.456614),
+            ("moats-garden",Moats.at(21.3,18.3),Moats.at(6.5,4.2),15.7,-0.56),
             ("michaelis-photo",Michaelis.at(-3.819,22.692),Michaelis.at(6.26,7.68),0.526,0.23022),
             ("michaelis-east",Michaelis.at(28,16),Michaelis.at(15,6.62),1.69,0.168),
             ("michaelis-aerial",Michaelis.at(23,29),Michaelis.at(11,3.6),24,-0.62),
@@ -952,6 +959,14 @@ if CommandLine.arguments.contains("--test") {
             if name.hasPrefix("westgate-") && rise<5 {precondition(world.clear(p),name)}
             if name.hasPrefix("corbetts-") && rise<5 {precondition(world.clear(p),name)}
             if name.hasPrefix("grain-") && rise<3 {precondition(world.clear(p),name)}
+            if name=="moats-end" {
+                camera.camera!.fieldOfView=45.74
+                camera.position=sc(v(p,world.survey.height(Moats.end(8.71,6.595))+rise))
+            }
+            if name=="moats-photo" || name=="moats-aerial" {
+                camera.camera!.fieldOfView=name=="moats-photo" ? 47.914:39.445
+                camera.position=sc(v(p,world.survey.height(Moats.at(7,4))+rise))
+            }
             if name=="michaelis-photo" {
                 camera.camera!.fieldOfView=45.203
                 camera.position=sc(v(p,world.survey.height(Michaelis.at(11,3.55))+rise))
@@ -980,7 +995,7 @@ if CommandLine.arguments.contains("--test") {
             if name=="gallery-photo" {camera.camera!.fieldOfView=61.006989}
             if name=="pearce" {camera.camera!.fieldOfView=28}
             if name=="pearce-head" {camera.camera!.fieldOfView=19}
-            let size=name=="michaelis-photo" ? CGSize(width:1380,height:920):name=="grain-photo" ? CGSize(width:1600,height:1048):name=="wellington-photo" ? CGSize(width:1380,height:922):name=="corbetts-photo" ? CGSize(width:1600,height:1044):name=="westgate-photo" ? CGSize(width:1620,height:1080):name=="park-garden" ? CGSize(width:1380,height:926):name=="keys-photo" ? CGSize(width:960,height:720):
+            let size=name=="moats-end" ? CGSize(width:1380,height:918):name=="moats-photo" ? CGSize(width:1480,height:982):name=="moats-aerial" ? CGSize(width:2048,height:1152):name=="michaelis-photo" ? CGSize(width:1380,height:920):name=="grain-photo" ? CGSize(width:1600,height:1048):name=="wellington-photo" ? CGSize(width:1380,height:922):name=="corbetts-photo" ? CGSize(width:1600,height:1044):name=="westgate-photo" ? CGSize(width:1620,height:1080):name=="park-garden" ? CGSize(width:1380,height:926):name=="keys-photo" ? CGSize(width:960,height:720):
                 name=="gas-photo" ? CGSize(width:720,height:960):
                 name=="seymour-photo" ? CGSize(width:1160,height:507):
                 name=="seymour-court" ? CGSize(width:930,height:407):
