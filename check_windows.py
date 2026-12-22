@@ -74,6 +74,26 @@ def check_displays():
     print(f'Shelf LOD, {changed.sum()} pixels, relative error {error:.3f}, correlation {correlation:.3f}')
     assert error < 0.30 and correlation > 0.72
 
+    # The upper row by the Superdrug entrance has a printed bottle.
+    # Check that the ink and paper survive both shelf representations.
+    for image in (full, flat):
+        body = image[:, 168:198, 291:300].mean(axis=0)
+        edges = np.abs(np.diff(body, axis=0))
+        print('Pharmacy label, fraction of strong vertical changes', round((edges > 18).mean(), 3))
+        assert (edges > 18).mean() > 0.20
+
+    # A pale cap, sloped shoulders and oval paper label on the rightmost
+    # blue bottle behind the supermarket window. The previous box had
+    # almost uniform brightness across the entire top of this region.
+    pane = read('build/mirror-shop-clear.png').mean(axis=0)
+    cap = pane[577:585, 922:971].mean(axis=0)
+    width = np.count_nonzero(cap > 110)
+    paper = pane[625:633, 941:955].mean()
+    neck = pane[601:611, 941:955].mean()
+    print('Supermarket cap width and paper contrast', width, round(paper-neck, 1))
+    assert 15 < width < 30 and paper-neck > 32
+    assert min(cap[16:32]) > 115 and max(cap[:8].max(), cap[-8:].max()) < 95
+
     # Hand-read centres in the Fields Commercial marketing photograph,
     # scaled to 840 px wide. Locate openings by colour against the brick
     # piers. Each strip spans a whole frontage, not individual search boxes.

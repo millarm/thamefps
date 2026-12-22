@@ -97,6 +97,8 @@ extension World {
         let travel=name.contains("Travel") || ["Tim Russ","Connells","Nationwide"].contains(name)
         let cafe=["Costa","Candelo Lounge","The James Figg","The Birdcage","The Spread Eagle","What's Cooking"].contains(name)
         let pharmacy=["Boots","Superdrug","Bayfields","Specsavers"].contains(name)
+        let chemist=name=="Superdrug" || name=="Boots"
+        let groceries=name=="Sainsbury's" || name=="Morrisons Daily"
         let trim=pharmacy ? 0xdddeda:cafe ? 0x856446:0x827963
         let stock=[0xbba073,0xb7c7c9,0x365466,0xd4c0a3,0x88564a,0x9aaba1,0x7d8555,0xb3a99b]
         for j in 0..<bays {
@@ -212,6 +214,10 @@ extension World {
                         let high=y+(stationery ? 0.27:0.17)+Double(seed%5)*0.029
                         let tint=stock[seed%stock.count]
                         let width=pitch*(pharmacy ? 0.68:0.84)
+                        if chemist || groceries {
+                            display.package(flat,pos,z,width,y+0.037,high,seed,chemist)
+                            continue
+                        }
                         let body=pharmacy && seed%2==0 ? cream:tint
                         display.box(pos,z,width,0.093,y+0.037,high,body)
                         flat.panel(pos,z+0.0465,width,y+0.037,high,body)
@@ -268,5 +274,97 @@ extension World {
                 emit(l,r,v(a,h),wall);emit(r,v(c,h),v(a,h),wall)
             }
         }
+    }
+}
+
+
+// Product coordinates are local to the package. Plain stock, lids and
+// unprinted faces keep the batch's zero or negative texture coordinates.
+extension Front {
+    static let packagePrint="""
+    #pragma body
+    float2 labelUV=_surface.diffuseTexcoord;
+    float2 aa=clamp(fwidth(labelUV)*0.55,float2(0.002),float2(0.45));
+    if (labelUV.x>0.5) {
+        float layout=floor(labelUV.x/2.5);
+        float2 p=float2(labelUV.x-1.5-layout*2.5,labelUV.y-0.5);
+        float3 ink=_surface.diffuse.rgb;
+        float3 paper=float3(0.87,0.83,0.71);
+        float2 edge=1.0-smoothstep(float2(.37,.32)-aa,float2(.37,.32)+aa,abs(p));
+        float stamp=1.0-smoothstep(.103-aa.x,.103+aa.x,length(float2(p.x,(p.y-.134)*1.5)));
+        float2 title=1.0-smoothstep(float2(.255,.027)-aa,float2(.255,.027)+aa,abs(p+float2(0,.01)));
+        float2 line=1.0-smoothstep(float2(.177,.019)-aa,float2(.177,.019)+aa,abs(p+float2(0,.115)));
+        float band=1.0-smoothstep(.034-aa.y,.034+aa.y,abs(p.y+.226));
+        if (layout>0.5 && layout<1.5) {
+            // Inverted sleeve with a pale roundel and dark belly band.
+            float3 dye=ink;
+            ink=paper;
+            paper=dye;
+            edge.y=1.0;
+        } else if (layout>1.5) {
+            float oval=length(float2(p.x,p.y*1.35));
+            edge=float2(1.0-smoothstep(.35-aa.x,.35+aa.x,oval),1.0);
+            stamp=0.0;
+            band=0.0;
+        }
+        float printMask=saturate(stamp+title.x*title.y+line.x*line.y+band);
+        _surface.diffuse.rgb=mix(ink,paper,edge.x*edge.y*(1.0-printMask)*.92);
+    }
+    """
+
+    func package(_ flat:Front,_ x:Double,_ z:Double,_ width:Double,_ base:Double,
+                 _ top:Double,_ seed:Int,_ chemist:Bool) {
+        let palette=chemist ? [0x367688,0xad666d,0x597970,0x494768,0xb67543,0x497ba2]:
+                              [0x987338,0x943d32,0x4e697f,0x55683b,0xbb7444,0x904537]
+        let tint=palette[seed%palette.count]
+        let lid=[0xf1e8d9,0x31343b,0xc0ad83,0xe3ddcf][seed%4]
+        let height=top-base, radius=width*0.47
+        let form=seed%5
+        let carton=form==0 || form==3
+        let jar=form==1
+        let shoulder=carton ? top:base+height*(jar ? 0.81:0.72)
+        let depth=min(0.0465,radius)
+
+        func printFace(_ batch:Batch,_ start:Int) {
+            for i in start..<batch.vert.count {
+                let a=batch.vert[i], p=V(a.pos)
+                if carton && dot(V(a.normal),v(n,0))<0.99 {continue}
+                let dx=dot(P(p.x,p.z)-point(x,z),u)
+                let uv=P(1.5+2.5*Double(seed%3)+dx/width,(p.y-base-batch.offset)/(shoulder-base))
+                batch.vert[i]=Vertex(pos:a.pos,normal:a.normal,rgb:a.rgb,uv:SIMD2<Float>(uv))
+            }
+        }
+        let first=flat.m.vert.count
+        flat.panel(x,z+depth,width,base,shoulder,tint)
+        printFace(flat.m,first)
+        if carton {
+            // Only the outward panel carries the print.
+            let mark=m.vert.count
+            box(x,z,width,depth*2,base,top,tint)
+            printFace(m,mark)
+            return
+        }
+        let cap=jar ? 0.96:form==2 ? 0.46:0.33
+        let neck=base+height*(jar ? 0.85:0.86)
+        let sides=10
+        func rim(_ i:Int,_ y:Double,_ scale:Double)->V {
+            let angle=(Double(i)-0.5)*2*Double.pi/Double(sides)
+            return v(point(x+radius*scale*sin(angle),z+depth*scale*cos(angle)),y)
+        }
+        for i in 0..<sides {
+            let a=rim(i,shoulder,1), b=rim(i+1,shoulder,1)
+            let c=rim(i,neck,cap), d=rim(i+1,neck,cap)
+            let e=rim(i,top,cap), f=rim(i+1,top,cap)
+            let start=m.vert.count
+            m.quad(rim(i,base,1),rim(i+1,base,1),b,a,tint)
+            if i<=2 || i>=sides-2 {printFace(m,start)}
+            m.quad(a,b,d,c,tint)
+            m.quad(c,d,f,e,lid)
+            m.tri(e,f,v(point(x,z),top),lid)
+        }
+        let w=width*0.5
+        flat.m.quad(v(point(x-w,z+depth),shoulder),v(point(x+w,z+depth),shoulder),
+                    v(point(x+w*cap,z+depth),neck),v(point(x-w*cap,z+depth),neck),tint)
+        flat.panel(x,z+depth,width*cap,neck,top,lid)
     }
 }
