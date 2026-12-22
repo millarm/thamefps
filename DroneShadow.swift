@@ -167,16 +167,25 @@ extension Sunlight {
     /// Apply directional shade without replacing the glove weave, emission
     /// or the existing Blinn material highlights. The first-person model is
     /// compressed for near-wall clearance, so soften its shadow boundary.
-    func lightEquipment(_ root:SCNNode) {
+    @discardableResult
+    func lightEquipment(_ root:SCNNode,spill:Bool=false)->[SCNMaterial] {
+        var receivers=[SCNMaterial]()
         var seen=Set<ObjectIdentifier>(), bound=0
         root.enumerateChildNodes { node,_ in
             for m in node.geometry?.materials ?? [] where seen.insert(ObjectIdentifier(m)).inserted {
                 if let tint=m.emission.contents as? NSColor, tint.usingColorSpace(.sRGB)?.brightnessComponent ?? 0 > 0 {continue}
                 m.setValue(SCNMaterialProperty(contents:self.fine),forKey:"townSun")
                 var modifiers=m.shaderModifiers ?? [:]
+                var fragment=""
+                if spill {
+                    receivers.append(m)
+                    m.setValue(NSValue(scnVector4:SCNVector4Zero),forKey:"pulseLight")
+                    fragment="float4 pulseLight;"
+                }
                 modifiers[.fragment]="""
                 #pragma arguments
                 texture2d<float> townSun;
+                \(fragment)
                 #pragma body
                 float3 p=(scn_frame.inverseViewTransform*float4(_surface.position,1)).xyz;
                 float2 eye=scn_frame.inverseViewTransform[3].xz;
@@ -192,11 +201,36 @@ extension Sunlight {
                     _output.color.rgb*=mix(float3(1),attenuation,shadow);
                 }
                 """
+                if spill {
+                    modifiers[.fragment]! += """
+
+                    // Soft finite emitter at the bore, in camera coordinates.
+                    // Undo near-wall view model scaling before attenuation.
+                    if (pulseLight.w>0.0) {
+                        float3 delta=(pulseLight.xyz-_surface.position)/\(WeaponPose.scale);
+                        float d2=dot(delta,delta);
+                        float3 L=delta*rsqrt(max(d2,0.00001));
+                        float3 N=normalize(_surface.normal);
+                        float3 V=-normalize(_surface.position);
+                        float wrap=0.62*rsqrt(1.0+16.0*d2);
+                        float diffuse=saturate((dot(N,L)+wrap)/(1.0+wrap));
+                        float3 H=(L+V)*rsqrt(max(dot(L+V,L+V),0.0001));
+                        float highlight=pow(saturate(dot(N,H)),24.0);
+                        float energy=2.3*pulseLight.w*(1.0-smoothstep(0.28,0.53,sqrt(d2)))/(1.0+27.0*d2);
+                        // A small scattered component catches the parallel barrel
+                        // walls where the centre of the emitter is occluded.
+                        float scatter=0.05*(1.0-smoothstep(0.06,0.31,sqrt(d2)));
+                        float3 reflection=diffuse*(_surface.diffuse.rgb*2.7+0.10)+0.32*highlight+scatter;
+                        _output.color.rgb+=float3(0.11,0.82,1.0)*reflection*energy;
+                    }
+                    """
+                }
                 m.shaderModifiers=modifiers
                 bound+=1
             }
         }
         precondition(bound>=3)
+        return receivers
     }
 }
 
@@ -289,5 +323,24 @@ func renderMovingLight(_ renderer:SCNRenderer) throws {
         camera.eulerAngles=sc(V(0,run.yaw,0))
         equipment.apply(run)
         try save(name)
+        // Keep the pose and exposure fixed, excluding the luminous geometry
+        // itself so the difference isolates light on the hands and receiver.
+        for zoom in [0,1] {
+            run.zoom=Double(zoom)
+            run.kick=0.78
+            for tick in [0,2,4,6] {
+                run.flash=max(0,Run.flashDuration-Double(tick)*Run.step)
+                equipment.apply(run)
+                equipment.outgoing.isHidden=true
+                if tick==0 {try save("\(name)-burst-\(zoom)")}
+                equipment.muzzle.isHidden=true
+                try save("\(name)-spill-\(zoom)-\(tick)")
+            }
+        }
+        run=Run()
+        run.position=p
+        run.yaw=atan2(Bank.n.x,Bank.n.y)
+        equipment.apply(run)
+        try save(name+"-restored")
     }
 }

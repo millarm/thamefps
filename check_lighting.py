@@ -27,6 +27,39 @@ def projected_shadow(name, empty):
     return centre
 
 
+def pulse_spill(scene):
+    # The recoil pose is frozen and luminous geometry hidden for these
+    # four exposures. Only the local illumination should change.
+    assert np.array_equal(read(scene), read(scene+'-restored'))
+    for aim in [0, 1]:
+        def sample(tick):
+            return read(f'{scene}-spill-{aim}-{tick}')
+
+        cold = sample(6)
+        energy = []
+        for tick in [0, 2, 4]:
+            change = sample(tick)-cold
+            r,g,b = change.sum(axis=(0,1))
+            assert min(g,b)>3*r>0 and change.min()>=-1
+            assert np.abs(change[:230]).max()<=1
+            assert np.abs(change[:,750:]).max()<=1
+            energy.append(b)
+        assert .5<energy[1]/energy[0]<.8 and .2<energy[2]/energy[0]<.45
+        blue = (sample(0)-cold)[:,:,2]
+        if aim:
+            assert (blue[340:485,350:455]>6).sum()>600
+        else:
+            assert (blue[340:398,535:610]>8).sum()>2000
+            assert (blue[416:508,450:545]>8).sum()>1000
+        # Include the actual luminous mesh and corona to check that the
+        # aiming point remains clear even when the barrel is rising.
+        burst = read(f'{scene}-burst-{aim}')
+        assert abs(burst-cold)[283:294,507:518].max()<=2
+        if not aim:
+            assert ((burst-sample(0))[:,:,2]>10).sum()>2000
+        print(scene,'aim',aim,'blue light at 0, 2 and 4 ticks',np.array(energy,dtype=int))
+
+
 def check():
     empty = read('drone-empty')
     a = projected_shadow('drone-lit', empty)
@@ -46,6 +79,8 @@ def check():
                  (r > 235) & (b < 105) & (g > 110)]:
         assert glow.sum() > 100
         assert np.median(abs(day - shade)[glow]) < 2
+    for scene in ['weapon-day', 'weapon-shade']:
+        pulse_spill(scene)
     print('Receiver RGB decrease in shade', loss, 'with cyan and amber lights stable')
 
 

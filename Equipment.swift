@@ -91,6 +91,9 @@ final class Equipment {
     private var lastFinish:SurfaceKind?
     private let contactGlow=SCNNode(), tip=SCNNode(), flare=SCNNode()
     private var glows=[SCNMaterial]()
+    private var pulseReceivers=[SCNMaterial]()
+    private var spillActive=false
+    private let corona=SCNNode()
     let ink=0x141b24, steel=0x485763, ivory=0xd4cbb5, amber=0xe47c2b, cyan=0x45ddff
     init(_ camera:SCNNode,_ scene:SCNScene) {
         hands=Hands(weapon)
@@ -275,7 +278,27 @@ final class Equipment {
         for node in [drone,battery,slide,muzzle]+rotors {rigidGroup(node)}
         // Flattened clones expose their batched materials after commit.
         SCNTransaction.flush()
-        world.sunlight.lightEquipment(weapon)
+        pulseReceivers=world.sunlight.lightEquipment(weapon,spill:true)
+        // The front sight eclipses the flash. Use a smooth tail in linear
+        // light, where even a small alpha step shows up inside a dark arch.
+        ctx.clear(CGRect(x:0,y:0,width:128,height:128))
+        let stops=(0...32).map { CGFloat($0)/32 }
+        let coronaRamp=CGGradient(colorsSpace:space,colors:stops.map { r in
+            let a=pow(1-r*r,4)
+            return NSColor(srgbRed:1,green:1,blue:1,alpha:a).cgColor
+        } as CFArray,locations:stops)!
+        ctx.drawRadialGradient(coronaRamp,startCenter:centre,startRadius:0,endCenter:centre,endRadius:64,options:[])
+        let fringe=SCNMaterial()
+        fringe.lightingModel = .constant
+        fringe.diffuse.contents=ctx.makeImage()!
+        fringe.multiply.contents=color(0x54dcff)
+        fringe.blendMode = .add
+        fringe.writesToDepthBuffer=false
+        corona.geometry=SCNPlane(width:0.31,height:0.31)
+        corona.geometry!.firstMaterial=fringe
+        corona.castsShadow=false
+        corona.renderingOrder=5
+        muzzle.addChildNode(corona)
         installPane()
         installGauge()
         installCellDisplay()
@@ -602,7 +625,21 @@ final class Equipment {
         let indexed=max(sprint,low,ramp(0,0.16)-ramp(0.82,1))
         hands.index.apply(press,indexed*(1-press))
         muzzle.isHidden=run.flash<=0 || run.exploring
-        if !muzzle.isHidden {muzzle.scale=sc(V(repeating:sqrt(run.flash/Run.flashDuration)))}
+        if !muzzle.isHidden {
+            // Keep the rays below the aiming dot, including peak recoil.
+            let radius=sqrt(run.flash/Run.flashDuration)*(1-0.60*run.zoom)
+            muzzle.scale=sc(V(repeating:radius))
+        }
+        // Update only during a pulse and once on its trailing edge. The
+        // world-space tracer remains independent of the recoiling weapon.
+        if !muzzle.isHidden || spillActive {
+            spillActive = !muzzle.isHidden
+            let bore=muzzle.convertPosition(SCNVector3Zero,to:viewModel.parent)
+            let power=spillActive ? run.flash/Run.flashDuration:0
+            corona.opacity=power*0.68*(1-run.zoom)
+            let light=NSValue(scnVector4:SCNVector4(bore.x,bore.y,bore.z,power))
+            for receiver in pulseReceivers {receiver.setValue(light,forKey:"pulseLight")}
+        }
         effects(run)
         let charge=run.reload>0 ? Int(ramp(0.40,0.68)*12):run.ammo
         if charge != displayedCharge {

@@ -231,6 +231,16 @@ The game uses an AppKit display link to acquire each Metal drawable before polli
 
 Run `bash check_courses.sh` after building to exercise all eight courses consecutively with the controller driver. It saves each course’s log and CSV separately. Run `python3 check_frames.py` after profiling both combat and the tour. It checks the raw timestamps against the recorded intervals and detects skipped, failed or out-of-order presentations. Pass specific CSV paths to compare saved runs. Both combat drivers write `build/live.csv`, so preserve that file before switching drivers.
 
+### Pulse light on the weapon and gloves
+
+The muzzle casts a short cyan light on the foregrip, receiver and supporting hand. [Equipment.swift](Equipment.swift) transforms the recoiling bore into camera space. [DroneShadow.swift](DroneShadow.swift) converts distances back to weapon metres, adds a soft diffuse response and a sharper reflection after the town shadow, then cuts the light off at 53 cm. Its power follows the remaining portion of the 46 ms flash. The materials update while the shot is visible and once when it ends. The optic, charge indicators and other luminous parts keep their own brightness. This is a local lighting approximation without cast shadows from individual weapon parts or light bouncing off the town.
+
+A depth-tested glow surrounds the barrel when firing from the hip. Bringing the weapon to the eye fades the glow away and reduces the radius of the luminous mesh by 60%. This helps preserve the view through the sight during recoil. The tracer still follows its original trajectory.
+
+After `--test --render`, run `build/geo/bin/python -B check_lighting.py`. Compare `build/weapon-shade-burst-0.png`, `build/weapon-day-burst-1.png` and `build/pulse-2.png`. The first two omit the outgoing tracer to isolate the muzzle. Both use a fixed 67° field of view and 78% recoil for comparison. The third shows the gameplay HUD and tracer. The checker verifies the central 11 × 11 pixels in both stances and lighting conditions. It also hides the luminous mesh and measures the reflected light alone at 0, 2, 4 and 6 ticks. At tick 4 the blue-channel difference retained 30–34% of its initial sum. The two resting views matched their original pixels after firing.
+
+With this effect enabled, the two 1080p Business Park controller replays on the M4 presented 1,481 and 1,494 frames at 52.67 and 52.70 fps. One presentation interval exceeded 25 ms across both runs. Median GPU time was 9.69 and 9.71 ms, up from 8.97 and 8.98 ms in the previous runs. These are separate runs and do not isolate the cost of the effect.
+
 ### Pulse trails during turns
 
 [Equipment.swift](Equipment.swift) computes the same pose for the rendered weapon and the start of the shot, including the view model scale, sprint, aim, movement and recoil. The simulation saves both ends in world coordinates before the first draw. The near end moves down the line in metres, independently of target range. The trace is an afterimage of an instantaneous hit. The weapon flash stays on the gun.
