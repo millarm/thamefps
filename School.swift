@@ -5,8 +5,8 @@ import simd
 /// site's main axis, with d increasing towards the south. Heights are above the
 /// site datum. The mapped footprints still control walking.
 enum School {
-    enum Style {case sixties, range, hall, tiled, cabin, phoenix, sports, plain, victorian, band, modern, science, slate, link}
-    enum Shape {case profile, hip, pyramid, corner}
+    enum Style {case sixties, range, hall, tiled, cabin, phoenix, sports, plain, victorian, band, modern, science, slate, link, stone, umber}
+    enum Shape {case profile, hip, hipped, pyramid, corner}
     struct Frame {
         let origin:P, u:P
         var w:P {P(-u.y,u.x)}
@@ -23,7 +23,7 @@ enum School {
                 let p=frame(id).at(q.x,q.y);return [p.x,p.y,q.z+datum]}}})
         }
     }
-    static let sites=[LowerSchool.site,UpperSchool.site]
+    static let sites=[LowerSchool.site,UpperSchool.site,JohnHampden.site]
     static let lookup=Dictionary(uniqueKeysWithValues:sites.enumerated().flatMap{(i,s) in Set(s.blocks.map(\.id)).map{($0,i)}})
     static func site(_ id:Int)->Site {sites[lookup[id]!]}
 
@@ -50,6 +50,7 @@ enum School {
             switch shape {
             case .profile:return level(across ? px:pd)
             case .hip:return low+rise*min(1,max(0,min(px-x0,x1-px,d1-pd))/(line[1].x-line[0].x))
+            case .hipped:return low+rise*min(1,max(0,min(px-x0,x1-px,pd-d0,d1-pd))/(line[1].x-line[0].x))
             case .pyramid:
                 return low+rise*max(0,min(1-abs(px-(x0+x1)/2)*2/(x1-x0),1-abs(pd-(d0+d1)/2)*2/(d1-d0)))
             // The high inner corner is north-east when across is true, otherwise north-west.
@@ -78,6 +79,13 @@ enum School {
             case .hip:
                 let a=V(x0+run,d0,high),b=V(x1-run,d0,high)
                 return q(a,b,V(x1,d1,low),V(x0,d1,low))+[[V(x0,d0,low),a,V(x0,d1,low)],[b,V(x1,d0,low),V(x1,d1,low)]]
+            case .hipped:
+                // The ridge follows the longer axis. Its run is half the shorter one.
+                let long=x1-x0>d1-d0, m=(x0+x1)/2, n=(d0+d1)/2
+                let a=long ? V(x0+run,n,high):V(m,d0+run,high), b=long ? V(x1-run,n,high):V(m,d1-run,high)
+                let p=[V(x0,d0,low),V(x1,d0,low),V(x1,d1,low),V(x0,d1,low)]
+                return long ? q(p[0],p[1],b,a)+q(p[2],p[3],a,b)+[[p[1],p[2],b],[p[3],p[0],a]]:
+                    q(p[1],p[2],b,a)+q(p[3],p[0],a,b)+[[p[0],p[1],a],[p[2],p[3],b]]
             case .profile:
                 return zip(stops,stops.dropFirst()).flatMap { (s,e)->[[V]] in
                     let a=level(s),b=level(e)
@@ -165,8 +173,8 @@ extension World {
             if cross(b-a,c-a).y>0 {m.tri(a,b,c,tint)} else {m.tri(a,c,b,tint)}
         }
         for k in blocks {
-            let tiled=k.style == .tiled || k.style == .victorian || k.style == .slate
-            let tiles=k.style == .slate ? [0x54575a,0x4d5154,0x5b5e5f,0x505355,0x575a5b]:k.style == .victorian ? [0x6d5243,0x745646,0x66493b,0x7a5c49,0x6f503f]:clay
+            let tiled=[.tiled,.victorian,.slate,.stone].contains(k.style)
+            let tiles=k.style == .slate || k.style == .stone ? [0x54575a,0x4d5154,0x5b5e5f,0x505355,0x575a5b]:k.style == .victorian ? [0x6d5243,0x745646,0x66493b,0x7a5c49,0x6f503f]:clay
             let tint=k.style == .sports ? 0x758087:k.style == .cabin ? 0x8d8f8c:k.style == .science ? 0x4a545c:k.style == .modern ? 0x8f989b:0x6e6f6d
             for t in k.roof {up(t,tiled ? tiles[0]:tint)}
             if tiled {
@@ -317,6 +325,32 @@ extension World {
                             stoneWindow(f,x,1.6,base+0.8,base+min(2.7,eave-0.35),3,collect)
                             if eave>6 {stoneWindow(f,x,1.6,base+4.3,base+5.6,3,collect)}
                         }
+                    case .stone:
+                        if JohnHampden.photographed(k,side) {continue}
+                        guard clear>=2.4 && eave>2.2 else {continue}
+                        let bays=max(1,Int(clear/3.4)), pitch=clear/Double(bays)
+                        for j in 0..<bays {
+                            let x=from+pitch*(Double(j)+0.5)
+                            schoolSash(f,x,1.0,base+1.05,base+min(3.0,eave-0.35),3,6,collect)
+                        }
+                    case .umber:
+                        guard clear>=2.6 && eave>2.2 else {continue}
+                        // Tall white windows wrap the corners below a pale spandrel.
+                        let green=0x3f7f6e, head=min(3.0,eave-0.5)
+                        func light(_ a:Double,_ b:Double) {
+                            panes(f,a,b,base+0.75,base+1.55,0.75,white,green)
+                            panes(f,a,b,base+1.6,base+head-0.45,0.75,white)
+                            panes(f,a,b,base+head-0.4,base+head,0.75,white)
+                            f.box((a+b)/2,0.03,b-a,0.05,base+head+0.05,base+eave-0.16,0xdfddd4)
+                            collect(.metal)
+                        }
+                        if clear<5 {light((from+to)/2-min(0.9,clear/2-0.3),(from+to)/2+min(0.9,clear/2-0.3));continue}
+                        light(from+0.05,from+1.7);light(to-1.7,to-0.05)
+                        let bays=Int((clear-4.4)/4.2), pitch=(clear-4.4)/Double(max(1,bays))
+                        for j in 0..<bays {
+                            let x=from+2.2+pitch*(Double(j)+0.5)
+                            if bays>1 && j==bays/2 {door(f,x,1.7,base,0x2f5f50,white)} else {light(x-1.2,x+1.2)}
+                        }
                     case .slate:
                         guard clear>=2.4 else {continue}
                         let bays=max(1,Int(clear/4.2)), pitch=clear/Double(bays)
@@ -370,6 +404,7 @@ extension World {
             let f=S.front(blocks[0],b.id==LowerSchool.phoenix ? 0:1,m)
             f.rod(f.pos(0.1,0.1,-0.8),f.pos(0.1,0.1,5.2),0.05,dark)
         }
+        if b.id==JohnHampden.house {johnHampden(m,collect)}
         if site.name==UpperSchool.site.name {upperSchool(b,m,panes,collect)}
         collect(.metal)
         schoolShell[b.id]=shell
@@ -382,6 +417,8 @@ extension World {
         case .tiled:tint=0x964633
         case .cabin:tint=0xc9c4b4
         case .phoenix:tint=0x494b55
+        case .stone:tint=0xc39d69
+        case .umber:tint=0x6b4c44
         case .victorian:tint=0xa45a3d
         case .modern:tint=0x985a43
         default:tint=0xa45a3d

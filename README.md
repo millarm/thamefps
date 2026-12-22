@@ -1245,7 +1245,7 @@ These parts are estimates:
 
 The studio’s entrance foyer, the covered walkways, the shade canopy and the outdoor furniture are missing because they would change the walking grid. The site’s fences, gates and security arrangements are left out on purpose.
 
-After `--test --render`, run `build/geo/bin/python -B check_schools.py`. It compares the roofs of both Lord Williams’s sites with the outlines and the EA surface. The heights were read from that same surface, so this tests the fit and is not independent evidence.
+After `--test --render`, run `build/geo/bin/python -B check_schools.py`. It compares the roofs of the modelled schools with the outlines and the EA surface. The heights were read from that same surface, so this tests the fit and is not independent evidence.
 
 ### Lord Williams’s Upper School
 
@@ -1266,6 +1266,21 @@ Some differences from the real site remain:
 - The glazed link in the science block and a strip along its east side are missing from the OpenStreetMap outline, so they are not modelled.
 - Building `168206689` is still a generic block. The survey shows open ground there, so it may have been demolished.
 - The shade sail, benches and trees by the lawn are missing or approximate. Fences and gates are left out on purpose.
+
+### John Hampden Primary School
+
+[JohnHampden.swift](JohnHampden.swift) replaces five generic buildings off Park Street with 44 blocks. Four outlines are from OpenStreetMap and the fifth is from OS OpenMap Local. Heights are from the 1 m Environment Agency surface model. The outlines still control walking. The new shrubs along the front block 75 cells or raise their cost, so `Walk.lzfse` was baked again.
+
+The oldest part dates from 1837 and was the Royal British School, according to the school’s [history page](https://www.john-hampden.oxon.sch.uk/about-jhs/our-history/). Its front follows the photograph on the [head’s welcome page](https://www.john-hampden.oxon.sch.uk/about-jhs/heads-welcome/): a two-storey stone house between two lower schoolrooms, with slate roofs, white sashes, a green door, three lettered panels, trellis and shrubs. A photograph on the [home page](https://www.john-hampden.oxon.sch.uk/) shows the dark brick, corner windows and green lower panes of the later blocks. No photographs or people are included.
+
+These parts are estimates:
+
+- which of the later blocks appears in the home page photograph; all of them use its brick and windows
+- windows and doors on every wall other than the stone front, and the brick of the rear schoolroom
+- chimney positions and heights, which the 1 m survey only partly resolves
+- the line of the front path and the extent of the tarmac
+
+The survey shows a low strip along the south side of the infant block that is missing from the OpenStreetMap outline, so it is not modelled. Fences, gates and play equipment are left out.
 
 ### Residential garages and Ireton Court
 

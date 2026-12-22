@@ -111,6 +111,7 @@ if CommandLine.arguments.contains("--test") {
     checkGrounds()
     try LowerSchool.check(world)
     try UpperSchool.check(world)
+    try JohnHampden.check(world)
     checkSouthernWorks()
     checkPearce()
     checkPlayground()
