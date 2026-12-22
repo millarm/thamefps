@@ -63,6 +63,7 @@ print('OSM roof matches',len(heights),'hall',heights.get(220669954))
 extra=[]
 estate=[]
 dropped=[]
+blank=[]
 with zipfile.ZipFile('build/os.zip') as archive:
     name=next(k for k in archive.namelist() if k.endswith('SP_Building.shp'))
     data=io.BytesIO(archive.read(name))
@@ -77,7 +78,9 @@ with zipfile.ZipFile('build/os.zip') as archive:
             if not stock.member(poly):dropped.append(poly)
             continue
         h=roof(poly)
-        if not h:continue
+        if not h:
+            blank.append(poly)
+            continue
         key=9000000000+len(extra)
         heights[key]=h
         extra.append(dict(id=key,name='',height=h[0],points=np.round(poly.exterior.coords[:-1],2).tolist()))
@@ -152,6 +155,7 @@ height[outdated]=0
 first[outdated]=0
 terraces.rebuild(extra,heights,town,height,first,pixel,local,roof,addresses,boundary,refined)
 clipped.rebuild(extra,heights,dropped,town,roof,addresses)
+clipped.raised(extra,heights,dropped+blank,town,height,pixel,local,roof,addresses)
 print('Additional OS footprints',len(extra))
 # First returns see more of the crown than the last returns used for roofs.
 # Require penetration nearby to suppress roofs, then sample in descending
