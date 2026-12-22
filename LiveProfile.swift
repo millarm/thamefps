@@ -46,6 +46,7 @@ private final class FrameSample: @unchecked Sendable {
 
 final class LiveProfile {
     private var frames=[FrameSample]()
+    var scales=[Double]()
     // Exercise the same travel, simulation, sunlight and presentation paths as
     // normal play. Include the first frame after each long-distance jump.
     private let controller=CommandLine.arguments.contains("--controller-replay") ? ControllerReplay():nil
@@ -552,6 +553,8 @@ final class LiveProfile {
             summary("Presentation interval",intervals)
             let fps=Double(intervals.count)/(delivered.last!-delivered.first!)
             print(String(format:"%.2f presented fps, %d intervals over 25 ms.",fps,intervals.filter{$0>25}.count))
+            let used=scales.suffix(frames.count)
+            print("Scene scale: "+Set(used).sorted(by:>).map{s in String(format:"%.0f%% for %d frames",s*100,used.filter{$0==s}.count)}.joined(separator:", "))
         }
         if let probe {
             probe.cancel()

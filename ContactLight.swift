@@ -5,7 +5,8 @@ import MetalKit
 /// share the same render path. Reflection cameras keep their baked lighting.
 final class ContactLight {
     static let capture=ContactLight(MTLCreateSystemDefaultDevice()!)
-    private let pipeline, composite, markState:MTLRenderPipelineState
+    private let pipeline, composite, markState, enlargeState:MTLRenderPipelineState
+    private var scaled:MTLTexture?
     private let tileStorage:Bool
     private let auditStorage=CommandLine.arguments.contains("--audit-msaa")
     private let enabled = !CommandLine.arguments.contains("--no-contact-light")
@@ -41,9 +42,26 @@ final class ContactLight {
         rgb.sourceRGBBlendFactor = .sourceAlpha
         rgb.destinationRGBBlendFactor = .oneMinusSourceAlpha
         markState=try! device.makeRenderPipelineState(descriptor:d)
+        let e=MTLRenderPipelineDescriptor(), enlarger=try! device.makeLibrary(source:Self.enlargeSource,options:nil)
+        e.label="Enlarge scene"
+        e.vertexFunction=enlarger.makeFunction(name:"enlargeVertex")
+        e.fragmentFunction=enlarger.makeFunction(name:"enlargeFragment")
+        e.colorAttachments[0].pixelFormat = .bgra8Unorm_srgb
+        enlargeState=try! device.makeRenderPipelineState(descriptor:e)
     }
 
-    func render(_ renderer:SCNRenderer,_ time:Double,_ rect:CGRect,_ buffer:MTLCommandBuffer,_ target:MTLTexture,_ samples:Int) {
+    func render(_ renderer:SCNRenderer,_ time:Double,_ rect:CGRect,_ buffer:MTLCommandBuffer,_ output:MTLTexture,_ samples:Int,scale:Double=1) {
+        // At full scale the scene is drawn straight into the output.
+        let reduced=scale<0.999
+        if reduced && (scaled?.width != output.width || scaled?.height != output.height || scaled?.pixelFormat != output.pixelFormat) {
+            let d=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:output.pixelFormat,width:output.width,height:output.height,mipmapped:false)
+            d.storageMode = .private;d.usage=[.renderTarget,.shaderRead]
+            scaled=output.device.makeTexture(descriptor:d)!
+        }
+        let target=reduced ? scaled!:output
+        let full=rect
+        let rect=reduced ? CGRect(x:0,y:0,width:(full.width*scale).rounded(),height:(full.height*scale).rounded()):full
+        defer {if reduced {enlarge(target,rect,full,buffer,output)}}
         if depth?.width != target.width || depth?.height != target.height || depth?.sampleCount != samples {
             func attachment(_ format:MTLPixelFormat,_ count:Int,_ readable:Bool)->MTLTexture {
                 let d=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:format,width:target.width,height:target.height,mipmapped:false)
@@ -123,6 +141,45 @@ final class ContactLight {
         }
         blend.endEncoding()
     }
+
+    /// Catmull-Rom enlargement of the reduced scene.
+    private func enlarge(_ scene:MTLTexture,_ part:CGRect,_ full:CGRect,_ buffer:MTLCommandBuffer,_ output:MTLTexture) {
+        let pass=MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture=output
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].storeAction = .store
+        let draw=buffer.makeRenderCommandEncoder(descriptor:pass)!
+        draw.label="Enlarge scene"
+        draw.setRenderPipelineState(enlargeState)
+        draw.setScissorRect(MTLScissorRect(x:Int(full.minX),y:Int(full.minY),width:Int(full.width),height:Int(full.height)))
+        var map=SIMD4<Float>(Float(full.minX),Float(full.minY),Float(part.width/full.width),Float(part.height/full.height))
+        var size=SIMD2<Float>(Float(part.width),Float(part.height))
+        draw.setFragmentBytes(&map,length:16,index:0)
+        draw.setFragmentBytes(&size,length:8,index:1)
+        draw.setFragmentTexture(scene,index:0)
+        draw.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
+        draw.endEncoding()
+    }
+
+    private static let enlargeSource="""
+    #include <metal_stdlib>
+    using namespace metal;
+    vertex float4 enlargeVertex(uint i [[vertex_id]]) {return float4(i==1 ? 3:-1,i==2 ? 3:-1,0,1);}
+    fragment float4 enlargeFragment(float4 at [[position]],constant float4 &map [[buffer(0)]],
+                                    constant float2 &size [[buffer(1)]],texture2d<float> scene [[texture(0)]]) {
+        constexpr sampler s(coord::pixel,filter::linear,address::clamp_to_edge);
+        float2 p=(at.xy-map.xy)*map.zw, c=floor(p-0.5)+0.5, f=p-c;
+        float2 w0=f*(-0.5+f*(1-0.5*f)), w1=1+f*f*(-2.5+1.5*f), w2=f*(0.5+f*(2-1.5*f)), w3=f*f*(-0.5+0.5*f);
+        float2 w12=w1+w2, limit=size-0.5;
+        float2 a=clamp(c-1,0.5,limit), b=clamp(c+w2/w12,0.5,limit), d=clamp(c+2,0.5,limit);
+        // Five bilinear taps. The four weak corners are left out.
+        float3 sum=scene.sample(s,float2(b.x,a.y)).rgb*(w12.x*w0.y)+scene.sample(s,float2(a.x,b.y)).rgb*(w0.x*w12.y)
+            +scene.sample(s,b).rgb*(w12.x*w12.y)+scene.sample(s,float2(d.x,b.y)).rgb*(w3.x*w12.y)
+            +scene.sample(s,float2(b.x,d.y)).rgb*(w12.x*w3.y);
+        float weight=w12.x*w0.y+w0.x*w12.y+w12.x*w12.y+w3.x*w12.y+w12.x*w3.y;
+        return float4(saturate(sum/weight),1);
+    }
+    """
 
     func shot(_ renderer:SCNRenderer,_ time:Double,_ size:CGSize,_ mode:SCNAntialiasingMode)->NSImage {
         // Offscreen frames have no AppKit run-loop turn to publish changes.

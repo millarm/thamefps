@@ -233,6 +233,32 @@ This run includes the five school sites, the leisure centre and the allotments. 
 
 Median GPU time was 8.41 ms and the 95th percentile was 13.56 ms. St Joseph’s Church and Barley Hill School held the full display rate. The allotments averaged 51.87 fps, with two repeated frames. Median time from reading the controls to display was 37.56 ms. The run used simulated input and does not measure a physical controller or panel response.
 
+### Steadier frames in the town centre, December 2026
+
+Of 138 intervals over 25 ms in five earlier course recordings, 134 came within two frames of GPU work above 16.5 ms. The display allows 18.97 ms. Run `--cost-study` to time fixed views with each material hidden. At Cornmarket the shared surface shader accounted for most of the cost.
+
+[World.swift](World.swift) now sorts dense scenery into upright, level and other triangles. Upright and level triangles use versions of the shader without the sections that cannot apply to them. Add `--one-shader` to go back to the full shader for comparison.
+
+[FrameBudget.swift](FrameBudget.swift) also lowers the 3D resolution, to 76% at the least, while GPU time stays above 87% of the display interval. It restores full resolution afterwards. The HUD keeps its own resolution. Add `--render-scale 1` to turn this off.
+
+These live controller replays used an Apple M4 at 1920 × 1080 with 2× MSAA on a 52.7 Hz display. All submitted frames were shown. Each figure is one run.
+
+| Course | Intervals over 25 ms before | After | Rate before | After |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 13 | 2 | 51.86 fps | 52.52 fps |
+| 2 | 0 | 0 | 52.70 fps | 52.70 fps |
+| 3 | 12 | 1 | 52.29 fps | 52.67 fps |
+| 4 | 0 | 0 | 52.70 fps | 52.70 fps |
+| 5 | 0 | 0 | 52.70 fps | 52.70 fps |
+| 6 | 0 | 0 | 52.70 fps | 52.70 fps |
+| 7 | 3 | 2 | 52.59 fps | 52.62 fps |
+| 8 | 32 | 0 | 50.37 fps | 52.70 fps |
+| 9 | 28 | 1 | 51.27 fps | 52.66 fps |
+
+About 95% of the frames after the change were drawn at full resolution. With resolution fixed at 100%, the shorter shaders alone cut median GPU time from 12.0 to 9.5 ms on course 8 and from 14.4 to 12.2 ms on course 9.
+
+Both shader paths were rendered at full resolution in 1,025 test views. Of 851 million pixels, 17,788 differed. One view, `book-entry`, exceeded the comparison limit: 108 pixels along one door board differed by more than six levels, against a limit of 102. The cause is a tie between two touching faces.
+
 ### Live scenery comparison
 
 On an Apple M4 at 1920 × 1080 with 2× MSAA and audio, I compared the parent `7eb9a3e` and the scenery commit `74b7976`. Each build used its checked-in reflections. This isolates the scenery change before the later reflection refresh. I ran baseline, scenery, scenery, baseline in separate processes with no other build or game profile running. Background macOS services were active. The cameras rotate once in 2.4 seconds at each stop. The three residential views were checked visually for visible panels.
