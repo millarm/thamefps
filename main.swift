@@ -105,6 +105,7 @@ if CommandLine.arguments.contains("--test") {
     try CrossKeys.check(world)
     try ParkCourt.check(world)
     try Westgate.check(world)
+    try Michaelis.check(world)
     try GrainStore.check(world)
     try Wellington.check(world)
     try Corbetts.check(world)
@@ -827,6 +828,9 @@ if CommandLine.arguments.contains("--test") {
             ("play-hop",PlayArea.at(27.32,2.1),PlayArea.at(27.32,4.4),1.62,-0.609),
             ("play-climb",PlayArea.at(10.43,8.35),PlayArea.at(8.67,16.9),1.67,0.07),
             ("play-gate",PlayArea.at(27.32,-2.16),PlayArea.at(27.32,13.8),1.67,0.027),
+            ("michaelis-photo",Michaelis.at(-3.819,22.692),Michaelis.at(6.26,7.68),0.526,0.23022),
+            ("michaelis-east",Michaelis.at(28,16),Michaelis.at(15,6.62),1.69,0.168),
+            ("michaelis-aerial",Michaelis.at(23,29),Michaelis.at(11,3.6),24,-0.62),
             ("grain-photo",GrainStore.at(-10.5,27.567),GrainStore.at(0,19.742),4.187,0.03111),
             ("grain-yard",GrainStore.at(16.89,12.61),GrainStore.at(9.27,13.99),1.812,0.209),
             ("grain-north",GrainStore.at(-4.12,-2.91),GrainStore.at(0.13,10.17),1.69,0.138),
@@ -948,6 +952,10 @@ if CommandLine.arguments.contains("--test") {
             if name.hasPrefix("westgate-") && rise<5 {precondition(world.clear(p),name)}
             if name.hasPrefix("corbetts-") && rise<5 {precondition(world.clear(p),name)}
             if name.hasPrefix("grain-") && rise<3 {precondition(world.clear(p),name)}
+            if name=="michaelis-photo" {
+                camera.camera!.fieldOfView=45.203
+                camera.position=sc(v(p,world.survey.height(Michaelis.at(11,3.55))+rise))
+            }
             if name=="grain-photo" {
                 camera.camera!.fieldOfView=53.7724
                 camera.position=sc(v(p,world.survey.height(GrainStore.plans[0].reduce(.zero,+)/8)+rise))
@@ -972,7 +980,7 @@ if CommandLine.arguments.contains("--test") {
             if name=="gallery-photo" {camera.camera!.fieldOfView=61.006989}
             if name=="pearce" {camera.camera!.fieldOfView=28}
             if name=="pearce-head" {camera.camera!.fieldOfView=19}
-            let size=name=="grain-photo" ? CGSize(width:1600,height:1048):name=="wellington-photo" ? CGSize(width:1380,height:922):name=="corbetts-photo" ? CGSize(width:1600,height:1044):name=="westgate-photo" ? CGSize(width:1620,height:1080):name=="park-garden" ? CGSize(width:1380,height:926):name=="keys-photo" ? CGSize(width:960,height:720):
+            let size=name=="michaelis-photo" ? CGSize(width:1380,height:920):name=="grain-photo" ? CGSize(width:1600,height:1048):name=="wellington-photo" ? CGSize(width:1380,height:922):name=="corbetts-photo" ? CGSize(width:1600,height:1044):name=="westgate-photo" ? CGSize(width:1620,height:1080):name=="park-garden" ? CGSize(width:1380,height:926):name=="keys-photo" ? CGSize(width:960,height:720):
                 name=="gas-photo" ? CGSize(width:720,height:960):
                 name=="seymour-photo" ? CGSize(width:1160,height:507):
                 name=="seymour-court" ? CGSize(width:930,height:407):

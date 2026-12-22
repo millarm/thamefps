@@ -139,6 +139,12 @@ extension World {
                 for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
             }
         }
+        let michaelis=Michaelis.at(11,3.5)
+        if distance_squared(michaelis,simd_clamp(michaelis,simd_min(origin,end),simd_max(origin,end)))<225 {
+            for part in michaelisParts where part.intersects(rayMin,rayMax) {
+                for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
+            }
+        }
         let grain=GrainStore.at(4,12)
         if distance_squared(grain,simd_clamp(grain,simd_min(origin,end),simd_max(origin,end)))<225 {
             for part in grainParts where part.intersects(rayMin,rayMax) {

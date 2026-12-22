@@ -137,6 +137,16 @@ arc=[corner(16.52-1.28*np.sin(t),-1.57-1.28*np.cos(t)) for t in np.linspace(0,np
 bulb=sh.Polygon([corner(19,-2.80),*arc,corner(15.17,4.7),corner(15.43,7.8),corner(19,7.8)])
 assert bulb.intersection(road).area<6
 road=road.difference(bulb)
+# Michaelis Road narrows beside the downhill gable. The default road
+# buffer and its inferred right-hand pavement run through the end house.
+# Keep the mapped centre line and taper the edge back up to the lawn.
+def michaelis(x,d):
+    return np.array([-557.5544565,-288.663862])+np.array([.83532749*x+.54975266*d,-.54975266*x+.83532749*d])
+gable=sh.Polygon([michaelis(x,d) for x,d in
+                  [(-.29,-1.3),(-.29,9.36),(4.9,14.25),(6,14.25),(6,-4),(2,-4)]])
+assert 12<road.intersection(gable).area<24
+road=road.difference(gable)
+outer=outer.difference(gable)
 # Keep each mapped drive through a building open. Both portals are shared
 # road and building vertices. Widths are estimates, narrower at the pair
 # of opposing one-way drives to leave a supporting pier between them.

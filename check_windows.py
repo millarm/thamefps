@@ -312,7 +312,10 @@ def check():
     grain.update(f'grain/court-{i}' for i in (-1,0,1))
     grain.update(f'grain/balcony-{i}' for i in range(2))
     assert {k for k in atlas if k.startswith('grain/')}==grain
-    assert len(atlas) == len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
+    michaelis={f'michaelis/{i}-{side}' for i in range(5) for side in ('front','rear')}
+    michaelis.update(['michaelis/2-dormer','michaelis/4-bay'])
+    assert {k for k in atlas if k.startswith('michaelis/')}==michaelis
+    assert len(atlas) == len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():
