@@ -294,6 +294,10 @@ extension World {
                     }
                     if let shell=swanShell[b.id] {
                         for (a,c,d) in shell {cast(a,c,d)}
+                        let lo=simd_min(from,to), hi=simd_max(from,to)
+                        for part in swanDetails where part.intersects(lo,hi) {
+                            for (a,c,d,kind) in part.faces {cast(a,c,d,kind)}
+                        }
                         continue
                     }
                     if b.id==Greyhound.id {

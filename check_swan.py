@@ -126,6 +126,75 @@ def ironwork():
     assert red>.10 and blue>.045
 
 
+def court_views():
+    """Compare horizontal offsets with the page two courtyard photograph."""
+    from PIL import Image
+    with Image.open('build/swan-shops.png') as im:
+        rgb = np.asarray(im.convert('RGB'),dtype=float)
+    assert rgb.shape == (800,1200,3)
+    # The lamp is dark and continuous from just below the lantern to the
+    # lower collar. Ignore individual window posts and the roof behind it.
+    shaft = np.where((rgb[179:497,300:488].mean(2)<48).mean(0)>.92)[0]+300
+    assert 15 <= len(shaft) <= 29
+    # Use the blue lights within the two high casements. The bottom sash
+    # reflects the ground and cannot be isolated with the same threshold.
+    blue = rgb[:,:,2]-rgb[:,:,0]
+    centres = [np.median(shaft)]
+    for y in [119,212]:
+        pane = np.where((blue[y:y+39,622:703]>9).mean(0)>.54)[0]+622
+        assert 26 <= len(pane) <= 55
+        centres.append(np.median(pane))
+    offsets = (np.array(centres)+.5)*485/1200-[165,265,264]
+    print('Swan Walk lamp and upper casements, horizontal offsets in reference pixels',offsets.round(2))
+    assert np.abs(offsets).max() < 7
+    # Three bands of merchandise visible from the hotel end. The previous
+    # generic curtains and empty bays lacked horizontal shelf edges.
+    with Image.open('build/swan-court.png') as im:
+        grey = np.asarray(im.convert('RGB'),dtype=float).mean(2)
+    for name,x0,x1,y0,y1 in [('fabrics',24,152,456,580),('listings',245,308,416,491),
+                             ('salon',699,787,440,487)]:
+        strip = grey[y0:y1,x0:x1]
+        contrast = np.abs(np.diff(strip,axis=0)).mean()
+        print(name,'shelf contrast',round(contrast,2))
+        assert contrast>4 and strip.std()>23
+
+
+def court_roof():
+    town = json.loads(Path('town.json').read_text())
+    plan = np.array(next(b['points'] for b in town['buildings'] if b['id']==1035876508))
+    outline = sh.Polygon(plan)
+    origin = np.array(town['origin'])
+    grid = np.array(json.loads(Path('survey.json').read_text())['elevation']).reshape(-1,311)/100
+    ground = height(plan.mean(0),grid)
+    transform = registration()
+    with rasterio.open('build/surface.tif') as dsm:
+        centre = origin+plan.mean(0)/[69060,-111260]
+        i,j = dsm.index(*transform.transform(*centre))
+        rows,cols = np.mgrid[i-24:i+24,j-24:j+24]
+        east,north = dsm.transform*(cols.ravel()+.5,rows.ravel()+.5)
+        geo = transform.transform(east,north,direction="INVERSE")
+        samples = (np.column_stack(geo)-origin)*[69060,-111260]
+        mask = sh.contains_xy(outline.buffer(-.6),*samples.T)
+        xy = samples[mask]
+        observed = dsm.read(1,window=((i-24,i+24),(j-24,j+24))).ravel()[mask]
+    old = json.loads(Path('roofs.json').read_text())['1035876508']
+    before = np.abs(mesh_height(xy,old)+ground-observed)
+    shell = json.loads(Path('build/swan-walk.json').read_text())
+    # Highest surface per return, including the ridge tiles. Soffits are
+    # below the roof even where the route passes through the building.
+    top = np.full(len(xy),np.nan)
+    for tri in shell:
+        layer = mesh_height(xy,dict(vertices=tri,faces=[0,1,2],base=0))
+        top = np.fmax(top,layer)
+    after = np.abs(top-observed)
+    assert len(xy)>300 and np.isfinite(after).all()
+    for label,err in [('automatic',before),('fitted',after)]:
+        print('Court roof',label,len(err),'samples, mean and p90 m',
+              round(err.mean(),3),round(np.percentile(err,90),3))
+    assert after.mean() < .38 and after.mean() < before.mean()
+    assert np.percentile(after,90) < .78
+
+
 def landing():
     """Project the actual service-road edge into the two opposing cameras."""
     from PIL import Image
@@ -173,6 +242,8 @@ def landing():
 
 if __name__ == '__main__':
     landing()
+    court_roof()
+    court_views()
     old,new = compare()
     assert new.mean()<old.mean() and new.mean()<.42 and np.percentile(new,90)<.90
     skyline()

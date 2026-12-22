@@ -4,7 +4,7 @@ import simd
 
 // Ground-floor shop displays use their own 128-slot ranges above the
 // existing door glass range. The low seven bits retain the opening height.
-enum WindowDisplay:Int {case home=0, reception=5, clothes, restaurant, chocolate, hall}
+enum WindowDisplay:Int {case home=0, reception=5, clothes, restaurant, chocolate, hall, property, fabrics, salon}
 
 /// Opaque parallax panes keep the same building shell and depth tests as
 /// the coarse glass. The street atlas is indexed in building traversal order.
@@ -221,6 +221,58 @@ final class HouseWindows {
                 room=mix(float3(0.089,0.031,0.025),float3(0.32,0.17,0.063),flavour);
                 if (abs(item.x-0.5)<0.081 || abs(item.y-0.37)<0.041)
                     room=float3(0.58,0.38,0.179);
+            }
+        }
+        // Swan Walk. Keep the fittings behind the glass and let the view
+        // move across them independently of the reflected neighbouring bay.
+        if (shopType==10.0 && t>0.26) {
+            float2 rack=point+slope*0.26;
+            float2 cellPos=rack/float2(0.39,0.318)+0.5;
+            float2 local=fract(cellPos)-0.5;
+            float tone=fract(dot(floor(cellPos),float2(0.39,0.57))+seed);
+            if (abs(local.x)>0.475) room=float3(0.27,0.25,0.2);
+            if (abs(rack.y)<0.477 && abs(local.x)<0.423 && abs(local.y)<0.404) {
+                room=float3(0.56,0.53,0.46);
+                if (abs(local.x)<0.37 && local.y> -0.084 && local.y<0.346) {
+                    room=float3(0.19,0.32,0.42);
+                    if (local.y<0.17+tone*0.14-abs(local.x)*0.46)
+                        room=local.y>0.11 ? float3(0.11,0.073,0.058):float3(0.37,0.22,0.14);
+                    if (local.y<0.066 && abs(abs(local.x)-0.132)<0.048)
+                        room=float3(0.041,0.05,0.064);
+                }
+                if (abs(local.y+0.19)<0.04 && local.x<0.12) room=float3(0.046,0.133,0.12);
+                if (abs(local.y+0.301)<0.016) room*=0.26;
+            }
+        }
+        if (shopType==11.0 && t>0.47) {
+            float2 shelf=point+slope*0.47;
+            float2 slot=shelf/float2(0.111,0.339);
+            float2 uv=fract(slot);
+            float dye=fract(dot(floor(slot),float2(0.757,0.421))+seed);
+            if (shelf.y<0.43 && shelf.y> -0.69) {
+                if (uv.y<0.083) room=float3(0.304,0.177,0.094);
+                else if (abs(uv.x-0.5)<0.405 && uv.y<0.62+0.28*dye) {
+                    room=mix(float3(0.035,0.095,0.14),float3(0.56,0.32,0.18),dye);
+                    room*=0.65+0.34*sin(uv.x*3.14159);
+                    if (abs(uv.y-0.39)<0.095) room=float3(0.59,0.52,0.38);
+                }
+            }
+        }
+        if (shopType==12.0 && t>0.39) {
+            float2 bottles=point+slope*0.39;
+            float2 slot=bottles/float2(0.089,0.294);
+            float2 uv=fract(slot);
+            float hue=fract(dot(floor(slot),float2(0.38,0.61))+seed);
+            if (t>1.65 && abs(fract(counter.x/1.26)-0.5)<0.32 && abs(counter.y-0.19)<0.54)
+                room=float3(0.146,0.159,0.167);
+            if (bottles.y<0.05 && bottles.y> -0.58) {
+                if (uv.y<0.07) room=float3(0.24,0.2,0.17);
+                else if (abs(uv.x-0.5)<0.32 && uv.y<0.52+0.27*hue) {
+                    room=mix(float3(0.06,0.17,0.16),float3(0.46,0.14,0.12),hue);
+                    if (uv.y>0.47+0.27*hue) room=float3(0.052);
+                    if (abs(uv.y-0.31)<0.091) room=float3(0.48,0.46,0.41);
+                    if (abs(uv.x-0.36)<0.064) room+=0.087*detail;
+                }
             }
         }
     } else if (office) {

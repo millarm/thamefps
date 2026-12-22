@@ -226,6 +226,8 @@ if CommandLine.arguments.contains("--test") {
     if CommandLine.arguments.contains("--render") {
         try ReflectionAtlas.checkJoins()
         try SwanRow.export(world)
+        let shopShell=world.swanShell[Swan.rear]!.map {a,b,c in [a,b,c].map {V($0.x,$0.z,$0.y+world.survey.datum)}}
+        try JSONEncoder().encode(shopShell).write(to:URL(fileURLWithPath:"build/swan-walk.json"))
         let hotel=world.swanShell[Swan.hotel]!.map {a,b,c in [a,b,c].map {V($0.x,$0.z,$0.y+world.survey.datum)}}
         try JSONEncoder().encode(hotel).write(to:URL(fileURLWithPath:"build/swan-shell.json"))
         try Soundscape.outdoorDemo()
@@ -1188,6 +1190,8 @@ if CommandLine.arguments.contains("--test") {
             ("swan-iron",P(150.75,108.57),P(153.8,103.62),0.605,42.0),
             ("swan-hotel",P(138.5,113.1),P(153.95,101.88),0.179,46.0),
             ("swan-market",P(149.39,107.63),P(159.21,95.23),0.11,65.0),
+            ("swan-shops",P(167.54,79.95),P(161.3,93.59),0.014,48.0),
+            ("swan-display",P(168.07,82.08),P(164.42,83.5),0.012,68.0),
             ("swan-court",P(159.21,95.23),P(170,75),0.09,71.0),
             ("swan-rear",P(181.2,65.5),P(171.76,73.17),0.07,67.0),
             ("swan-exit",P(175.85,69.85),P(180.5,67.1),-0.33,67.0),

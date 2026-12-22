@@ -857,6 +857,7 @@ final class World {
     var homeFaces=[Int:[HomeFace]]()
     var tiles=[SIMD2<Int>:Batch]()
     var refuges=[Refuge]()
+    var swanDetails=[CornerPart]()
     var swanExit:Swan.Landing?
     var streetGrid=[PKey:[([P],Double,SurfaceKind)]]()
     var merchandise=[PKey:Batch](), shelfFronts=[PKey:Batch]()
@@ -1115,6 +1116,7 @@ final class World {
         refuges=network.refuges
         marketSurfaces(try JSONDecoder().decode(Paving.self,from:Data(contentsOf:pavingURL)))
         streets(network)
+        courtFurniture()
         parkStreetPaving()
         collegePaths()
         unionCourt()
@@ -1260,6 +1262,7 @@ final class World {
         if Cooperative.contains(b.id) {return b.id==Cooperative.store ? 5.85:b.height}
         // The survey's single roof base cuts across the Swan's lower wings.
         if b.id==Swan.hotel {return Swan.eaves}
+        if b.id==Swan.rear {return Swan.shopEaves}
         if b.id==BellLane.croft {return 4.38}
         if b.id==BellLane.jetty {return 5.21}
         if b.id==BellLane.bay {return 5.64}

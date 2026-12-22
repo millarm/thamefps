@@ -65,6 +65,34 @@ enum Swan {
             precondition(ray(2.65,5.76)?.material == .metal)
             precondition(ray(2.28,5.56)?.material == .metal)
         }
+        let fixtures:[(P,Double,SurfaceKind)]=[
+            (P(166.51,84.56),1.69,.metal),(P(162.01,86.03),0.73,.wood),
+            (P(163.37,90.01),0.73,.wood),(P(164.06,88.82),0.38,.stone),
+            (P(162.28,84.49),0.38,.stone),(P(168.6,81.62),0.38,.stone)]
+        for (p,h,material) in fixtures {
+            precondition(!world.clear(p) && inside(p,court),"Swan furniture position \(p)")
+            let y=world.survey.height(p)+h
+            let normal=normalize(P(-0.46,0.86))
+            let hit=world.contact(v(p+normal*0.36,y),v(p-normal*0.36,y))
+            precondition(hit?.material==material,"Swan furniture material \(p)")
+        }
+        let bays=world.swanPlans[rear]!.dropFirst(2)
+        precondition(bays.count==9)
+        for corners in bays {
+            let at=(corners[1]+corners[2])/2
+            let tangent=normalize(corners[2]-corners[1])
+            precondition(!world.clear(at+P(-tangent.y,tangent.x)*0.22))
+        }
+        print("Verified Swan Walk lamp, two boards, three planters and nine display footprints")
+        let glass=world.swanDetails.filter{$0.faces.first?.3 == .glass}
+        precondition(glass.count>=27)
+        for part in glass {
+            let (a,b,c,_)=part.faces[0]
+            let point=(a+b+c)/3, n=normalize(cross(b-a,c-a))
+            let hit=world.contact(point+n*0.06,point-n*0.06)
+            precondition(hit?.material == .glass && distance(hit!.point,point)<0.001,"Swan display \(point)")
+        }
+        print("Verified Swan display glass",glass.count)
         let paths=world.town.roads.filter{$0.width==1.8}
         precondition(paths.contains{$0.points==court+[court[0]]})
         for i in [0,1,2,5,6] {
@@ -214,7 +242,7 @@ extension World {
         var paving=[[P]]()
         let start=m.vert.count
         if front {swanRoof(m,p,h)}
-        else {roofs[b.id]!.draw(m,h,0x854d3d,brick)}
+        else {Swan.shopRoof(m,p)}
         for i in [entry,exit] {
             for sign in [-1,1] {m.wall(p[i],lip(i,sign),soffit,h,brick)}
         }
@@ -259,7 +287,7 @@ extension World {
             for x in lo.x...hi.x {for y in lo.y...hi.y {
                 streetGrid[PKey(x,y),default:[]].insert((tri,Swan.rise,.stone),at:0)
             }}
-            surface([tri[0],tri[2],tri[1]],Swan.rise,0xa89379)
+            surface([tri[0],tri[2],tri[1]],Swan.rise,inside((tri[0]+tri[1]+tri[2])/3,Swan.court) ? 0x98675a:0xa89379)
         }
         m.offset=base
         for (index,plan) in wings.enumerated() {
@@ -281,31 +309,9 @@ extension World {
         }
         if front {
             swanHotel(m,p,h)
+            swanReturn(m,p)
         } else {
-            // The long edges face the shared court. Split them into shop bays.
-            for i in [6,10,13,15,19] {
-                let l=p[i], r=p[i-1], length=distance(l,r)
-                let f=Front(m,(l+r)/2,r-l)
-                let probe=residential.register(f,1.54,"swan/\(i)")
-                let e=Elevation(f:f,world:self,probe:probe)
-                let units=i==10 ? 3:(i==6 || i==13) ? 2:1, span=length/Double(units)
-                for j in 0..<units {
-                    let x=(Double(j)+0.5)*span-length/2
-                    let ink=[0x243b37,0x374555,0x703732][(i+j)%3]
-                    f.box(x,0.026,span-0.11,0.07,0.08,2.52,ink)
-                    f.box(x,0.12,span-0.06,0.24,2.49,2.58,cream)
-                    f.box(x,0.082,span-0.12,0.11,2.14,2.49,ink)
-                    let door=x-span/2+0.65
-                    f.box(door,0.09,0.92,0.07,0.1,2.13,cream)
-                    e.window(door,0.13,0.79,0.65,2.05,2,3,ink)
-                    f.box(door+0.34,0.229,0.036,0.05,0.91,1.22,0xc4a16d)
-                    let panes=span>4.4 ? 2:1, bay=(span-1.37)/Double(panes)
-                    for k in 0..<panes {
-                        let cx=x+0.52+(Double(k)-Double(panes-1)/2)*bay
-                        e.window(cx,0.081,bay-0.05,0.54,2.07,3,3,cream)
-                    }
-                }
-            }
+            swanCourt(m,p)
         }
     }
 
