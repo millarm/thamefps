@@ -440,7 +440,8 @@ final class DoorAudit {
     }
     func check() {
         print("Fitted doors",count,"previously raised",raised,"buried",buried,"north rise",northRise ?? -1)
-        precondition(count>4500 && raised>400 && buried>400)
+        // The Lower School replaced 64 generated doors with modelled entrances.
+        precondition(count>4450 && raised>400 && buried>400)
         precondition((0.105...0.115).contains(northRise ?? -1))
     }
 }

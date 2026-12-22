@@ -373,6 +373,13 @@ extension World {
                 for b in grid[key] ?? [] where seen.insert(b.id).inserted {
                     let centre=b.points.reduce(P.zero,+)/Double(b.points.count)
                     let eave=wallHeight(b), base=survey.height(centre)+eave
+                    if let shell=schoolShell[b.id] {
+                        schoolBounds[b.id]!.visit(from,delta,closest) { i in
+                            let (a,c,d,kind)=shell[i]
+                            cast(a,c,d,kind)
+                        }
+                        continue
+                    }
                     if let shell=bazaarShell[b.id] {
                         for (a,c,d,kind) in shell {cast(a,c,d,kind)}
                     }

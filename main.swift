@@ -105,6 +105,7 @@ if CommandLine.arguments.contains("--test") {
     checkSolar()
     checkOverhead()
     checkGrounds()
+    try LowerSchool.check(world)
     checkSouthernWorks()
     checkPearce()
     checkPlayground()

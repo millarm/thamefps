@@ -1031,6 +1031,7 @@ final class World {
     var mendShell=[(V,V,V,SurfaceKind)]()
     var petShell=[CornerPart]()
     var shotBounds=[Int:ShotBounds]()
+    var schoolShell=[Int:[(V,V,V,SurfaceKind)]](), schoolBounds=[Int:ShotBounds]()
     var bankShell=[(V,V,V)]()
     var cover=[PKey:[Cover]]()
     var treeShells=[PKey:[TreeShell]]()
@@ -1226,6 +1227,7 @@ final class World {
         pearceGarden()
         churchMeadow()
         hampdenCourts()
+        schoolYards()
         overheadLines()
         vegetation()
         parking()
@@ -1383,6 +1385,7 @@ final class World {
         defer {m.offset=0}
         var sides=edges(pts)
         if sides.reduce(0.0,{$0+$1.0.x*$1.1.y-$1.1.x*$1.0.y})>0 {sides=edges(Array(pts.reversed()))}
+        if LowerSchool.ids.contains(b.id) {lowerSchool(b,m);return}
         if ParkStreet.ranges.indices.contains(b.id-ParkStreet.first) {parkStreet(b,m);return}
         if Windmill.sections.indices.contains(b.id-Windmill.first) {windmillFlats(b,m);return}
         if Summersbee.wings.indices.contains(b.id-Summersbee.first) {pearceCourt(b,m);return}
