@@ -490,6 +490,9 @@ final class Sunlight {
 extension SCNRenderer {
     func daylightShot(atTime time:TimeInterval,with size:CGSize,antialiasingMode:SCNAntialiasingMode)->NSImage {
         world.sunlight.prepare(pointOfView!.position,time:time)
+        // A single capture has no earlier frame to choose nearby car detail.
+        world.vehicles.orderGlass(P(Double(pointOfView!.position.x),Double(pointOfView!.position.z)))
+        SCNTransaction.flush()
         return ContactLight.capture.shot(self,time,size,antialiasingMode)
     }
 }

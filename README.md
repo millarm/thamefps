@@ -1145,7 +1145,7 @@ To rebuild just the housing data after preparing the survey environment, keep th
 
 ### Ordinary residential streets
 
-Twelve ordinary streets were compared with Google Street View from the same positions and headings: Queen's Road, Nelson Street, East Street, Garden City, Hampden Avenue, Churchill Crescent, Croft Road, Roundhead Drive, Maple Road, Ludsden Grove, Youens Drive and Cotmore Gardens. Street View was used only for visual comparison, to see which general features were missing. No imagery was saved to the project, traced, measured or used as a texture. Only the Nelson Street view, dated July 2023, loaded sharply. The other eleven were blurred, so they show general character but not detail, and their dates were not recorded.
+Twelve ordinary streets were compared with Google Street View from the same positions and headings: Queen's Road, Nelson Street, East Street, Garden City, Hampden Avenue, Churchill Crescent, Croft Road, Roundhead Drive, Maple Road, Ludsden Grove, Youens Drive and Cotmore Gardens. Street View was used only for visual comparison, to see which general features were missing. No imagery was saved to the project, traced, measured or used as a texture. The views are dated April 2026, except Nelson Street (July 2023). Garden City and Churchill Crescent stayed blurred, so those two show general character but not detail.
 
 The most widespread differences, and what changed:
 
@@ -1156,11 +1156,28 @@ The most widespread differences, and what changed:
 Differences that remain:
 
 - Many more front walls, fences and hedges exist than the grids can show. Thin walls under about 0.3 m disappear in a 1 m grid.
-- Parked cars are common on every street seen. Open data does not show where they usually stand.
+- Real streets have more parked cars than the next section adds, and many stand partly on the pavement.
+- Hampden Avenue and Maple Road have long clipped hedges along the pavement that the grids mostly miss.
 - Bay windows on Nelson Street are not modelled. Its roof heights are covered in the next section.
 - The Cotmore Gardens houses have steep tile-hung upper floors, and those near the Maple Road viewpoint have dark timber dormers and patterned brick. The shared house styles show neither.
 
 Run `build/geo/bin/python -B frontages.py` to rebuild `frontages.json`, then `bash build.sh --bake-homes` and `bash build.sh --bake-walk`.
+
+### Cars parked along the streets
+
+Cars stood along nearly every street in the comparison, and the model's streets were empty. [kerb_cars.py](kerb_cars.py) looks beside each named road for isolated returns the size of a car in the 1 m Environment Agency grids. Before any filtering by direction, 76% of the 585 elongated returns lie within 15 degrees of their road. Chance would give 17%. After the checks below, 227 cars are kept.
+
+What is measured and what is invented:
+
+- **Position.** The side of the road and the distance along it come from the grids, to about a metre. Road widths in the model are estimates, so each car is moved sideways onto the drawn carriageway, by 0.6 m at the median and never more than 1.5 m.
+- **Date.** The grids show where cars stood when the area was flown. They say nothing about today.
+- **Appearance.** Paint, plates and wheels are invented. The three body shapes follow the measured height loosely. Most cars face the traffic flow, and one in six faces the other way. That is a guess.
+
+Cars are left out near junctions, footpath ends, buildings, trees, lamps and bus stops. Another 22 are left out because they stood in the lanes used by the shooting courses. This is a gameplay compromise. Vans over 2.1 m, cars under trees and most cars parked nose to tail are missed.
+
+[KerbCars.swift](KerbCars.swift) shares 24 car bodies between them. Neighbouring cars share one street reflection. Cars switch to a plain shell of about 500 triangles beyond roughly 65 m. They stop shots and block walking. Run `build/geo/bin/python -B kerb_cars.py`, then `bash build.sh --bake-cars` and `bash build.sh --bake-walk` to rebuild, and `build/geo/bin/python -B check_kerb_cars.py` to check them.
+
+On the M4 at 1920 × 1080, the town tour presented 52.67 frames per second with 5 intervals over 25 ms. The simulated gamepad run on Chinnor Road presented 52.40 with 3.
 
 ### Houses with lower extensions
 
@@ -1582,7 +1599,7 @@ At 1080p on this M4, all 18 map confirmations took a single refresh. The 912-fra
 
 ### Parked vehicles and the eastern service yard
 
-[Vehicles.swift](Vehicles.swift) builds 181 parked cars. Thirteen sit on residential drives. Four line Church Road near the almshouse. Sixty are in Upper High Street, ten occupy mapped High Street bays and six occupy charging bays at Southern Road. The remaining 88 use the illustrative parking layout at the business park. The cars share a 2.62 m wheelbase with three roof and grille profiles and two wheel designs. Their paint, fleet markings, dimensions and exact occupancy are fictional. Compare `build/parking.png`, `build/hatch-nose.png`, `build/projector.png`, `build/hatch-front.png`, `build/hatch-tail.png`, `build/hatch-side.png`, `build/alloy.png` and `build/start-5.png` after rendering.
+[Vehicles.swift](Vehicles.swift) builds 181 parked cars in bays, on drives and at the business park. The cars along the streets are described [separately](#cars-parked-along-the-streets). Thirteen sit on residential drives. Four line Church Road near the almshouse. Sixty are in Upper High Street, ten occupy mapped High Street bays and six occupy charging bays at Southern Road. The remaining 88 use the illustrative parking layout at the business park. The cars share a 2.62 m wheelbase with three roof and grille profiles and two wheel designs. Their paint, fleet markings, dimensions and exact occupancy are fictional. Compare `build/parking.png`, `build/hatch-nose.png`, `build/projector.png`, `build/hatch-front.png`, `build/hatch-tail.png`, `build/hatch-side.png`, `build/alloy.png` and `build/start-5.png` after rendering.
 
 [Parking.swift](Parking.swift) follows the 27 individually outlined bays in the local OpenStreetMap extract. Seven are in the [central High Street row](https://www.openstreetmap.org/way/95928373), eight in the [street-side row](https://www.openstreetmap.org/way/1038782281) and twelve at [Southern Road](https://www.openstreetmap.org/way/1559129772). The road generator bridges the roughly 40 cm gap between the estimated carriageway edge and the High Street lay-by. Compare `build/bays-west.png` and `build/bays-east.png`.
 

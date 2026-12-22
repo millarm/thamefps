@@ -938,6 +938,7 @@ final class World {
     }
     let verges:[Verge]
     let driveCars:[DriveCar]
+    let kerbSites:[KerbCar.Site]
     let streetLights:[StreetLight]
     let busStops:[BusStop]
     let woodland:[SIMD4<Double>]
@@ -1025,6 +1026,7 @@ final class World {
         for (c,r) in churchCover[PKey(floor(p/20))] ?? [] where distance_squared(p,c)<r*r {return false}
         for (c,r) in trunks[PKey(floor(p/20))] ?? [] where distance_squared(p,c)<r*r {return false}
         for car in vehicles.index[PKey(floor(p/20))] ?? [] where car.blocks(p) {return false}
+        for i in vehicles.kerbIndex[PKey(floor(p/20))] ?? [] where vehicles.kerb[i].blocks(p) {return false}
         for (c,r) in obstacles where r>0 && distance(p,c)<r+0.32 {return false}
         func blocked(_ plan:[P])->Bool {
             if inside(p,plan) {return true}
@@ -1113,6 +1115,7 @@ final class World {
         gardenReturns=try JSONDecoder().decode([GardenReturn].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("gardens.json")))
         let boarding=try JSONDecoder().decode([BusStop].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("stops.json")))
         driveCars=try JSONDecoder().decode([DriveCar].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("drive_cars.json")))
+        kerbSites=try JSONDecoder().decode([KerbCar.Site].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("kerb_cars.json")))
         streetLights=try JSONDecoder().decode([StreetLight].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("lamps.json")))
         busStops=boarding
         let clinic=boarding.first{$0.clinic}!
@@ -1328,6 +1331,7 @@ final class World {
             let x=Bertie.stalls(bay.unit-9)[bay.slot]+1.275
             parkedCar(Bertie.at(x,4.6),bay.outward ? Bertie.n:-Bertie.n,bay.paint)
         }
+        kerbCars()
         furniture()
         cornmarketCrossing()
         BankPavement.install(self)

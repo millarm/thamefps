@@ -12,8 +12,11 @@ final class MotorCar {
     static let centres=[-1.34,-0.65,0,0.65,1.34]
     func blocks(_ q:P)->Bool {
         let d=q-p
+        return Self.covers(d,u)
+    }
+    static func covers(_ d:P,_ u:P)->Bool {
         if length_squared(d)>6.25 {return false}
-        return Self.centres.contains {length_squared(d-u*$0)<1.15*1.15}
+        return centres.contains {length_squared(d-u*$0)<1.15*1.15}
     }
     var probe:V {v(p,base+1.24)}
     init(_ p:P,_ u:P,_ paint:Int,_ id:Int,_ survey:Survey,_ surface:Double) {
@@ -24,8 +27,13 @@ final class MotorCar {
         grade=P((y[2]+y[3]-y[0]-y[1])/5.24,(y[1]+y[3]-y[0]-y[2])/3.072)
         build()
     }
+    /// A shared body in its own coordinates, for the cars along the kerbs.
+    init(shape:Int,paint:Int,distant:Bool) {
+        p = .zero;u=P(1,0);n=P(0,1);id=shape;self.paint=paint;base=0;grade = .zero
+        if distant {silhouette()} else {build()}
+    }
     func world(_ pt:V)->V {v(p+u*pt.x+n*pt.z,base+pt.y+dot(grade,P(pt.x,pt.z)))}
-    private func quad(_ a:V,_ b:V,_ c:V,_ d:V,_ tint:Int,_ finish:Int=0,_ smooth:[V]?=nil) {
+    func quad(_ a:V,_ b:V,_ c:V,_ d:V,_ tint:Int,_ finish:Int=0,_ smooth:[V]?=nil) {
         let color=SIMD3<Float>(Float(tint>>16),Float((tint>>8)&255),Float(tint&255))/255
         let points=[a,b,c,d].map(world)
         for start in [0,2] {
@@ -56,7 +64,7 @@ final class MotorCar {
             }
         }
     }
-    private func box(_ centre:V,_ size:V,_ tint:Int,_ finish:Int=0) {
+    func box(_ centre:V,_ size:V,_ tint:Int,_ finish:Int=0) {
         let a=centre-size/2,b=centre+size/2
         for i in 0..<3 {
             let j=(i+1)%3,k=(i+2)%3
@@ -600,6 +608,11 @@ private enum Fleet {
 
 final class Vehicles {
     var cars=[MotorCar]()
+    /// Cars found along the streets. They share bodies and reflections.
+    var kerb=[KerbCar]()
+    var kerbIndex=[PKey:[Int]]()
+    private var kerbNodes=[(near:SCNNode,far:SCNNode)]()
+    var places:[(p:P,u:P)] {cars.map{($0.p,$0.u)}+kerb.map{($0.p,$0.u)}}
     private(set) var cabins=[SCNNode]()
     private var panes=[(inside:SCNNode,outside:SCNNode)]()
     private var lastEye:P?
@@ -609,8 +622,14 @@ final class Vehicles {
     func orderGlass(_ eye:P) {
         guard !panes.isEmpty,eye != lastEye else {return}
         lastEye=eye
-        let distances=cars.map{distance_squared($0.p,eye)}
-        let order=cars.indices.sorted {a,b in
+        for (car,node) in zip(kerb,kerbNodes) {
+            let near=KerbCar.detailed(distance(car.p,eye),!node.near.isHidden)
+            let far = !near && distance(car.p,eye)<KerbCar.range
+            if node.near.isHidden==near {node.near.isHidden = !near}
+            if node.far.isHidden==far {node.far.isHidden = !far}
+        }
+        let distances=cars.map{distance_squared($0.p,eye)}+kerb.map{distance_squared($0.p,eye)}
+        let order=distances.indices.sorted {a,b in
             distances[a]==distances[b] ? a<b:distances[a]>distances[b]
         }
         for (rank,i) in order.enumerated() {
@@ -622,21 +641,22 @@ final class Vehicles {
         }
     }
     func checkGlassOrder() {
-        precondition(panes.count==cars.count)
+        let places=places
+        precondition(panes.count==places.count)
         for stop in viewpoints + viewpoints.reversed() {
             orderGlass(stop.p)
-            let ids=cars.indices.sorted{panes[$0].inside.renderingOrder<panes[$1].inside.renderingOrder}
+            let ids=places.indices.sorted{panes[$0].inside.renderingOrder<panes[$1].inside.renderingOrder}
             for (rank,i) in ids.enumerated() {
                 precondition(panes[i].inside.renderingOrder==9+2*rank)
                 precondition(panes[i].outside.renderingOrder==10+2*rank)
-                if rank>0 {precondition(distance_squared(cars[ids[rank-1]].p,stop.p)>=distance_squared(cars[i].p,stop.p))}
+                if rank>0 {precondition(distance_squared(places[ids[rank-1]].p,stop.p)>=distance_squared(places[i].p,stop.p))}
             }
         }
-        print("Verified back-to-front glazing for",cars.count,"cars at",viewpoints.count,"stops in both directions")
+        print("Verified back-to-front glazing for",places.count,"cars at",viewpoints.count,"stops in both directions")
     }
     var index=[PKey:[MotorCar]]()
     private let size=128,columns=6
-    private var rows:Int {(cars.count+columns-1)/columns}
+    private var rows:Int {(cars.count+KerbCar.leads(kerb).count+columns-1)/columns}
     func install(_ scene:SCNScene,_ sun:Sunlight,_ url:URL) throws -> Int {
         let baking=CommandLine.arguments.contains("--bake-cars")
         let m=SCNMaterial()
@@ -697,10 +717,44 @@ final class Vehicles {
                 count+=(glass.count+furniture.count)/3
             }
         }
-        let probes=cars.map{$0.probe}
+        // Neighbours along a kerb share one captured street reflection.
+        let leads=KerbCar.leads(kerb)
+        let probes=cars.map{$0.probe}+leads.map{kerb[$0].probe}
+        func kerbside(_ body:(Int)->SCNMaterial,_ glazing:((Int)->SCNMaterial)?) {
+            let bodies=KerbBodies(baking:baking)
+            for car in kerb {
+                let tile=car.tile(leads,kerb), root=SCNNode(), far=SCNNode()
+                root.simdTransform=car.placement
+                scene.rootNode.addChildNode(root)
+                func part(_ g:SCNGeometry,_ finish:SCNMaterial,_ parent:SCNNode)->SCNNode {
+                    let node=SCNNode(geometry:g.copy() as? SCNGeometry)
+                    node.geometry!.materials=[finish];node.castsShadow=false
+                    parent.addChildNode(node)
+                    return node
+                }
+                let near=SCNNode();root.addChildNode(near)
+                let set=bodies.set(car.shape,car.paint)
+                _=part(set.body,body(tile),near)
+                if let glazing {
+                    _=part(set.cabin!,body(tile),near)
+                    let a=part(set.panes!,inner,near),b=part(set.panes!,glazing(tile),near)
+                    a.renderingOrder=9;b.renderingOrder=10
+                    panes.append((a,b))
+                    far.geometry=set.far!.copy() as? SCNGeometry
+                    far.geometry!.materials=[body(tile)];far.castsShadow=false
+                    root.addChildNode(far)
+                }
+                far.isHidden=true
+                kerbNodes.append((near,far))
+            }
+            KerbCar.shadows(kerb,sun)
+            count+=bodies.triangles
+        }
         print("Parked cars: \(cars.count), \(count) triangles")
         if baking {
             m.lightingModel = .lambert
+            kerbside({_ in m},nil)
+            nodes += leads.map{kerbNodes[$0].near}
             let camera=SCNNode()
             camera.camera=SCNCamera()
             camera.camera!.fieldOfView=90
@@ -743,13 +797,15 @@ final class Vehicles {
         let coords=probes.map{SIMD4<Float>(SIMD3<Float>($0),1)}
         origins.replace(region:MTLRegionMake2D(0,0,probes.count,1),mipmapLevel:0,withBytes:coords,bytesPerRow:probes.count*16)
         let lettering=Fleet.texture(gpu,cars.count)
-        for material in [m,outer] {
+        func finish(_ material:SCNMaterial,_ tile:Int) {
             material.lightingModel = .constant
             material.setValue(SCNMaterialProperty(contents:atlas),forKey:"street")
             material.setValue(SCNMaterialProperty(contents:origins),forKey:"origins")
             material.setValue(SCNMaterialProperty(contents:lettering),forKey:"lettering")
+            material.setValue(NSNumber(value:Float(tile+1)),forKey:"kerbTile")
             sun.bind(material)
         }
+        finish(m,-1);finish(outer,-1)
         m.shaderModifiers=[.surface:Self.shader]
         outer.writesToDepthBuffer=false
         outer.blendMode = .alpha
@@ -761,6 +817,14 @@ final class Vehicles {
         float opacity=0.46+0.48*pow(1.0-incidence,3.0);
         _output.color=float4(_surface.diffuse.rgb*opacity,opacity);
         """]
+        var paints=[Int:SCNMaterial](),glazings=[Int:SCNMaterial]()
+        func shared(_ source:SCNMaterial,_ cache:inout [Int:SCNMaterial],_ tile:Int)->SCNMaterial {
+            if let old=cache[tile] {return old}
+            let copy=source.copy() as! SCNMaterial
+            finish(copy,cars.count+tile);cache[tile]=copy
+            return copy
+        }
+        kerbside({shared(m,&paints,$0)},{shared(outer,&glazings,$0)})
         return count
     }
     static let shader="""
@@ -770,6 +834,7 @@ final class Vehicles {
     texture2d<float> lettering;
     texture2d<float> sunNear;
     texture2d<float> sunFar;
+    float kerbTile;
     #pragma declaration
     float carShade(texture2d<float> tex,float2 q,float y,float scale) {
         constexpr sampler s(coord::normalized,filter::nearest,address::repeat);
@@ -785,7 +850,13 @@ final class Vehicles {
     float3 L=normalize(float3(-1.38,1.0,0.77));
     float2 station=round(_surface.diffuseTexcoord);
     float kind=-station.x-1.0;
-    float3 probe=origins.read(uint2(uint(station.y),0)).xyz;
+    // Kerbside cars take their own centre from the node and share a
+    // reflection tile. Every other car owns both.
+    bool kerbside=kerbTile>0.5;
+    float3 seat=scn_node.modelTransform[3].xyz;
+    float slot=kerbside ? kerbTile-1.0:station.y;
+    float plate=kerbside ? fmod(abs(floor(seat.x*3.0)+7.0*floor(seat.z*5.0)),181.0):station.y;
+    float3 probe=kerbside ? seat+float3(0,1.24,0):origins.read(uint2(uint(station.y),0)).xyz;
     float2 q=p.xz+float2(1.38,-0.77)*p.y;
     float2 delta=abs(q-eye.xz);
     float dist=max(delta.x,delta.y);
@@ -813,7 +884,7 @@ final class Vehicles {
         }
     } else if(kind==5.0) {
         float2 local=_surface.diffuseTexcoord-station;
-        float2 cell=float2(fmod(station.y,8.0),floor(station.y/8.0));
+        float2 cell=float2(fmod(plate,8.0),floor(plate/8.0));
         float2 pixels=(cell+0.5)*float2(512,128)+local*900.0;
         float2 uv=pixels/float2(lettering.get_width(),lettering.get_height());
         constexpr sampler ink(filter::linear,mip_filter::linear);
@@ -836,7 +907,7 @@ final class Vehicles {
             face=dir.z>0.0 ? 2.0:0.0;
             uv=float2(-sign(dir.z)*dir.x,dir.y)/max(a.z,0.001);
         }
-        float2 tile=float2(fmod(station.y,6.0)*6+face,floor(station.y/6));
+        float2 tile=float2(fmod(slot,6.0)*6+face,floor(slot/6));
         float2 dims=float2(36,street.get_height()/128);
         float lod=clamp((kind==1.0 ? 1.4:0.0)+log2(1.0+length(p-eye)*0.043),0.0,3.0);
         float pad=exp2(ceil(lod))*0.0045;
