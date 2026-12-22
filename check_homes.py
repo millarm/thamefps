@@ -35,7 +35,7 @@ for key, home in homes.items():
         paths += 1
         drives += int(home['drives'][j])
         side = 1 if (int(key) + j) % 2 == 0 else -1
-        door = a + u * (0.5 * (lo + hi) + side * min((hi - lo) * .263, 2.4))
+        door = a + u * (0.5 * (lo + hi) + home.get('door', side * min((hi - lo) * .263, 2.4)))
         end = door + n * run
         radius = 1.36 if home['drives'][j] else .485
         strip = sh.LineString([door + n * .018, end]).buffer(radius, cap_style='flat')

@@ -123,7 +123,7 @@ def boundaries():
             if run >= 3.5:
                 lo, hi = limits[j:j+2]
                 side = 1 if (int(key) + j) % 2 == 0 else -1
-                door = .5 * (lo + hi) + side * min((hi - lo) * .263, 2.4)
+                door = .5 * (lo + hi) + h.get('door', side * min((hi - lo) * .263, 2.4))
                 plots.append((key, j, a, u, n, lo, hi, run, door, 1.62 if h['drives'][j] else .62))
     paths = sh.STRtree([sh.LineString([a + u*d, a + u*d + n*run]).buffer(gap - .05, cap_style='flat')
                         for _, _, a, u, n, _, _, run, d, gap in plots])

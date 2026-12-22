@@ -24,6 +24,9 @@ MIN_AREA = 14
 # This outline on Nelson Street covers a low row, open ground and a taller end
 # house. The surface grid drops to the ground between 22 and 25 m.
 NELSON, GAP = 9000001146, (21.75, 25.5)
+# Roof returns continue about 2.5 m in front of the outline of the end house.
+# The mapped pavement leaves room for part of that.
+FORWARD = 1.2
 
 
 def load(name):
@@ -70,7 +73,48 @@ def pieces(poly, origin, u, at):
     return result
 
 
-def nelson(b, home, transform):
+def paired_gables(a, c, w, town):
+    """The end house: a range along the street, two front gables, a rear wing.
+
+    Distances run along the front and out from the outline. The surface grid
+    gives the ridge height and direction, both front gables and the wing. The
+    range is moved back with its front wall, and the pitch is taken as even.
+    """
+    length = np.linalg.norm(c-a)
+    u = (c-a)/length
+    front, ridge, back, rear = FORWARD, FORWARD-2.4, FORWARD-4.8, -8.
+    base, half, low = 5.2, 1.6, 1.8
+    g, h = length*.25, length*.75
+    v = [(0, front, 0), (g-half, front, 0), (g, front, half), (g+half, front, 0),
+         (h-half, front, 0), (h, front, half), (h+half, front, 0), (length, front, 0),
+         (length, ridge, 2.4), (length, back, 0), (5, back, 0), (5, rear, 0), (2.5, rear, low),
+         (0, rear, 0), (0, back, 0), (0, ridge, 2.4),
+         (g, front-half, half), (h, front-half, half), (2.5, back+low, low)]
+    faces = [(0, 1, 15), (1, 16, 15), (15, 16, 8), (16, 3, 4), (16, 4, 17), (16, 17, 8), (17, 6, 8), (6, 7, 8),
+             (1, 2, 16), (2, 3, 16), (4, 5, 17), (5, 6, 17),
+             (8, 9, 10), (8, 10, 18), (8, 18, 15), (15, 18, 14),
+             (10, 11, 12), (10, 12, 18), (14, 18, 12), (14, 12, 13)]
+    at = lambda x, d: (a+u*x+w*d).round(5)
+    vertices = [[*at(x, d).tolist(), z] for x, d, z in v]
+    # Match the triangle direction of the other roofs.
+    flat = np.array(vertices)
+    turn = lambda f: np.cross(flat[f[1], :2]-flat[f[0], :2], flat[f[2], :2]-flat[f[0], :2])
+    faces = [f if turn(f) > 0 else (f[0], f[2], f[1]) for f in faces]
+    sides = {(f[i], f[(i+1) % 3]) for f in faces for i in range(3)}
+    rim = [e for e in sorted(sides) if e[::-1] not in sides]
+    ring = [vertices[i][:2] for i in (0, 7, 9, 10, 11, 13)]
+    outline = sh.Polygon(ring)
+    assert abs(sum(turn(f) for f in faces)/2-outline.area) < .01
+    door = at(length/2, front)
+    road = next(r for r in town['roads'] if r['name'] == 'Nelson Street' and
+                sh.LineString([door, door+w*12]).intersects(sh.LineString(r['points'])))
+    run = sh.Point(door).distance(sh.LineString([door, door+w*12]).intersection(sh.LineString(road['points'])))-road['width']/2
+    roof = dict(kind='gable', base=base, vertices=vertices, faces=[i for f in faces for i in f], edges=[i for e in rim for i in e])
+    home = dict(a=ring[0], b=ring[1], splits=[], style='brick', runs=[round(run, 2)], drives=[False], door=0)
+    return dict(points=ring, roof=roof, home=home)
+
+
+def nelson(b, home, transform, town):
     poly = sh.Polygon(b['points'])
     a, c = np.array(home['a']), np.array(home['b'])
     length = np.linalg.norm(c-a)
@@ -78,6 +122,9 @@ def nelson(b, home, transform):
     w = np.array([-u[1], u[0]])
     result = []
     for lo, hi, splits, runs in ((0, GAP[0], [10.9], home['runs'][:2]), (GAP[1], length, [], home['runs'][2:])):
+        if lo:
+            result.append(paired_gables(a+u*lo, c, w, town))
+            continue
         box = sh.Polygon([a+u*x+w*y for x, y in ((lo-(lo == 0)*9, -60), (hi+(hi == length)*9, -60), (hi+(hi == length)*9, 60), (lo-(lo == 0)*9, 60))])
         part = poly.intersection(box)
         assert part.geom_type == 'Polygon'
@@ -201,7 +248,7 @@ if __name__ == '__main__':
             entry['parts'].append(dict(points=ring.tolist(), roof=R.mesh(part, fitted[i])))
         result.append(entry)
     b = next(b for b in survey['buildings'] if b['id'] == NELSON)
-    result.append(dict(id=NELSON, annex=FIRST+len(result), parts=nelson(b, homes[str(NELSON)], derived)))
+    result.append(dict(id=NELSON, annex=FIRST+len(result), parts=nelson(b, homes[str(NELSON)], derived, town)))
     e = np.array([r[:3] for r in rows])
     print(len(rows), 'outlines split,', sum(r[3] for r in rows), 'of them homes;', len(skipped), 'need a cut through the front wall')
     print('reserved pixels', int(e[:, 2].sum()), 'mean error before and after', np.average(e[:, :2], axis=0, weights=e[:, 2]).round(2))

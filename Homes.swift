@@ -8,6 +8,8 @@ struct Home:Decodable {
     let marston:Bool?
     let garageRun:Double?
     let wing:WeldonWing?
+    /// Offset of a door from the middle of its house, where it is known.
+    let door:Double?
     static func upperWindow(_ base:Double,_ eave:Double,_ peak:Double)->ClosedRange<Double>? {
         let room=eave-base
         guard room>4.37 && room+peak>5.04 else {return nil}
@@ -226,7 +228,7 @@ extension World {
             let room=height-base
             let seed=id+j*37
             let side=seed%2==0 ? 1.0:-1.0
-            let door=side*min(width*0.263,2.4)
+            let door=home.door ?? side*min(width*0.263,2.4)
             let main = -side*min(0.224*width,2.52)
             let upperRange=Home.upperWindow(base,height,peak)
             let upper=upperRange != nil
@@ -327,6 +329,7 @@ extension World {
                 }
             }
             func window(_ cx:Double,_ w:Double,_ y:Double,_ top:Double) {
+                if id==NelsonStreet.pair {return}
                 guard top>y+0.52 else {return}
                 let frame=(!cottage && !lea && seed%6==0) ? 0x594338:cream
                 front.panel(cx,0.04,w+0.11,y-0.06,top+0.035,0x51463c)
@@ -416,6 +419,11 @@ extension World {
                 }
                 m.offset=ground
             }
+        }
+        if id==NelsonStreet.pair {
+            m.offset=0
+            nelsonFront(home,id,ground,probe)
+            m.offset=ground
         }
         if let strip {
             m.offset=0
