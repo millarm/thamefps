@@ -306,6 +306,40 @@ extension World {
         }
     }
 
+    // A trimmed garden hedge. Small leaf cards lie over the two faces and the
+    // flat top. Each leans a little, so the cut surface still has depth.
+    private func clip(_ base:V,_ axis:V,_ across:V,_ length:Double,_ h:Double,
+                      _ rng:inout RandomStream,_ near:inout Sprays,_ far:inout Sprays) {
+        let half=0.27, rows=max(2,Int((h/0.25).rounded())), columns=max(2,Int((length/0.2).rounded()))
+        let tint=SIMD3<Float>(0.60,0.74,0.47)
+        let lift=V(0,1,0)
+        func card(_ at:V,_ s:V,_ t:V,_ out:V,_ light:Double) {
+            func jitter(_ k:Double)->Double {(rng.next()-0.5)*k}
+            let turn=jitter(2.4), a=s*cos(turn)+t*sin(turn), b=t*cos(turn)-s*sin(turn)
+            let size=0.245+0.075*rng.next()
+            near.add(at+s*jitter(0.12)+t*jitter(0.12)+out*jitter(0.09),(a+out*jitter(0.75))*size,(b+out*jitter(0.75))*size,
+                     tint*Float(light*(0.86+0.30*rng.next())))
+        }
+        for side in [-1.0,1.0] {
+            let out=across*side
+            for i in 0..<rows {
+                let level=(Double(i)+0.45)/Double(rows)*0.94
+                // Hedges are cut slightly narrower at the top.
+                let face=base+out*(half*(1.04-0.1*level))+V(0,h*level,0)
+                for j in 0..<columns {
+                    let x=((Double(j)+0.5)/Double(columns)-0.5)*length
+                    card(face+axis*x,axis,lift,out,0.60+0.38*level)
+                }
+            }
+            far.add(base+out*half+V(0,h*0.52,0),axis*length*0.72,lift*h*0.56,tint*0.85)
+        }
+        for j in 0..<columns {for k in [-0.62,0.0,0.62] {
+            let x=((Double(j)+0.5)/Double(columns)-0.5)*length
+            card(base+axis*x+across*(half*k)+V(0,h-0.14,0),axis,across,lift,1.12)
+        }}
+        far.add(base+V(0,h-0.05,0),axis*length*0.72,across*half*1.2,tint*1.1)
+    }
+
     // Broad sprays along and across the hedge carry its silhouette in both
     // LODs. Near the player, break the outline into uneven, forked shoots.
     private func roadside(_ hedge:Verge,_ near:inout Sprays,_ far:inout Sprays) {
@@ -315,6 +349,13 @@ extension World {
         let base=survey.point(p,0)
         var rng=RandomStream(state:UInt64(abs(Int(p.x*8911+p.y*391))))
         let tint=SIMD3<Float>(0.72,0.82,0.58)*Float(0.78+0.38*rng.next())
+        if let length=hedge.clipped {
+            clip(base,axis,across,length,h,&rng,&near,&far)
+            let wood=tile(p),first=wood.vert.count,width=min(0.09,h*0.026)
+            stem(wood,0,4,base-V(0,0.18,0),base+V(0,h*0.28,0),width,width*0.58)
+            if inside(p,town.boundary) {registerTrunk(p,width,wood,first)}
+            return
+        }
         let up=V(0,h*0.56,0), centre=base+V(0,h*0.46,0)
         for axis in [along*1.52,across*r*1.08,(along*1.45+across*r)*0.74] {
             near.add(centre,axis,up,tint*0.65)

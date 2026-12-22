@@ -928,6 +928,8 @@ final class World {
     let garages:[Int:Garage]
     struct Verge {
         let p,axis:P, height,radius,alongScale:Double
+        /// A trimmed garden hedge fills this length along its axis.
+        var clipped:Double?=nil
         init(_ row:[Double]) {self.init(row,alongScale:1)}
         init(_ row:[Double],alongScale:Double) {
             precondition(row.count==6 && alongScale>0)
