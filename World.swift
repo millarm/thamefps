@@ -871,6 +871,7 @@ final class World {
     var keysParts=[CornerPart]()
     var courtParts=[CornerPart]()
     var westgateParts=[CornerPart]()
+    var burgageParts=[CornerPart]()
     var moatsParts=[CornerPart]()
     var michaelisParts=[CornerPart]()
     var grainParts=[CornerPart]()
@@ -996,6 +997,7 @@ final class World {
         CrossKeys.fit(&mapped,&fitted)
         ParkCourt.fit(&mapped,&fitted,&localSurvey)
         Westgate.fit(&mapped,&fitted)
+        Burgage.fit(&mapped,&fitted,&localSurvey)
         Moats.fit(&mapped,&fitted)
         Michaelis.fit(&mapped,&fitted,&localSurvey)
         GrainStore.fit(&mapped,&fitted)
@@ -1004,7 +1006,7 @@ final class World {
         Oxford.fit(&mapped,&fitted)
         Summersbee.fit(&mapped,&fitted)
         Windmill.fit(&localSurvey,&fitted)
-        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds+GasAlley.shrubs+ParkCourt.beds+Westgate.beds+Corbetts.beds+GrainStore.beds+Michaelis.beds+Moats.beds
+        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds+GasAlley.shrubs+ParkCourt.beds+Westgate.beds+Corbetts.beds+GrainStore.beds+Michaelis.beds+Moats.beds+Burgage.beds
         survey=localSurvey
         for office in Office.blocks {office.fit(&mapped,&fitted,survey)}
         HighStreet.fit(&mapped,&fitted)
@@ -1110,6 +1112,7 @@ final class World {
         keysForecourt()
         courtPaving()
         westgateGarden()
+        burgageGround()
         moatsGarden()
         michaelisPath()
         grainYard()
@@ -1228,6 +1231,7 @@ final class World {
         if CrossKeys.ranges.indices.contains(b.id-CrossKeys.first) {return b.height}
         if ParkCourt.ranges.indices.contains(b.id-ParkCourt.first) {return b.height}
         if Westgate.sections.indices.contains(b.id-Westgate.first) {return b.height}
+        if Burgage.runs.indices.contains(b.id-Burgage.first) {return b.height}
         if Moats.plans.indices.contains(b.id-Moats.first) {return b.height}
         if Michaelis.ranges.indices.contains(b.id-Michaelis.first) {return b.height}
         if GrainStore.plans.indices.contains(b.id-GrainStore.first) {return b.height}
@@ -1278,6 +1282,7 @@ final class World {
         if CrossKeys.ranges.indices.contains(b.id-CrossKeys.first) {crossKeys(b,m);return}
         if ParkCourt.ranges.indices.contains(b.id-ParkCourt.first) {parkCourt(b,m);return}
         if Westgate.sections.indices.contains(b.id-Westgate.first) {westgate(b,m);return}
+        if Burgage.runs.indices.contains(b.id-Burgage.first) {burgage(b,m);return}
         if Moats.plans.indices.contains(b.id-Moats.first) {moats(b,m);return}
         if Michaelis.ranges.indices.contains(b.id-Michaelis.first) {michaelis(b,m);return}
         if GrainStore.plans.indices.contains(b.id-GrainStore.first) {grainStore(b,m);return}

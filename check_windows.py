@@ -229,7 +229,9 @@ def check():
         'barns/east','barns/hall','barns/entrance','barns/rooms','barns/west','barns/north'}
     # Two more surveyed walls now face the new Mays Field road.
     assert {'street/9000001324/3','street/9000001324/4'}.issubset(streets)
-    assert len(streets) == 728 and not any(k.split('/')[1] in garages for k in streets)
+    # The Hazelton Close cottages now use dedicated street and garden probes.
+    assert not any(k.startswith('street/9000001127/') for k in streets)
+    assert len(streets) == 725 and not any(k.split('/')[1] in garages for k in streets)
     assert {key for key in atlas if key.startswith('east/')} == {'east/107', 'east/108', 'east/109'}
     assert {key for key in atlas if key.startswith('greyhound/')} == {'greyhound/upper', 'greyhound/court'}
     assert {key for key in atlas if key.startswith('bazaar/')} == {'bazaar/1038739039', 'bazaar/1038739040'}
@@ -318,7 +320,10 @@ def check():
     moats={'moats/'+k for k in ['0-front','0-side','0-rear','1-front','1-side','2-porch','3-garden','4-garden']}
     moats.update('moats/'+k for k in ['5-front','5-rear','5-gable','6-return','7-return','7-link'])
     assert {k for k in atlas if k.startswith('moats/')}==moats
-    assert len(atlas) == len(moats)+len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
+    burgage={'burgage/'+k for k in ['0-back','0-court','0-end','1-gable','2-front','2-rear',
+                                    '3-front','3-rear','4-bays','4-garden','5-back','5-court','6-entry']}
+    assert {k for k in atlas if k.startswith('burgage/')}==burgage
+    assert len(atlas) == len(burgage)+len(moats)+len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():

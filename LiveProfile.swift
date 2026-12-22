@@ -97,6 +97,8 @@ final class LiveProfile {
         Viewpoint("Park Street terrace",ParkCourt.at(-4.81,26.45),ParkCourt.at(-17.8,12),0.131),
         Viewpoint("Westgate Court",Westgate.at(11.16,-15.31),Westgate.at(12.54,0),0.139),
         Viewpoint("Westgate garages",Westgate.at(12.54,24.78),Westgate.at(12.3,11.86),0.195),
+        Viewpoint("Hazelton Close",Burgage.at(26.346,15.229),Burgage.at(22.58,23.91),0.0935),
+        Viewpoint("Burgage Place",Burgage.at(13.45,17.13),Burgage.at(7.36,9.45),0.217),
         Viewpoint("Crescent turning head",Moats.end(28.6,3.8),Moats.end(12.55,6.6),0.15),
         Viewpoint("Moat’s Crescent",Moats.at(0.52,-10.07),Moats.at(6.31,0),0.18),
         Viewpoint("Michaelis Road",Michaelis.at(-3.82,22.69),Michaelis.at(6.26,7.68),0.23),

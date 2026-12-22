@@ -139,6 +139,12 @@ extension World {
                 for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
             }
         }
+        let burgage=Burgage.at(12,13)
+        if distance_squared(burgage,simd_clamp(burgage,simd_min(origin,end),simd_max(origin,end)))<1156 {
+            for part in burgageParts where part.intersects(rayMin,rayMax) {
+                for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
+            }
+        }
         let moats=Moats.at(7,4)
         if distance_squared(moats,simd_clamp(moats,simd_min(origin,end),simd_max(origin,end)))<225 ||
             distance_squared(Moats.end(7,8),simd_clamp(Moats.end(7,8),simd_min(origin,end),simd_max(origin,end)))<225 {

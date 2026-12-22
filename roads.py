@@ -147,6 +147,15 @@ gable=sh.Polygon([michaelis(x,d) for x,d in
 assert 12<road.intersection(gable).area<24
 road=road.difference(gable)
 outer=outer.difference(gable)
+# The north return of Hazelton Close is only a single lane beside
+# the lower gable. The inferred two-way width crosses the end wall.
+def burgage(x,d):
+    return np.array([-150.95983575,47.94909888])+np.array([-.3777762*x-.92589694*d,.92589694*x-.3777762*d])
+end_wall=sh.Polygon([burgage(x,d) for x,d in
+                    [(-4,12.25),(-.54,15.46),(9.46,15.46),(13.14,12.13),(13.14,9),(-4,9)]])
+assert 13<road.intersection(end_wall).area<21
+road=road.difference(end_wall)
+outer=outer.difference(end_wall)
 # Keep each mapped drive through a building open. Both portals are shared
 # road and building vertices. Widths are estimates, narrower at the pair
 # of opposing one-way drives to leave a supporting pier between them.
