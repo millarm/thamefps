@@ -145,6 +145,12 @@ extension World {
                 for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
             }
         }
+        let lane=SwanLane.at(2,14)
+        if distance_squared(lane,simd_clamp(lane,simd_min(origin,end),simd_max(origin,end)))<400 {
+            for part in swanLaneParts where part.intersects(rayMin,rayMax) {
+                for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
+            }
+        }
         let sharmanCentre=Sharman.at(31,-9),shed=Sharman.poplars(2.75,6)
         if distance_squared(sharmanCentre,simd_clamp(sharmanCentre,simd_min(origin,end),simd_max(origin,end)))<3249 ||
             distance_squared(shed,simd_clamp(shed,simd_min(origin,end),simd_max(origin,end)))<81 {

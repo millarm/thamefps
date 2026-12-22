@@ -20,7 +20,7 @@ def audit():
     crescent=json.loads(Path('crescent.json').read_text())
     plans=json.loads(Path('build/park-street.json').read_text())
     blocks=town['buildings']+survey['buildings']+crescent['blocks']+[crescent['pavilion']]
-    footprints=[sh.Polygon(b['points']).buffer(0) for b in blocks if b['id'] not in (9000001274,164246168,9000000836,9000001127,9000000067,9000000470,9000000475,9000001133,9000001207)]
+    footprints=[sh.Polygon(b['points']).buffer(0) for b in blocks if b['id'] not in (9000001274,164246168,9000000836,9000001127,9000000067,9000000470,9000000475,9000001133,9000001207,9000001037,9000001039)]
     footprints.extend(sh.Polygon(p) for p in json.loads(Path('build/windmill.json').read_text()))
     footprints.extend(sh.Polygon(p) for p in json.loads(Path('build/college.json').read_text()))
     footprints.append(sh.Polygon(json.loads(Path('build/oxford.json').read_text())))
@@ -32,6 +32,7 @@ def audit():
     footprints.extend(sh.Polygon(p) for p in json.loads(Path('build/park-court-plans.json').read_text()))
     footprints.extend(sh.Polygon(p) for p in json.loads(Path('build/westgate-plans.json').read_text()))
     footprints.extend(sh.Polygon(p) for p in json.loads(Path('build/lea-plans.json').read_text()))
+    footprints.extend(sh.Polygon(p) for p in json.loads(Path('build/swan-lane-plans.json').read_text()))
     footprints.extend(sh.Polygon(p) for p in json.loads(Path('build/sharman-plans.json').read_text()))
     footprints.extend(sh.Polygon(p) for p in json.loads(Path('build/mercian-plans.json').read_text()))
     footprints.extend(sh.Polygon(p) for p in json.loads(Path('build/burgage-plans.json').read_text()))

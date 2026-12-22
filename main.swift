@@ -107,6 +107,7 @@ if CommandLine.arguments.contains("--test") {
     try ParkCourt.check(world)
     try Westgate.check(world)
     try LeaTerrace.check(world)
+    try SwanLane.check(world)
     try Sharman.check(world)
     try Mercian.check(world)
     try Burgage.check(world)
@@ -846,6 +847,10 @@ if CommandLine.arguments.contains("--test") {
             ("lea-pair",LeaTerrace.at(19,26.8),LeaTerrace.at(10,25),1.64,0.135),
             ("lea-drives",LeaTerrace.at(18.64,44.7),LeaTerrace.at(8,41.86),1.67,0.124),
             ("lea-row",LeaTerrace.at(36,-1),LeaTerrace.at(6,23),26,-0.56),
+            ("lane-west",SwanLane.at(9.1,3.8),SwanLane.at(-1,7.1),1.67,0.158),
+            ("lane-north",SwanLane.at(5.3,6.1),SwanLane.at(5.5,20),1.67,0.115),
+            ("lane-doors",SwanLane.at(5.6,14),SwanLane.at(0,8.5),1.67,0.11),
+            ("lane-roofs",SwanLane.at(20,-12),SwanLane.at(1,13),29,-0.68),
             ("sharman-photo",Sharman.at(-2.63916,-5.84519),Sharman.at(3.26649,2.22471),1.74958,0.156938),
             ("sharman-pair",Sharman.at(-1.48,-6.51),Sharman.at(3.9,1.8),1.57,0.214),
             ("sharman-bungalows",Sharman.at(-8,-11.7),Sharman.at(-10.52,1.72),1.58,0.104),

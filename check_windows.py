@@ -235,7 +235,12 @@ def check():
     # The Hazelton Close cottages now use dedicated street and garden probes.
     assert not any(k.startswith('street/9000001127/') for k in streets)
     assert not any(k.startswith("street/9000001133/") for k in streets)
-    assert len(streets) == 716 and not any(k.split('/')[1] in garages for k in streets)
+    assert not any(k.split('/')[1] in ('9000001037','9000001039') for k in streets)
+    swan_lane={k for k in atlas if k.startswith('swan-lane/')}
+    assert swan_lane == {
+        f'swan-lane/{i}-{side}' for i in range(6) for side in ('court','rear','gable')
+        if side!='gable' or i%3!=1}
+    assert len(streets) == 712 and not any(k.split('/')[1] in garages for k in streets)
     assert {key for key in atlas if key.startswith('east/')} == {'east/107', 'east/108', 'east/109'}
     assert {key for key in atlas if key.startswith('greyhound/')} == {'greyhound/upper', 'greyhound/court'}
     assert {key for key in atlas if key.startswith('bazaar/')} == {'bazaar/1038739039', 'bazaar/1038739040'}
@@ -335,7 +340,7 @@ def check():
     sharman.remove('sharman/6-b')
     sharman.update({'sharman/0-left','sharman/0-right','sharman/3-end','sharman/6-end','sharman/11-end'})
     assert {k for k in atlas if k.startswith('sharman/')}==sharman
-    assert len(atlas) == len(sharman)+len(lea)+len(mercian)+len(burgage)+len(moats)+len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+71+24+len(backs)+len(hall)+len(bertie)+len(end)
+    assert len(atlas) == len(swan_lane)+len(sharman)+len(lea)+len(mercian)+len(burgage)+len(moats)+len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+71+24+len(backs)+len(hall)+len(bertie)+len(end)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():
