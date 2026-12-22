@@ -1233,7 +1233,7 @@ Use `--look name:x,z,targetX,targetZ,eye,pitch,fov` to render any viewpoint to `
 
 ### Lord Williams’s Lower School
 
-[LowerSchool.swift](LowerSchool.swift) replaces 13 generic buildings on Towersey Road with 52 blocks. The outlines are from OpenStreetMap. Heights, ridges, valleys and the curved sports hall roof follow the 1 m Environment Agency surface model. The mapped footprints still control walking, so `Walk.lzfse` is unchanged.
+[LowerSchool.swift](LowerSchool.swift) replaces 13 generic buildings on Towersey Road with 52 blocks. [School.swift](School.swift) holds the drawing code shared by the schools. The outlines are from OpenStreetMap. Heights, ridges, valleys and the curved sports hall roof follow the 1 m Environment Agency surface model. The mapped footprints still control walking, so `Walk.lzfse` is unchanged.
 
 The school’s [image gallery](https://www.lordwilliams.oxon.sch.uk/image-gallery/2634.html) shows the coloured panels on the Phoenix studio, the blue trim and door on the sports hall, the glazed 1960s range with its red panels, and the tiled blocks with blue windows. Its pages on [creative arts rooms](https://www.lordwilliams.oxon.sch.uk/creative-arts-rooms/78929.html) and [sports facilities](https://www.lordwilliams.oxon.sch.uk/sports-facilities/78928.html) place the studio and sports hall at the Lower School. The photographs are not captioned, so matching them to individual blocks relies on their shape, height and surroundings. No photographs or people are included.
 
@@ -1245,7 +1245,27 @@ These parts are estimates:
 
 The studio’s entrance foyer, the covered walkways, the shade canopy and the outdoor furniture are missing because they would change the walking grid. The site’s fences, gates and security arrangements are left out on purpose.
 
-After `--test --render`, run `build/geo/bin/python -B check_lower_school.py`. It compares the roofs with the outlines and the EA surface. The heights were read from that same surface, so this tests the fit and is not independent evidence.
+After `--test --render`, run `build/geo/bin/python -B check_schools.py`. It compares the roofs of both Lord Williams’s sites with the outlines and the EA surface. The heights were read from that same surface, so this tests the fit and is not independent evidence.
+
+### Lord Williams’s Upper School
+
+[UpperSchool.swift](UpperSchool.swift) replaces nine generic buildings on Oxford Road with 76 blocks. Outlines are from OpenStreetMap and heights are from the 1 m Environment Agency surface model. The mapped footprints still control walking, so `Walk.lzfse` is unchanged.
+
+The school moved here in 1879, according to its [history page](https://www.lordwilliams.oxon.sch.uk/history-of-the-school/2550.html). The south front of that building follows the [sixth form gallery](https://www.lordwilliams.oxon.sch.uk/sixth-form-image-gallery/183574.html) and the Foundation Centre photograph on the [hire page](https://www.lordwilliams.oxon.sch.uk/facilities-for-hire/2512.html). It has the canted bay, stepped gables, stone mullioned windows, chimneys and bell turret. The same galleries show the grey-clad science block with its brick piers, and the main teaching block with its canopy and red-panelled link. The photographs are not captioned, so the science and teaching blocks were matched by shape, height and slope. No photographs or people are included.
+
+These parts are estimates:
+
+- windows and doors on walls that the photographs do not show, including all of the southern classrooms
+- the spacing of the windows, entrance and canopy on the main teaching block
+- chimney and turret heights, which the 1 m survey only partly resolves
+- the extent of the tarmac
+
+Some differences from the real site remain:
+
+- The canted bay projects 0.42 m, less than the real one, because the walking grid stops at the mapped wall.
+- The glazed link in the science block and a strip along its east side are missing from the OpenStreetMap outline, so they are not modelled.
+- Building `168206689` is still a generic block. The survey shows open ground there, so it may have been demolished.
+- The shade sail, benches and trees by the lawn are missing or approximate. Fences and gates are left out on purpose.
 
 ### Residential garages and Ireton Court
 

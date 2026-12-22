@@ -110,6 +110,7 @@ if CommandLine.arguments.contains("--test") {
     checkOverhead()
     checkGrounds()
     try LowerSchool.check(world)
+    try UpperSchool.check(world)
     checkSouthernWorks()
     checkPearce()
     checkPlayground()
