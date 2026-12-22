@@ -248,7 +248,8 @@ if __name__ == '__main__':
             entry['parts'].append(dict(points=ring.tolist(), roof=R.mesh(part, fitted[i])))
         result.append(entry)
     b = next(b for b in survey['buildings'] if b['id'] == NELSON)
-    result.append(dict(id=NELSON, annex=FIRST+len(result), parts=nelson(b, homes[str(NELSON)], derived, town)))
+    # A fixed id, because NelsonStreet.swift adds details to this pair.
+    result.append(dict(id=NELSON, annex=FIRST+10165, parts=nelson(b, homes[str(NELSON)], derived, town)))
     e = np.array([r[:3] for r in rows])
     print(len(rows), 'outlines split,', sum(r[3] for r in rows), 'of them homes;', len(skipped), 'need a cut through the front wall')
     print('reserved pixels', int(e[:, 2].sum()), 'mean error before and after', np.average(e[:, :2], axis=0, weights=e[:, 2]).round(2))

@@ -573,7 +573,7 @@ final class Batch {
         bool bayLine=all(paint==float3(221,216,201)) || all(paint==float3(228,221,202));
         bool road=lot || all(paint==float3(80,80,84));
         bool gravel=all(paint==float3(211,194,163));
-        bool bitumen=gravel || all(paint==float3(155,149,137)) || all(paint==float3(136,132,126)) || all(paint==float3(121,121,119));
+        bool bitumen=gravel || all(paint==float3(172,163,145)) || all(paint==float3(155,149,137)) || all(paint==float3(136,132,126)) || all(paint==float3(121,121,119));
         bool settLine=all(paint==float3(219,192,109));
         bool setts=settLine || all(paint==float3(130,125,119));
         bool flags=all(paint==float3(171,161,142));

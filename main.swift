@@ -89,6 +89,7 @@ if CommandLine.arguments.contains("--grain-study") {
     exit(0)
 }
 
+if let i=CommandLine.arguments.firstIndex(of:"--export-outlines") {try Outlines.export(world,CommandLine.arguments[i+1]);exit(0)}
 if let i=CommandLine.arguments.firstIndex(of:"--look") {try lookAround(Array(CommandLine.arguments.dropFirst(i+1)));exit(0)}
 if CommandLine.arguments.contains("--acoustics") {try Soundscape.checkAcoustics();exit(0)}
 if CommandLine.arguments.contains("--cost-study") {costStudy();exit(0)}
@@ -165,6 +166,7 @@ if CommandLine.arguments.contains("--test") {
     checkAnnexes(world)
     checkWings(world)
     checkMapleRoad(world)
+    checkConcrete(world)
     checkNelsonStreet(world)
     checkMarston()
     Cromwell.check(world)

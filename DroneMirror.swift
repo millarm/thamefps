@@ -3,7 +3,7 @@ import MetalKit
 import simd
 
 /// Reflect the eye in the pane, then rasterise just the drone from that
-/// viewpoint. Four 256 px views share a depth pass. The last three lines
+/// viewpoint. Four 256 px views share a depth pass. The last six lines
 /// carry the direction and slot for each active frontage, cleared every pass.
 final class DroneMirror {
     struct Pane {
@@ -68,7 +68,7 @@ final class DroneMirror {
         z.depthCompareFunction = .less
         z.isDepthWriteEnabled=true
         depth=gpu.makeDepthStencilState(descriptor:z)!
-        let spec=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.rgba16Float,width:1024,height:259,mipmapped:false)
+        let spec=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.rgba16Float,width:1024,height:262,mipmapped:false)
         spec.usage=[.shaderRead,.renderTarget]; spec.storageMode = .private
         texture=gpu.makeTexture(descriptor:spec)!
         texture.label="Reflected drone"

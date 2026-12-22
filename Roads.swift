@@ -99,7 +99,13 @@ extension World {
                 surface([t[0],t[2],t[1]],0.05,tint)
             }
         }
-        for t in data.road {surface([t[0],t[2],t[1]],0.05,0x505054,road:true)}
+        let concrete=ConcreteRoad(town.roads)
+        for t in data.road {
+            let parts=concrete.split([t[0],t[2],t[1]])
+            for p in parts.outside {surface(p,0.05,0x505054,road:true)}
+            for p in parts.inside {surface(p,0.05,ConcreteRoad.tint,road:true)}
+        }
+        concreteJoints(concrete)
         for t in data.drives {surface([t[0],t[2],t[1]],0.05,0x948778,road:true)}
         for t in data.walk {
             let lo=PKey(floor(t.reduce(t[0],simd_min)/8)),hi=PKey(floor(t.reduce(t[0],simd_max)/8))

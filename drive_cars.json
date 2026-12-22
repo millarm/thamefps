@@ -8,8 +8,17 @@
 {"home": 804725393, "bay": 0, "depth": 5.05, "side": -1, "outward": false},
 {"home": 860288463, "bay": 1, "depth": 5.05, "side": 1, "outward": true},
 {"home": 9000000672, "bay": 1, "depth": 3.8, "side": 1, "outward": true},
+{"home": 9000000677, "bay": 0, "depth": 4.3, "side": -1, "outward": true},
 {"home": 9000000732, "bay": 0, "depth": 4.8, "side": 1, "outward": false},
 {"home": 9000001015, "bay": 1, "depth": 8.05, "side": -1, "outward": true},
-{"home": 9000001172, "bay": 0, "depth": 4.3, "side": 1, "outward": false},
-{"home": 9000001335, "bay": 1, "depth": 4.55, "side": -1, "outward": true}
+{"home": 9000001172, "bay": 0, "depth": 4.8, "side": -1, "outward": false},
+{"home": 9000001305, "bay": 2, "depth": 5.05, "side": 1, "outward": true},
+{"home": 9000001335, "bay": 1, "depth": 4.55, "side": -1, "outward": true},
+{"home": 9000001370, "bay": 1, "depth": 3.8, "side": -1, "outward": false},
+{"home": 9313653283, "bay": 1, "depth": 4.3, "side": -1, "outward": false},
+{"home": 9320978023, "bay": 0, "depth": 5.05, "side": -1, "outward": true},
+{"home": 9321292115, "bay": 0, "depth": 5.05, "side": 1, "outward": false},
+{"home": 9322012407, "bay": 0, "depth": 7.8, "side": 1, "outward": true},
+{"home": 9322153263, "bay": 1, "depth": 9.05, "side": 1, "outward": false},
+{"home": 9325832686, "bay": 1, "depth": 4.55, "side": -1, "outward": true}
 ]

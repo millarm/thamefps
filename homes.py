@@ -4,7 +4,9 @@ Inputs are the town, survey, OSM building tags and the coordinate
 columns of OS Open UPRN. No record keys or street numbers go into the game.
 """
 from collections import Counter, defaultdict
+import glob
 import json
+import re
 import marston
 import weldon
 import arnold
@@ -124,6 +126,81 @@ for k,group in homes.items():
         drives.append(drive)
     plans[key]=dict(a=a.tolist(),b=c.tolist(),splits=splits.round(3).tolist(),style=style,runs=runs,drives=drives)
     names[key]=name
+# A second, more tolerant pass for the remaining homes. Some face a footpath,
+# some have address points on a wall or bunched together. Doors are then spaced
+# evenly, so only the number of homes comes from the address points.
+access=[r for r in town['roads'] if r['width']>=3.5 or not r.get('grass') and not r.get('parkWalk')]
+tracks=[sh.LineString(r['points']) for r in access]
+at_=sh.STRtree(tracks)
+custom={int(k.replace('_','')) for f in glob.glob('*.swift') for k in re.findall(r'\b\d[\d_]{5,}\b',open(f).read())}
+wider=sh.STRtree([p.buffer(1.5) for p in polys])
+loose=defaultdict(list)
+for i,k in zip(*wider.query(sh.points(pts),predicate='within')):
+    if unique[i]<=1:loose[k].append(pts[i])
+works=sh.STRtree([polys[k] for k,b in enumerate(buildings) if b['id'] in town['industrial']])
+second=0
+for k,group in loose.items():
+    b=buildings[k]
+    key=b['id']
+    tag=tags.get(key,{})
+    if (key in plans or key in custom or key==9000000824 or key in town['industrial'] or b['name'] or tag.get('building','yes') not in
+        ('yes','house','residential','terrace','detached','semidetached_house') or
+        {'shop','amenity','office','tourism','industrial','healthcare'}.intersection(tag)):continue
+    if str(key) not in survey['roofs']:continue
+    h,peak=survey['roofs'][str(key)]
+    poly=polys[k]
+    if not 2.19<h<8.5 or not 3.65<peak<11 or not 36<poly.area<520:continue
+    if not boundary.contains(poly) or poly.distance(sh.Point(0,0))<218:continue
+    if len(works.query(poly.buffer(45),predicate='intersects')):continue
+    corners=np.array(b['points'])
+    if sh.is_ccw(sh.LinearRing(corners)):corners=corners[::-1]
+    count=len(np.unique(np.round(group,1),axis=0))
+    if count>14 or poly.area/count>190:continue
+    options=[]
+    for a,c in zip(corners,np.roll(corners,-1,axis=0)):
+        length=np.linalg.norm(c-a)
+        bays=min(count,int(length/4.1))
+        if length<4.4 or length/bays>15:continue
+        u=(c-a)/length
+        n=np.array([-u[1],u[0]])
+        mid=(a+c)*.5
+        ray=sh.LineString([mid+n*.12,mid+n*30])
+        for i in at_.query(ray,predicate='intersects'):
+            d=tracks[i].intersection(ray).distance(sh.Point(mid))
+            if d<max(1.2,access[i]['width']*.45):continue
+            if len(bt.query(sh.LineString([mid+n*.12,mid+n*d]),predicate='intersects')):continue
+            at=tracks[i].project(sh.Point(mid+n*d))
+            along=np.array(tracks[i].interpolate(min(at+3,tracks[i].length)).coords[0])-tracks[i].interpolate(max(at-3,0)).coords[0]
+            align=abs(u@along)/max(.01,np.linalg.norm(along))
+            if align<.4:continue
+            # Prefer a street, a wall that faces it, and room for every door.
+            options.append((d+9*(1-align)+(0 if access[i]['width']>=3.5 else 5)+6*(count-bays),a,c,i,d,bays))
+    if not options:continue
+    _,a,c,i,d,bays=min(options,key=lambda q:q[0])
+    length=np.linalg.norm(c-a)
+    u=(c-a)/length
+    n=np.array([-u[1],u[0]])
+    splits=np.arange(1,bays)*length/bays
+    centre=np.mean(group,axis=0)
+    style='brick'
+    if centre[1]<-200 and centre[0]>0:style='lea'
+    elif centre[0]<-630:style='vale'
+    elif centre[1]>250:style='south'
+    runs=[]
+    for j,(lo,hi) in enumerate(zip([0,*splits],[*splits,length])):
+        door=a+u*((lo+hi)/2+(1 if (j+key)%2==0 else -1)*min((hi-lo)*.263,2.4))
+        meet=tracks[i].intersection(sh.LineString([door+n*.09,door+n*19]))
+        run=0
+        if not meet.is_empty:
+            end=meet.distance(sh.Point(door))-access[i]['width']/2
+            if 1.1<end<16 and not len(bt.query(sh.LineString([door+n*.09,door+n*end]).buffer(.52,cap_style='flat'),predicate='intersects')):
+                run=round(end,2)
+        runs.append(run)
+    plans[key]=dict(a=a.tolist(),b=c.tolist(),splits=splits.round(3).tolist(),style=style,runs=runs,drives=[False]*bays)
+    if access[i]['width']<3.5:plans[key]['footpath']=True
+    names[key]=access[i]['name']
+    second+=1
+print('second pass',second)
 # The end house is closer to the side street but shares the same projecting
 # garage and approach orientation as its five neighbours on Cromwell Avenue.
 for j in range(6):
