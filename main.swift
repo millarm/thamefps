@@ -99,6 +99,7 @@ if CommandLine.arguments.contains("--test") {
     WalkGrid.check()
     DrawableCadence.check()
     InputTiming.check()
+    DesktopButtons.check()
     checkElms()
     try checkFields()
     checkRecreation()

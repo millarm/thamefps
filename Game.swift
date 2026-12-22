@@ -166,6 +166,106 @@ extension WalkingKeys {
     }
 }
 
+/// Independent sources keep a key release from cancelling a held mouse
+/// button. Only the leading edge of their union captures the sight.
+struct DesktopButtons {
+    static let aimKey:UInt16=12, fireKey:UInt16=49
+    private(set) var keyAim=false,keyFire=false
+    private var mouseFire=false
+    var mouseAim=false
+    private var firing:Bool {keyFire || mouseFire}
+    mutating func receive(_ event:NSEvent,_ run:inout Run) {
+        let down=event.type == .keyDown
+        guard !down || (!event.isARepeat && !event.modifierFlags.contains(.command)) else {return}
+        switch event.keyCode {
+        case Self.aimKey:keyAim=down
+        case Self.fireKey:
+            if down && !firing {run.mousePress()}
+            keyFire=down
+        default:break
+        }
+    }
+    mutating func fireButton(_ down:Bool,_ run:inout Run) {
+        if down && !firing {run.mousePress()}
+        mouseFire=down
+    }
+    func apply(to input:inout Controls) {
+        input.aim=input.aim || mouseAim || keyAim
+        input.fire=input.fire || firing
+    }
+
+    // Feed the same AppKit event reader without posting to the desktop.
+    static func event(_ key:UInt16,_ down:Bool,_ time:Double,repeatKey:Bool=false,
+                      flags:NSEvent.ModifierFlags=[])->NSEvent {
+        let text=key==aimKey ? "q":" "
+        return NSEvent.keyEvent(with:down ? .keyDown:.keyUp,location:.zero,
+            modifierFlags:flags,timestamp:time,windowNumber:0,context:nil,
+            characters:text,charactersIgnoringModifiers:text,isARepeat:repeatKey,keyCode:key)!
+    }
+    static func check() {
+        var buttons=DesktopButtons(),run=Run()
+        func key(_ k:UInt16,_ down:Bool) {buttons.receive(event(k,down,1),&run)}
+        func input()->Controls {
+            var c=Controls()
+            buttons.apply(to:&c)
+            return c
+        }
+        buttons.receive(event(aimKey,true,1,flags:.command),&run)
+        buttons.receive(event(fireKey,true,1,repeatKey:true),&run)
+        precondition(!input().aim && !input().fire && !run.pendingFire)
+        key(aimKey,true)
+        _=run.advance(0.21,input())
+        precondition(run.zoom>0.9)
+        buttons.mouseAim=true
+        key(aimKey,false)
+        precondition(input().aim)
+        buttons.mouseAim=false
+        precondition(!input().aim)
+        key(fireKey,true)
+        _=run.advance(Run.step,input())
+        precondition(run.shots==1 && !run.pendingFire)
+        buttons.fireButton(true,&run)
+        key(fireKey,false)
+        precondition(!run.pendingFire && input().fire)
+        _=run.advance(0.18,input())
+        precondition(run.shots==2)
+        key(fireKey,true)
+        buttons.fireButton(false,&run)
+        precondition(input().fire && !run.pendingFire)
+        key(fireKey,false)
+        _=run.advance(0.21,input())
+        precondition(run.shots==2)
+        key(fireKey,true)
+        key(aimKey,true)
+        buttons=DesktopButtons()
+        run.cancelTaps()
+        _=run.advance(0.2,input())
+        precondition(run.shots==2 && !input().aim && !input().fire)
+        var pad=Controls(aim:true,fire:true)
+        buttons.apply(to:&pad)
+        precondition(pad.aim && pad.fire)
+        for hz in [30.0,52.7,60,120,144,240] {
+            run=Run()
+            _=replayInput(&run)
+            let sight=run.direction
+            key(fireKey,true)
+            run.turn(P(0.36,-0.23))
+            key(fireKey,false)
+            for _ in 0..<Int(hz/4) {_=run.advance(1/hz,input())}
+            precondition(run.shots==1 && run.index==1 && !run.pendingFire)
+            precondition(distance(normalize(run.beamEnd-run.eye),sight)<0.001)
+        }
+        for sign in [-1.0,1.0] {
+            run=Pelican.approach(sign)
+            key(fireKey,true)
+            key(fireKey,false)
+            _=run.advance(Run.step,input())
+            precondition(run.crossing.tick==1 && run.crossing.side==sign && run.shots==0)
+        }
+        print("Verified Q and Space, mixed mouse holds, cancellation, six sub-frame tap replays and both crossing buttons")
+    }
+}
+
 final class Game: MTKView {
     private let sceneClock=SceneClock(origin:CACurrentMediaTime())
     // Let AppKit continue delivering mouse and keyboard events while the
@@ -191,7 +291,8 @@ final class Game: MTKView {
     private let walking=WalkingKeys()
     private var run=Run()
     private var picker=CoursePicker()
-    private var captured=false, firing=false, aiming=false, running=false
+    private var captured=false, running=false
+    private var buttons=DesktopButtons()
     private var navigation=PadNavigation()
     private let taps=CombatTaps()
     private var aim=AimSettings()
@@ -457,7 +558,7 @@ final class Game: MTKView {
                 } else {
                     var input=profile.controls(&run)
                     if profile.keyReplay {
-                        profile.driveKeys(walking,&input,from:last,to:sampled)
+                        profile.driveKeys(walking,&buttons,&run,&input,from:last,to:sampled)
                     }
                     simulate(sampled,duration,input,walking:profile.keyReplay ? walking:nil)
                     if profile.mapFrame==0 {precondition(run.elapsed>=Run.step,"Opening replay tick was lost")}
@@ -577,8 +678,7 @@ final class Game: MTKView {
     }
     private func clearInput() {
         walking.clear()
-        firing=false
-        aiming=false
+        buttons=DesktopButtons()
     }
     func toggleMap(travel:Bool=false){
         guard running && run.exploring else {return}
@@ -675,11 +775,13 @@ final class Game: MTKView {
         if e.keyCode==14 && !running && !e.isARepeat {start(explore:picker.preview != nil || !run.exploring);return}
         if running {
             walking.receive(e)
+            buttons.receive(e,&run)
             if e.keyCode==15 && !e.isARepeat {run.pendingReload=true}
         }
     }
     override func keyUp(with e:NSEvent){
         walking.receive(e)
+        buttons.receive(e,&run)
     }
     override func mouseMoved(with e:NSEvent){
         if hud.mapOpen && profile==nil {
@@ -747,15 +849,15 @@ final class Game: MTKView {
             if hud.aimButton.contains(p) {editAim();return}
         }
         if !captured {start(explore:picker.preview==nil && run.exploring)}
-        else if !hud.mapOpen {firing=true;run.mousePress()}
+        else if !hud.mapOpen {buttons.fireButton(true,&run)}
     }
-    override func mouseUp(with e:NSEvent){firing=false;hud.aimEditor?.dragging=false}
+    override func mouseUp(with e:NSEvent){buttons.fireButton(false,&run);hud.aimEditor?.dragging=false}
     override func rightMouseDown(with e:NSEvent){
         guard profile==nil else {return}
         if hud.mapOpen {pinClick(hud.convert(e.locationInWindow,from:nil))}
-        else if captured {aiming=true}
+        else if captured {buttons.mouseAim=true}
     }
-    override func rightMouseUp(with e:NSEvent){aiming=false}
+    override func rightMouseUp(with e:NSEvent){buttons.mouseAim=false}
     func tick(_ now:Double){
         let dt=now-last;last=now
         if window?.isKeyWindow != true {
@@ -803,8 +905,7 @@ final class Game: MTKView {
         var input=Controls.gamepad(pad,settings:aim)
         taps.apply(input,to:&run)
         input.sprint=input.sprint || NSEvent.modifierFlags.contains(.shift)
-        input.aim=input.aim || aiming
-        input.fire=input.fire || firing
+        buttons.apply(to:&input)
         simulate(now,dt,input,walking:walking)
     }
     private func display(_ run:Run) {

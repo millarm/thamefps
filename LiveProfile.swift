@@ -53,7 +53,10 @@ final class LiveProfile {
     private let rechargeTap=CommandLine.arguments.contains("--recharge-tap")
     private var latchTime:Double?, latchShots=0, latchVerified=false
     private let tapOnly=CommandLine.arguments.contains("--tap-replay")
-    let keyReplay=CommandLine.arguments.contains("--key-replay")
+    private let trackpad=CommandLine.arguments.contains("--trackpad-replay")
+    var keyReplay:Bool {trackpad || timedKeys}
+    private let timedKeys=CommandLine.arguments.contains("--key-replay")
+    private var aimPresses=0,firePresses=0
     private let crouchReplay=CommandLine.arguments.contains("--crouch-replay")
     private var crouchDown=false, sawCrouch=false, stoodUp=false
     private var forwardDown=false
@@ -124,7 +127,7 @@ final class LiveProfile {
     private let sweep=2.4
     // Send events directly to the keyboard reader, never to the desktop.
     // The opening sidestep begins and ends inside a single physics tick.
-    func driveKeys(_ keys:WalkingKeys,_ input:inout Controls,from start:Double,to end:Double) {
+    func driveKeys(_ keys:WalkingKeys,_ buttons:inout DesktopButtons,_ run:inout Run,_ input:inout Controls,from start:Double,to end:Double) {
         func send(_ key:UInt16,_ down:Bool,_ time:Double) {
             let text=key==8 ? "c":key==2 ? "d":"w"
             let event=NSEvent.keyEvent(with:down ? .keyDown:.keyUp,location:.zero,
@@ -146,6 +149,21 @@ final class LiveProfile {
         }
         input.crouch=false
         input.move = .zero
+        if trackpad {
+            if buttons.keyAim != input.aim {
+                buttons.receive(DesktopButtons.event(DesktopButtons.aimKey,input.aim,end),&run)
+                if input.aim {aimPresses+=1}
+                keyChanges+=1
+            }
+            if buttons.keyFire != input.fire {
+                buttons.receive(DesktopButtons.event(DesktopButtons.fireKey,input.fire,end),&run)
+                if input.fire {firePresses+=1}
+                keyChanges+=1
+            }
+            input.aim=false
+            input.fire=false
+            buttons.apply(to:&input)
+        }
     }
     func controls(_ run:inout Run)->Controls {
         guard tour else {
@@ -273,6 +291,7 @@ final class LiveProfile {
                      "Use --crouch-replay with --key-replay or --controller-replay on a combat course")
         precondition(!keyReplay || (controller==nil && !tour && !mapTour),
                      "Use --key-replay on a mouse combat course")
+        precondition(!trackpad || !flick,"Use --trackpad-replay separately from --flick-replay")
         precondition(!flick || (controller==nil && !tour && !mapTour),
                      "Use --flick-replay on a mouse combat course")
         precondition(!rechargeTap || tapOnly,"Use --recharge-tap with --controller-replay --tap-replay")
@@ -535,6 +554,11 @@ final class LiveProfile {
         if keyReplay {
             precondition(keyChanges>2 && run.result == .clear)
             print("Verified opening half-tick sidestep and",keyChanges,"timed key events")
+        }
+        if trackpad {
+            precondition(aimPresses>0 && firePresses>0 && run.shots>=run.course.minimumShots)
+            print("Verified keyboard aim and fire, Q presses",aimPresses,"Space presses",firePresses,
+                  "shots",run.shots)
         }
         if flick {
             print("Mouse presses followed by off-target drags",presses,"shots",run.shots)
