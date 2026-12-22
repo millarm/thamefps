@@ -45,6 +45,28 @@ struct Streets:Decodable {
     static let raised=0.148
 }
 
+private extension Batch {
+    // The light map needs both UV components. Reserve two red/green
+    // pairs and carry distance along the kerb in the blue component.
+    // Split at the existing terrain cuts so only a local phase is needed.
+    func kerbStrip(_ a:V,_ b:V,_ c:V,_ d:V,_ start:Double,_ end:Double,cap:Bool) {
+        let phase=floor(start/0.914)
+        let s=Float((start/0.914-phase)/18),t=Float((end/0.914-phase)/18)
+        precondition(s>=0 && t<=1)
+        func face(_ p:V,_ q:V,_ r:V,_ x:Float,_ y:Float,_ z:Float) {
+            let first=vert.count
+            tri(p,q,r,cap ? 0xb2ac00:0x746f00)
+            guard vert.count>first else {return}
+            for (i,u) in [x,y,z].enumerated() {
+                let v=vert[first+i]
+                vert[first+i]=Vertex(pos:v.pos,normal:v.normal,rgb:[v.rgb.x,v.rgb.y,u],uv:v.uv)
+            }
+        }
+        face(a,b,c,s,t,t)
+        face(c,d,a,t,s,s)
+    }
+}
+
 extension World {
     func footwayRise(_ p:P,_ height:Double)->Double {
         var h=height
@@ -96,9 +118,12 @@ extension World {
                 let l=normals[(i+count-1)%count],r=normals[i]
                 return (l+r)/max(0.68,1+dot(l,r))
             }
+            var chainage=0.0
             for i in 0..<count {
                 let a=ring[i], b=ring[i+1], d=b-a
                 if length_squared(d)<1e-8 {continue}
+                let metres=length(d)
+                defer {chainage=kerb[i] ? chainage+metres:0}
                 var cuts=[0.0,1.0]
                 for n in [P(1,0),P(0,1),P(1,1)] {
                     let x=dot(n,a), y=dot(n,b)
@@ -116,11 +141,14 @@ extension World {
                     let top=kerb[i] ? cap:Streets.raised
                     let v0=survey.roadPoint(p,footwayRise(p,top)), v1=survey.roadPoint(q,footwayRise(q,top))
                     m.pavement=true
-                    m.quad(survey.roadPoint(p,-0.01),survey.roadPoint(q,-0.01),v1,v0,kerb[i] ? 0x746e64:0x605e58)
+                    let bottom0=survey.roadPoint(p,-0.01),bottom1=survey.roadPoint(q,-0.01)
                     if kerb[i] {
+                        let start=chainage+metres*u,end=chainage+metres*w
+                        m.kerbStrip(bottom0,bottom1,v1,v0,start,end,cap:false)
                         let pIn=p+(n+(t-n)*u)*0.156, qIn=q+(n+(t-n)*w)*0.156
-                        m.quad(v0,v1,survey.roadPoint(qIn,footwayRise(qIn,cap)),survey.roadPoint(pIn,footwayRise(pIn,cap)),0xb2aba0)
-                    }
+                        m.kerbStrip(v0,v1,survey.roadPoint(qIn,footwayRise(qIn,cap)),
+                                    survey.roadPoint(pIn,footwayRise(pIn,cap)),start,end,cap:true)
+                    } else {m.quad(bottom0,bottom1,v1,v0,0x605e58)}
                     m.pavement=false
                 }
             }

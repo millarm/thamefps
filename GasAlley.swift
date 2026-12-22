@@ -170,7 +170,7 @@ extension World {
         let slate=[0x4a4b50,0x52565e,0x5a5a62,0x57595b,0x5a5c60,0x5e5e67]
         let roof=r.roof
         roof.draw(m,h,slate[1],brick)
-        tileCourses(m,roof,slate)
+        tileCourses(m,roof,slate,slate:true)
         func save(_ from:Int,_ material:SurfaceKind) {alleyParts.append(CornerPart(m,from,material))}
         for (j,pair) in edges(b.points).enumerated() {
             let (a,c)=pair,q=Front(m,(a+c)/2,c-a),w=distance(a,c)

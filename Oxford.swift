@@ -83,7 +83,7 @@ enum Oxford {
 extension World {
     /// Each course follows a contour of the actual roof triangle. Carry
     /// the same gauge around the hips so the lower tile edges line up.
-    func tileCourses(_ m:Batch,_ roof:Roof,_ palette:[Int],edge:Int=0x65362d) {
+    func tileCourses(_ m:Batch,_ roof:Roof,_ palette:[Int],edge:Int=0x65362d,slate:Bool=false) {
         let pts=roof.positions(roof.base,roof.base)
         for j in stride(from:0,to:roof.faces.count,by:3) {
             let t=roof.faces[j...j+2].map{pts[$0]}.sorted{$0.y<$1.y}
@@ -92,6 +92,19 @@ extension World {
             guard abs(normal.y)>0.001 && c.y>a.y+0.02 else {continue}
             func cut(_ q:V,_ r:V,_ y:Double)->V {q+(r-q)*((y-q.y)/(r.y-q.y))}
             let lift=V(0,0.022,0)
+            // Stable horizontal co-ordinate on each pitch. For a slightly
+            // twisted quad, use the same eave direction on both triangles.
+            var axis=V(normal.z,0,-normal.x)
+            if normal.y<0 {axis = -axis}
+            if slate {
+                axis=normalize(axis)
+                for i in stride(from:0,to:roof.edges.count,by:2) {
+                    let u=pts[roof.edges[i]],v=pts[roof.edges[i+1]]
+                    guard u.y==roof.base,v.y==roof.base,distance(u,v)>0.1 else {continue}
+                    let line=normalize(v-u),alignment=dot(line,axis)
+                    if abs(alignment)>0.98 {axis=alignment>0 ? line:-line;break}
+                }
+            }
             for k in 0..<38 {
                 let y=roof.base+Double(k)*0.141
                 let low=max(y,a.y),high=min(c.y,y+0.141)
@@ -102,8 +115,23 @@ extension World {
                     var p=cut(a,c,l),s=cut(q,r,l),e=cut(a,c,h),f=cut(q,r,h)
                     if cross(s-p,e-p).y<0 {swap(&p,&s);swap(&e,&f)}
                     let tint=palette[(k*7+j)%palette.count]
-                    m.quad(p+lift,s+lift,f+lift*0.25,e+lift*0.25,tint)
-                    if abs(l-y)<0.0001 {m.quad(p,s,s+lift,p+lift,edge)}
+                    let first=m.vert.count
+                    let lip=slate ? lift*0.57:lift
+                    m.quad(p+lip,s+lip,f+lip*0.25,e+lip*0.25,tint)
+                    if slate {
+                        // Encode course number before the lip lift so a
+                        // photographed lap follows each physical edge.
+                        for i in first..<m.vert.count {
+                            let old=m.vert[i],pos=V(old.pos)-V(0,m.offset,0)
+                            let low=abs(pos.y-l-lip.y)<abs(pos.y-h-lip.y*0.25)
+                            let fraction=((low ? l:h)-y)/0.141
+                            let across=dot(pos-pts[0],axis)
+                            precondition(abs(across)<125)
+                            let uv=SIMD2<Float>(Float(-6-across/256),Float(-Double(k)-fraction))
+                            m.vert[i]=Vertex(pos:old.pos,normal:old.normal,rgb:old.rgb,uv:uv)
+                        }
+                    }
+                    if abs(l-y)<0.0001 {m.quad(p,s,s+lip,p+lip,edge)}
                 }
             }
         }

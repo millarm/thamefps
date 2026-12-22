@@ -1191,6 +1191,18 @@ After `--test --render`, run `build/geo/bin/python -B check_tiles.py`. The test 
 
 With the new roof materials, the 1080p Museum Run replay (1,515 frames) and map tour (912 frames) both averaged 52.70 fps on the test Mac. Neither recorded a frame interval above 25 ms. Median time from software gamepad sampling to presentation was 36.18 ms during Museum Run. This excludes physical controller and display latency.
 
+#### Individual slate courses and kerb joints
+
+The geometric courses at Wellington Street, Gas Alley, the Old Grain Store, the Old Union lodges and selected ranges at Seymour Court use the same slate scan. Each lap follows a modelled edge, including on the two slightly different pitches of the Wellington Street roof. The 141 mm vertical course step is retained. The lower edge now rises about 13 mm off the underlying surface. That thickness, the staining and individual slate colours are estimates. Other pitched roofs continue to use their existing material mapping.
+
+Compare [the oblique Wellington Street reference](https://media.rightmove.co.uk/property-photo/3afcc462d/130382315/3afcc462de52d6efcec8f9ed0b15a2cf.jpg) with `build/wellington-doors.png`. Two bands along the eaves avoid chimneys and flashing. Subtracting horizontal Gaussian averages at 3 and 13 pixels separates medium-scale variation from the sharp horizontal laps. The standard deviations divided by mean brightness were 0.9% and 0.9% at `fc907b3`, 3.3% and 2.5% with individual slates and 3.7% and 3.6% in the photograph. The rendered roof remains darker. The two bands measure local contrast in this view and do not establish matching lighting or individual stone placement.
+
+The 73.06 km of kerb edges flagged in `streets.json` carry a continuous distance along each run. Both the front and top use the same distance at each corner and ramp. The shader estimates joint coverage within the pixel as the paving recedes. The 914 mm spacing and 16 mm joint width are visual approximations. The wall triangles, walking surfaces and collision heights are unchanged.
+
+Run `build/geo/bin/python -B check_slate_kerbs.py` after `--test --render`. For the comparison above, supply `--before` with a directory containing the earlier oblique render and `--photo` with the original 1024 × 768 photograph. The kerb test follows the surveyed slope in `build/wellington-photo.png` and checks colour, perspective spacing and agreement between the top and front edges.
+
+On the M4, the first 1080p tour with these materials recorded 215 intervals over 25 ms. Moving the texture derivatives and kerb colour decoding into the material branches left both Wellington comparison images pixel-identical. This version presented 7,401 of 7,401 frames at 51.18 fps with 218 intervals over 25 ms and 9.07 ms median GPU time. All 127 Wellington Street frames arrived within 25 ms. A subsequent control tour at `fc907b3` recorded 175 long intervals and 8.64 ms median GPU time at 51.43 fps. Both used audio and 2× MSAA. The new materials cost GPU time in this comparison. Long interval counts vary substantially even across runs of the same build.
+
 ### Wenman Road
 
 The [Thame Business Park brochure, pages 1–2](https://s3-eu-west-1.amazonaws.com/agents-society-assets-files/d7d811c9ef75e37b9bf9132fadb892da-thame-thame-park-business-centre-brochure.pdf) supplied an oblique aerial reference and unit layout. Explore stop 7 faces the row of blue loading doors from Bertie Road. The three office roofs use hipped profiles, and the newer blocks by Wenman Road use flat profiles. Industrial cladding, rooflights, glazing, shutters, unit divisions and paving are illustrative. Parking stripes and parked cars are arranged around the mapped service lanes. No reference photo is bundled.

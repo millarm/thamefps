@@ -103,7 +103,7 @@ extension World {
         let overhang=Roof(kind:roof.kind,base:h,vertices:rim.map{V($0.x,$0.y,0)}+[V(p.x,p.y,Lodges.peak-h)],
                           faces:roof.faces,edges:roof.edges)
         overhang.draw(m,h,slate,brick)
-        tileCourses(m,overhang,[0x555a61,0x64666a,0x5d6167,0x5a5d65,0x535963,0x65696e])
+        tileCourses(m,overhang,[0x555a61,0x64666a,0x5d6167,0x5a5d65,0x535963,0x65696e],slate:true)
         for (j,pair) in edges(b.points).enumerated() {
             let (a,c)=pair,f=Front(m,(a+c)/2,c-a),w=distance(a,c)
             let drive=j==(i==0 ? 2:6),door=j==(i==0 ? 3:5)
@@ -179,7 +179,7 @@ extension World {
         let tiles=i==0 || i==5 ? [0x55595d,0x57595c,0x626368,0x52555d,0x595c5e,0x64666a]:
             [0x7d4637,0x834f40,0x80483e,0x915344,0x78483f,0x74433b]
         r.roof.draw(m,h,tiles[0],brick)
-        tileCourses(m,r.roof,tiles)
+        tileCourses(m,r.roof,tiles,slate:i==0 || i==5)
         let ridge=Front(m,r.a,r.b-r.a),peak=h+r.rise
         ridge.rod(v(r.a,peak),v(r.b,peak),0.103,tiles[1])
         let stacks=[[0.84,9.54,20.54,26.54],[],[],[],[1.93],[0.68]][i]

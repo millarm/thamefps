@@ -134,7 +134,7 @@ extension World {
         let white=0xeee9df,iron=0x303036,brick=i==0 ? 0xb36343:0xe6dac4,stone=0xc39d69
         let slate=[0x4a4749,0x514f50,0x585457,0x524f52,0x5a5755,0x555154]
         r.draw(m,h,slate[2],brick)
-        tileCourses(m,r,slate,edge:0x36333a)
+        tileCourses(m,r,slate,edge:0x36333a,slate:true)
         for (a,b) in edges(building.points) {m.wall(a,b,-0.73,h,brick)}
         func save(_ from:Int,_ kind:SurfaceKind) {grainParts.append(CornerPart(m,from,kind))}
         func elevation(_ x:Double,_ d:Double,_ rear:Bool,_ name:String)->Elevation {

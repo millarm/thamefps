@@ -149,7 +149,7 @@ extension World {
     }
 
     func wellingtonWest(_ m:Batch) {
-        tileCourses(m,roofs[Wellington.neighbour]!,[0x514f53,0x535154,0x56545a,0x555357],edge:0x383537)
+        tileCourses(m,roofs[Wellington.neighbour]!,[0x514f53,0x535154,0x56545a,0x555357],edge:0x383537,slate:true)
         let start=m.vert.count
         for (p,top) in Wellington.westStacks {
             let q=Front(m,p,Wellington.u+Wellington.n*0.124)
@@ -166,7 +166,7 @@ extension World {
         let doors=[0x212126,0x30363c,0x3c474b,0xe6e1d3,0x273b4d,0x54715d,0x384546,0x5e3429,0x293d4d]
         let roof=r.roof
         roof.draw(m,h,slate[1],brick)
-        tileCourses(m,roof,slate,edge:0x303036)
+        tileCourses(m,roof,slate,edge:0x303036,slate:true)
         func save(_ from:Int,_ material:SurfaceKind) {wellingtonParts.append(CornerPart(m,from,material))}
         for (a,c) in edges(b.points) {m.wall(a,c,-0.63,h,brick)}
         let ridgeA=r.ridge(r.start),ridgeB=r.ridge(r.end)

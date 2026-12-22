@@ -398,7 +398,8 @@ final class Batch {
             float age=woodGrain.sample(reeds,uv*0.21).r;
             col*=float3(0.86,0.88,0.90)*(0.29+bundle.r+age*0.47+0.23*grit*fade);
         }
-        bool slate = all(paint==float3(170,167,154)) || all(paint==float3(73,55,51)) || all(paint==float3(78,80,86)) || all(paint==float3(81,79,87)) || all(paint==float3(69,68,81)) ||
+        bool laidSlate=finish==6;
+        bool slate = laidSlate || all(paint==float3(170,167,154)) || all(paint==float3(73,55,51)) || all(paint==float3(78,80,86)) || all(paint==float3(81,79,87)) || all(paint==float3(69,68,81)) ||
                      all(paint==float3(85,72,71)) || all(paint==float3(73,72,80)) || all(paint==float3(73,75,81));
         bool clay = all(paint==float3(133,77,61)) || all(paint==float3(119,71,54)) ||
                     all(paint==float3(112,71,57)) || all(paint==float3(89,58,48));
@@ -409,7 +410,9 @@ final class Batch {
             float3 across=normalize(float3(up.z,0,-up.x));
             float3 down=cross(across,up);
             float pitch=length(up.xz);
-            float2 metres=float2(dot(p,across),-p.y/pitch);
+            float2 metres=laidSlate ? float2((-_surface.multiplyTexcoord.x-6.0)*256.0,
+                                              _surface.multiplyTexcoord.y*0.207):float2(dot(p,across),-p.y/pitch);
+            if (laidSlate) _surface.multiply.rgb=float3(1);
             // Skip the ridge flashing present in both scans. Join at the
             // trough of a lap and shift each run sideways to break repeats.
             float2 strip=clay ? float2(591,1195):float2(278,1556);
@@ -422,6 +425,7 @@ final class Batch {
             float2 density=float2(1.0,strip.y/2048.0)/extent;
             float2 dx=float2(dot(dpdx,across),dot(dpdx,down))*density;
             float2 dy=float2(dot(dpdy,across),dot(dpdy,down))*density;
+            if (laidSlate) {dx=dfdx(metres)*density;dy=dfdy(metres)*density;}
             constexpr sampler tileSampler(coord::normalized,filter::linear,mip_filter::linear,
                                           address::repeat,max_anisotropy(8));
             float3 scan;
@@ -462,6 +466,18 @@ final class Batch {
                 base*=color*(1.0+fired*float3(0.78,0.47,0.34));
             }
             col=base*mix(float3(1),clamp(tint,0.16,2.4),strength*(clay ? 0.87:0.91));
+            if (laidSlate) {
+                // Mineral bloom and dark damp patches cross the joints.
+                float2 pos=p.xz*0.29;
+                float age=ashlarColor.sample(tileSampler,pos,gradient2d(dpdx.xz*0.29,dpdy.xz*0.29)).r;
+                float stain=smoothstep(0.06,0.27,age);
+                float row=floor(metres.y/0.207);
+                float2 footprint=(abs(dx)+abs(dy))/density/float2(4.81/19.0,0.207);
+                float stone=rowTone(st.x*19.0+0.29,row,max(0.001,footprint.x))-0.5;
+                float nearTile=1.0-smoothstep(0.24,0.91,max(footprint.x,footprint.y));
+                float3 bloom=mix(float3(0.76,0.81,0.87),float3(1.79,1.85,1.55),stain);
+                col*=mix(float3(1),bloom*(1.0+0.49*nearTile*stone),strength);
+            }
             if (all(paint==float3(112,71,57))) {
                 // Six Bells. Damp patches cross tile boundaries. Use a
                 // continuous world projection to keep the stain stable
@@ -517,7 +533,8 @@ final class Batch {
         bool settLine=all(paint==float3(219,192,109));
         bool setts=settLine || all(paint==float3(130,125,119));
         bool flags=all(paint==float3(171,161,142));
-        bool kerb=all(paint==float3(178,171,160)) || all(paint==float3(151,142,126)) ||
+        bool kerbCap=all(paint.rg==float2(178,172));
+        bool kerb=kerbCap || all(paint==float3(178,171,160)) || all(paint==float3(151,142,126)) ||
                   all(paint==float3(156,148,134)) || all(paint==float3(140,134,123)) ||
                   all(paint==float3(148,142,132)) || all(paint==float3(163,155,141));
         bool channel=all(paint==float3(62,59,57)) || all(paint==float3(39,40,41));
@@ -667,7 +684,8 @@ final class Batch {
                     col=mix(col,under*(1.0+grain),opacity*(bayLine ? 0.75:1.0));
                 }
             } else if (kerb) {
-                col=_surface.diffuse.rgb*(0.92+0.86*grain);
+                float3 concrete=kerbCap ? float3(178*178,171*171,160*160)/65025.0:_surface.diffuse.rgb;
+                col=concrete*(0.92+0.86*grain);
             } else if (gravel) {
                 float grit=patchOffset(floor(p.xz*112.0)).y-0.5;
                 float detail=1.0-smoothstep(0.003,0.011,max(length(dx),length(dy)));
@@ -677,6 +695,21 @@ final class Batch {
             } else {
                 col*=1.0+(channel ? 0.87:0.53)*grain;
             }
+        }
+        bool kerbFace=all(paint.rg==float2(116,111));
+        if (kerbCap || kerbFace) {
+            if (kerbFace) col=float3(116*116,110*110,100*100)/65025.0*(1.0+fade*(grit-0.5)*0.24);
+            float blockPosition=_surface.diffuse.b*18.0;
+            float blockWidth=fwidth(blockPosition);
+            // Integrate the narrow mortar joint over the pixel, including
+            // when the kerb recedes almost parallel to the viewing ray.
+            float gap=abs(fract(blockPosition+0.5)-0.5);
+            float width=max(0.0001,blockWidth);
+            float halfPixel=width*0.5;
+            float coverage=saturate((min(gap+halfPixel,0.009)-max(gap-halfPixel,-0.009))/width);
+            float bevel=1.0-smoothstep(0.008,0.027,gap);
+            float detail=1.0-smoothstep(0.12,0.62,width);
+            col*=1.0-detail*(0.66*coverage+0.16*bevel);
         }
         if (normal.y > 0.95 && !cutGrass && !turf && !stripe && !bitumen && !setts && !road && !kerb && !flags && col.r > 0.4 && col.g > 0.32) {
             float2 pavingUV = float2(uv.x+uv.y,uv.x-uv.y)*0.707107 / float2(0.75,0.48);

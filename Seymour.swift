@@ -141,7 +141,7 @@ extension World {
             g.box(0,0.008,distance(a,c),0.029,-0.61,0.29,i==1 ? iron:plinth)
         }
         roof.draw(m,h,tiles[0],brick)
-        tileCourses(m,roof,tiles)
+        tileCourses(m,roof,tiles,slate:tiles==blue)
         for j in (r.cross ? [1,3]:[0,2]) {
             let a=b.points[j],c=b.points[(j+1)%4],q=Front(m,(a+c)/2,c-a)
             if !(i==7 && j==0 || i==4 && j==3 || i==3 && j==0) {
