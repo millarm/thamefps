@@ -1,9 +1,19 @@
 """Regression cases for display-queue and input timing measurements."""
 import unittest
-from check_frames import depth_runs, event_delay, poll_depths, queue_transitions, shot_response, shot_polling, street_views, visibility_counts
+from check_frames import slow_spans, depth_runs, event_delay, poll_depths, queue_transitions, shot_response, shot_polling, street_views, visibility_counts
 
 
 class FrameLatency(unittest.TestCase):
+    def test_slow_spans(self):
+        def spans(*gaps):
+            return list(slow_spans([dict(frame=str(i), interval_ms=str(gap))
+                                    for i, gap in enumerate(gaps, 80)]))
+
+        self.assertEqual(spans(38, 19, 25), [])
+        self.assertEqual(spans(0, 38, 38, 25, 26, 19, 38, 57),
+                         [(81, 82, 76), (84, 84, 26), (86, 87, 95)])
+        self.assertEqual(spans(38, 38), [(81, 81, 38)])
+
     def test_visibility_at_submission(self):
         rows = [dict(window_visible=v, presented_s=t, callback=c, frame=i)
                 for i, (v, t, c) in enumerate([("false", 1, "true"), ("true", 0, "true"),

@@ -15,12 +15,19 @@ struct SceneClock {
 struct DrawableCadence {
     private var recent:UInt64=0
     private(set) var missed=false, direct=false
+    private var directWaits=0
+    private(set) var spare=false
     private var lastMap=false, followingOpening=false
     private(set) var openingWaits=0
     // A slow opening holds one of the two drawables. The next acquisition
     // spans a tick. Count that wait only once, even if the player immediately
     // closes the map or the display link fires several times while pending.
     mutating func submitted(mapOpen:Bool) {
+        // Count completed acquisitions, not ticks spent waiting for one.
+        if direct && !spare {
+            directWaits=((directWaits<<1) | (missed ? 1:0)) & 15
+            spare=directWaits.nonzeroBitCount>=3
+        }
         if followingOpening && !direct {
             openingWaits=((openingWaits<<1) | (missed ? 1:0)) & 7
         }
@@ -40,6 +47,12 @@ struct DrawableCadence {
         guard delayed || openings else {return false}
         direct=true
         return true
+    }
+    // With two frames still unseen, borrow the third texture only just
+    // before the next expected retirement. Never queue a fourth draw.
+    static func deferPoll(_ outstanding:Int,_ period:Double,_ phase:Double)->Bool {
+        if outstanding != 2 {return outstanding>2}
+        return !(period>=0.015 && period<=0.021 && phase>=period-0.004 && phase<period)
     }
     static func check() {
         // Unlike a long GPU stall, independent slow openings may be many
@@ -65,6 +78,19 @@ struct DrawableCadence {
         test.busy()
         precondition(test.begin() && test.direct)
         for _ in 0..<16 {test.busy();precondition(!test.begin())}
+        for (i,slow) in [true,true,false,false,true,false,true,true].enumerated() {
+            if slow {for _ in 0..<8 {test.busy()}}
+            test.submitted(mapOpen:false)
+            precondition(test.spare==(i==7))
+            precondition(!test.begin())
+        }
+        precondition(test.spare && !map.spare)
+        for period in [1.0/60,0.019] {
+            precondition(!deferPoll(1,period,0) && !deferPoll(2,period,period-0.002))
+            precondition(deferPoll(2,period,period-0.005) && deferPoll(2,period,period))
+            precondition(deferPoll(3,period,period-0.002))
+        }
+        precondition(deferPoll(2,1.0/120,0.007) && deferPoll(2,1.0/30,0.032))
         var burst=DrawableCadence(),control=DrawableCadence(),sparse=DrawableCadence()
         for i in 0..<320 {
             if i%10==0 {sparse.busy()}
@@ -269,12 +295,14 @@ struct DesktopButtons {
 final class Game: MTKView {
     private let sceneClock=SceneClock(origin:CACurrentMediaTime())
     // Let AppKit continue delivering mouse and keyboard events while the
-    // compositor owns both textures. Only the drawable wait leaves the main
+    // compositor owns the drawable pool. Only the drawable wait leaves the main
     // thread. Never queue another wait behind a stalled frame.
     private let acquisition=DispatchQueue(label:"uk.thame.drawable",qos:.userInteractive)
     private var pending=false, closed=false
     private var heldForProbe:(()->Void)?
     private var outstanding=0, poolGeneration=0
+    private var presentationWait:Double?
+    private var lastPresentation=0.0
     private var resizeSince:Double?
     private var inlineWait=false, keepTransaction=false, streakOnly=false, windowOnly=false
     private var cadence=DrawableCadence()
@@ -486,6 +514,26 @@ final class Game: MTKView {
                 print("Switched to direct Metal presentation after "+reason)
             }
         }
+        if cadence.spare {
+            let expanding=surface.maximumDrawableCount==2
+            let wait=expanding ? outstanding>0 : DrawableCadence.deferPoll(
+                outstanding,clock.targetTimestamp-clock.timestamp,now-lastPresentation)
+            if wait {
+                // A disconnected screen can leave the old callbacks pending.
+                // Apply the same retirement limit as a live resize.
+                let since=presentationWait ?? now
+                presentationWait=since
+                if now-since<0.125 {return}
+                poolGeneration+=1
+                outstanding=0
+                lastPresentation=0
+            }
+            presentationWait=nil
+            if expanding {
+                surface.maximumDrawableCount=3
+                if profile != nil {print("Enabled timed third drawable after three delayed direct acquisitions")}
+            }
+        }
         if inlineWait {renderFrame(surface.nextDrawable(),now);return}
         pending=true
         acquisition.async { [weak self] in
@@ -582,13 +630,16 @@ final class Game: MTKView {
                 }
             }
         }
-        drawable.addPresentedHandler { [weak self] _ in
+        drawable.addPresentedHandler { [weak self] displayed in
+            let presented=displayed.presentedTime
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.poolGeneration==generation else {return}
                 self.outstanding-=1
-                // Reuse the deferred tick immediately, without a second
-                // display-link wait after the last old-size presentation.
-                if self.outstanding==0 && self.resizeSince != nil && !self.closed {
+                self.lastPresentation=max(self.lastPresentation,presented)
+                // Reuse a deferred tick immediately. A resize still needs
+                // every old-size presentation to finish before proceeding.
+                if !self.closed && (self.presentationWait != nil ||
+                                    (self.outstanding==0 && self.resizeSince != nil)) {
                     self.beginFrame()
                 }
             }

@@ -71,11 +71,13 @@ final class LiveProfile {
     let quickBrowse=CommandLine.arguments.contains("--quick-browse")
     var simulatedAt=0.0
     var mapFrame:Int {frames.count}
-    private let probeCadence=CommandLine.arguments.contains("--cadence-probe")
+    private let probeSpare=CommandLine.arguments.contains("--spare-probe")
+    private let probeCadence=CommandLine.arguments.contains("--cadence-probe") || CommandLine.arguments.contains("--spare-probe")
     // Let one display tick pass during each of eight separated waits.
     // The test drives the real pending flag, never the switch itself.
     var holdForRefresh:Bool {
-        probeCadence && (8...64).contains(frames.count) && frames.count%8==0
+        (probeCadence && (8...64).contains(frames.count) && frames.count%8==0) ||
+        (probeSpare && (72...74).contains(frames.count))
     }
     private let tour=CommandLine.arguments.contains("--tour")
     private var sites:[Viewpoint] {Self.tourStops}
@@ -279,6 +281,10 @@ final class LiveProfile {
     init(_ hud:HUD) {
         self.hud=hud
         if CommandLine.arguments.contains("--event-probe") {startProbe()}
+        if probeSpare {
+            precondition(!CommandLine.arguments.contains("--shared-transaction") &&
+                         !CommandLine.arguments.contains("--streak-only"))
+        }
         if probeCadence {
             precondition(!CommandLine.arguments.contains("--inline-wait") && !resizeTest && !resizeSweep)
             print("Synthetic acquisition probe active. Exclude this run from normal gameplay measurements.")
@@ -383,6 +389,10 @@ final class LiveProfile {
         item.windowVisible=hud.window?.occlusionState.contains(.visible)==true
         item.cadenceProbe=probeCadence
         item.busyAcquisition=cadence.missed;item.direct=cadence.direct
+        if probeSpare && frames.count==76 {
+            precondition(cadence.spare && frames[72...74].allSatisfy{$0.direct && $0.busyAcquisition})
+            print("Verified three controlled direct waits and timed spare activation")
+        }
         item.pixels=actual
         item.resizeTick=sweepTick
         if let requested=targetSize, actual != requested {
