@@ -1613,7 +1613,11 @@ if CommandLine.arguments.contains("--test") {
                 ("bird-west",-8.4,12.7,3.8,0.0,0.231,44.0),
                 ("bird-corner",-3.2,4.72,0.77,-0.36,0.411,76.0),
                 ("bird-lane",-2.43,-8.8,0.0,-4.95,0.388,84.0),
-                ("bird-sign",7.36,5.0,5.34,0.0,0.35,57.0)] {
+                ("bird-photo",11.33,6.96,7.34,0.0,0.175,69.69),
+                ("bird-terrace",15.52,9.1,6.68,2.24,0.124,47.0),
+                ("bird-planters",0.26,6.64,3.94,3.62,-0.072,57.0),
+                ("bird-aisle",6.18,5.83,6.24,0.0,-0.084,69.0),
+                ("bird-sign",7.36,6.43,5.34,0.0,0.35,57.0)] {
                 let p=origin+u*x+n*z, d=u*(target-x)+n*(depth-z)
                 precondition(world.clear(p))
                 camera.position=sc(world.survey.point(p,1.67+world.streetRise(p)))

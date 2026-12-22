@@ -113,7 +113,49 @@ def check_corner():
     print('Checked two glazed returns, two hanging baskets and front sill planter')
 
 
+def terrace():
+    # Recover the clear gap between the two runs of oak boxes from
+    # the 48 degree vertical field of view of the street-facing camera.
+    with Image.open('build/bird-front.png') as frame:
+        assert frame.size == (1200,800)
+        r,g,b = np.asarray(frame.convert('RGB'),dtype=float).transpose(2,0,1)
+    wood = (r-b>40) & (r>120) & (g-b>18)
+    focal = 400 / np.tan(np.deg2rad(24))
+    widths = []
+    for row in (729,746,761):
+        mask = wood[row-4:row+5].mean(axis=0)>.55
+        # A trestle visible through the gap can produce a few isolated
+        # wood pixels. Require a continuous board on each side.
+        spans = np.flatnonzero(np.diff(np.r_[False,mask,False])).reshape(-1,2)
+        boards = spans[(spans[:,1]-spans[:,0])>=20]
+        left = boards[boards[:,1]<600,1].max()-1
+        right = boards[boards[:,0]>600,0].min()
+        assert mask[111:492].mean()>.84 and mask[753:1145].mean()>.84
+        depth = (14.4-4.87+.2375)/(np.cos(.251)+(row-400)/focal*np.sin(.251))
+        widths.append((right-left-1)*depth/focal)
+    print('Rendered terrace entrance width in metres',np.round(widths,3))
+    assert np.max(np.abs(np.array(widths)-2.338))<.08
+    # Check that flowers grow along both runs, leaving the aisle open.
+    flowers=(r>g+40)&(b>g+15)&(r>105)
+    for x in [173,307,444,805,942,1079]:
+        assert flowers[648:700,x-55:x+55].sum()>24
+    assert flowers[648:700,530:696].sum()<8
+
+    # Stonegate photograph at 960 x 720. Remove the additional width
+    # of the 3:2 game camera, keeping its vertical field of view.
+    with Image.open('build/bird-photo.png') as frame:
+        assert frame.size == (1200,800)
+        r,g,b = np.asarray(frame.convert('RGB'),dtype=float).transpose(2,0,1)
+    white = (r>177)&(g>170)&(b>150)&(abs(r-b)<58)
+    post = np.flatnonzero(white[365:552,480:650].mean(axis=0)>.92)+480
+    assert 18<=len(post)<=34 and np.all(np.diff(post)==1)
+    column = 480+(post.mean()-600)*.9
+    print('White post on reference scale',round(column,1),'vs approximately 451')
+    assert abs(column-451)<15
+
+
 if __name__ == '__main__':
     check()
     check_front()
     check_corner()
+    terrace()

@@ -1312,6 +1312,9 @@ final class World {
     }
     private func indexFootprint(_ b:Building) {
         var pts=b.points
+        // Include the outer edge of the pub terrace in the ray grid.
+        // Walking still uses the original footprint and individual barriers.
+        if b.id==Birdcage.id {pts += [Birdcage.at(0,5.5),Birdcage.at(12,5.5)]}
         if let home=homes[b.id], let wing=home.wing {pts+=wing.plan(home)}
         let lo=SIMD2<Int>(floor((pts.reduce(pts[0],simd_min)-1)/20))
         let hi=SIMD2<Int>(floor((pts.reduce(pts[0],simd_max)+1)/20))

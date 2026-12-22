@@ -334,6 +334,7 @@ extension World {
             for j in -2...2 {sign.panel(Double(j)*0.078,0.066,0.014,4.61,4.88,gold)}
         }
         collect(.metal)
+        birdTerrace(m)
     }
 }
 
@@ -376,6 +377,210 @@ extension Birdcage {
             precondition(world.clear(p))
         }
         for j in 0...64 {precondition(world.clear(at(-0.88,-Double(j)*0.16)))}
+        func ground(_ p:P)->Double {world.survey.height(p)+world.streetRise(p)}
+        for x in planters {
+            let p=at(x,4.87), h=ground(p)
+            precondition(!world.clear(p) && world.groundKind(p) == .stone)
+            // The narrow joint between the middle boards exposes the backing.
+            for (dx,depth) in [(0.0,0.2065),(0.053,0.2375)] {
+                let q=p+u*dx
+                let hit=world.contact(v(q+n,h+0.65),v(q,h+0.65))!
+                precondition(hit.material == .wood && abs(dot(hit.point-v(q,h),v(n,0))-depth)<0.001)
+            }
+            precondition(world.contact(v(p+n,h+1.23),v(p,h+1.23))==nil)
+        }
+        for (x,z,open) in tables {
+            let p=at(x,z), h=ground(p)
+            precondition(!world.clear(p) && world.groundKind(p) == .stone)
+            for (shift,y) in [(0.0,0.757),(0.623,0.448)] {
+                let q=p+u*0.245+n*shift
+                let hit=world.contact(v(q,h+1.1),v(q,h+0.2))!
+                precondition(hit.material == .wood && abs(hit.point.y-h-y)<0.001)
+            }
+            let gap=p+u*0.245+n*0.556
+            precondition(world.unobstructed(v(gap,h+0.55),v(gap,h+0.23)))
+            precondition(world.contact(v(p+u*0.33,h+1.05),v(p,h+1.05))?.material == .metal)
+            let q=p+u*0.235
+            precondition(world.unobstructed(v(q+n*0.79,h+0.275),v(q-n*0.79,h+0.275)))
+            if open {
+                let cloth=p+normalize(u+0.39*n)*0.82
+                precondition(world.unobstructed(v(cloth,h+2.86),v(cloth,h+1.7)))
+            }
+        }
+        let pole=at(post.x,post.y), foot=ground(pole)
+        precondition(!world.clear(pole))
+        for (height,kind) in [(0.56,SurfaceKind.metal),(2.11,.wood)] {
+            // From the side a picnic-table trestle screens the base.
+            let side=world.contact(v(pole-u,foot+height),v(pole,foot+height))
+            precondition(side?.material == .wood)
+            let reach=dot(v(pole,foot+height)-side!.point,v(u,0))
+            if height<1 {precondition((0.49...0.61).contains(reach))}
+            else {precondition(abs(reach-0.1025)<0.001)}
+            let front=world.contact(v(pole+n*0.83,foot+height),v(pole,foot+height))
+            precondition(front?.material == kind)
+        }
+        for s in [-1.0,1.0] {
+            let p=pole+0.41*n
+            precondition(world.contact(v(p+s*u,foot+3.89),v(p,foot+3.89))?.material == .wood)
+        }
+        for i in 0...58 {precondition(world.clear(at(6.18,0.55+Double(i)*0.1)))}
+        for i in 0...120 {
+            let p=at(Double(i)*0.1,5.93)
+            precondition(world.clear(p) && world.groundKind(p) == .stone)
+        }
+        print("Verified Birdcage terrace, caster boxes, slatted tables, parasol poles, pub sign and 180 pavement positions")
         print("Checked the Birdcage ridges, low link, angled doorway and lane")
+    }
+}
+
+extension Birdcage {
+    // Measured in the frontage frame. Keep the two seat groups separated
+    // by a continuous route to the second door.
+    static let planters=[1.54,2.88,4.22,7.88,9.22,10.56]
+    static let tables=[(3.30,1.56,true),(8.05,1.56,true),(10.39,1.56,true),
+                       (1.93,3.54,false),(4.13,3.54,false),(8.11,3.54,false),(10.16,3.54,false)]
+    static let post=P(9.14,3.54)
+}
+
+extension World {
+    private func birdTerrace(_ m:Batch) {
+        let oak=0x765034, iron=0x27282b, pale=0xe6e1d4
+        let saved=m.offset
+        defer {m.offset=saved}
+        var first=m.vert.count
+        func collect(_ kind:SurfaceKind) {
+            for j in stride(from:first,to:m.vert.count,by:3) {
+                birdShell.append((V(m.vert[j].pos),V(m.vert[j+1].pos),V(m.vert[j+2].pos),kind))
+            }
+            first=m.vert.count
+        }
+        func place(_ x:Double,_ z:Double,_ direction:P)->Front {
+            let p=Birdcage.at(x,z)
+            m.offset=survey.height(p)+streetRise(p)
+            return Front(m,p,direction)
+        }
+        func boxGarden(_ x:Double,_ z:Double,_ axis:P,_ seed:Int) {
+            let f=place(x,z,axis)
+            barrier(f.point(-0.49,0),f.point(0.49,0),0.265)
+            for s in [-1.0,1.0] {for t in [-1.0,1.0] {
+                let xx=0.546*s, zz=0.168*t
+                let base=f.point(xx,zz)
+                let floor=survey.height(base)+streetRise(base)-m.offset
+                f.rod(f.pos(xx,zz-0.027,floor+0.052),f.pos(xx,zz+0.027,floor+0.052),0.052,iron,10)
+                f.box(xx,zz,0.07,0.066,floor+0.058,0.155,0x737372)
+            }}
+            collect(.metal)
+            f.box(0,0,1.264,0.413,0.135,0.86,0x513a2b)
+            let palette=[0xbb8957,0xb98551,0xc79462,0xb48255,0xc08d60]
+            for s in [-1.0,1.0] {
+                for j in 0..<12 {
+                    let a=(Double(j)-5.5)*0.106
+                    m.timber=(f.pos(a,0.219*s,0.04*Double(j)),V(0,1,0))
+                    f.box(a,0.219*s,0.104,0.037,0.133,0.904,palette[(seed+j*3)%5])
+                }
+                for j in 0..<4 {
+                    let b=(Double(j)-1.5)*0.117
+                    m.timber=(f.pos(0.644*s,b,0.2*Double(j)),V(0,1,0))
+                    f.box(0.644*s,b,0.034,0.114,0.133,0.904,palette[(seed+j)%5])
+                }
+                m.timber=(f.pos(0,0,0),v(f.u,0))
+                f.box(0,0.211*s,1.334,0.086,0.901,0.945,0xd1a679)
+                m.timber=(f.pos(0,0,0),v(f.n,0))
+                f.box(0.625*s,0,0.084,0.335,0.901,0.945,0xd1a679)
+                m.timber=nil
+            }
+            collect(.wood)
+            // A small cage motif in the same style as the wall sign.
+            let ink=0x513524
+            f.arch(0,0.242,0.575,0.146,0.139,0.013,ink)
+            for j in -2...2 {f.panel(Double(j)*0.067,0.242,0.013,0.36,0.581,ink)}
+            for y in [0.341,0.561,0.717] {f.panel(0,0.244,y>0.7 ? 0.057:0.326,y,y+0.021,ink)}
+            f.sign("THE BIRDCAGE INN",0.586,0.055,0.245,0.278,ink)
+            for j in 0..<4 {
+                f.petunias(at:f.pos(Double(j)*0.293-0.439,0,0.928),seed:UInt32(seed*147+j),
+                           whiteFraction:0.19,stems:12,scale:0.76)
+            }
+            first=m.vert.count
+        }
+        for (i,x) in Birdcage.planters.enumerated() {boxGarden(x,4.87,Birdcage.u,31+i)}
+        boxGarden(11.37,3.87,-Birdcage.n,38)
+        for (x,z,open) in Birdcage.tables {
+            let f=place(x,z,Birdcage.u)
+            for s in [-1.0,1.0] {
+                barrier(f.point(-0.59,s*0.394),f.point(0.59,s*0.394),0.231)
+                // Two sloping trestles support both benches.
+                for t in [-1.0,1.0] {
+                    let a=f.pos(s*0.51,t*0.526,-0.025), b=f.pos(s*0.51,-t*0.15,0.716)
+                    m.timber=(a,normalize(b-a))
+                    f.rod(a,b,0.062,oak,4)
+                }
+                m.timber=(f.pos(s*0.51,0,0),v(f.n,0))
+                f.box(0.51*s,0,0.097,1.334,0.318,0.397,oak)
+                for t in [-1.0,1.0] {
+                    m.timber=(f.pos(0,t,0),v(f.u,0))
+                    f.box(0,s*0.556+t*0.067,1.55,0.124,0.397,0.448,0x895f43)
+                }
+            }
+            for j in -2...2 {
+                m.timber=(f.pos(Double(j)*0.19,0,0),v(f.u,0))
+                f.box(0,Double(j)*0.137,0.79*2,0.129,0.703,0.757,j%2==0 ? 0x855b3b:0x906844)
+            }
+            m.timber=nil
+            collect(.wood)
+            f.rod(f.pos(0,0,0.015),f.pos(0,0,2.764),0.027,iron,10)
+            f.rod(f.pos(0,0,0.01),f.pos(0,0,0.082),0.22,iron,12)
+            f.rod(f.pos(0,0,2.67),f.pos(0,0,2.762),0.047,0xbcaa8d,10)
+            if open {
+                for j in 0..<8 {
+                    let t=Double(j)*Double.pi/4, dx=cos(t), dz=sin(t)
+                    f.rod(f.pos(0,0,2.62),f.pos(1.122*dx,1.122*dz,2.143),0.014,iron)
+                    f.rod(f.pos(0,0,1.981),f.pos(0.596*dx,0.596*dz,2.365),0.011,iron)
+                }
+            }
+            collect(.metal)
+            // Eight sewn gores. Alternate ridges and valleys under tension
+            // when open, and gather the loose pleats around a tie when shut.
+            let rings:[(Double,Double,Double)]=open
+                ? [(2.705,0.045,0.041),(2.605,0.214,0.20),(2.343,0.689,0.645),(2.149,1.144,1.059)]
+                : [(2.705,0.041,0.037),(2.45,0.154,0.104),(2.346,0.092,0.079),(1.38,0.252,0.147),(1.251,0.244,0.128)]
+            func vertex(_ i:Int,_ j:Int)->V {
+                let (y,a,b)=rings[i], ridge=j%2==0
+                let t=Double(j)*Double.pi/8+(open ? 0:0.071*Double(i))
+                let radius=ridge ? a:b
+                return f.pos(cos(t)*radius,sin(t)*radius,y+(ridge ? 0:(open ? -0.02:0.036)))
+            }
+            for i in 1..<rings.count {for j in 0..<16 {
+                let a=vertex(i-1,j), b=vertex(i-1,j+1), c=vertex(i,j+1), d=vertex(i,j)
+                m.quad(a,b,c,d,j%2==0 ? 0x34363c:0x282b32)
+                m.quad(d,c,b,a,0x22242a)
+            }}
+            // Fabric is permeable to pulses. The pole and stays still block them.
+            first=m.vert.count
+            if !open {f.rod(f.pos(0,0,2.316),f.pos(0,0,2.372),0.102,iron,12);collect(.metal)}
+        }
+        let p=Birdcage.post, f=place(p.x,p.y,Birdcage.u)
+        barrier(f.origin,f.origin,0.183)
+        f.box(0,0,0.34,0.34,-0.04,0.87,iron)
+        f.box(0,0,0.382,0.382,0.79,0.913,0x464344)
+        collect(.metal)
+        f.box(0,0,0.205,0.205,0.89,4.632,pale)
+        f.box(0,0,0.246,0.246,4.632,4.724,pale)
+        f.box(0,0,0.166,0.166,4.724,4.846,pale)
+        collect(.wood)
+        f.rod(f.pos(0,-0.596,4.607),f.pos(0,0.822,4.607),0.033,iron)
+        for z in [-0.279,0.526] {f.rod(f.pos(0,z,4.61),f.pos(0,z,4.363),0.015,iron)}
+        collect(.metal)
+        let sign=Front(m,f.point(0,0.12),f.n)
+        sign.box(0,0,1.002,0.235,3.151,4.374,pale)
+        for s in [-1.0,1.0] {
+            let face=Front(m,sign.origin,s*sign.u)
+            let brass=0xe1c38b
+            face.panel(0,0.12,0.875,3.246,4.28,0x174342)
+            face.arch(0,0.125,3.916,0.192,0.218,0.018,brass)
+            for j in -3...3 {face.panel(Double(j)*0.062,0.127,0.013,3.637,3.921,brass)}
+            face.panel(0,0.129,0.434,3.609,3.64,brass)
+            face.sign("THE BIRDCAGE",0.766,0.09,0.131,3.455,pale)
+        }
+        collect(.wood)
     }
 }
