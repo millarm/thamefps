@@ -424,6 +424,7 @@ final class LiveProfile {
             print("Verified \(resizeCount) drawable changes across \(sweepTick) resize ticks")
         }
         if resizeTest {precondition(resizeCount==18,"Incomplete drawable resize test")}
+        world.sunlight.mirror.report()
         print("HUD paint calls including warm-up: \(hud.paints)")
         if mapTour && verifyOverlay {
             precondition(hud.mapBackdrop!.isHidden && overlay != nil)

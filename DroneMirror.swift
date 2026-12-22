@@ -15,6 +15,12 @@ final class DroneMirror {
     let texture:MTLTexture
     private let zBuffer:MTLTexture
     private(set) var keys=[Int]()
+    private let alwaysClear=CommandLine.arguments.contains("--always-clear-mirror")
+    private var empty=false
+    private(set) var passes=0, reused=0, populated=0
+    func report() {
+        print("Drone mirror: \(passes) passes, \(populated) populated, \(reused) repeated clears avoided, depth storage \(zBuffer.allocatedSize) bytes")
+    }
     func add(_ p:V,_ n:P,_ w:Double,_ h:Double,_ key:Int) {
         // Lookup rows follow the four 256-square views. Both the encoder
         // and the sampling shader address one texel per frontage.
@@ -68,7 +74,13 @@ final class DroneMirror {
         texture.label="Reflected drone"
         spec.pixelFormat = .depth32Float
         spec.usage = .renderTarget
-        zBuffer=gpu.makeTexture(descriptor:spec)!
+        // The four views only share depth within this render pass.
+        if gpu.supportsFamily(.apple1) && !alwaysClear {spec.storageMode = .memoryless}
+        if let depth=gpu.makeTexture(descriptor:spec) {zBuffer=depth}
+        else {
+            spec.storageMode = .private
+            zBuffer=gpu.makeTexture(descriptor:spec)!
+        }
     }
 
     private struct View {
@@ -108,6 +120,9 @@ final class DroneMirror {
 
     func encode(_ work:MTLCommandBuffer,_ eye:V,_ drone:DroneShadow) {
         let views=drone.mirrorCentre.map{visible(eye,$0)} ?? []
+        // Recheck the panes every frame. Always clear on first use and
+        // after any populated pass, including the last frame of combat.
+        if empty && views.isEmpty && !alwaysClear {reused+=1;return}
         keys=views.map{$0.0}
         let pass=MTLRenderPassDescriptor()
         let c=pass.colorAttachments[0]!
@@ -139,6 +154,9 @@ final class DroneMirror {
             e.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
         }
         e.endEncoding()
+        empty=views.isEmpty
+        passes+=1
+        if !empty {populated+=1}
     }
 
     static let sample="""

@@ -767,11 +767,17 @@ if CommandLine.arguments.contains("--test") {
                 let saved=world.cover
                 defer {world.cover=saved}
                 if tag=="blocked" {world.addCover(mid+n*4.3+axis*0.55,0.5,4)}
+                let mirror=world.sunlight.mirror
+                let before=mirror.passes, savedClears=mirror.reused
                 drone.isHidden=tag=="clear"
                 drone.position=sc(v(mid+n*5.7+axis*shift,y+0.18))
                 drone.eulerAngles=sc(V(0,atan2(-n.x,-n.y),0.11))
                 let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:768),antialiasingMode:.multisampling4X)
-                print("Mirror",name,tag,world.sunlight.mirror.keys)
+                let visible=tag=="left" || tag=="right"
+                precondition(mirror.keys==(visible ? [name=="home" ? 590:4]:[]))
+                let reuse=tag=="clear" && !CommandLine.arguments.contains("--always-clear-mirror")
+                precondition(mirror.passes==before+(reuse ? 0:1) && mirror.reused==savedClears+(reuse ? 1:0))
+                print("Mirror",name,tag,mirror.keys)
                 let data=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
                 try data.write(to:URL(fileURLWithPath:"build/mirror-\(name)-\(tag).png"))
             }
