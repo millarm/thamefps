@@ -54,7 +54,8 @@ enum ReflectionAtlas {
     }
     float2 cell=float2(fmod(index,columns)*3.0,floor(index/columns));
     float2 st=float2(face+0.5,0.5)+screen*float2(0.5,-0.5);
-    float pad=min(2.01,exp2(lod)*1.01)/tileSize;
+    // Keep the clamp continuous while approaching a mip boundary.
+    float pad=min(0.5*exp2(maxLevel)+0.01,exp2(lod)*1.01)/tileSize;
     st=clamp(st,float2(pad),float2(3.0,1.0)-pad);
     """
 
@@ -74,13 +75,13 @@ enum ReflectionAtlas {
         renderer.scene=scene
         renderer.pointOfView=camera
         for shop in [false,true] {
-            let size=shop ? 256:96, columns=shop ? 4:24
+            let size=shop ? 512:96, columns=shop ? 4:24, levels=shop ? 4:3
             let desc=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.rgba8Unorm,
                 width:size*columns*3,height:size*3,mipmapped:true)
-            desc.mipmapLevelCount=3
+            desc.mipmapLevelCount=levels
             desc.storageMode = .shared
             let texture=gpu.makeTexture(descriptor:desc)!
-            for level in 0...2 {
+            for level in 0..<levels {
                 let w=size>>level
                 for (i,c) in [UInt32(0xff0000ff),0xff00ff00,0xffff0000].enumerated() {
                     let bytes=[UInt32](repeating:c,count:w*w)
@@ -118,12 +119,12 @@ enum ReflectionAtlas {
                     try capture("\(side)-\(name)")
                 }
             }
-            // Look down past the lower limit of the front capture at mip 2.
+            // Look down past the lower limit of the front capture at the coarsest sampled mip.
             // Changing the next frontage from black to magenta must be invisible.
             camera.position=SCNVector3(0,61,57)
             camera.eulerAngles=SCNVector3(-atan2(61.0,57.0),0,0)
             for (i,c) in [UInt32(0xff000000),0xffff00ff].enumerated() {
-                for level in 0...2 {
+                for level in 0..<levels {
                     let w=size>>level
                     let bytes=[UInt32](repeating:c,count:w*w)
                     bytes.withUnsafeBytes {buf in

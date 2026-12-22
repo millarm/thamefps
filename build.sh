@@ -47,7 +47,7 @@ if [ "${1:-}" = "--bake-homes" ]; then
     "$app/MacOS/Thame" --bake-homes
 fi
 cp Streetscape.json Streetscape.jpg Reflections.jpg "$app/Resources/"
-pack_atlas Reflections 3
+pack_atlas Reflections 4
 pack_atlas Streetscape 3
 codesign --force --sign - build/Thame.app
 "$app/MacOS/Thame" --test

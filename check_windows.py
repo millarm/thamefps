@@ -116,27 +116,27 @@ def check_corner_reflection():
     eye = centre - 3.2175*u + .3675*out + .095*facing
     gap = abs((eye-pts[8]) @ normal)
     assert .35 < gap < .37
-    rgb = read('Reflections.jpg', rasterio.windows.Window(10*256, 12*256, 256, 256))
+    rgb = read('Reflections.jpg', rasterio.windows.Window(10*512, 12*512, 512, 512))
     image = rgb.mean(axis=0)
     assert image.std() > 7 and (rgb[0]-rgb[2]).mean() > 12
     def pitch(x):
-        return .078*128*abs((facing + right*(x-128)/128) @ normal)/gap
+        return .078*256*abs((facing + right*(x-256)/256) @ normal)/gap
 
     periods = []
-    for x in range(70, 211, 20):
+    for x in range(140, 421, 40):
         predicted = pitch(x)
         # Rectify the oblique wall before averaging. A horizontal row
         # otherwise mixes different brick courses at the top and bottom
         # of each strip, obscuring the mortar signal in deep shade.
-        columns = np.arange(x-5, x+5)
+        columns = np.arange(x-10, x+10)
         scale = np.array([pitch(i+.5)/predicted for i in columns])
-        rows = np.arange(256)-127.5
-        rows = rows[abs(rows)*scale.max() <= 127.5]
-        y = rows[:, None]*scale+127.5
+        rows = np.arange(512)-255.5
+        rows = rows[abs(rows)*scale.max() <= 255.5]
+        y = rows[:, None]*scale+255.5
         strip = map_coordinates(image, [y, np.broadcast_to(columns, y.shape)], order=1).mean(axis=1)
-        spectrum = 2*abs(np.fft.rfft(strip-strip.mean(), n=4096))/len(strip)
+        spectrum = 2*abs(np.fft.rfft(strip-strip.mean(), n=8192))/len(strip)
         peak = 107 + np.argmax(spectrum[107:349])
-        periods.append((predicted, 4096/peak, spectrum[peak]))
+        periods.append((predicted, 8192/peak, spectrum[peak]))
     predicted, measured, strength = np.array(periods).T
     print('Passage reflection, predicted and measured brick spacing (px)',
           predicted.round(1), measured.round(1))
@@ -172,6 +172,14 @@ def check_moving_glass():
     for kind in ('home', 'shop'):
         stem = f'build/mirror-{kind}-'
         clear = read(stem + 'clear.png')
+        if kind == 'shop':
+            # Upper window opposite the supermarket. The older 256 px face
+            # merged the two light vertical bars into the dark pane.
+            line = clear[:, 258:273].mean(axis=(0, 1))
+            pane = line[815:821].mean()
+            bars = [line[x-2:x+3].max() - pane for x in (809, 825)]
+            print('Reflected window bar contrast', np.round(bars, 1))
+            assert min(bars) > 15
         blocked = read(stem + 'blocked.png')
         assert np.array_equal(blocked, clear), kind
         for sign, tag in [(-1, 'left'), (1, 'right')]:
@@ -198,9 +206,9 @@ def check():
     # square (4.5 levels RMS contrast). Read one row of frontages at a time.
     contrast = []
     for row in range(21):
-        strip = rasterio.windows.Window(0, row*256, 3072, 256)
+        strip = rasterio.windows.Window(0, row*512, 6144, 512)
         grey = read('Reflections.jpg', strip).mean(axis=0)
-        contrast.extend(grey.reshape(256, 12, 256).std(axis=(0, 2)))
+        contrast.extend(grey.reshape(512, 12, 512).std(axis=(0, 2)))
     # The southeast end of Cornmarket brings the inventory to 83
     # probes. The final row contains one empty three-view slot.
     assert len(contrast) == 252 and max(contrast[249:]) < 1

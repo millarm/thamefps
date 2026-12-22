@@ -102,10 +102,10 @@ final class HouseWindows {
     // use the same basis as the three shopfront captures.
     float3 ray=normalize(reflected*19.0+T*offset.x+float3(0,offset.y,0));
     float x=-dot(ray,T), z=dot(ray,N);
-    float columns=24.0, tileSize=96.0;
+    float columns=24.0, tileSize=96.0, maxLevel=2.0;
     float2 tiles=float2(3.0*columns,float(neighbourhood.get_height())/tileSize);
     float dist=length(_surface.position);
-    float lod=clamp(log2(max(1.0,dist/19.0)),0.0,2.0);
+    float lod=clamp(log2(max(1.0,dist/19.0)),0.0,maxLevel);
     \(ReflectionAtlas.streetUV)
     constexpr sampler filtering(coord::normalized,filter::linear,mip_filter::linear);
     float3 street=neighbourhood.sample(filtering,(cell+st)/tiles,level(lod)).rgb;
