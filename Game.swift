@@ -98,13 +98,28 @@ struct InputTiming {
         }
         previous=now
     }
-    mutating func delay(_ acquired:Double)->Double {
+    // Use the last simulated pose only. Reading the controller early here
+    // would defeat the purpose of late sampling. Allow for a small turn
+    // into the target during the next refresh.
+    static func nearShot(_ run:Run)->Bool {
+        guard run.result == .playing, !run.exploring, run.ammo>0,
+              run.reload<=0.025,run.cooldown<=0.025,
+              run.sprinting<0.25 || run.zoom>0.1 || run.pendingFire else {return false}
+        let delta=run.target-run.eye, direction=run.direction
+        let along=dot(delta,direction)
+        let radius=PulseTrace.radius+0.035*along
+        return along>0 && along<=PulseTrace.reach+PulseTrace.radius &&
+               length_squared(cross(direction,delta))<=radius*radius
+    }
+    mutating func delay(_ acquired:Double,nearShot:Bool=false)->Double {
         // Leave 3 ms for scheduling jitter and workload changes. Don't
         // defer a drawable which already took most of a refresh to get.
         guard costs.count==16,period>0,acquired>=0,acquired<0.42*period else {
             budget=0;return 0
         }
-        let margin=period-costs.max()!-0.003
+        // First impact frames add scene updates and fragment draws which
+        // the rolling cost can miss after a long approach.
+        let margin=period-costs.max()!-0.003-(nearShot ? acquired+0.003:0)
         budget=max(0,min(0.0025,budget+0.00025,margin))
         return budget>=0.0005 ? budget:0
     }
@@ -122,6 +137,19 @@ struct InputTiming {
         for i in 27...41 {precondition(step(i)==0)}
         for i in 42...52 {_=step(i)}
         precondition(t.delay(0.001)==0.0025)
+        precondition(t.delay(0.005,nearShot:true)==0)
+        var shot=Run()
+        _=replayInput(&shot)
+        precondition(nearShot(shot))
+        shot.sprinting=1
+        precondition(!nearShot(shot))
+        shot.zoom=0.25
+        precondition(nearShot(shot))
+        shot.cooldown=0.1
+        precondition(!nearShot(shot))
+        shot.cooldown=0
+        shot.yaw+=Double.pi
+        precondition(!nearShot(shot))
         t.tick(2.5)
         precondition(t.delay(0.001)==0)
         for i in 1...40 {
@@ -267,10 +295,20 @@ final class Game: MTKView {
         var shot=Run()
         _=replayInput(&shot)
         _=shot.advance(Run.step,Controls(fire:true))
-        for age in [0.05,0.98] {
+        // Cornmarket opens on an armoured drone close to the initial
+        // camera. Prepare the separate shard finish without crossing town.
+        var poses=[(shot,0.05),(shot,0.98)]
+        if let market=courses.firstIndex(where:{$0.market}) {
+            var armour=Run.challenge(market)
+            _=armour.advance(Run.step,Controls(fire:true))
+            poses.append((armour,0.05))
+            poses.append((armour,0.18))
+        }
+        for (pose,age) in poses {
             guard let pass=queue.makeCommandBuffer() else {break}
-            shot.settling=age
-            display(shot)
+            var preview=pose
+            preview.settling=age
+            display(preview)
             pass.label="Prepare falling drone parts"
             world.sunlight.prepare(camera.position,into:pass)
             lighting.render(renderer,sceneClock.elapsed(CACurrentMediaTime()),
@@ -371,7 +409,7 @@ final class Game: MTKView {
         let ready=CACurrentMediaTime()
         if running && !run.exploring && !immediateInput && !hud.mapOpen && !cadence.missed,
            let drawable {
-            let delay=inputTiming.delay(ready-now)
+            let delay=inputTiming.delay(ready-now,nearShot:InputTiming.nearShot(run))
             if delay>0 {
                 pollID+=1
                 let id=pollID

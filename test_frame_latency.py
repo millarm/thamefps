@@ -1,6 +1,6 @@
 """Regression cases for display-queue and input timing measurements."""
 import unittest
-from check_frames import depth_runs, event_delay, poll_depths, queue_transitions, shot_response
+from check_frames import depth_runs, event_delay, poll_depths, queue_transitions, shot_response, shot_polling
 
 
 class FrameLatency(unittest.TestCase):
@@ -44,6 +44,13 @@ class FrameLatency(unittest.TestCase):
         self.assertAlmostEqual(render, 14)
         self.assertAlmostEqual(wait, 41)
         self.assertIsNone(shot_response([missing]))
+
+    def test_shot_polling_groups_only_delivered_frames(self):
+        rows = [dict(presented_s=i, poll_wait_ms=wait, interval_ms=gap, sample_to_present_ms=cost)
+                for i, (wait, gap, cost) in enumerate([(0, 0, 0), (0, 25, 36), (2, 38, 52), (1, 19, 32)])]
+        self.assertEqual(list(shot_polling(rows)), [
+            ('all', 3, 1, 40), ('immediate', 1, 0, 36), ('deferred', 2, 1, 42)])
+        self.assertEqual(list(shot_polling(rows[:1])), [])
 
     def test_persistent_change_ignores_short_stalls(self):
         depths = [2]*37+[1]*68

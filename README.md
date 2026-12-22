@@ -466,6 +466,21 @@ The first synthetic replay frame now advances exactly one 120 Hz tick. After 97 
 
 The 1080p map tour recorded zero combat waits in all 960 frames on each of two runs. During the first Business Park preview, frame 300 recorded 1,125 ms of GPU time. Frames 300–304 were discarded and the profile failed. An identical repeat presented all 960 frames and verified the overlay, all 19 destinations and boundary direction. The cause of the stall remains unresolved.
 
+### Reserving time for impacts
+
+During combat, the game estimates whether a hit is likely from the most recent physics pose. It allows about two degrees of aim change around the drone and checks the remaining reload and cooldown time. While sprinting with the weapon lowered, ordinary late polling continues unless a press is pending. When a hit is plausible the scheduler deducts drawable acquisition time and an extra 3 ms from the optional wait budget. This estimate only changes when controls are sampled. The firing ray, cover test and damage still use the actual input. The opening preview also draws Cornmarket’s armour shards offscreen at 50 and 180 ms so both opaque and fading pieces have been rendered before combat.
+
+For a repeatable comparison use `--live-profile --full-hd --course 7 --controller-replay --event-probe` and save both CSV files after each run. Run `python3 -B check_frames.py build/live.csv` for the breakdown by actual wait. A shot frame is the first displayed image reporting a new shot count, with undelivered images counted separately. The probe measures synthetic main-queue events through the next poll and presentation. Physical controller and display hardware latency remain unmeasured.
+
+| M4 Crescent Circuit at 1080p | Shot intervals over 25 ms | Mean shot poll to display | All intervals over 25 ms | Median probe to display |
+|---|---:|---:|---:|---:|
+| Previous build, first run | 11/28 | 42.71 ms | 30/2,978 | 43.86 ms |
+| Previous build, repeat | 11/28 | 42.09 ms | 56/2,979 | 44.44 ms |
+| Impact reserve, first run | 1/28 | 36.65 ms | 44/2,973 | 45.33 ms |
+| Impact reserve, repeat | 2/28 | 37.48 ms | 23/2,818 | 45.04 ms |
+
+All four runs used direct presentation, audio and 2× MSAA and finished with 13 drones cleared and full shields. Each previous run had ten long shot frames after a deferred poll. Both revised runs deferred three shot polls each, with no long intervals on those shots. The revised build favours consistent shot presentation at the cost of roughly 1 ms in median probe response. These trials combine the scheduling and warm-up changes. They cannot isolate the effect of preloading shards or establish a consistent improvement in overall frame rate.
+
 ### Frames awaiting presentation
 
 The frame audit counts earlier recorded frames whose presentation timestamps are still in the future at each input poll. It excludes polls before the first measured presentation, since warm-up submissions are outside the trace. This counts images awaiting display, including any held by the compositor. It does not measure the number of Metal textures or GPU jobs.

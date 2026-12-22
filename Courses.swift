@@ -358,6 +358,11 @@ func checkCourses() {
     }
 
     for (id,c) in courses.enumerated() where id>0 {
+        if c.market {
+            // The unpresented armour warm-up uses this opening shot.
+            var market=Run.challenge(id)
+            precondition(market.advance(Run.step,Controls(fire:true)).contains(.armour))
+        }
         if c.arcade || c.market {checkRotorPaths(c)}
         precondition(c.armour.count==c.anchors.count)
         precondition(c.armour.allSatisfy{(1...3).contains($0)})

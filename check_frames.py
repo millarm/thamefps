@@ -72,6 +72,16 @@ def shot_response(shots):
     return statistics.median(map(delay, delivered)), worst, delay(worst)-gpu_tail, gpu_tail
 
 
+def shot_polling(shots):
+    """Split displayed shot frames by actual wait, independent of scheduler settings."""
+    displayed = [r for r in shots if float(r['presented_s']) > 0]
+    for label, deferred in [('all', None), ('immediate', False), ('deferred', True)]:
+        group = [r for r in displayed if deferred is None or (float(r['poll_wait_ms']) > 0) == deferred]
+        if group:
+            yield (label, len(group), sum(float(r['interval_ms']) > 25 for r in group),
+                   statistics.mean(float(r['sample_to_present_ms']) for r in group))
+
+
 def combat_timing(path, rows):
     """Measure the first image with each new shot, including the final hit."""
     if "shots" not in rows[0]:
@@ -111,6 +121,10 @@ def combat_timing(path, rows):
         print(f"  shot poll to display (ms), median {median:.2f}, max {render+wait:.2f}"
               f" at frame {worst['frame']} (shot {worst['shots']}),"
               f" poll to GPU end {render:.2f}, GPU end to display {wait:.2f}")
+    if "poll_wait_ms" in shots[0]:
+        for label, count, slow, mean in shot_polling(shots):
+            print(f"  {label} shot polls, {slow}/{count} intervals over 25 ms,"
+                  f" mean poll to display {mean:.2f} ms")
     if impacts:
         print(f"  input through scene update on destruction frames (ms),"
               f" median {statistics.median(impacts):.2f}, max {max(impacts):.2f}")
