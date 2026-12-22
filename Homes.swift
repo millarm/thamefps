@@ -38,6 +38,7 @@ struct Home:Decodable {
         return best
     }
     func brick(_ id:Int)->Int {
+        if MapleRoad.ids.contains(id) {return id%2==0 ? 0xa65a3f:0x9f5340}
         switch style {
         case "cottage":return [0x9f4f37,0xa05039,0xad5941,0x964632][id%4]
         case "lea":return [0xb57453,0xa45a3d,0xb06548,0xb47054][id%4]
@@ -100,7 +101,7 @@ extension World {
         let metal=seed%3==0 ? 0xb9bdbb:0xc39e60
         let cap=head-0.061, h=cap-sill
         let pattern=inset>0 ? 0:(cottage ? [1,2,3,4][seed%4]:[2,3,4,0,3][seed%5])
-        let tint=inset>0 ? 0xc3bfb3:cream
+        let tint=MapleRoad.ids.contains(id) ? MapleRoad.timber:inset>0 ? 0xc3bfb3:cream
         func surface(_ u:Double,_ width:Double,_ z:Double,_ y:Double,_ high:Double,_ kind:SurfaceKind,_ diamond:Bool=false) {
             homeFaces[id,default:[]].append(HomeFace(x:x+u,half:width*0.5,z:z-inset,
                 low:y+front.m.offset,high:high+front.m.offset,finish:kind,diamond:diamond))
@@ -181,6 +182,7 @@ extension World {
         let id=building.id
         var plan=[P]()
         let limits=home.limits, cottage=home.style=="cottage", lea=home.style=="lea", tiled=Frontages.local.tiled.contains(id)
+        let maple=MapleRoad.ids.contains(id), blind=id==MapleRoad.end
         let cream=0xe6e1d3, buff=0xccbb9a, iron=0x342f2b
         let peak=roofs[id]?.vertices.map(\.z).max() ?? 0
         let span=distance(home.a,home.b)
@@ -189,7 +191,7 @@ extension World {
         let centre=home.point(span*fraction,0)
         let probe=residential.register(Front(m,centre,home.u),survey.height(centre)-ground+2.67,String(id))
         if let roof=roofs[id], roof.pitchedHome {
-            roof.trim(wall,height,tile,home.garageRun != nil || home.wing != nil)
+            roof.trim(wall,height,tile,home.garageRun != nil || home.wing != nil,dark:maple)
         } else {
             wall.box(span/2,0.097,span+0.07,0.204,height-0.155,height-0.052,cream)
             wall.box(span/2,0.185,span+0.09,0.102,height-0.105,height+0.015,iron)
@@ -275,6 +277,7 @@ extension World {
                 homeFaces[id,default:[]].append(HomeFace(x:centreX,half:0.748,z:0.009,
                     low:ground+lintel,high:ground+height,finish:.stone))
             } else {face(-width/2,width/2)}
+            if maple {mapleBrick(front,width,base,height)}
             if tiled {
                 let low=max(head+0.13,base+storey-0.33), top=max(low+0.42,min(height-1.9,base+storey+0.30))
                 strip=(min(strip?.0 ?? low,low),max(strip?.1 ?? top,top))
@@ -329,9 +332,9 @@ extension World {
                 }
             }
             func window(_ cx:Double,_ w:Double,_ y:Double,_ top:Double) {
-                if id==NelsonStreet.pair {return}
+                if id==NelsonStreet.pair || blind {return}
                 guard top>y+0.52 else {return}
-                let frame=(!cottage && !lea && seed%6==0) ? 0x594338:cream
+                let frame=maple ? MapleRoad.timber:(!cottage && !lea && seed%6==0) ? 0x594338:cream
                 front.panel(cx,0.04,w+0.11,y-0.06,top+0.035,0x51463c)
                 front.panel(cx,0.049,w,y,top,frame)
                 front.panel(cx,0.054,w-0.133,y+0.068,top-0.068,0x344451)
@@ -400,8 +403,11 @@ extension World {
                 window(0,1.08,base+1.11,head)
                 if upper {window(0,1.08,base+storey+0.92,min(height-0.29,base+storey+2.13))}
             }
-            if !recess {trim(door,1.07,sill,head)}
-            entrance(home,id,centreX,seed,side,front,f,sill,head,recess ? 0.74:0,paint,probe)
+            if blind {homeFaces[id]=[]}
+            else {
+                if !recess {trim(door,1.07,sill,head)}
+                entrance(home,id,centreX,seed,side,front,f,sill,head,recess ? 0.74:0,maple ? 0x46302a:paint,probe)
+            }
             if j%2==0 || j==home.runs.count-1 {
                 f.box(width/2-0.125,0.129,0.089,0.093,base-0.18,height-0.045,iron)
             }
@@ -419,6 +425,11 @@ extension World {
                 }
                 m.offset=ground
             }
+        }
+        if blind {
+            m.offset=0
+            mapleEnd(home,id,ground,probe)
+            m.offset=ground
         }
         if id==NelsonStreet.pair {
             m.offset=0
@@ -512,7 +523,8 @@ func checkHomes() {
     let doors=world.homeFaces.values.flatMap{$0}.filter{$0.finish == .metal}
     print("Residential doors",doors.count,"glazed panels",world.windows.doorCount,"recesses",inset.count,"in",world.wallPlans.keys.filter {world.homes[$0] != nil}.count,"frontages")
     precondition(world.windows.doorCount>1500)
-    precondition(doors.count==count && inset.count>100)
+    // One house turns a blank end wall to the road.
+    precondition(doors.count==count-1 && world.homeFaces[MapleRoad.end]!.isEmpty && inset.count>100)
     var lowest=Double.infinity, highest=0.0
     for (id,faces) in world.homeFaces {
         let home=world.homes[id]!

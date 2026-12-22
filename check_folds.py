@@ -7,6 +7,7 @@ import numpy as np
 import rasterio
 import shapely as sh
 
+from annexes import divide
 from check_windows import read
 from national_grid import registration
 import roofs
@@ -45,6 +46,11 @@ def check():
     models = json.loads(Path('roofs.json').read_text())
     town = json.loads(Path('town.json').read_text())
     survey = json.loads(Path('survey.json').read_text())
+    divide(town, survey, homes, models)
+    # Joined roofs have their own test in the game.
+    joined = json.loads(Path('wings.json').read_text())
+    models.update(joined)
+    assert len(joined) == 50
     roofs.lon, roofs.lat = town['origin']
     with rasterio.open('build/ground.tif') as ground, rasterio.open('build/surface.tif') as top:
         assert top.transform == ground.transform and top.crs.to_epsg() == 27700
@@ -53,7 +59,7 @@ def check():
     runs = defaultdict(list)
     for row in np.loadtxt('build/roof-folds.csv', delimiter=',', skiprows=1):
         runs[str(int(row[0]))].append(row[1:].reshape(2, 3))
-    for kind, count in [('hip', 77), ('double', 45), ('estimated', 7)]:
+    for kind, count in [('hip', 76), ('double', 33), ('estimated', 1)]:
         samples = []
         total = measured = 0
         for source, tx in [(town, registration()), (survey, registration(legacy=True))]:
@@ -62,8 +68,13 @@ def check():
                 if key not in homes or models[key]['kind'] != kind:
                     continue
                 poly = sh.Polygon(building['points'])
-                points, z, train = roofs.samples(poly, tx)
-                samples.append(abs(roofs.mesh_height(points[~train], models[key])-z[~train]))
+                found = roofs.samples(poly, tx)
+                if found is None:
+                    print('Too small to sample', key, kind)
+                    samples.append(np.zeros(0))
+                else:
+                    points, z, train = found
+                    samples.append(abs(roofs.mesh_height(points[~train], models[key])-z[~train]))
                 if kind == 'estimated':
                     continue
                 expected = list(paths(poly, models[key]))

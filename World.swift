@@ -1133,6 +1133,7 @@ final class World {
         homes=fronts
         var fitted=try JSONDecoder().decode([Int:Roof].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("roofs.json")))
         Annexes.fit(&mapped,&fitted,&localSurvey)
+        try Wings.fit(url.deletingLastPathComponent(),&fitted)
         BertieCourt.fit(&localSurvey,&fitted)
         try Crescent.fit(url,&mapped,&fitted,&localSurvey)
         ParkStreet.fit(&mapped,&fitted,&localSurvey)
@@ -1157,7 +1158,7 @@ final class World {
         Summersbee.fit(&mapped,&fitted)
         Windmill.fit(&localSurvey,&fitted)
         let parkHedges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("park_hedges.json"))).map(Verge.init)
-        try Frontages.load(url.deletingLastPathComponent())
+        try Frontages.load(url.deletingLastPathComponent(),mapped.roads)
         verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+parkHedges+Outer.local.hedge.map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds+GasAlley.shrubs+ParkCourt.beds+Westgate.beds+Corbetts.beds+GrainStore.beds+Michaelis.beds+Moats.beds+Burgage.beds+Mercian.beds+SwanLane.beds+Sharman.beds+LeaTerrace.beds+JohnHampden.beds+StJosephs.beds+Allotments.local.hedge.map(Verge.init)+Frontages.local.planting+Bertie.planting(localSurvey)
         ChurchMeadow.clear(&localSurvey)
         survey=localSurvey
@@ -1547,8 +1548,8 @@ final class World {
         let rowShop=SwanRow.shops[b.id]
         // Extensions share the colours of the building they adjoin.
         let origin=Annexes.parent[b.id] ?? b.id
-        let brick=b.id==SwanLane.east ? 0x9d5740:b.id==98168987 ? 0x9e503d:rowShop?.paint ?? (home ?? homes[origin])?.brick(origin) ?? (office ? 0xe1c296:flats ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][origin%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][origin%6])
-        let roof=Frontages.local.tiled.contains(origin) ? 0x554847:b.id==SwanLane.east ? 0x514f50:(home ?? homes[origin])?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? (b.id==Bertie.north ? 0xb8bdbe:b.id==Bertie.south ? 0xb8bebe:0xb7bdbe):[0x554847,0x494850,0x854d3d][origin%3]
+        let brick=b.id==SwanLane.east ? 0x9d5740:MapleRoad.ids.contains(origin) && home==nil ? 0x9f5340:b.id==98168987 ? 0x9e503d:rowShop?.paint ?? (home ?? homes[origin])?.brick(origin) ?? (office ? 0xe1c296:flats ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][origin%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][origin%6])
+        let roof=Frontages.local.tiled.contains(origin) || MapleRoad.ids.contains(origin) ? 0x554847:b.id==SwanLane.east ? 0x514f50:(home ?? homes[origin])?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? (b.id==Bertie.north ? 0xb8bdbe:b.id==Bertie.south ? 0xb8bebe:0xb7bdbe):[0x554847,0x494850,0x854d3d][origin%3]
         if (Arnold.side...Arnold.green).contains(b.id) {arnoldReturn(b,m,h,roof);return}
         if b.id==Broadwaters.gable {
             let model=roofs[b.id]!
@@ -1756,15 +1757,16 @@ final class World {
                         panel(span/2,0.017,bottom,top,door ? 0x263e39:0x344451)
                         continue
                     }
-                    panel(w+0.1,0.035,bottom-0.04,top+0.12,0xe9dfca)
+let frame=MapleRoad.ids.contains(origin) ? MapleRoad.timber:0xe9dfca
+                                        panel(w+0.1,0.035,bottom-0.04,top+0.12,frame)
                     panel(w,0.06,bottom,top,door ? 0x23433e:0x344451)
                     if !door {
-                        panel(0.026,0.085,bottom,top,0xe9dfca)
+                        panel(0.026,0.085,bottom,top,frame)
                         if home != nil {
-                            panel(w,0.09,top-0.39,top-0.34,0xe9dfca)
-                            panel(w+0.16,0.105,bottom-0.103,bottom+0.018,0xebe6d9)
+                            panel(w,0.09,top-0.39,top-0.34,frame)
+                            panel(w+0.16,0.105,bottom-0.103,bottom+0.018,home != nil && frame==MapleRoad.timber ? frame:0xebe6d9)
                             panel(w+0.15,0.082,top+0.06,top+0.181,0x865640)
-                        } else {panel(w,0.09,top-0.76,top-0.7,0xe9dfca)}
+                        } else {panel(w,0.09,top-0.76,top-0.7,frame)}
                     }
                 }
             }

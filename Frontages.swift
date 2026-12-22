@@ -10,8 +10,9 @@ struct Frontages:Decodable {
     /// Houses with a strip of roof between the floors and a boarded upper storey.
     let tiled:Set<Int>
     static var local=Frontages(chimneys:[],boundaries:[],tiled:[])
-    static func load(_ folder:URL) throws {
-        local=try JSONDecoder().decode(Frontages.self,from:Data(contentsOf:folder.appendingPathComponent("frontages.json")))
+    static func load(_ folder:URL,_ roads:[Road]) throws {
+        let found=try JSONDecoder().decode(Frontages.self,from:Data(contentsOf:folder.appendingPathComponent("frontages.json")))
+        local=Frontages(chimneys:found.chimneys,boundaries:found.boundaries+MapleRoad.hedge(roads),tiled:found.tiled)
     }
     var planting:[World.Verge] {
         boundaries.filter(\.hedge).flatMap { b -> [World.Verge] in
@@ -56,12 +57,16 @@ extension World {
     func gableEnd(_ home:Home,_ b:Building,_ m:Batch,_ a:P,_ c:P,_ height:Double,_ ground:Double,_ peak:Double) {
         let length=distance(a,c), u=(c-a)/length, n=P(-u.y,u.x)
         let seed=b.id+(dot(u,home.n)>0 ? 1:0)
+        if MapleRoad.ids.contains(b.id) {
+            let mid=(a+c)/2
+            mapleBrick(Front(m,mid,u),length,survey.height(mid)-ground+0.065,height)
+        }
         guard length>3.4 && seed%3 != 0 else {return}
         let mid=a+u*(length*(seed%2==0 ? 0.44:0.58)), base=survey.height(mid)-ground+0.065
         let upper=Home.upperWindow(base,height,peak)
         let top=upper?.upperBound ?? min(base+2.16,height-0.3), low=top-1.02
         guard low>base+0.7 else {return}
-        let f=Front(m,mid+n*0.004,u), white=0xe6e1d3
+        let f=Front(m,mid+n*0.004,u), white=MapleRoad.ids.contains(b.id) ? MapleRoad.timber:0xe6e1d3
         f.panel(0,0.02,0.84,low-0.05,top+0.05,white)
         f.panel(0,0.031,0.72,low+0.03,top-0.03,0x344451)
         f.box(0,0.07,0.92,0.12,low-0.1,low-0.03,white)

@@ -89,38 +89,50 @@ extension Roof {
         }
     }
 
-    var pitchedHome:Bool {kind=="gable" || kind=="hip" || kind=="double" || kind=="estimated"}
+    var pitchedHome:Bool {kind=="gable" || kind=="hip" || kind=="double" || kind=="wings" || kind=="estimated"}
 
     // A diagonal inside a triangulated slope is not a hip. A real fold
     // has two incident planes with different normals. Walk in face order
     // so the emitted geometry does not depend on dictionary iteration.
     struct Fold {
         let start:Int, end:Int, left:V, right:V
+        var valley=false
     }
     func folds(_ points:[V])->[Fold] {
-        guard kind=="hip" || kind=="double" else {return []}
-        var seen=[SIMD2<Int>:V](), result=[Fold]()
+        guard kind=="hip" || kind=="double" || kind=="wings" else {return []}
+        let peak=vertices.map(\.z).max()!
+        // Clipping can leave corners a hair apart, with a sliver between them
+        // whose direction means nothing. Treat such corners as one.
+        let same=points.indices.map { i in points.indices.first{distance(points[$0],points[i])<0.0005}! }
+        var seen=[SIMD2<Int>:V](), apex=[SIMD2<Int>:V](), result=[Fold]()
         for i in stride(from:0,to:faces.count,by:3) {
-            let a=points[faces[i]], b=points[faces[i+1]], c=points[faces[i+2]]
+            let corner=(0..<3).map{same[faces[i+$0]]}
+            guard Set(corner).count==3 else {continue}
+            let a=points[corner[0]], b=points[corner[1]], c=points[corner[2]]
             let n=cross(b-a,c-a)
             guard abs(n.y)>1e-10 else {continue}
             let normal=normalize(n.y<0 ? -n:n)
             for j in 0..<3 {
-                let p=faces[i+j], q=faces[i+(j+1)%3]
+                let p=corner[j], q=corner[(j+1)%3]
                 if kind=="double" {
                     // Only the low shared edge is a valley. The roof rim
                     // also has zero rise but has no second incident face.
                     if vertices[p].z != 0 || vertices[q].z != 0 {continue}
+                } else if kind=="wings" {
+                    // The highest ridge has its own cap. Lower wings use this one.
+                    if vertices[p].z==peak && vertices[q].z==peak {continue}
                 } else if abs(points[p].y-points[q].y)<0.025*distance(points[p],points[q]) {
                     // Almost horizontal edges follow the level courses.
                     // A tiny clipped neighbour can give one a noisy normal.
                     continue
                 }
                 let key=SIMD2(min(p,q),max(p,q))
-                guard let other=seen[key] else {seen[key]=normal;continue}
+                guard let other=seen[key] else {seen[key]=normal;apex[key]=points[corner[(j+2)%3]];continue}
                 // Ignore slivers introduced by clipping and rounding.
                 if dot(normal,other)>0.995 || distance(points[p],points[q])<0.015 {continue}
-                result.append(Fold(start:p,end:q,left:other,right:normal))
+                // Slopes that rise away from the fold on both sides form a valley.
+                let valley=kind=="double" || kind=="wings" && dot(normal,apex[key]!-points[p])>1e-4
+                result.append(Fold(start:p,end:q,left:other,right:normal,valley:valley))
             }
         }
         return result
@@ -130,7 +142,7 @@ extension Roof {
         for fold in folds(points) {
             let i=fold.start, j=fold.end
             let a=outer[i], b=outer[j]
-            if kind=="hip" {
+            if !fold.valley {
                 // A short collar at each tile lap interrupts the silhouette.
                 f.rod(a,b,0.091,cap,8)
                 let count=Int(ceil(distance(a,b)/0.38))
@@ -163,7 +175,7 @@ extension Roof {
         }
     }
 
-    func trim(_ f:Front,_ height:Double,_ tile:Int,_ detail:Bool) {
+    func trim(_ f:Front,_ height:Double,_ tile:Int,_ detail:Bool,dark:Bool=false) {
         let points=positions(height,height), outer=overhang(points)
         let cap=tile==0x854d3d ? 0x874e3b:tile==0x554847 ? 0x695048:0x55545a
         dressFolds(f,points,outer,cap)
@@ -184,8 +196,8 @@ extension Roof {
             let a=edges[i], b=edges[i+1]
             let p=points[a], q=points[b], l=outer[a], r=outer[b]
             f.m.quad(p,q,r,l,tile)
-            f.m.quad(l,r,r-drop,l-drop,0xbfb9ab)
-            f.m.quad(p-drop,q-drop,r-drop,l-drop,0xb8a991)
+            f.m.quad(l,r,r-drop,l-drop,dark ? 0x3a302a:0xbfb9ab)
+            f.m.quad(p-drop,q-drop,r-drop,l-drop,dark ? 0x41362f:0xb8a991)
             // Level runs only. A horizontal strip across the gable would
             // interrupt the brickwork and put the drain below the roof.
             let delta=q-p
@@ -218,7 +230,7 @@ private func checkBroadwaters() {
 func checkRoofs() {
     checkBroadwaters()
     var gables=0, caps=0, extra=0, ridges=0, hips=0, valleys=0
-    var hipMetres=0.0, valleyMetres=0.0
+    var hipMetres=0.0, valleyMetres=0.0, joined=0, joinedValleys=0
     var seams=["building,x1,z1,y1,x2,z2,y2"]
     let export=CommandLine.arguments.contains("--render")
     var count=0, area=0.0
@@ -234,8 +246,19 @@ func checkRoofs() {
         if world.homes[b.id] != nil && mesh.pitchedHome {
             let runs=mesh.ridgeRuns(), points=mesh.positions(mesh.base,mesh.base)
             let outer=mesh.overhang(points)
-            precondition(!runs.isEmpty)
+            // A square wing comes to a point instead of a ridge.
+            let tips=mesh.vertices.map(\.z).max()!
+            precondition(!runs.isEmpty || mesh.kind=="wings" && mesh.vertices.filter{$0.z==tips}.count==1)
             if mesh.kind=="gable" {gables+=1;caps+=runs.count}
+            else if mesh.kind=="wings" {
+                joined+=1
+                for fold in mesh.folds(points) {
+                    // Both slopes contain the fold, and a valley drains outwards.
+                    let axis=normalize(points[fold.end]-points[fold.start])
+                    precondition(abs(dot(axis,fold.left))<2e-2 && abs(dot(axis,fold.right))<2e-2,"Joined fold at \(b.id)")
+                    if fold.valley {joinedValleys+=1}
+                }
+            }
             else {
                 extra+=1
                 ridges+=runs.count
@@ -290,15 +313,15 @@ func checkRoofs() {
         count+=1;area+=projected;types[mesh.kind,default:0]+=1
     }
     if export {try! seams.joined(separator:"\n").write(toFile:"build/roof-folds.csv",atomically:true,encoding:.utf8)}
-    print("Additional pitched homes",extra,"ridge runs",ridges,"hip roofs",hips,hipMetres,"m, double roofs",valleys,valleyMetres,"m")
-    precondition(extra==127 && hips==85 && valleys==40 && ridges==167 && abs(hipMetres-2445.366)<0.01 && abs(valleyMetres-422.778)<0.01)
+    print("Additional pitched homes",extra,"ridge runs",ridges,"hip roofs",hips,hipMetres,"m, double roofs",valleys,valleyMetres,"m, joined",joined,joinedValleys)
+    precondition(extra==110 && hips==76 && valleys==33 && ridges==143 && abs(hipMetres-2176.031)<0.01 && abs(valleyMetres-345.210)<0.01)
     let restored=Outer.local.sites
     precondition(restored.count==18 && restored.allSatisfy {
         $0.roof.kind=="gable" && $0.roof.ridgeRuns().count==1 && world.homes[$0.building.id] != nil
     })
-    precondition(gables==1065+restored.count && caps==1066+restored.count,"Unexpected roof inventory: \(gables) gables and \(caps) caps")
+    precondition(gables==1038+restored.count && caps==1039+restored.count,"Unexpected roof inventory: \(gables) gables and \(caps) caps")
     print("Verified \(caps) separate ridge caps and mitred boards on \(gables) residential gables")
-    precondition(count==world.roofs.count && types.count==9 && types["cross"]==1 && world.roofs[SwanLane.east]?.kind=="cross" && types["mansard"]==2 && types["shed"]==8 && types["clinic"]==1 && world.roofs[98168987]?.kind=="clinic")
+    precondition(count==world.roofs.count && types.count==10 && types["wings"]==joined && joined==50 && types["cross"]==1 && world.roofs[SwanLane.east]?.kind=="cross" && types["mansard"]==2 && types["shed"]==8 && types["clinic"]==1 && world.roofs[98168987]?.kind=="clinic")
     print("Validated \(count) roof meshes covering \(Int(area)) m² with complete perimeter checks")
 }
 
