@@ -88,6 +88,7 @@ if CommandLine.arguments.contains("--grain-study") {
     exit(0)
 }
 
+if let i=CommandLine.arguments.firstIndex(of:"--look") {try lookAround(Array(CommandLine.arguments.dropFirst(i+1)));exit(0)}
 if CommandLine.arguments.contains("--acoustics") {try Soundscape.checkAcoustics();exit(0)}
 if CommandLine.arguments.contains("--test") {
     Synthesis.validate()
@@ -101,6 +102,9 @@ if CommandLine.arguments.contains("--test") {
     checkElms()
     try checkFields()
     checkRecreation()
+    checkSolar()
+    checkOverhead()
+    checkGrounds()
     checkSouthernWorks()
     checkPearce()
     checkPlayground()

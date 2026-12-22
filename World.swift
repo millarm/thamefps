@@ -937,6 +937,7 @@ final class World {
     var lodgeParts=[CornerPart]()
     var officeParts=[CornerPart](), oxfordParts=[CornerPart](), summerParts=[CornerPart](), windmillParts=[CornerPart]()
     var grocerBracket:CornerPart?
+    var solarArrays=[SolarArray](), solarMissing=[(P,Bool)]()
     var cycleParts=[CyclePart]()
     var cycleCeiling = -Double.infinity
     var parkShell=[PKey:[(V,V,V,SurfaceKind)]]()
@@ -1073,7 +1074,8 @@ final class World {
         Oxford.fit(&mapped,&fitted)
         Summersbee.fit(&mapped,&fitted)
         Windmill.fit(&localSurvey,&fitted)
-        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds+GasAlley.shrubs+ParkCourt.beds+Westgate.beds+Corbetts.beds+GrainStore.beds+Michaelis.beds+Moats.beds+Burgage.beds+Mercian.beds+SwanLane.beds+Sharman.beds+LeaTerrace.beds+Bertie.planting(localSurvey)
+        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+Outer.local.hedge.map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds+GasAlley.shrubs+ParkCourt.beds+Westgate.beds+Corbetts.beds+GrainStore.beds+Michaelis.beds+Moats.beds+Burgage.beds+Mercian.beds+SwanLane.beds+Sharman.beds+LeaTerrace.beds+Bertie.planting(localSurvey)
+        ChurchMeadow.clear(&localSurvey)
         survey=localSurvey
         for office in Office.blocks {office.fit(&mapped,&fitted,survey)}
         HighStreet.fit(&mapped,&fitted)
@@ -1097,6 +1099,7 @@ final class World {
             [P(0,5.84),P(3.55,8.24),P(6.48,5.64),P(8.5,0)],survey)
         Bertie.fit(&mapped,&fitted,survey)
         SouthernWorks.fit(&mapped,&fitted)
+        Outer.fit(&mapped,&fitted)
         town=mapped
         perimeter=TownEdge(mapped)
         // The survey resolves the rear ranges. Replace the first few metres
@@ -1215,11 +1218,15 @@ final class World {
         // Inferred gap buildings appear after the surveyed walls in the list.
         for b in buildings {indexFootprint(b)}
         for b in buildings {build(b)}
+        solarRoofs(buildings)
         elmsPark()
         playingFields()
         recreationGround()
         southernWorks()
         pearceGarden()
+        churchMeadow()
+        hampdenCourts()
+        overheadLines()
         vegetation()
         parking()
         businessPark()
