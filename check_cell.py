@@ -48,5 +48,27 @@ def check():
     print('Cell extinguishes on removal and relights during the return stroke')
 
 
+def check_release():
+    # The side camera stays fixed in weapon coordinates. The latch shifts
+    # down and left with the extracted cell, then returns under the thumb.
+    for tick in (14, 28, 31, 34, 52, 83, 90, 103):
+        name = f'thumb-{tick}'
+        frame(name)
+        y, x = (315, 452) if tick == 52 else (220, 466)
+        region = read(name)[y:y+60, x:x+55]
+        r, g, b = region.transpose(2, 0, 1)
+        amber = (r > 86) & (r > 1.5*g) & (g > 1.65*b) & (g > 42)
+        centre = region[22:35, 20:33].mean(axis=(0, 1))
+        if tick in (14, 103):
+            assert amber.sum() > 970 and centre[0] > 140, name
+        else:
+            assert 300 < amber.sum() < 575 and centre.max() < 55, name
+        yy, xx = np.where(amber)
+        assert abs(yy.max() + y - (367 if tick == 52 else 273)) < 3, name
+        assert abs(xx.min() + x - (461 if tick == 52 else 477)) < 3, name
+    print('Release button visible, covered, displaced, reseated and exposed again')
+
+
 if __name__ == '__main__':
     check()
+    check_release()

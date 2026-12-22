@@ -31,9 +31,10 @@ func tube(_ radius:Double,_ depth:Double,_ p:V,_ tint:Int,_ parent:SCNNode,_ lit
 /// Use the same articulated pose when launching a pulse and drawing the
 /// weapon. A physics step may never be displayed, even on a fast screen.
 struct WeaponPose {
+    static let unlatch=0.25, reseat=0.625
     static let scale=0.257, bore=V(0,-0.008,-0.481)
     let position:V, angles:V
-    let cycle:Double, reach:Double, pull:Double, sprint:Double, low:Double
+    let cycle:Double, reach:Double, pull:Double, releaseButton:Double, sprint:Double, low:Double
 
     static func curve(_ cycle:Double,_ start:Double,_ end:Double)->Double {
         let x=min(1,max(0,(cycle-start)/(end-start)))
@@ -48,7 +49,8 @@ struct WeaponPose {
         self.cycle=cycle
         func ramp(_ a:Double,_ b:Double)->Double {Self.curve(cycle,a,b)}
         reach=ramp(0,0.21)-ramp(0.69,0.985)
-        pull=ramp(0.21,0.40)-ramp(0.49,0.625)
+        releaseButton=ramp(0.21,Self.unlatch)-ramp(Self.reseat,0.68)
+        pull=ramp(Self.unlatch,0.40)-ramp(0.49,Self.reseat)
         let cant=ramp(0,0.32)-ramp(0.66,1)
         low=run.obstruction*(1-cant)*(1-zoom)
         sprint=run.sprinting*hip*(1-cant)*(1-low)
@@ -78,6 +80,7 @@ final class Equipment {
     let weapon=SCNNode(), drone=SCNNode(), muzzle=SCNNode(), lens=SCNNode()
     let breakup=BreakupDisplay()
     let marks=MarkDisplay()
+    let button=SCNNode()
     let sparks=SCNNode(), battery=SCNNode(), slide=SCNNode()
     let hands:Hands
     let viewModel=SCNNode(), dust=SCNNode(), outgoing=SCNNode(), incoming=SCNNode()
@@ -163,6 +166,17 @@ final class Equipment {
         box(V(0.055,0.146,0.082),V(0,-0.101,0.049),ink,weapon).eulerAngles.x = -0.22
         box(V(0.067,0.126,0.078),V(0,-0.105,-0.106),steel,battery).eulerAngles.x=0.17
         box(V(0.074,0.022,0.09),V(0,-0.168,-0.119),ink,battery).eulerAngles.x=0.17
+        // The pad presses the tops of the ribs. Leave room inside the
+        // bezel for the full travel, including on the reseating stroke.
+        battery.addChildNode(button)
+        button.eulerAngles.x=0.17
+        let face=SupportThumb.button(0)
+        box(V(0.006,0.036,0.034),V(-0.035,face.y,face.z),ink,battery).eulerAngles.x=0.17
+        box(V(0.008,0.028,0.026),V(0.005,0,0),amber,button)
+        for j in -2...2 {
+            box(V(0.002,0.019,0.0025),V(0.001,0,Double(j)*0.0044),0xffad52,button)
+        }
+        rigidGroup(button)
         for j in 0..<4 {
             let y=Double(j)*0.014
             box(V(0.072,0.006,0.082),V(0,-0.056-y,-0.098-y*0.17),ink,battery).eulerAngles.x=0.17
@@ -320,7 +334,7 @@ final class Equipment {
             for i in 0..<5 {
                 box(V(0.0018,0.001,0.007),V(sign*0.027,0.0301,0.14+Double(i)*0.013),i==0 ? amber:rim,weapon)
             }
-            for k in 0..<5 {
+            for k in 0..<5 where sign>0 || k<2 {
                 let t=Double(k)*0.009
                 let grip=box(V(0.0024,0.023,0.004),V(sign*0.0336,-0.13,-0.094-t),graphite,battery)
                 grip.eulerAngles.x=0.17
@@ -580,7 +594,8 @@ final class Equipment {
         func ramp(_ a:Double,_ b:Double)->Double {WeaponPose.curve(pose.cycle,a,b)}
         battery.position=sc(V(0,-0.066*pull,-0.011*pull))
         slide.position=sc(V(0,0,run.kick*0.036+pull*0.017))
-        hands.pose(weapon,reach,pull)
+        button.position=sc(SupportThumb.button(pose.releaseButton))
+        hands.pose(weapon,reach,pull,pose.releaseButton)
         // Drive the stroke from a confirmed pulse, never a blocked input.
         let recovery=min(1,max(0,(run.cooldown-0.055)/0.07))
         let press=recovery*recovery*(3-2*recovery)
@@ -716,6 +731,42 @@ func checkEquipment() {
     equipment.apply(pulse)
     check(abs(index.lever.eulerAngles.x+0.22)<0.0001)
     let unrotate=simd_quatd(angle:-0.17,axis:V(1,0,0))
+    // Four evaluations per simulation tick, including the fractional poses
+    // displayed by the camera. Test the actual hierarchical transforms.
+    // SceneKit converts between siblings through world-space floats.
+    // Remove the town translation before measuring model-space microns.
+    let savedCamera=camera.position
+    camera.position=SCNVector3Zero
+    var swap=Run(), previousPad:V?
+    var inContact=0, sliding=0, maxError=0.0, maxStep=0.0
+    for frame in 0...528 {
+        swap.reload=Run.recharge*(1-Double(frame)/528)
+        let pose=WeaponPose(swap)
+        equipment.apply(swap)
+        for i in 0..<3 {
+            let a=hands.thumb.point(i,0,in:weapon), b=hands.thumb.point(i,1,in:weapon)
+            check(abs(distance(a,b)-hands.thumb.lengths[i])<0.00001)
+            if i>0 {check(distance(a,hands.thumb.point(i-1,1,in:weapon))<0.00001)}
+        }
+        let pad=hands.thumb.point(2,1,in:weapon)
+        if let previousPad {maxStep=max(maxStep,distance(pad,previousPad))}
+        previousPad=pad
+        let actual=equipment.button.convertPosition(SCNVector3Zero,to:equipment.battery)
+        check(abs(Double(actual.x)+0.045-0.004*pose.releaseButton)<0.00001)
+        if pose.pull>0 {check(pose.releaseButton==1);sliding+=1}
+        if pose.releaseButton>0 {check(pose.reach==1)}
+        if pose.reach==1 {
+            let local=hands.thumb.point(2,1,in:equipment.button)
+            maxError=max(maxError,distance(local,V(-SupportThumb.radius,0,0)))
+            inContact+=1
+        }
+        let tip=hands.thumb.point(2,1,in:equipment.battery)
+        let gap=simd_abs(unrotate.act(tip-V(0,-0.105,-0.106)))-V(0.0335,0.063,0.039)
+        check(max(gap.x,gap.y,gap.z)>SupportThumb.radius)
+    }
+    camera.position=savedCamera
+    print("Release pad",inContact,"contact poses",sliding,"displaced poses, worst contact error and step (m)",maxError,maxStep)
+    check(inContact>245 && sliding>190 && maxError<0.00001 && maxStep<0.007)
     for step in 0...135 {
         audio+=run.advance(Run.step,Controls(reload:step==0))
         equipment.apply(run)

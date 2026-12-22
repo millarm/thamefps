@@ -118,16 +118,83 @@ private func digit(_ root:SCNNode,_ path:[V],_ radius:Double,_ tint:Int=leather)
     sweep(root,tint,sections,V(0,0,1))
 }
 
+/// Three fixed lengths from the base of the thumb to the contact pad.
+/// The distal joint sets pad orientation. Solve the other two about the
+/// outward-facing knuckle so the glove wraps over the release switch.
+final class SupportThumb {
+    static let seat=V(0,-0.129,-0.111)
+    static let tilt=simd_quatd(angle:0.17,axis:V(1,0,0))
+    static let travel=0.004
+    static let radius=0.012
+    static let face=V(-0.045,0.003,-0.017)
+    static func button(_ press:Double)->V {
+        seat+tilt.act(face+V(travel*press,0,0))
+    }
+    private let origin=V(-0.082,-0.035,0.045)
+    let lengths=[0.043,0.037,0.026]
+    let links=[SCNNode(),SCNNode(),SCNNode()]
+    init(_ root:SCNNode) {
+        for (i,node) in links.enumerated() {
+            root.addChildNode(node)
+            let l=lengths[i], r=[0.019,0.015,Self.radius][i]
+            sweep(node,leather,[
+                (V(-0.009,0,0),r*0.49,r*0.52),
+                (V(0,0,0),r*1.04,r),
+                (V(l*0.48,0,0),r,r*1.04),
+                (V(l*0.79,0,0),r*0.92,r*0.96),
+                (V(l,0,0),i==2 ? r:r*0.91,r*0.93),
+                (V(l+0.006,0,0),r*0.77,r*0.72),
+                (V(l+0.010,0,0),r*0.32,r*0.33)],V(0,1,0))
+            // Raised dorsal reinforcement with a break at each joint.
+            sweep(node,pad,[
+                (V(l*0.10,-r*0.85,0),0.002,r*0.43),
+                (V(l*0.32,-r*0.95,0),0.003,r*0.63),
+                (V(l*0.73,-r*0.92,0),0.0026,r*0.58),
+                (V(l*0.90,-r*0.82,0),0.001,r*0.36)])
+            rigidGroup(node)
+        }
+    }
+
+    func apply(_ open:Double,_ cell:Double,_ press:Double) {
+        let grip=1-open-cell
+        let pinch=Self.face+V(Self.travel*press-Self.radius,0,0)
+        let end=V(-0.054,0.006,-0.038)*grip+V(-0.093,0.013,-0.040)*open+pinch*cell
+        let distal=normalize(V(0.18,-0.10,-1)*grip+V(0.07,0.24,-1)*open+V(0,-0.29,-1)*cell)
+        let joint=end-distal*lengths[2]
+        let axis=normalize(joint-origin), d=distance(joint,origin)
+        let pole=V(-0.52,0.87,0.36)
+        let outward=normalize(pole-axis*dot(axis,pole))
+        let a=lengths[0], b=lengths[1]
+        let along=(d*d+a*a-b*b)/(2*d)
+        let knuckle=origin+axis*along+outward*sqrt(max(0,a*a-along*along))
+        let points=[origin,knuckle,joint,end]
+        for (i,link) in links.enumerated() {
+            let x=normalize(points[i+1]-points[i])
+            let z=normalize(cross(x,V(1,0,0)))
+            let basis=simd_double3x3(columns:(x,cross(z,x),z))
+            link.position=sc(points[i])
+            link.simdOrientation=simd_quatf(vector:SIMD4<Float>(simd_quatd(basis).vector))
+        }
+    }
+
+    func point(_ i:Int,_ t:Double,in space:SCNNode)->V {
+        let q=links[i].convertPosition(sc(V(lengths[i]*t,0,0)),to:space)
+        return V(q.x,q.y,q.z)
+    }
+}
+
 /// Articulate each gloved finger about its knuckles. The short overlapping
 /// ends close the seam at a bent joint without scaling any finger segment.
 private final class GripRig {
     private var fingers=[[SCNNode]]()
-    private let thumb=SCNNode()
+    let thumb:SupportThumb
+    private var pressure = -1.0
     var fingersForInspection:[SCNNode] {fingers.map{$0[0]}}
     private(set) var progress = -1.0
     static let wrist=V(-0.096,-0.053,0.054)
 
     init(_ root:SCNNode) {
+        thumb=SupportThumb(root)
         for j in 0..<4 {
             let i=Double(j), z=i*0.023-0.035
             var joints=[SCNNode]()
@@ -149,25 +216,20 @@ private final class GripRig {
             }
             fingers.append(joints)
         }
-        let base=V(-0.082,-0.035,0.045)
-        root.addChildNode(thumb)
-        thumb.position=sc(base)
-        digit(thumb,[V.zero,V(-0.069,-0.002,0.023)-base,V(-0.057,0.014,-0.002)-base,
-                     V(-0.053,0.018,-0.029)-base,V(-0.049,0.015,-0.056)-base],0.017)
-        sweep(thumb,pad,[(V(-0.079,-0.003,0.024)-base,0.009,0.014),
-                         (V(-0.067,0.024,-0.007)-base,0.010,0.014),
-                         (V(-0.063,0.025,-0.031)-base,0.006,0.011)],V(1,0,0))
     }
 
-    func apply(_ reach:Double) {
+    func apply(_ reach:Double,_ press:Double) {
         func ease(_ a:Double,_ b:Double)->Double {
             let t=min(1,max(0,(reach-a)/(b-a)))
             return t*t*(3-2*t)
         }
         let phase=ease(0.002,0.29)+ease(0.79,0.999)
+        let open=1-abs(phase-1), cell=max(0,phase-1)
+        guard phase != progress || pressure != press else {return}
+        thumb.apply(open,cell,press)
+        pressure=press
         guard phase != progress else {return}
         progress=phase
-        let open=1-abs(phase-1), cell=max(0,phase-1)
         let angles=[0.02-0.08*cell,0.43-0.22*cell,1.10+0.07*cell,1.68+0.12*cell]
         for (j,joints) in fingers.enumerated() {
             let i=Double(j)
@@ -180,7 +242,6 @@ private final class GripRig {
                 last=direction
             }
         }
-        thumb.eulerAngles=sc(V(0.14*open-0.21*cell,0.54*open-0.105*cell,0))
     }
 
     func fingertip(_ index:Int,_ weapon:SCNNode)->V {
@@ -308,6 +369,7 @@ final class Hands {
     let index:TriggerFinger
     let support=glove(true), firing=glove(false), left=sleeve(), right=sleeve()
     private let rig:GripRig
+    var thumb:SupportThumb {rig.thumb}
     var fingerPose:Double {rig.progress}
     func fingertip(_ index:Int,_ weapon:SCNNode)->V {rig.fingertip(index,weapon)}
     let grip=V(0,-0.008,-0.248)
@@ -316,11 +378,11 @@ final class Hands {
         rig=GripRig(support)
         for node in [support,firing,left,right] {weapon.addChildNode(node)}
     }
-    func pose(_ weapon:SCNNode,_ reach:Double,_ pull:Double) {
+    func pose(_ weapon:SCNNode,_ reach:Double,_ pull:Double,_ press:Double) {
         // Keep the glove on the cell during its release and return stroke.
-        let cell=V(0,-0.129-0.066*pull,-0.111-0.011*pull)
+        let cell=SupportThumb.seat+V(0,-0.066*pull,-0.011*pull)
         let swing=4*reach*(1-reach)
-        rig.apply(reach)
+        rig.apply(reach,press)
         // Lower first, then bring the fingertips across underneath the
         // heel of the cell before closing the grip.
         let lateral=0.062*swing*swing

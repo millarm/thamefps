@@ -90,7 +90,9 @@ enum Synthesis {
                     }
                 }
             case .reload:
-                value=latch(0.03)+latch(0.23)*0.48+latch(0.68)+latch(0.74)*0.54
+                let release=Run.recharge*WeaponPose.unlatch, seat=Run.recharge*WeaponPose.reseat
+                value=latch(0.03)+latch(release)*0.62+latch(seat)+latch(0.748)*0.54
+                value+=0.12*ring(2190,113,release)+0.21*ring(237,71,seat)
                 value+=0.12*low*exp(-abs(t-0.38)*12)
             case .ready: value=0.6*latch(0)+0.1*ring(1260,24,0.03)
             case .launch:
@@ -110,6 +112,14 @@ enum Synthesis {
     static func validate(){
         for cue in Cue.samples {
             let pcm=samples(cue)
+            if cue == .reload {
+                for t in [WeaponPose.unlatch,WeaponPose.reseat] {
+                    let k=Int(t*Run.recharge*rate)
+                    let before=pcm[k-480..<k].map{abs($0)}.max()!
+                    let after=pcm[k..<k+480].map{abs($0)}.max()!
+                    precondition(after>0.22 && after>before*4)
+                }
+            }
             let peak=pcm.map{abs($0)}.max()!
             precondition(peak>0.04 && peak<1 && pcm.allSatisfy{$0.isFinite})
         }

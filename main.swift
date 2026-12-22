@@ -513,10 +513,19 @@ if CommandLine.arguments.contains("--test") {
         for frame in 0...134 {
             reloadEvents+=animation.advance(Run.step,Controls(reload:frame==0))
             equipment.apply(animation)
-            if [0,8,14,18,24,34,52,79,103,113,121,133].contains(frame) {
+            if [0,8,14,18,24,28,31,34,52,79,83,90,103,113,121,133].contains(frame) {
                 let shot=renderer.daylightShot(atTime:Double(frame)/120,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)
                 hud.state=animation
                 try hud.snapshot(shot,"charge-\(frame)")
+                if [14,28,31,34,52,83,90,103].contains(frame) {
+                    // Left flank in profile. The fixed camera makes the
+                    // button travel and forearm motion independently visible.
+                    gun.simdOrientation=simd_quatf(angle:Float.pi/2,axis:SIMD3<Float>(0,1,0))
+                    gun.simdPosition=SIMD3<Float>(0.118,0.149,-0.34)
+                    let close=renderer.daylightShot(atTime:Double(frame)/120,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)
+                    let png=NSBitmapImageRep(data:close.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+                    try png.write(to:URL(fileURLWithPath:"build/thumb-\(frame).png"))
+                }
                 // Inspect the grip from below. Keep all hand transforms and
                 // the cell latch in their normal weapon-local coordinates.
                 let side=simd_quatf(angle:-1.48,axis:SIMD3<Float>(0,1,0))

@@ -775,9 +775,10 @@ final class Game: MTKView {
     func simulate(_ now:Double,_ dt:Double,_ input:Controls,walking:WalkingKeys?=nil) {
         let delta=run.target-run.eye
         let pan=dot(P(delta.x,delta.z),run.right)/max(1,length(delta))
+        let previousReload=run.reload
         let events=run.advance(dt,input,walking:walking,until:now)
         sounds.play(events,pan:Float(pan),shieldPan:run.shieldPan,listener:run)
-        rumble.play(events)
+        rumble.play(events,previousReload,run.reload)
         let preview=walking?.controls(input,ending:now,duration:run.remainder,consume:false) ?? input
         let pose=run.view(preview)
         sounds.ambience.listen(pose)
