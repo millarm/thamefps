@@ -354,6 +354,12 @@ extension World {
                     if b.id==SixBells.id {
                         for (a,c,d,finish) in bellsShell {cast(a,c,d,finish)}
                     }
+                    if b.id==Bakery.id {
+                        let lo=simd_min(from,to), hi=simd_max(from,to)
+                        for part in bakeryParts where part.intersects(lo,hi) {
+                            for (a,c,d,kind) in part.faces {cast(a,c,d,kind)}
+                        }
+                    }
                     if b.id==Birdcage.id {
                         for (a,c,d,finish) in birdShell {cast(a,c,d,finish)}
                     }

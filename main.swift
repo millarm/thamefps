@@ -192,6 +192,7 @@ if CommandLine.arguments.contains("--test") {
     try BellsRow.check(world)
     try Bertie.check(world)
     try BertieCourt.check(world)
+    try Bakery.check(world)
     try Birdcage.check(world)
     checkPassages(world)
     checkBellLane()
@@ -1588,6 +1589,20 @@ if CommandLine.arguments.contains("--test") {
                 let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
                 try png.write(to:URL(fileURLWithPath:"build/"+name+".png"))
             }
+        }
+        for (name,x,z,target,depth,pitch,fov) in [
+            ("bakery",13.18,15.2,13.18,0.0,0.225,45.0),
+            ("bakery-corner",23.9,6.4,17.42,-1.7,0.335,65.0),
+            ("bakery-wing",3.3,9.2,9.8,0.0,0.236,57.0)] {
+            let p=Bakery.at(x,z), d=Bakery.at(target,depth)-p
+            print("Bakery camera",name,world.clear(p))
+            precondition(world.clear(p))
+            camera.position=sc(world.survey.point(p,1.67+world.streetRise(p)))
+            camera.eulerAngles=sc(V(pitch,atan2(-d.x,-d.y),0))
+            camera.camera!.fieldOfView=fov
+            let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+            let png=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+            try png.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
         do {
             let origin=P(47.31,52.43), u=normalize(P(52.05,55.79)-origin), n=P(-u.y,u.x)

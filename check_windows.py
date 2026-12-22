@@ -240,7 +240,8 @@ def check():
     assert swan_lane == {
         f'swan-lane/{i}-{side}' for i in range(6) for side in ('court','rear','gable')
         if side!='gable' or i%3!=1}
-    assert len(streets) == 712 and not any(k.split('/')[1] in garages for k in streets)
+    assert {k for k in atlas if k.startswith('bakery/')} == {'bakery/front','bakery/door','bakery/lane','bakery/wing'}
+    assert len(streets) == 711 and not any(k.split('/')[1] in garages for k in streets)
     assert {key for key in atlas if key.startswith('east/')} == {'east/107', 'east/108', 'east/109'}
     assert {key for key in atlas if key.startswith('greyhound/')} == {'greyhound/upper', 'greyhound/court'}
     assert {key for key in atlas if key.startswith('bazaar/')} == {'bazaar/1038739039', 'bazaar/1038739040'}
@@ -340,7 +341,7 @@ def check():
     sharman.remove('sharman/6-b')
     sharman.update({'sharman/0-left','sharman/0-right','sharman/3-end','sharman/6-end','sharman/11-end'})
     assert {k for k in atlas if k.startswith('sharman/')}==sharman
-    assert len(atlas) == len(swan_lane)+len(sharman)+len(lea)+len(mercian)+len(burgage)+len(moats)+len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+71+24+len(backs)+len(hall)+len(bertie)+len(end)
+    assert len(atlas) == len(swan_lane)+len(sharman)+len(lea)+len(mercian)+len(burgage)+len(moats)+len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+75+24+len(backs)+len(hall)+len(bertie)+len(end)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():
@@ -357,7 +358,7 @@ def check():
                     assert contrast[1] > 8 and max(contrast) > 18, (key, contrast)
                     if key.startswith('bell/'):
                         assert min(contrast) > 22, (key, contrast)
-    print(f'Checked {len(streets)+71} town-centre, 13 Marston rear, 24 office, 12 Bertie Road and {len(crescent)+len(coach)} Crescent captures in three directions each')
+    print(f'Checked {len(streets)+75} town-centre, 13 Marston rear, 24 office, 12 Bertie Road and {len(crescent)+len(coach)} Crescent captures in three directions each')
     elevation = np.array(survey['elevation']).reshape(-1, 311)/100
     check_kiosk(elevation)
     key = '766732854'

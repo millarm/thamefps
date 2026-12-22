@@ -985,6 +985,7 @@ final class World {
     var barnParts=[CornerPart](), barnBarriers=[[P]]()
     var cornerParts=[CornerPart](), cornerBarriers=[[P]]()
     var bellsShell=[(V,V,V,SurfaceKind)]()
+    var bakeryParts=[CornerPart]()
     var birdShell=[(V,V,V,SurfaceKind)]()
     var horseShell=[(V,V,V,SurfaceKind)]()
     var mendShell=[(V,V,V,SurfaceKind)]()
@@ -1044,6 +1045,7 @@ final class World {
         Barns.fit(&mapped,&fitted,survey)
         ChurchCorner.fit(&fitted,survey)
         SixBells.fit(mapped,&fitted,survey)
+        Bakery.fit(mapped,&fitted,survey)
         Birdcage.fit(mapped,&fitted,survey)
         BlackHorse.fit(mapped,&fitted,survey)
         let mend=mapped.buildings.first{$0.id==Mend.id}!
@@ -1288,7 +1290,7 @@ final class World {
         if GrainStore.plans.indices.contains(b.id-GrainStore.first) {return b.height}
         if Wellington.rows.indices.contains(b.id-Wellington.first) {return b.height}
         if Corbetts.rows.indices.contains(b.id-Corbetts.first) {return b.height}
-        if b.id==Barns.id || ChurchCorner.houses.contains(b.id) || b.id==Birdcage.id || b.id==SixBells.id || b.id==BellsRow.id {return roofs[b.id]!.base}
+        if b.id==Bakery.id || b.id==Barns.id || ChurchCorner.houses.contains(b.id) || b.id==Birdcage.id || b.id==SixBells.id || b.id==BellsRow.id {return roofs[b.id]!.base}
         if Bazaar.contains(b.id) {return roofs[b.id]!.base}
         if b.id==EastRow.optician || SwanRow.shops[b.id] != nil {return roofs[b.id]!.base}
         if Cooperative.contains(b.id) {return b.id==Cooperative.store ? 5.85:b.height}
@@ -1357,6 +1359,7 @@ final class World {
         if b.id==ChurchCorner.stand {bandstand(m,center);return}
         if ChurchCorner.houses.contains(b.id) {churchCorner(b,m,h);return}
         if b.id==SixBells.id {sixBells(b,m,h);return}
+        if b.id==Bakery.id {bakery(b,m,h);return}
         if b.id==Birdcage.id {birdcage(b,m,h);return}
         if b.id==BlackHorse.id {blackHorse(b,m,h);return}
         if b.id==Greyhound.id {greyhound(b,m,h);return}
