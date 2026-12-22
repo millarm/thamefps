@@ -233,6 +233,12 @@ This run includes the five school sites, the leisure centre and the allotments. 
 
 Median GPU time was 8.41 ms and the 95th percentile was 13.56 ms. St Joseph’s Church and Barley Hill School held the full display rate. The allotments averaged 51.87 fps, with two repeated frames. Median time from reading the controls to display was 37.56 ms. The run used simulated input and does not measure a physical controller or panel response.
 
+### Park boundary hedges, December 2026
+
+OpenStreetMap tags ways 585167936, 585167937 and 585167939 around the park only as fences, with no height or type. The 1 m Environment Agency lidar does not show a separate fence. The open stretches show a broken hedge beside the mapped line instead.
+
+[park_hedges.py](park_hedges.py) fits 130 hedge sections, with heights and widths from the lidar. Openings follow bare ground in the survey. Stretches under tall trees are left out because a hedge cannot be told apart there. A thin wire or post fence may still exist, so none is drawn. The hedges block walking.
+
 ### Steadier frames in the town centre, December 2026
 
 Of 138 intervals over 25 ms in five earlier course recordings, 134 came within two frames of GPU work above 16.5 ms. The display allows 18.97 ms. Run `--cost-study` to time fixed views with each material hidden. At Cornmarket the shared surface shader accounted for most of the cost.
