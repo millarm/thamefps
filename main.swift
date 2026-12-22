@@ -150,6 +150,7 @@ if CommandLine.arguments.contains("--test") {
     checkFittedFootways()
     checkGarages()
     world.turf.check(world)
+    try BookRow.check(world)
     try Deli.check(world)
     try Nightingale.check(world)
     checkContacts()
@@ -275,6 +276,28 @@ if CommandLine.arguments.contains("--test") {
             camera.eulerAngles=sc(V(pitch,atan2(-d.x,-d.y),0))
             camera.camera!.fieldOfView=fov
             let size=photo ? CGSize(width:1920,height:1080):CGSize(width:1280,height:800)
+            let shot=renderer.daylightShot(atTime:0,with:size,antialiasingMode:.multisampling4X)
+            let data=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+            try data.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
+        for (name,x,z,tx,pitch,fov) in [
+            ("book-row",10.05,16.75,10.05,0.128,56.0),
+            ("book-front",2.96,12.7,2.96,0.219,43.0),
+            ("book-shop",4.87,6.08,4.87,0.064,47.0),
+            ("book-glass",7.43,2.49,7.23,-0.076,53.0),
+            ("book-jackets",7.27,0.766,7.27,-0.057,49.0),
+            ("book-entry",4.84,2.22,4.84,-0.12,61.0),
+            ("book-east",11.3202,4.90571,6.1702,0.319384,51.046),
+            ("coral",17.1,14.4,16.9,0.134,39.0)] {
+            let p=BookRow.at(x,z), d=BookRow.at(tx,0)-p
+            print("Bookshop camera",name,world.clear(p))
+            precondition(world.clear(p))
+            let photo=name=="book-east"
+            let height=world.survey.height(BookRow.at(4,0))+1.376
+            camera.position=sc(photo ? v(p,height):world.survey.point(p,1.67+world.streetRise(p)))
+            camera.eulerAngles=sc(V(pitch,atan2(-d.x,-d.y),photo ? 0.121068:0))
+            camera.camera!.fieldOfView=fov
+            let size=photo ? CGSize(width:1600,height:1200):CGSize(width:1280,height:800)
             let shot=renderer.daylightShot(atTime:0,with:size,antialiasingMode:.multisampling4X)
             let data=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
             try data.write(to:URL(fileURLWithPath:"build/"+name+".png"))

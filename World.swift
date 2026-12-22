@@ -950,6 +950,7 @@ final class World {
             case Greyhound.id:
                 if greyhoundPlans.contains(where:blocked) {return false}
                 continue
+            case BookRow.books,BookRow.coral:plan=BookRow.recess(b)
             case Deli.id:plan=Deli.walkPlan(b)
             case Mend.id:plan=Mend.plan(b)
             case Bank.id:plan=bankPlan
@@ -989,6 +990,7 @@ final class World {
     var bakeryParts=[CornerPart]()
     var birdShell=[(V,V,V,SurfaceKind)]()
     var horseShell=[(V,V,V,SurfaceKind)]()
+    var bookRowShell=[Int:[(V,V,V,SurfaceKind)]]()
     var deliShell=[(V,V,V,SurfaceKind)]()
     var charityShell=[(V,V,V,SurfaceKind)]()
     var mendShell=[(V,V,V,SurfaceKind)]()
@@ -1049,6 +1051,7 @@ final class World {
         Barns.fit(&mapped,&fitted,survey)
         ChurchCorner.fit(&fitted,survey)
         SixBells.fit(mapped,&fitted,survey)
+        BookRow.fit(mapped,&fitted,survey)
         Deli.fit(mapped,&fitted,survey)
         Nightingale.fit(mapped,&fitted,survey)
         Bakery.fit(mapped,&fitted,survey)
@@ -1297,7 +1300,7 @@ final class World {
         if GrainStore.plans.indices.contains(b.id-GrainStore.first) {return b.height}
         if Wellington.rows.indices.contains(b.id-Wellington.first) {return b.height}
         if Corbetts.rows.indices.contains(b.id-Corbetts.first) {return b.height}
-        if b.id==Deli.id || b.id==Nightingale.id || b.id==Bakery.id || b.id==Barns.id || ChurchCorner.houses.contains(b.id) || b.id==Birdcage.id || b.id==SixBells.id || b.id==BellsRow.id {return roofs[b.id]!.base}
+        if BookRow.ids.contains(b.id) || b.id==Deli.id || b.id==Nightingale.id || b.id==Bakery.id || b.id==Barns.id || ChurchCorner.houses.contains(b.id) || b.id==Birdcage.id || b.id==SixBells.id || b.id==BellsRow.id {return roofs[b.id]!.base}
         if Bazaar.contains(b.id) {return roofs[b.id]!.base}
         if b.id==EastRow.optician || SwanRow.shops[b.id] != nil {return roofs[b.id]!.base}
         if Cooperative.contains(b.id) {return b.id==Cooperative.store ? 5.85:b.height}
@@ -1370,6 +1373,7 @@ final class World {
         if b.id==ChurchCorner.stand {bandstand(m,center);return}
         if ChurchCorner.houses.contains(b.id) {churchCorner(b,m,h);return}
         if b.id==SixBells.id {sixBells(b,m,h);return}
+        if BookRow.ids.contains(b.id) {bookRow(b,m,h);return}
         if b.id==Deli.id {deli(b,m,h);return}
         if b.id==Bakery.id {bakery(b,m,h);return}
         if b.id==Birdcage.id {birdcage(b,m,h);return}

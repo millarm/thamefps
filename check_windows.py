@@ -116,7 +116,7 @@ def check_corner_reflection():
     eye = centre - 3.2175*u + .3675*out + .095*facing
     gap = abs((eye-pts[8]) @ normal)
     assert .35 < gap < .37
-    rgb = read('Reflections.jpg', rasterio.windows.Window(7*256, 12*256, 256, 256))
+    rgb = read('Reflections.jpg', rasterio.windows.Window(10*256, 12*256, 256, 256))
     image = rgb.mean(axis=0)
     assert image.std() > 7 and (rgb[0]-rgb[2]).mean() > 12
     def pitch(x):
@@ -201,13 +201,13 @@ def check():
         strip = rasterio.windows.Window(0, row*256, 3072, 256)
         grey = read('Reflections.jpg', strip).mean(axis=0)
         contrast.extend(grey.reshape(256, 12, 256).std(axis=(0, 2)))
-    # The angled entrance and Pump Lane return bring the inventory to
-    # 82 probes. The final row contains two empty three-view slots.
-    assert len(contrast) == 252 and max(contrast[246:]) < 1
-    contrast = contrast[:246]
+    # The southeast end of Cornmarket brings the inventory to 83
+    # probes. The final row contains one empty three-view slot.
+    assert len(contrast) == 252 and max(contrast[249:]) < 1
+    contrast = contrast[:249]
     check_corner_reflection()
     for i, value in enumerate(contrast):
-        if i != 151:
+        if i != 154:
             assert value > 15, f'Check enclosed shop capture {i}'
     print(f'{len(contrast)} shop, kiosk and shelter views, including the passage wall')
 
@@ -232,6 +232,7 @@ def check():
         'corner/garden','corner/road','corner/church','corner/gable','corner/brick','corner/back'}
     assert {k for k in atlas if k.startswith('barns/')} == {
         'barns/east','barns/hall','barns/entrance','barns/rooms','barns/west','barns/north'}
+    assert {"street/950078072/5","street/950078071/1","street/950078068/1","street/950078068/0"}.issubset(streets)
     # Two more surveyed walls now face the new Mays Field road.
     assert {'street/9000001324/3','street/9000001324/4'}.issubset(streets)
     # The Hazelton Close cottages now use dedicated street and garden probes.
@@ -243,7 +244,7 @@ def check():
         f'swan-lane/{i}-{side}' for i in range(6) for side in ('court','rear','gable')
         if side!='gable' or i%3!=1}
     assert {k for k in atlas if k.startswith('bakery/')} == {'bakery/front','bakery/door','bakery/lane','bakery/wing'}
-    assert len(streets) == 711 and not any(k.split('/')[1] in garages for k in streets)
+    assert len(streets) == 712 and not any(k.split('/')[1] in garages for k in streets)
     assert {key for key in atlas if key.startswith('east/')} == {'east/107', 'east/108', 'east/109'}
     assert {key for key in atlas if key.startswith('greyhound/')} == {'greyhound/upper', 'greyhound/court'}
     assert {key for key in atlas if key.startswith('bazaar/')} == {'bazaar/1038739039', 'bazaar/1038739040'}
