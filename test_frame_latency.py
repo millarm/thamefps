@@ -1,9 +1,19 @@
 """Regression cases for display-queue and input timing measurements."""
 import unittest
-from check_frames import depth_runs, event_delay, poll_depths, queue_transitions, shot_response, shot_polling, street_views
+from check_frames import depth_runs, event_delay, poll_depths, queue_transitions, shot_response, shot_polling, street_views, visibility_counts
 
 
 class FrameLatency(unittest.TestCase):
+    def test_visibility_at_submission(self):
+        rows = [dict(window_visible=v, presented_s=t, callback=c, frame=i)
+                for i, (v, t, c) in enumerate([("false", 1, "true"), ("true", 0, "true"),
+                                              ("false", 0, "true"), ("false", 0, "false")])]
+        self.assertEqual(visibility_counts(rows), {("false", "presented"): 1, ("true", "skipped"): 1,
+                                                  ("false", "skipped"): 1, ("false", "pending"): 1})
+        rows[0]["window_visible"] = ""
+        with self.assertRaises(ValueError):
+            visibility_counts(rows)
+
     def test_street_views(self):
         def frame(i, x=-.01, yaw=0, gap=19, visible=False):
             return dict(camera_east_m=x, camera_south_m=-20, camera_height_m=5,

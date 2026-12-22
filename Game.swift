@@ -929,7 +929,7 @@ final class Game: MTKView {
         display(pose)
         if now>=streetUpdate {hud.street=streetName(pose.position);streetUpdate=now+0.35}
         if run.exploring || hud.navigator.goal != nil {updateWalk()}
-        hud.running=true;hud.state=pose;hud.needsDisplay=true
+        hud.play(pose)
         if run.result != .playing {
             if profile==nil && hud.finish(run) {hud.records.save()}
             pause(finish:true)

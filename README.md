@@ -233,6 +233,16 @@ build/Thame.app/Contents/MacOS/Thame --live-profile --full-hd
 
 The HUD and map cache immutable Core Text lines and draw the text and shadow from the same layout. The cache is capped at 512 entries. This avoids the AppKit string drawing path that failed while preparing font attributes during a live profile.
 
+The game keeps full overlay redraws during play. In the optional `--live-profile --partial-hud` experiment, [HUD.swift](HUD.swift) requests a repaint of the top status strip and the area around the sight. It expands the centre region for offscreen target arrows and repaints the lower panels when ammunition, reload, shield or stance changes. The requests cover both the old and new states so that a disappearing indicator leaves no remnants. Damage flashes and the frame that clears them use the whole view. Menus, Explore and transitions also retain full redraws.
+
+The native `--test` paints 18 successive overlays at each of three sizes and scales, comparing every byte of the retained image with a full redraw. To measure live drawing, run `build/Thame.app/Contents/MacOS/Thame --live-profile --full-hd --course 1 --controller-replay --crouch-replay --event-probe` with and without `--partial-hud`. The reported percentage comes from AppKit’s drawing rectangles in combat, clipped to the view bounds. It measures the area requested during painting and cannot establish how much work the compositor did.
+
+In the M4 High Street trial, partial updates covered 71% of the overlay and ran at 41.50 fps against 44.40 fps with full redraws. A repeat skipped 682 presentations. Earlier runs with partial updates also had intermittent extended gaps. The original traces lack window visibility, so the cause is uncertain.
+
+The live CSV now includes `window_visible` from AppKit at submission. [check_frames.py](check_frames.py) separates presented, skipped and pending frames by that observation before checking timing. The window can change visibility between submission and presentation. A zero timestamp still fails the replay even when AppKit marked the window as occluded.
+
+With visibility tracking, the two full redraw runs presented all 764 and 774 frames at 44.48 and 44.92 fps. The partial redraw run between them presented all 743 frames at 43.16 fps with 70.85% mean area. The window was visible at all 2,281 submissions. Partial redraws remain a profiling option only.
+
 The game uses an AppKit display link to acquire each Metal drawable before polling controls and advancing the simulation. The renderer uses two drawables and 2× MSAA where supported. It schedules the Metal buffer, then presents the drawable in the same Core Animation transaction as the HUD. The live test uses the same scene, simulation, sound engine and HUD as play. It substitutes scripted controls for human input. The first second and at least 35 frames warm up the renderer.
 
 - `--full-hd` requests a 1920 × 1080 render target inside the test window. Omit it for the window's native backing dimensions. The profiler enforces the requested size on the Metal layer and checks every measured drawable. A mismatch stops the run before it exports misleading timings.
