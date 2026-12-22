@@ -1035,7 +1035,7 @@ final class World {
         Moats.fit(&mapped,&fitted)
         Michaelis.fit(&mapped,&fitted,&localSurvey)
         GrainStore.fit(&mapped,&fitted)
-        Wellington.fit(&mapped,&fitted)
+        Wellington.fit(&mapped,&fitted,localSurvey)
         Corbetts.fit(&mapped,&fitted,&localSurvey)
         Oxford.fit(&mapped,&fitted)
         Summersbee.fit(&mapped,&fitted)
@@ -1170,7 +1170,7 @@ final class World {
         moatsGarden()
         michaelisPath()
         grainYard()
-        wellingtonLamp()
+        wellingtonStreet()
         corbettsGround()
         oxfordCourt()
         pearcePaths()
@@ -1419,6 +1419,7 @@ final class World {
         } else if let model=roofs[b.id] {model.draw(m,h,rowShop == nil ? roof:0x854d3d,EastRow.ids.contains(b.id) ? EastRow.brick(b.id):brick,concealedFront:b.id==Bank.id,customEaves:pitchedHome)}
         else if HighStreet.shop(b.id) {streetRoof(b,h){a,c,d,t in m.tri(a,c,d,t)}}
         else if !Cooperative.contains(b.id) {infillRoof(pts,m,h,roof,brick)}
+        if b.id==Wellington.neighbour {wellingtonWest(m)}
         if b.id==SwanLane.east {
             tileCourses(m,SwanLane.eastRoof,[0x514f50,0x535153,0x504e50,0x565354],edge:0x363437)
         }
@@ -1533,7 +1534,7 @@ final class World {
             if !pitchedHome {m.wall(a+n*0.09,c+n*0.09,h-0.19,h+0.05,0x423833)}
             if len<2.1 || h<3 {continue}
             let count=max(1,Int(len/3.2))
-            let floors=b.id==SwanLane.east ? 2:max(1,Int((h+0.4)/3))
+            let floors=(b.id==SwanLane.east || b.id==Wellington.neighbour) ? 2:max(1,Int((h+0.4)/3))
             let centre=(a+c)*0.5
             let street=len<61 && streetFacing(centre,n)
             let entry=a+u*(len*(Double(count/2)+0.5)/Double(count))

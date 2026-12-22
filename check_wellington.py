@@ -50,6 +50,15 @@ for layer in ['walk','road']:
     print(layer,'shared area',model.intersection(surface).area,'clearance',model.distance(surface))
     if layer=='road':
         assert model.distance(surface)>1.05
+        lines=[sh.LineString(row) for row in json.load(open('build/wellington-lines.json'))]
+        assert len(lines)==2 and .116<lines[0].distance(lines[1])<.12
+        for stripe,offset in zip(lines,[.135,.253]):
+            assert surface.covers(stripe.buffer(.0325,cap_style='flat'))
+            assert 17.97<stripe.length<18.01
+            samples=sh.line_interpolate_point(stripe,np.linspace(0,stripe.length,150))
+            errors=abs(sh.distance(samples,surface.boundary)-offset)
+            print('Maximum kerb offset error (mm)',round(1000*errors.max(),2))
+            assert errors.max()<.004
     else:
         assert model.intersection(surface).area<.001 and surface.covers(line.buffer(.36))
 
@@ -85,18 +94,41 @@ for k,p in enumerate(plans):
     errors=compare(p.buffer(-.65),triangles)
     if len(errors):print(k,len(errors),np.percentile(errors,[50,90]).round(2))
 assert len(all_errors)>175 and np.median(all_errors)<.14 and np.percentile(all_errors,90)<.39
+# The nearby roof has a different ground datum. Use the same LiDAR
+# cells for the previous flat model and the fitted gable.
+neighbour=next(b for b in survey['buildings'] if b['id']==9000001052)
+# The two short faces each have one ground-floor door. Only the upper
+# windows on these faces register a reflection capture.
+captures=json.load(open("Streetscape.json"))
+assert {f"street/9000001052/{index}" for index in range(4)}.issubset(captures)
+west=np.array(json.load(open('build/wellington-west-roof.json')))
+west[:,:,1]+=grid[110,155]
+outline_west=sh.Polygon(neighbour['points'])
+assert sh.union_all(sh.polygons(west[:,:,[0,2]])).symmetric_difference(outline_west).area<.001
+sample=outline_west.buffer(-.85)
+errors=compare(sample,west)
+baseline=west.copy()
+baseline[:,:,1]=west[:,:,1].min()-5.09+6.684
+flat=compare(sample,baseline)
+print('West roof samples',len(errors),'old and new median, p90',np.percentile(flat,[50,90]).round(2),
+      np.percentile(errors,[50,90]).round(2))
+assert len(errors)>120 and np.median(errors)<min(.42,np.median(flat))
+assert np.percentile(errors,90)<min(1.7,np.percentile(flat,90))
 
-# Detect the brass letter plates on the first three doors. Compare
+# Detect two brass plates and the low black plate on the slate door. Compare
 # horizontal centres only, since the ironwork varies with door type.
 frame=read('build/wellington-photo.png')
 assert frame.shape==(3,922,1380)
 red,green,blue=frame.astype(float)
 brass=(red>140)&(green>125)&(green-blue>25)&(red-green<51)
 centres=[]
-for x in [168,386,473]:
+for x in [168,386]:
     rows,cols=np.where(brass[660:760,2*x-40:2*x+40])
     assert len(cols)>55
     centres.append(x-20+np.median(cols)/2)
+rows,cols=np.where(green[762:790,936:990]<48)
+assert len(cols)>175 and np.bincount(rows).max()>25
+centres.append((936+np.median(cols))/2)
 print('Door centres in reference pixels',np.round(centres,1))
 assert np.max(np.abs(np.array(centres)-[168,386,473]))<12
 
@@ -110,3 +142,51 @@ for x,y in [(207,225),(347,213),(518,204)]:
     lights.append(x-50+np.median(col)/2)
 print('Upper sash centres in reference pixels',np.round(lights,1))
 assert np.max(np.abs(np.array(lights)-[207,347,518]))<12
+
+
+# Resolve both stripes separately, allowing chipped paint. The warm kerb
+# immediately above them has less chroma than the ochre road paint.
+for x in [150,500,900,1180]:
+    profile=np.median((red-blue)[820:,x-14:x+14],axis=1)
+    peaks=np.where((profile[1:-1]>38)&(profile[1:-1]>profile[:-2])&
+                   (profile[1:-1]>=profile[2:]))[0]+1
+    print('Road stripes at',x,peaks+820)
+    assert len(peaks)==2 and 3<=np.diff(peaks)[0]<=7
+    assert min(profile[peaks[0]:peaks[1]])<25
+
+# Compare terracotta pot tops to the western photo at its original width.
+# Keep the searches above the roof covering and report both axes. Perspective
+# and the guessed stack depth make this less certain than the frontage fit.
+scale=frame.shape[2]/800
+pots=(red-blue>30)&(red>90)&(red-green>13)
+for x,y,width in [(150,163,32),(214,147,60),(380,85,47),(704,20,57)]:
+    left,right=int((x-width)*scale),int((x+width)*scale)
+    patch=pots[:int((y+45)*scale),left:right]
+    hits=np.where(patch.sum(1)>4*scale)[0]
+    assert len(hits)>0
+    top=hits[0]
+    cols=np.where(patch[top:top+int(21*scale)])[1]
+    dx=(left+np.median(cols))/scale-x
+    dy=top/scale-y
+    print('Pot offsets from',x,y,'in 800 px image',round(dx,1),round(dy,1))
+    assert abs(dx)<45 and abs(dy)<25
+
+# The thin horizontal booms should be readable against the sky, including
+# between the directors. Test the silhouettes separately from ray contacts.
+for x,y,width in [(358,85,40),(611,46,34)]:
+    sky=green[int((y-9)*scale):int((y+6)*scale),int(x*scale):int((x+width)*scale)]
+    visible=np.mean(sky.min(axis=0)<140)
+    print('Aerial span visible at',x,round(visible,3))
+    assert visible>.9
+
+# Distinguish the three new details from the old generic cottage template.
+def crop(left,right,top,bottom):
+    return green[int(top*scale):int(bottom*scale),int(left*scale):int(right*scale)]
+
+rail=crop(380,421,232,237).mean()-crop(380,421,244,249).mean()
+rim=(crop(546,567,359,379)>116).sum()
+blind=crop(630,649,340,382).mean(axis=1)
+slats=np.where((blind[1:-1]>blind[:-2])&(blind[1:-1]>blind[2:])&(blind[1:-1]>125))[0]
+print('Casement rail contrast, diamond border pixels, slats',round(rail,1),rim,len(slats))
+assert rail>45 and rim>150 and crop(552,560,365,371).mean()<65
+assert len(slats)==12 and np.all((np.diff(slats)>=4)&(np.diff(slats)<=7))

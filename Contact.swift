@@ -270,8 +270,8 @@ extension World {
                 for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
             }
         }
-        let terrace=Wellington.at(18.6,3)
-        if distance_squared(terrace,simd_clamp(terrace,simd_min(origin,end),simd_max(origin,end)))<441 {
+        let terrace=Wellington.at(15.1,3)
+        if distance_squared(terrace,simd_clamp(terrace,simd_min(origin,end),simd_max(origin,end)))<625 {
             for part in wellingtonParts where part.intersects(rayMin,rayMax) {
                 for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
             }
