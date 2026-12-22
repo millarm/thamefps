@@ -223,6 +223,16 @@ build/Thame.app/Contents/MacOS/Thame --test --render --profile --replay
 - `--replay` renders the entire challenge at 1920 × 1080 with a simulated 60 Hz input stream, the HUD and a 48 kHz stereo mix combining the continuous environment with 48 synthesized clips. It saves `profile.csv`, `replay.wav`, `warning.png`, `impact.png` and `clear.png`. The timing columns separate simulation and audio, scene updates and readback, and HUD composition. The synchronous work includes copying images into CPU memory. Physical input, output-device latency and live display pacing require separate verification.
 - Optional `bash replay.sh` exports `build/Thame-Replay.mp4` from the same run with a 1.2 s result animation. It uses FFmpeg from PATH or installs imageio-ffmpeg in the build environment. The encoder runs concurrently and can affect timing. No encoder is needed to play. Pass a number from 2 to 7 to export another course. For example, `bash replay.sh 5` uses the gamepad driver and writes `build/Thame-Course-5.mp4`. Replays share a temporary audio and profiling output, so run one at a time.
 
+### Town-wide live run, December 2026
+
+This run includes the five school sites, the leisure centre and the allotments. It used an Apple M4 at 1920 × 1080 with 2× MSAA, on a display refreshing at about 52.7 Hz.
+
+| Run | Frames shown | Rate | Intervals over 25 ms |
+| --- | ---: | ---: | ---: |
+| Explore tour, 65 stops | 8,227 of 8,227 | 52.53 fps | 27 |
+
+Median GPU time was 8.41 ms and the 95th percentile was 13.56 ms. St Joseph’s Church and Barley Hill School held the full display rate. The allotments averaged 51.87 fps, with two repeated frames. Median time from reading the controls to display was 37.56 ms. The run used simulated input and does not measure a physical controller or panel response.
+
 ### Live scenery comparison
 
 On an Apple M4 at 1920 × 1080 with 2× MSAA and audio, I compared the parent `7eb9a3e` and the scenery commit `74b7976`. Each build used its checked-in reflections. This isolates the scenery change before the later reflection refresh. I ran baseline, scenery, scenery, baseline in separate processes with no other build or game profile running. Background macOS services were active. The cameras rotate once in 2.4 seconds at each stop. The three residential views were checked visually for visible panels.
@@ -1311,6 +1321,19 @@ These parts are estimates:
 - the spacing of the school’s glazing
 
 The church entrance is drawn flat on the wall, although the real one is recessed. No photographs or people are included for either site.
+
+### Allotments, picnic tables and fitness stations
+
+The allotments south of the Phoenix Trail follow [OpenStreetMap way 40409842](https://www.openstreetmap.org/way/40409842). [allotments.py](allotments.py) measures the site from the 1 m Environment Agency terrain and surface grids and writes `allotments.json`:
+
+- 60 sheds, from compact solid returns 1.4 to 2.7 m high
+- 157 plots, from the slightly lower paths between areas of dug ground
+- 798 taller plant groups and 27 cane frames, at their surveyed positions and heights
+- boundary hedges, where the surface along the mapped edge is more than 1.1 m high
+
+Part of the site lies outside the playable boundary and is scenery only. A 1 m grid cannot identify a small object, so some sheds could be water tanks, compost bays or dense shrubs. Shed designs, colours, crops, low planting rows and fallow plots are estimates. No photographs of this site were found.
+
+Three picnic tables stand 2 m east of their mapped positions, where the survey records a return at table height. Their pattern and direction are estimated. Five fitness stations use mapped positions. The survey shows only one of them, and the map does not give their types, so the equipment is a representative set. Kingsey Road allotments are outside the ring road and are not drawn.
 
 ### Residential garages and Ireton Court
 

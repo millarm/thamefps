@@ -82,6 +82,9 @@ final class LiveProfile {
     private let tour=CommandLine.arguments.contains("--tour")
     private var sites:[Viewpoint] {Self.tourStops}
     static let tourStops=viewpoints+[
+        Viewpoint("Allotments",Allotments.at(150,42.5),Allotments.at(90,46),0),
+        Viewpoint("St Joseph's Church",StJosephs.main.at(23,-22),StJosephs.main.at(5,-1),0.12),
+        Viewpoint("Barley Hill School",P(399,-66),P(385,-110),0.05),
         Viewpoint("Old Union Way",P(-489.19,-358.89),P(-482.5,-362.5),0.27),
         Viewpoint("Brook woodland",P(-394.75,363.39),P(-395.5,368.5),0.19),
         Viewpoint("Play area",PlayArea.at(23.64,5.2),PlayArea.at(25.24,13.8),0.084),
