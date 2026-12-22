@@ -26,7 +26,7 @@ kernel void compare(texture2d<float,access::read> source [[texture(0)]],
 """, options:nil)
 let pipeline=try gpu.makeComputePipelineState(function:library.makeFunction(name:"compare")!)
 let queue=gpu.makeCommandQueue()!
-let root=URL(fileURLWithPath:"build/Thame.app/Contents/Resources")
+let root=URL(fileURLWithPath:CommandLine.arguments.dropFirst().first ?? "build/Thame.app").appendingPathComponent("Contents/Resources")
 var decoded=0,packed=0
 for name in ["Vehicles","Water","Reflections","Streetscape"] {
     try autoreleasepool {
@@ -34,7 +34,7 @@ for name in ["Vehicles","Water","Reflections","Streetscape"] {
                                     options:[.generateMipmaps:true,.SRGB:true])
         let b=try loader.newTexture(URL:root.appendingPathComponent(name+".ktx"),options:[:])
         precondition(b.width==a.width && b.height==a.height && b.pixelFormat == .astc_4x4_srgb)
-        precondition(b.mipmapLevelCount==(name=="Vehicles" ? 4:3))
+        precondition(b.mipmapLevelCount==(name=="Vehicles" || name=="Reflections" ? 4:3))
         decoded+=a.allocatedSize
         packed+=b.allocatedSize
         for l in 0..<b.mipmapLevelCount {

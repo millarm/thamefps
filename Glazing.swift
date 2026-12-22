@@ -31,7 +31,7 @@ final class Glazing {
             uv.append(CGPoint(x:lowGlare ? -packed:packed,y:pos.y-probe.centre.y))
         }
     }
-    func bake(_ scene:SCNScene,_ sunlight:Sunlight,columns:Int=4,size:Int=256,file:String="Reflections.jpg") throws {
+    func bake(_ scene:SCNScene,_ sunlight:Sunlight,columns:Int=4,size:Int=512,file:String="Reflections.jpg") throws {
         let camera=SCNNode()
         camera.camera=SCNCamera()
         camera.camera!.fieldOfView=90
@@ -98,9 +98,14 @@ final class Glazing {
         float3 ray = normalize(R*22.0 - T*offset + float3(0,packedUV.y,0));
         float x=dot(ray,T), z=dot(ray,N);
         constexpr sampler streetSampler(coord::normalized,filter::linear,mip_filter::linear);
-        float columns=4.0, tileSize=256.0;
+        float columns=4.0, tileSize=512.0, maxLevel=3.0;
         float2 tileCount=float2(3.0*columns,float(streetMap.get_height())/tileSize);
-        float lod=clamp(log2(max(1.0,length(_surface.position)/11.0)),0.0,2.0);
+        // Double the angular resolution at the glass. From 11 m onward
+        // keep the same pixel footprint as the previous 256 px faces.
+        float lod=clamp(log2(max(1.0,length(_surface.position)/5.5)),0.0,maxLevel);
+        // The two projected faces meet at 45 degrees. Blend back to
+        // the 256 px footprint there to avoid a sharp step while turning.
+        lod=max(lod,1.0-smoothstep(0.0,0.055,abs(abs(x)-z)));
         \(ReflectionAtlas.streetUV)
         float3 street=streetMap.sample(streetSampler,(cell+st)/tileCount,level(lod)).rgb;
         float sky=smoothstep(0.88,1.3,screen.y);
@@ -117,8 +122,8 @@ final class Glazing {
         return material
     }
     func install(_ scene:SCNScene,_ url:URL) throws {
-        let img=try ReflectionAtlas.load(url)
-        precondition(img.width==3072 && img.height==((probes.count+3)/4)*256)
+        let img=try ReflectionAtlas.load(url,levels:4)
+        precondition(img.width==6144 && img.height==((probes.count+3)/4)*512)
         let g=SCNGeometry(sources:[SCNGeometrySource(vertices:points),SCNGeometrySource(normals:normals),SCNGeometrySource(textureCoordinates:uv)],
                           elements:[SCNGeometryElement(data:nil,primitiveType:.triangles,primitiveCount:points.count/3,bytesPerIndex:4)])
         let material=Self.material(img,mirror)
