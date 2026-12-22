@@ -6,11 +6,17 @@ import MetalKit
 final class ContactLight {
     static let capture=ContactLight(MTLCreateSystemDefaultDevice()!)
     private let pipeline, composite, markState:MTLRenderPipelineState
+    private let tileStorage:Bool
+    private let auditStorage=CommandLine.arguments.contains("--audit-msaa")
     private let enabled = !CommandLine.arguments.contains("--no-contact-light")
     private var shade:MTLTexture?, depth:MTLTexture?, resolved:MTLTexture?, multisample:MTLTexture?
     private lazy var queue=pipeline.device.makeCommandQueue()!
 
     init(_ device:MTLDevice) {
+        // Only the two multisample attachments live entirely inside the
+        // SceneKit render pass. The resolved depth, contact mask and final
+        // colour are sampled, blended or presented after the pass ends.
+        tileStorage=device.supportsFamily(.apple1) && !CommandLine.arguments.contains("--private-msaa")
         let library=try! device.makeLibrary(source:Self.source+"\n"+MarkDisplay.source,options:nil)
         let d=MTLRenderPipelineDescriptor()
         d.label="Short-range contact light"
@@ -43,13 +49,27 @@ final class ContactLight {
                 d.storageMode = .private
                 d.usage=readable ? [.renderTarget,.shaderRead]:.renderTarget
                 d.sampleCount=count
-                if count>1 {d.textureType = .type2DMultisample}
+                if count>1 {
+                    d.textureType = .type2DMultisample
+                    if tileStorage && !readable {
+                        d.storageMode = .memoryless
+                        if let texture=target.device.makeTexture(descriptor:d) {return texture}
+                        d.storageMode = .private
+                    }
+                }
                 return target.device.makeTexture(descriptor:d)!
             }
             shade=enabled ? attachment(.r8Unorm,1,true):nil
             depth=attachment(.depth32Float,samples,enabled && samples==1)
             resolved=enabled && samples>1 ? attachment(.depth32Float,1,true):nil
             multisample=samples>1 ? attachment(target.pixelFormat,samples,false):nil
+            if auditStorage {
+                let active=[multisample,depth,resolved,shade].compactMap{$0}
+                let transient=active.filter{$0.storageMode == .memoryless}
+                precondition(transient.allSatisfy{$0.sampleCount>1 && $0.usage == .renderTarget})
+                print("MSAA storage",target.width,target.height,samples,transient.count,
+                      active.reduce(0){$0+$1.allocatedSize},active.filter{$0.sampleCount>1}.reduce(0){$0+$1.allocatedSize})
+            }
         }
         let pass=MTLRenderPassDescriptor()
         let color=pass.colorAttachments[0]!

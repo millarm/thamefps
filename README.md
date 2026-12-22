@@ -2418,6 +2418,28 @@ build/geo/bin/python -B check_contact_light.py build/contact-control
 
 On an M4 at 1920 × 1080 with 2× MSAA, a simulated controller replay of Museum Run presented all 1,513 frames at 52.67 fps. It cleared eight drones in 15 shots. One presentation interval reached 37.95 ms. Median GPU time was 7.00 ms against 5.74 ms in the preceding build on the same route. A separate 16-stop tour presented all 2,032 frames at 52.70 fps, with no presentation intervals over 25 ms. These are individual runs on a display refreshing at about 52.7 Hz.
 
+#### Temporary colour and depth storage
+
+On Apple GPUs, [ContactLight.swift](ContactLight.swift) requests memoryless multisample colour and depth textures. Both start cleared and finish in the SceneKit pass. The GPU resolves their samples into the drawable and a readable depth texture. The filter still reads that depth and the single-sample shade texture. Other GPUs and failed memoryless allocations use private storage. `--private-msaa` forces the previous allocation path for comparison.
+
+On the M4 at 1920 × 1080 with 2× MSAA the four textures reported 44,777,472 bytes of backing storage with private allocations and 10,829,824 bytes with memoryless attachments. The 32.4 MiB saving applies to this set of textures. It excludes the drawable, other scene resources and any internal driver allocations.
+
+Run the following on an Apple silicon Mac. `--audit-msaa` records width, height, samples, memoryless texture count, total allocated bytes and the portion allocated to multisample textures. [check_msaa.py](check_msaa.py) checks the two runs, the 1×, 2× and 4× capture paths and the window size changes. Keep contact shading on for these measurements.
+
+```sh
+app=build/Thame.app/Contents/MacOS/Thame
+"$app" --live-profile --full-hd --course 8 --controller-replay --audit-msaa --private-msaa >build/private.log
+"$app" --live-profile --full-hd --course 8 --controller-replay --audit-msaa >build/tile.log
+"$app" --live-profile --controller-replay --resize-test --audit-msaa >build/resize.log
+python3 -B check_resize.py build/live.csv
+"$app" --test --render --audit-msaa >build/render.log
+python3 -B check_msaa.py build/private.log build/tile.log --resize build/resize.log --render build/render.log
+```
+
+All 44 standard shaded views passed the comparison below. Across 26,904,960 pixels, 203 differed, by at most nine RGB levels. Among 918 captures, 5,673 of 768,462,141 pixels differed. The largest change was 82 levels on a distant car in `drive-1035876461.png`. All 49 pixels changing by over 20 levels there also varied between two previous private-storage captures, with corresponding colours within two levels. Small edge variations remain.
+
+Four 1080p Swan Walk replays ran in private, memoryless, memoryless, private order. Each cleared nine drones in 19 shots with full shield. Median GPU times were 9.93, 10.32, 10.58 and 10.11 ms respectively. All 3,069 frames presented. The two memoryless runs held 52.70 fps with no interval over 25 ms. Median poll to display rose from 36.15 ms in the first run to 55.05–55.07 ms in the next three, including the final private run. Two earlier frames were awaiting display at almost every measured poll in those three runs. These results establish a memory saving. They do not establish an improvement in latency or frame rate.
+
 #### Paired contact samples
 
 Each pair of opposite rays shares the rotated offsets at three distances. The shader rounds each offset once, then clips the positive and negative positions separately to the viewport. This matters at the edges of the small map previews. Each ray still has its own horizon and the filter still uses all nine neighbouring pixels.
