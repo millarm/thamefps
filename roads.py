@@ -156,6 +156,14 @@ end_wall=sh.Polygon([burgage(x,d) for x,d in
 assert 13<road.intersection(end_wall).area<21
 road=road.difference(end_wall)
 outer=outer.difference(end_wall)
+# Mercian Road. Taper the service lane past the east pair's gable.
+def mercian(x,d):
+    return np.array([-1011.21075746,-281.35220449])+np.array([-.86377479*x-.50387807*d,.50387807*x-.86377479*d])
+frontage=sh.Polygon([mercian(x,d) for x,d in
+                    [(7,-4.6),(9.46,-4.6),(10.82,-1.3),(10.88,6.55),(9.3,8.1),(7,8.1)]])
+print('Mercian Road drive correction',road.intersection(frontage).area)
+road=road.difference(frontage)
+outer=outer.difference(frontage)
 # Keep each mapped drive through a building open. Both portals are shared
 # road and building vertices. Widths are estimates, narrower at the pair
 # of opposing one-way drives to leave a supporting pier between them.

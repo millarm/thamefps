@@ -139,6 +139,12 @@ extension World {
                 for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
             }
         }
+        let mercian=Mercian.at(42,0)
+        if distance_squared(mercian,simd_clamp(mercian,simd_min(origin,end),simd_max(origin,end)))<4900 {
+            for part in mercianParts where part.intersects(rayMin,rayMax) {
+                for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
+            }
+        }
         let burgage=Burgage.at(12,13)
         if distance_squared(burgage,simd_clamp(burgage,simd_min(origin,end),simd_max(origin,end)))<1156 {
             for part in burgageParts where part.intersects(rayMin,rayMax) {

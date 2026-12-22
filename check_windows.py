@@ -323,7 +323,9 @@ def check():
     burgage={'burgage/'+k for k in ['0-back','0-court','0-end','1-gable','2-front','2-rear',
                                     '3-front','3-rear','4-bays','4-garden','5-back','5-court','6-entry']}
     assert {k for k in atlas if k.startswith('burgage/')}==burgage
-    assert len(atlas) == len(burgage)+len(moats)+len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
+    mercian={'mercian/'+str(i)+'-'+face for i in range(4) for face in ['front','rear','side']}
+    assert {k for k in atlas if k.startswith('mercian/')}==mercian
+    assert len(atlas) == len(mercian)+len(burgage)+len(moats)+len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():
