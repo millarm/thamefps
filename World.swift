@@ -1031,6 +1031,7 @@ final class World {
     var charityShell=[(V,V,V,SurfaceKind)]()
     var mendShell=[(V,V,V,SurfaceKind)]()
     var petShell=[CornerPart]()
+    var leisureShell=[(V,V,V,SurfaceKind)]()
     var shotBounds=[Int:ShotBounds]()
     var schoolShell=[Int:[(V,V,V,SurfaceKind)]](), schoolBounds=[Int:ShotBounds]()
     var bankShell=[(V,V,V)]()
@@ -1101,6 +1102,7 @@ final class World {
             [P(0,5.84),P(3.55,8.24),P(6.48,5.64),P(8.5,0)],survey)
         Bertie.fit(&mapped,&fitted,survey)
         SouthernWorks.fit(&mapped,&fitted)
+        Leisure.fit(&mapped,&fitted,survey)
         Outer.fit(&mapped,&fitted)
         town=mapped
         perimeter=TownEdge(mapped)
@@ -1203,6 +1205,7 @@ final class World {
         leaTerraceGround()
         swanLaneGround()
         sharmanGround()
+        leisureGround()
         mercianGround()
         burgageGround()
         moatsGarden()
@@ -1369,6 +1372,7 @@ final class World {
         var pts=b.points
         // Include the café menu, awnings and pub terrace in the ray grid.
         // Walking uses the separate entrance plan and furniture barriers.
+        if b.id==Leisure.id {pts += [Leisure.at(3,-13),Leisure.at(21,-13)]}
         if b.id==Deli.id {pts += [Deli.at(0,2.1),Deli.at(8,2.1)]}
         if b.id==Birdcage.id {pts += [Birdcage.at(0,5.5),Birdcage.at(12,5.5)]}
         if let home=homes[b.id], let wing=home.wing {pts+=wing.plan(home)}
@@ -1385,6 +1389,7 @@ final class World {
         let ground=survey.height(center)
         m.offset=ground
         defer {m.offset=0}
+        if b.id==Leisure.id {leisureCentre(m);return}
         var sides=edges(pts)
         if sides.reduce(0.0,{$0+$1.0.x*$1.1.y-$1.1.x*$1.0.y})>0 {sides=edges(Array(pts.reversed()))}
         if LowerSchool.ids.contains(b.id) {lowerSchool(b,m);return}

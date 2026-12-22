@@ -1117,6 +1117,26 @@ These are inferred openings. The local terrain and pavement meshes constrain the
 
 After `--test --render`, compare `build/north-road.png`, `build/north-front.png` and `build/north-threshold.png`. Run `build/geo/bin/python -B check_entrances.py` to project the grass contact from the survey independently and test the rendered stone and grass on either side.
 
+### Thame Leisure Centre
+
+The [mapped sports centre](https://www.openstreetmap.org/way/97417352) off Oxford Road has a low entrance range, a sloping pool roof and a taller sports hall behind. [Leisure.swift](Leisure.swift) fits 18 roof sections to the Environment Agency surface model using the local east/south axes and OSTN15 registration. The 73.40 m ODN datum is near the lobby floor. The footprint overlaps 89% of the union with the mapped outline and 91% of the union with OS OpenMap Local building `C29F68D0-D8D3-4E71-97A1-C2A17975A182`. The latter omits much of the low front range visible in both the raster and OpenStreetMap.
+
+The [Daily Info entrance photograph](https://s3-eu-west-1.amazonaws.com/images.dailyinformation.co.uk/venue/d05e7cc2-422f-4d1c-890f-7cf765e24687/ab60b8de47d38ffbfedb238f0ed0ee5d) and the [district council’s photograph on the right](https://www.southoxon.gov.uk/leisure/revamps-for-changing-rooms-at-didcot-wave-and-thame-leisure-centres/) informed the glazed entrance, white lobby, red brick, narrow paired windows, canopy, green directory, benches and crossing. The camera, signs, furniture positions, side and rear elevations, plant, paving and roof transitions are estimates. The game uses original geometry and text. Neither photograph is bundled. Five local reflection probes provide the exterior glazing. The building is closed to entry.
+
+Run the following after a full bake, with the local OS and EA downloads and OSTN15 grid present.
+
+```sh
+app=build/Thame.app/Contents/MacOS/Thame
+"$app" --test --render --check-sunlight --audit-shots
+"$app" --look photo:-986.6512,154.3983,-978.0379,166.9223,1.53,0.0,39.4 hall:-1006.3851,160.0812,-990.056,176.7654,1.67,0.094,57 pool:-931.292,173.9746,-945.6606,177.7881,1.67,0.12,57
+build/geo/bin/python -B check_leisure.py
+build/geo/bin/python -B check_windows.py
+```
+
+[check_leisure.py](check_leisure.py) compares the exported game roof to the 2022 surface raster, inset 1.5 m from the wall line. Across 2,608 pixels shared with the old model, median absolute error fell from 1.014 m to 0.063 m and the 90th percentile fell from 2.706 m to 0.553 m. Across the new outline alone, the 2,797 samples had a mean absolute error of 0.200 m. These are measurements against the same survey used for fitting.
+
+The camera for `build/photo.png` is fitted to the Daily Info view. Measured centres of the door header, freestanding directory and green bin differed from the photograph by at most 0.8% of frame width and 1.8% of frame height. This is a check of the composition from one public viewpoint. It does not measure absolute positions. Native tests check roof contacts on five sections, glazing, masonry, the approach to the entrance and the bench barrier.
+
 ### Playing fields near the southwest limit
 
 In Explore, open the map and travel to **19 · Playing Fields** to start on the hockey pitch. To walk from the Phoenix Trail bridge, follow the trail west towards Hatchetts Lane. The grass rugby pitch is east of the fenced artificial pitch. The football pitch and cricket square are farther west. The HUD identifies each pitch when you step onto it. Touchline uses the rugby pitch for a timed challenge inside the same town boundary.

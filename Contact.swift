@@ -100,6 +100,7 @@ extension World {
                 return (a,b,c)
             }
         }
+        index(Leisure.id,leisureShell)
         index(Greyhound.id,greyhoundShell)
         index(Thatch.id,thatchShell)
         index(1355446716,museumShell)
@@ -387,6 +388,13 @@ extension World {
                         }
                         continue
                     }
+                    if b.id==Leisure.id {
+                        visit(b.id,leisureShell.count) { i in
+                            let (a,c,d,kind)=leisureShell[i]
+                            cast(a,c,d,kind)
+                        }
+                        continue
+                    }
                     if let shell=bazaarShell[b.id] {
                         for (a,c,d,kind) in shell {cast(a,c,d,kind)}
                     }
@@ -622,7 +630,7 @@ extension World {
 func checkShotBounds() {
     let audit=CommandLine.arguments.contains("--audit-shots")
     var rays=[(V,V)]()
-    precondition(world.shotBounds.count==16 && BookRow.ids.allSatisfy{world.shotBounds[$0] != nil} && world.shotBounds[Deli.id] != nil && world.shotBounds[Nightingale.id] != nil)
+    precondition(world.shotBounds.count==17 && world.shotBounds[Leisure.id] != nil && BookRow.ids.allSatisfy{world.shotBounds[$0] != nil} && world.shotBounds[Deli.id] != nil && world.shotBounds[Nightingale.id] != nil)
     for id in world.shotBounds.keys.sorted() {
         let root=world.shotBounds[id]!.root
         precondition(root.lo.x.isFinite && root.hi.x.isFinite)
