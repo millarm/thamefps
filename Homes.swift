@@ -167,7 +167,7 @@ extension World {
         f.box(handle,0.084,0.046,0.052,y-0.094,y+0.041,metal)
         f.box(handle,0.132,0.027,0.068,y-0.011,y+0.012,metal)
         f.box(handle-side*0.044,0.162,0.112,0.028,y-0.014,y+0.014,metal)
-        if inset==0 && !cottage && head-sill>1.82 {
+        if inset==0 && !cottage && !Frontages.local.tiled.contains(id) && head-sill>1.82 {
             f.box(0,0.32,1.36,0.67,head+0.101,head+0.209,0x342f2b)
             f.box(0,0.32,1.39,0.691,head+0.051,head+0.106,cream)
         }
@@ -178,7 +178,7 @@ extension World {
     func residentialFront(_ home:Home,_ building:Building,_ m:Batch,_ height:Double,_ ground:Double,_ bottom:Double,_ tile:Int) {
         let id=building.id
         var plan=[P]()
-        let limits=home.limits, cottage=home.style=="cottage", lea=home.style=="lea"
+        let limits=home.limits, cottage=home.style=="cottage", lea=home.style=="lea", tiled=Frontages.local.tiled.contains(id)
         let cream=0xe6e1d3, buff=0xccbb9a, iron=0x342f2b
         let peak=roofs[id]?.vertices.map(\.z).max() ?? 0
         let span=distance(home.a,home.b)
@@ -218,6 +218,7 @@ extension World {
                 m.offset=ground
             }
         }
+        var strip:(Double,Double)?
         for j in home.runs.indices {
             let start=limits[j], end=limits[j+1], width=end-start
             let x=(start+end)/2, pos=home.point(x,0)
@@ -240,7 +241,7 @@ extension World {
             mesh.offset=ground
             let f=Front(mesh,pos-(P(key)*32+16),home.u)
             let paint=cottage && seed%3==0 ? [0x9cad9e,0x93aabb,0xd3cdbf][seed%7%3]:[0x304b46,0x243b51,0x702e26,0x3c4748,0x627b75,0x2d303c,0x566976][seed%7]
-            let render=id != 331922862 && cottage && (home.splits.count<3 || id==804674813) && seed%4 != 0
+            let render=tiled || id != 331922862 && cottage && (home.splits.count<3 || id==804674813) && seed%4 != 0
             let finish=render ? [0xe3dac4,0xe8e5da,0xc9c4b4][seed%3]:home.brick(id)
             let centreX=x+door
             let recess=lea && home.runs.count>=3 && width>=4.18 && upper && home.runs[j]>2 &&
@@ -272,7 +273,11 @@ extension World {
                 homeFaces[id,default:[]].append(HomeFace(x:centreX,half:0.748,z:0.009,
                     low:ground+lintel,high:ground+height,finish:.stone))
             } else {face(-width/2,width/2)}
-            let boarding=home.garageRun==nil && upper && (lea || (home.style=="south" && id%3==0))
+            if tiled {
+                let low=max(head+0.13,base+storey-0.33), top=max(low+0.42,min(height-1.9,base+storey+0.30))
+                strip=(min(strip?.0 ?? low,low),max(strip?.1 ?? top,top))
+            }
+            let boarding = !tiled && home.garageRun==nil && upper && (lea || (home.style=="south" && id%3==0))
             if boarding {
                 let w=lea ? min(width*0.36,2.18):width-0.07
                 let offset=lea ? main:0
@@ -282,6 +287,13 @@ extension World {
                 for y in stride(from:bottom+0.12,to:top,by:0.159) {
                     f.panel(offset,0.027,w,y-0.014,y,lea ? 0xaba99f:0x372d29)
                 }
+            }
+            if tiled && upper {
+                // Most upper storeys are white boarding, a few are natural timber.
+                let timber=seed%4==1, plank=timber ? 0xa98660:0xe7e4d9
+                let bottom=base+storey+0.05,top=height-0.15
+                front.panel(0,0.023,width-0.03,bottom,top,plank)
+                for y in stride(from:bottom+0.15,to:top,by:0.159) {f.panel(0,0.027,width-0.03,y-0.012,y,timber ? 0x856849:0xaba99f)}
             }
             if cottage && upper && !render && id%3==0 {
                 let y=height*0.52
@@ -360,7 +372,7 @@ extension World {
                 }
                 f.box(cx,0.112,w+0.17,0.165,y-0.08,y-0.001,frame)
             }
-            let w=cottage ? min(1.29,width*0.316):min(2.48,width*0.355)
+            let w=cottage ? min(1.29,width*0.316):tiled ? min(2.75,width*0.42):min(2.48,width*0.355)
             if home.garageRun != nil {window(-0.81,0.71,base+1.05,head)}
             else if home.wing==nil {window(main,w,base+(lea ? 0.59:0.82),head)}
             if let upperRange {
@@ -404,6 +416,11 @@ extension World {
                 }
                 m.offset=ground
             }
+        }
+        if let strip {
+            m.offset=0
+            tiledStrip(home,strip.0,strip.1,ground)
+            m.offset=ground
         }
         if let wing=home.wing {
             m.offset=0

@@ -7,7 +7,9 @@ struct Frontages:Decodable {
     struct Stack:Decodable {let home:Int, x,z,low,high:Double}
     struct Boundary:Decodable {let a,b:P, height:Double, hedge:Bool, home:Int}
     let chimneys:[Stack], boundaries:[Boundary]
-    static var local=Frontages(chimneys:[],boundaries:[])
+    /// Houses with a strip of roof between the floors and a boarded upper storey.
+    let tiled:Set<Int>
+    static var local=Frontages(chimneys:[],boundaries:[],tiled:[])
     static func load(_ folder:URL) throws {
         local=try JSONDecoder().decode(Frontages.self,from:Data(contentsOf:folder.appendingPathComponent("frontages.json")))
     }
@@ -25,6 +27,31 @@ struct Frontages:Decodable {
 }
 
 extension World {
+    /// A shallow tiled roof across the whole front, above the ground floor.
+    func tiledStrip(_ home:Home,_ low:Double,_ high:Double,_ ground:Double) {
+        let span=distance(home.a,home.b), tile=0x554847, white=0xe6e1d3
+        parkMesh(home.point(span/2,0),home.u) { f in
+            f.m.offset=ground
+            let l = -span/2-0.05, r=span/2+0.05, depth=0.66
+            let slope=normalize(V(0,depth,high-low))
+            f.m.quad(f.pos(l,depth,low),f.pos(r,depth,low),f.pos(r,0.01,high),f.pos(l,0.01,high),tile)
+            // Close the two ends and the soffit.
+            for x in [l,r] {
+                f.m.tri(f.pos(x,0.01,low-0.02),f.pos(x,depth,low),f.pos(x,0.01,high),white)
+                f.m.tri(f.pos(x,0.01,high),f.pos(x,depth,low),f.pos(x,0.01,low-0.02),white)
+            }
+            f.box(0,depth/2,r-l,depth,low-0.05,low-0.015,white)
+            f.box(0,depth+0.012,r-l,0.03,low-0.13,low+0.02,white)
+            f.box(0,depth+0.07,r-l,0.10,low-0.05,low+0.035,0x342f2b)
+            // Raised lower edge of each tile course.
+            let run=hypot(depth,high-low), courses=Int(run/0.15)
+            for i in 1..<max(2,courses) {
+                let t=Double(i)/Double(courses), z=depth*(1-t)+slope.z*0.012, y=low+(high-low)*t+0.012
+                f.box(0,z,r-l,0.022,y-0.012,y+0.004,0x403735)
+            }
+            f.box(0,0.03,r-l,0.05,high-0.03,high+0.05,0x77746f)
+        }
+    }
     /// End walls usually carry one small landing window, or none.
     func gableEnd(_ home:Home,_ b:Building,_ m:Batch,_ a:P,_ c:P,_ height:Double,_ ground:Double,_ peak:Double) {
         let length=distance(a,c), u=(c-a)/length, n=P(-u.y,u.x)
@@ -97,6 +124,13 @@ extension World {
 
 func checkFrontages(_ world:World) {
     let f=Frontages.local
+    precondition(f.tiled.count==14)
+    for id in f.tiled {
+        // The strip stops shots well above head height and leaves the way in clear.
+        let home=world.homes[id]!, middle=home.point(distance(home.a,home.b)/2,0.4), ground=world.survey.height(middle)
+        let hit=world.contact(v(middle,ground+5),v(middle,ground+1.9))!
+        precondition(hit.point.y-ground>2.2 && hit.point.y-ground<4.4,"Tiled strip at \(hit.point.y-ground)")
+    }
     precondition(f.chimneys.count>250 && f.boundaries.count>100)
     for c in f.chimneys {precondition(c.high-c.low>1.2 && c.high-c.low<2.6 && c.high<18)}
     for b in f.boundaries where !b.hedge && world.homeFaces[b.home] != nil {

@@ -1548,7 +1548,7 @@ final class World {
         // Extensions share the colours of the building they adjoin.
         let origin=Annexes.parent[b.id] ?? b.id
         let brick=b.id==SwanLane.east ? 0x9d5740:b.id==98168987 ? 0x9e503d:rowShop?.paint ?? (home ?? homes[origin])?.brick(origin) ?? (office ? 0xe1c296:flats ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][origin%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][origin%6])
-        let roof=b.id==SwanLane.east ? 0x514f50:(home ?? homes[origin])?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? (b.id==Bertie.north ? 0xb8bdbe:b.id==Bertie.south ? 0xb8bebe:0xb7bdbe):[0x554847,0x494850,0x854d3d][origin%3]
+        let roof=Frontages.local.tiled.contains(origin) ? 0x554847:b.id==SwanLane.east ? 0x514f50:(home ?? homes[origin])?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? (b.id==Bertie.north ? 0xb8bdbe:b.id==Bertie.south ? 0xb8bebe:0xb7bdbe):[0x554847,0x494850,0x854d3d][origin%3]
         if (Arnold.side...Arnold.green).contains(b.id) {arnoldReturn(b,m,h,roof);return}
         if b.id==Broadwaters.gable {
             let model=roofs[b.id]!

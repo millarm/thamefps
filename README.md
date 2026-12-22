@@ -1153,13 +1153,15 @@ The most widespread differences, and what changed:
 - **Chimneys.** Most houses had none. [frontages.py](frontages.py) looks for small solid returns at least 0.75 m above the fitted roof, near the ridge, in the 1 m Environment Agency grids. It finds 286 stacks on 235 homes, of which 282 are drawn. Their positions are good to about a metre. The brick, caps and pots are generic. Stacks low on a roof slope are left out because a dormer can look the same.
 - **Front boundaries.** Real gardens usually end in a low wall, hedge or fence, but the model had open lawns. The grids show a continuous narrow rise behind the pavement at 124 places. These are now 75 brick walls (340 m) and 49 clipped hedges (239 m). Both stop shots and block walking. The grids cannot tell a wall from a hedge, so rises under 0.95 m are drawn as walls. Hedges are drawn as trimmed boxes covered in small leaf cards. The trimmed shape, colour and 0.5 to 1 m width are estimates.
 
+- **Cotmore Gardens.** Fourteen two-storey houses now have pale ground floors, a strip of tiled roof across the front, and white or timber boarding with wide windows above. The street name selects the houses and the design follows the general character of the street. A test for the strip in the 1 m grids found it no more often here (40%) than on other streets (45%), so the survey neither confirms nor places it. Which houses have timber, and every dimension, are guesses. In the real street the main roof also sweeps down beside the upper storey. That is not modelled.
+
 Differences that remain:
 
 - Many more front walls, fences and hedges exist than the grids can show. Thin walls under about 0.3 m disappear in a 1 m grid.
 - Real streets have more parked cars than the next section adds, and many stand partly on the pavement.
 - Hampden Avenue and Maple Road have long clipped hedges along the pavement that the grids mostly miss.
 - Bay windows on Nelson Street are not modelled. Its roof heights are covered in the next section.
-- The Cotmore Gardens houses have steep tile-hung upper floors, and those near the Maple Road viewpoint have dark timber dormers and patterned brick. The shared house styles show neither.
+- The houses near the Maple Road viewpoint have dark timber dormers and patterned brick. The shared house styles show neither.
 
 Run `build/geo/bin/python -B frontages.py` to rebuild `frontages.json`, then `bash build.sh --bake-homes` and `bash build.sh --bake-walk`.
 
