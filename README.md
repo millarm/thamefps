@@ -632,7 +632,23 @@ Before adding the combat poses, preparing the first preview and labels on the M4
 
 While the preview is stationary, the renderer prepares sunlight for the adjacent stop in the last browsing direction. Moving the pointer over a different pin or row gives that destination priority without selecting it. The renderer reuses the nine walking cache slots, starting with the missing tiles that would submit the most indices. A quick reversal or unexpected selection draws any missing tiles immediately. Direct jumps in the camera tour have no advance hint.
 
-The map can prepare up to two tiles in one background command buffer after each preview frame. The producer visits each slot at most once per batch. It skips any slot still in use by the display queue and publishes both tiles together only after Metal reports completion. A single batch can be in flight. Walking and combat still prepare at most one tile per display frame. The same nine textures serve both modes.
+The map can prepare up to two tiles in one background command buffer after each preview frame. The producer visits each slot at most once per batch. It skips any slot still in use by the display queue and publishes both tiles together only after Metal reports completion. A single batch can be in flight. Walking and combat still prepare at most one tile per display frame. By default, the same nine textures serve both modes.
+
+An optional Metal experiment, `--expanded-preview-cache`, prepares up to 32 tiles and copies ready tiles in a single blit encoder. It requires nine initial slots and a recommended GPU working set of at least 8 GiB. While the map is open, it adds up to two private textures per batch, checking for 128 MiB of headroom against that recommendation before each allocation. The extra 23 slots cost up to 92 MiB. Allocation failure caps further growth for the session. After returning to play and moving more than eight metres from the resumed camera, the renderer drops the extra slots as soon as the producer is idle. A stationary player can retain them. In-flight draws keep their sources alive.
+
+On an M4 at 1920 × 1080 with 2× MSAA and audio, each comparison used four fresh launches in expanded, default, default, expanded order. All 7,680 frames presented. The regular tours used `--verify-overlay`. Rapid tours used `--quick-browse` without capture.
+
+| Measure across two launches per column | Regular, expanded | Regular, default | Rapid, expanded | Rapid, default |
+|---|---:|---:|---:|---:|
+| Tiles reused on selection | 1,132 / 1,280 | 356 / 1,280 | 3,628 / 9,632 | 2,810 / 9,632 |
+| Selections needing no redraw | 34 / 42 | 0 / 42 | 0 / 316 | 0 / 316 |
+| Median selection GPU time (ms) | 5.89 | 7.22 | 7.15 | 6.92 |
+| Median sample to presentation (ms) on selection | 54.95 | 54.94 | 54.89 | 54.91 |
+| Total background GPU time (ms) | 860 | 399 | 2,415 | 2,502 |
+| Intervals over 25 ms out of 1,918 | 3 | 2 | 1 | 2 |
+| Peak process footprint range (decimal GB) | 3.59–3.64 | 3.46–3.53 | 3.40–3.43 | 3.38–3.41 |
+
+All four regular runs took an extra display interval on first selecting Upper High Street. The larger cache reduced foreground rendering work on regular selections but gave no consistent presentation benefit. The smaller cache remains the default. These trials changed copy batching and capacity together. To repeat, save each run's `build/map-tour.csv` and use `build/geo/bin/python -B check_preview.py --compact --enabled expanded1.csv expanded2.csv --control regular1.csv regular2.csv`. Append `--quick` for rapid browsing. Run `--test --check-sunlight` with and without `--expanded-preview-cache` to check both projections against full redraws, including wrong predictions, a reversal, a long preview and the return to walking.
 
 To compare the two batch sizes, run the map test below in paired, single, single, paired order. Use `--single-preview-tile` for the middle two launches and copy `build/map-tour.csv` after each run. Name the files `pair1.csv`, `single1.csv`, `single2.csv` and `pair2.csv` in order. Run `build/geo/bin/python -B check_preview.py --single --enabled pair1.csv pair2.csv --control single1.csv single2.csv`. The checker verifies the observed batch sizes, identical transition workloads and reuse of the preview lighting at every confirmation.
 

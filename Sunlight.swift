@@ -15,6 +15,9 @@ final class Sunlight {
         let scale,x,z:Int
     }
     private var staging=[MTLTexture]()
+    private var previewCapacity=9
+    private var resumedAt:P?
+    private let expanded=CommandLine.arguments.contains("--expanded-preview-cache")
     private var staged=[Key:Int]()
     private var lastEye:P?
     private typealias Job=(key:Key,slot:Int)
@@ -134,6 +137,11 @@ final class Sunlight {
                 guard let tile=gpu.makeTexture(descriptor:tex) else {break}
                 staging.append(tile)
             }
+        }
+        // Walking only needs two strips and one corner. A destination can
+        // change both complete maps. Allocate the extra slots on demand.
+        if staging.count==9 && expanded && gpu.recommendedMaxWorkingSetSize>=8*1024*1024*1024 {
+            previewCapacity=32
         }
         for map in [fine,wide,patch]+staging {StaticMesh.register(map)}
     }
@@ -272,12 +280,15 @@ final class Sunlight {
     }
     private func install(_ work:MTLCommandBuffer,_ source:MTLTexture,_ map:MTLTexture,_ x:Int,_ z:Int) {
         let copy=work.makeBlitCommandEncoder()!
+        transfer(copy,source,map,x,z)
+        copy.endEncoding()
+    }
+    private func transfer(_ copy:MTLBlitCommandEncoder,_ source:MTLTexture,_ map:MTLTexture,_ x:Int,_ z:Int) {
         let k=Self.side/4
         copy.copy(from:source,sourceSlice:0,sourceLevel:0,sourceOrigin:MTLOrigin(x:0,y:0,z:0),
                   sourceSize:MTLSize(width:k,height:k,depth:1),
                   to:map,destinationSlice:0,destinationLevel:0,
                   destinationOrigin:MTLOrigin(x:((x+2)&3)*k,y:((z+2)&3)*k,z:0))
-        copy.endEncoding()
     }
     // Approach a grid edge over many frames. Rasterise at most one
     // entering tile per frame into separate storage. The active toroidal
@@ -329,9 +340,27 @@ final class Sunlight {
                     }
                 }
             }
-            candidates=ranked.sorted{$0.1>$1.1}.prefix(staging.count).map{$0.0}
+            candidates=ranked.sorted{$0.1>$1.1}.prefix(previewCapacity).map{$0.0}
         }
-        schedule(candidates,limit:previewBatch)
+        if candidates.count<=staging.count {schedule(candidates,limit:previewBatch);return}
+        // Only grow once there is a real miss beyond the current slots.
+        // On memory pressure keep using the completed prefix.
+        let needed=min(candidates.count,staging.count+previewBatch)
+        if needed>staging.count {
+            let side=Self.side/4
+            let desc=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.rg16Float,width:side,height:side,mipmapped:false)
+            desc.usage=[.renderTarget];desc.storageMode = .private
+            while staging.count<needed {
+                guard device.currentAllocatedSize+128*1024*1024<device.recommendedMaxWorkingSetSize,
+                      let tile=device.makeTexture(descriptor:desc) else {
+                    previewCapacity=staging.count
+                    candidates=Array(candidates.prefix(previewCapacity))
+                    break
+                }
+                staging.append(tile)
+            }
+        }
+        schedule(Array(candidates.prefix(staging.count)),limit:previewBatch)
     }
 
     private func schedule(_ wanted:[Key],limit:Int=1) {
@@ -398,6 +427,9 @@ final class Sunlight {
             moving.encode(work!)
             mirror.encode(work!,V(eye.x,eye.y,eye.z),moving)
         }
+        // Group completed copies. The shared scratch tile must still be
+        // installed immediately before it is reused for another draw.
+        var copies=[Job]()
         for i in 0..<2 {
             let span=i==0 ? 128.0:512.0
             let cell=span/4, centre=floor(xz/cell+0.5)*cell
@@ -411,7 +443,8 @@ final class Sunlight {
                     if reuse,let old=previous,x>=old.x-2,x<old.x+2,z>=old.y-2,z<old.y+2 {continue}
                     let map=i==0 ? fine:wide
                     if previous != nil,let slot=staged[Key(scale:i,x:x,z:z)] {
-                        install(work!,staging[slot],map,x,z)
+                        if !expanded {install(work!,staging[slot],map,x,z)}
+                        else {copies.append((Key(scale:i,x:x,z:z),slot))}
                         lastRead[slot]=work!
                         hits+=1
                     } else {
@@ -425,7 +458,25 @@ final class Sunlight {
             if painted<16 {slides+=1}
             centres[i]=centre;updates+=1
         }
+        if !copies.isEmpty {
+            let blit=work!.makeBlitCommandEncoder()!
+            for (key,slot) in copies {
+                transfer(blit,staging[slot],key.scale==0 ? fine:wide,key.x,key.z)
+            }
+            blit.endEncoding()
+        }
         pending.removeAll(keepingCapacity:true)
+        if previewHint != nil {resumedAt=nil}
+        else if staging.count>9 && resumedAt==nil {resumedAt=xz}
+        else if let resumedAt,distance_squared(resumedAt,xz)>64,writing==nil,staging.count>9 {
+            // Live command buffers retain their source textures. Keep the
+            // original nine registered slots for upcoming walking crossings.
+            staged=staged.filter{$0.value<9}
+            lastRead=lastRead.filter{$0.key<9}
+            staging.removeLast(staging.count-9)
+            nextSlot%=9
+            self.resumedAt=nil
+        }
         if updates != before || previewHint==nil {prediction=nil}
         if writing==nil,live != nil,updates==before,let prior=lastEye {
             if let hint=previewHint {preview(hint)}
@@ -617,14 +668,21 @@ extension Sunlight {
                 // A wrong prediction, a reversal and a non-adjacent click
                 // all have to produce both complete maps on the first frame.
                 var used=0
-                for (from,hint,to,frames) in [(0,1,1,6),(1,0,0,12),(1,2,6,3),(6,3,3,12),(3,4,0,0)] {
+                for (from,hint,to,frames) in [(0,1,1,6),(1,0,0,12),(1,2,6,3),(6,3,3,12),(3,4,0,0),(6,2,2,34)] {
                     staged.removeAll()
                     frame(viewpoints[from].p)
                     for _ in 0..<frames {frame(viewpoints[from].p,viewpoints[hint].p)}
-                    let prior=hits
+                    let prior=hits, slots=staging.count
                     frame(viewpoints[to].p)
+                    print("Preview transfer",from,hint,to,frames,slots,hits-prior,"copied")
+                    if frames>0 {precondition(staging.count==slots)}
+                    else {precondition(staging.count==9)}
                     if from==0 && hint==1 && to==1 {
-                        precondition(hits-prior==(previewBatch==2 ? 9:6))
+                        precondition(hits-prior==min(staging.count,previewBatch*frames))
+                    }
+                    if frames==34 {
+                        precondition(hits-prior==candidates.count)
+                        print("Verified complete preview cache",hits-prior,"squares in",staging.count,"slots")
                     }
                     if hint==to {
                         precondition(hits>prior)
@@ -641,6 +699,8 @@ extension Sunlight {
                         precondition(memcmp(actual.contents(),reference.contents(),bytes)==0)
                     }
                 }
+                frame(viewpoints[2].p+P(9,0))
+                precondition(staging.count==9 && staged.values.allSatisfy{$0<9} && lastRead.keys.allSatisfy{$0<9})
                 print("Verified predicted, reversed and unpredicted preview lighting with \(used) cached tiles")
             }
             staged.removeAll()
