@@ -2759,6 +2759,16 @@ All 44 standard shaded views passed the comparison below. Across 26,904,960 pixe
 
 Four 1080p Swan Walk replays ran in private, memoryless, memoryless, private order. Each cleared nine drones in 19 shots with full shield. Median GPU times were 9.93, 10.32, 10.58 and 10.11 ms respectively. All 3,069 frames presented. The two memoryless runs held 52.70 fps with no interval over 25 ms. Median poll to display rose from 36.15 ms in the first run to 55.05–55.07 ms in the next three, including the final private run. Two earlier frames were awaiting display at almost every measured poll in those three runs. These results establish a memory saving. They do not establish an improvement in latency or frame rate.
 
+#### Contact sampling offsets
+
+[ContactLight.swift](ContactLight.swift) keeps screen coordinates and depth calculations at 32 bits. The shader works out how far it can move from the current pixel to each side of the viewport, limits those distances to 64 pixels and stores them as signed 16-bit integers. The search extends at most 48 pixels. Clipping each signed displacement before adding it back to the full screen coordinate preserves the sampling positions, including on the map preview boundary. The `--wide-contact` control uses 32-bit displacements in the same shader.
+
+Run `swiftc -O check_contact_offsets.swift -o build/check-contact-offsets && build/check-contact-offsets` from the repository root. [check_contact_offsets.swift](check_contact_offsets.swift) reads the production shader and checks every byte in the two unfiltered shadow masks. Synthetic depth includes fine relief, steps, distant surfaces and broad planes. The test covers a full 1920 × 1080 texture and an offset 957 × 782 viewport with both forward and reversed depth. After four warm-ups it alternates execution order over 40 pairs. Each command runs the shadow pass three times. Reported GPU times are per pass and exclude readback, depth creation and the subsequent smoothing pass.
+
+On the M4, all four unfiltered masks matched byte for byte, including a separate comparison against the shader from `ea9e812`. Across three runs at 1080p with reversed depth, the median GPU time for this pass was 0.732–0.739 ms with narrow offsets and 0.774–0.786 ms with wide offsets. In the 44-view town comparison against the previous build, 549 of 26,904,960 pixels changed with a maximum channel difference of nine levels. These captures include the entire renderer.
+
+Six High Street controller replays alternated the offset widths in narrow, wide, narrow, wide, narrow, wide order at 1080p with 2× MSAA and audio. All 4,790 frames presented and AppKit reported the window visible at every submission. The narrow runs achieved 47.18, 46.37 and 45.03 fps. The wide runs achieved 49.91, 46.20 and 43.31 fps. The isolated GPU saving did not produce a consistent frame pacing improvement.
+
 #### Paired contact samples
 
 Each pair of opposite rays shares the rotated offsets at three distances. The shader rounds each offset once, then clips the positive and negative positions separately to the viewport. This matters at the edges of the small map previews. Each ray still has its own horizon and the filter still uses all nine neighbouring pixels.

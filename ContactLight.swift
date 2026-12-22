@@ -17,7 +17,8 @@ final class ContactLight {
         // SceneKit render pass. The resolved depth, contact mask and final
         // colour are sampled, blended or presented after the pass ends.
         tileStorage=device.supportsFamily(.apple1) && !CommandLine.arguments.contains("--private-msaa")
-        let library=try! device.makeLibrary(source:Self.source+"\n"+MarkDisplay.source,options:nil)
+        let offsets=CommandLine.arguments.contains("--wide-contact") ? "#define WIDE_OFFSETS 1\n":""
+        let library=try! device.makeLibrary(source:offsets+Self.source+"\n"+MarkDisplay.source,options:nil)
         let d=MTLRenderPipelineDescriptor()
         d.label="Short-range contact light"
         d.vertexFunction=library.makeFunction(name:"screen")
@@ -191,6 +192,15 @@ final class ContactLight {
         const float2 rays[4]={float2(1,0),float2(.707,.707),float2(0,1),float2(-.707,.707)};
         float3 steps=(float3(0,1,2)+radial)/3.0;
         float3 radii=max(1.0,radius*steps*steps);
+        // Offsets span at most 48 pixels. Clip the limits before narrowing
+        // so even very large targets keep full-width absolute coordinates.
+        #ifdef WIDE_OFFSETS
+        typedef int2 Offset;
+        #else
+        typedef short2 Offset;
+        #endif
+        Offset lo=Offset(max(bounds.xy-p,int2(-64)));
+        Offset hi=Offset(min(bounds.zw-p,int2(64)));
         #pragma clang loop unroll(full)
         for (int i=0;i<4;i++) {
             float2 horizon=0;
@@ -198,12 +208,12 @@ final class ContactLight {
             float2 dir=float2(ray.x*rotation.x-ray.y*rotation.y,dot(ray,rotation.yx));
             #pragma clang loop unroll(full)
             for (int j=0;j<3;j++) {
-                int2 delta=int2(round(dir*radii[j]));
+                Offset delta=Offset(round(dir*radii[j]));
                 #pragma clang loop unroll(full)
                 for (int k=0;k<2;k++) {
-                    int2 q=clamp(p+(k==0 ? delta:-delta),bounds.xy,bounds.zw);
-                    float sampleZ=depthAt(z,q,lens);
-                    float3 d=eye*(sampleZ-centre)+float3(float2(q-p)*(sampleZ/lens.z),0);
+                    Offset shift=clamp(k==0 ? delta:-delta,lo,hi);
+                    float sampleZ=depthAt(z,p+int2(shift),lens);
+                    float3 d=eye*(sampleZ-centre)+float3(float2(shift)*(sampleZ/lens.z),0);
                     float dist2=dot(d,d);
                     float angle=(dot(n,d)-(.002+scale*.12))*rsqrt(max(dist2,1e-8));
                     float falloff=saturate(1.0-dist2*1.6);
