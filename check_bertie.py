@@ -129,10 +129,74 @@ def upper_windows():
     assert contrast.min()>30, contrast
 
 
+def openings():
+    # Pixel columns read on the 1300 x 400 crop of the page-one aerial.
+    # Fit the 1D perspective along the eaves with the two gables and the
+    # change in roof span. Omit the obscured openings at the west tree.
+    doors, entries, divisions = map(np.array, read('build/bertie-openings'))
+    width = np.hypot(138.63, 32.33)
+    t = (822-53)/(1212-53)
+    k = (99.70/t-width)/(width-99.70)
+
+    def column(x):
+        return 53 + 1159*x/(width+(width-x)*k)
+
+    old = np.array([0,15.95,32.01,44.38,56.99,70.99,84.97,99.70,121.03,width])
+    side = np.where(np.arange(9)%2, 1, -1)
+    previous = np.where(side==1, old[:-1]+3.13, old[1:]-3.13)
+    for label, pixels, before, actual in [
+            ('Large openings', [267,302,450,493,672,722,976,1033], previous[1:], doors[1:]),
+            ('Entries', [238,340,410,538,626,770,927,1084], (previous+4.1*side)[1:], entries[1:])]:
+        a = np.abs(column(before)-pixels)
+        b = np.abs(column(actual)-pixels)
+        print(label, 'old/new mean absolute offset (px)', round(a.mean(),2), round(b.mean(),2),
+              'new max', round(b.max(),2))
+        assert b.max()<3 and b.mean()<a.mean()*.10
+    for i, centres in enumerate(zip(doors, entries)):
+        assert all(divisions[i] < p < divisions[i+1] for p in centres)
+        assert abs(centres[0]-centres[1]) > 3.46
+
+
+def glazing():
+    grid = np.array(read('survey')['elevation']).reshape(-1,311)/100
+    axis = np.array([138.63,32.33])
+    axis /= np.linalg.norm(axis)
+    doors = read('build/bertie-openings')[0]
+    focal = 400/np.tan(np.deg2rad(51/2))
+
+    def level(x, z):
+        return height([608.35,784.42]+axis*x+axis[::-1]*[-z,z],grid)
+
+    def sample(x, rise):
+        h = level(door,0)+rise-level(camera,10.6)-1.67
+        depth = (10.6-inset)*np.cos(.158)+h*np.sin(.158)
+        i = round(640+focal*(x-camera)/depth)
+        j = round(400-focal*(h*np.cos(.158)-(10.6-inset)*np.sin(.158))/depth)
+        return image[j-3:j+4,i-7:i+8].mean((0,1))
+
+    for unit, camera, offsets in [(12,56.99,[-1.326,-.442,.442,1.326]),
+                                  (16,120.30,[-1.42,0,1.42]),
+                                  (17,120.30,[-1.61,-.805,0,.805,1.61])]:
+        name = 'glazed' if unit==12 else 'lights'
+        image = np.array(Image.open(f'build/bertie-{name}.png').convert('RGB'),float)
+        door = doors[unit-9]
+        inset = .163 if unit==12 else .186
+        for offset in offsets:
+            x = door+offset
+            pane = sample(x,1.54)
+            assert pane.max()<115 and pane[2]>pane[0], (unit,offset,pane)
+            if unit==12:
+                assert sample(x,1.9).max()<115 and sample(x,2.94).min()>190
+            else:
+                paint = sample(x,1.9)
+                assert paint[2]-pane[2]>85
+                assert (paint[0]>135)==(unit==16)
+        print('Unit',unit,'verified',len(offsets),'panes and surrounding finish')
+
+
 def shutters():
-    # The tree over unit 10 hides part of its lintel. Measure the clear
-    # lower portion of both shutters in the same row of the game image.
-    image = np.array(Image.open('build/bertie-unit.png').convert('RGB'),float)
+    # Measure both visible shutters at the boundary of Units 14 and 15.
+    image = np.array(Image.open('build/bertie-pair.png').convert('RGB'),float)
     assert image.shape == (800,1280,3)
     r,g,b = image.transpose(2,0,1)
     blue = (b>r*1.65) & (g>r*1.35) & (b>77)
@@ -143,16 +207,18 @@ def shutters():
         pair = runs[runs[:,1]-runs[:,0]>50]
         assert len(pair)==2, pair
         depth = (10.6-.142)/(np.cos(.158)-(400-y)/focal*np.sin(.158))
-        x = 14.6+(pair-640)*depth/focal
+        x = 85.0+(pair-640)*depth/focal
         widths = x[:,1]-x[:,0]
         centres = x.mean(axis=1)
         assert np.allclose(widths,4.59,atol=.06), widths
-        assert np.allclose(centres,[12.82,19.08],atol=.05), centres
+        assert np.allclose(centres,[82.01,87.99],atol=.05), centres
     print('Visible blue shutter widths (m)',widths.round(2),'centres',centres.round(2))
 
 
 if __name__ == '__main__':
     check()
+    openings()
+    glazing()
     shutters()
     cabin()
     upper_windows()

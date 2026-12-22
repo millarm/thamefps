@@ -11,9 +11,26 @@ enum Bertie {
     static let u=normalize(range[1]-range[0]), n=P(-u.y,u.x)
     static let width=distance(range[0],range[1])
     static func at(_ x:Double,_ z:Double)->P {range[0]+u*x+n*z}
-    // Ratios from the letting plan, with the wider bays snapped to the
-    // change in span. Values are distances from the western corner.
-    static let splits=[0.0,15.95,32.01,44.38,56.99,70.99,84.97,99.70,121.03,width]
+    // Metres east from the west gable. The letting diagram establishes the
+    // order, but the openings in the aerial do not alternate at every unit.
+    static let splits=[0.0,15.95,32.46,44.38,56.99,70.99,84.97,99.70,120.30,width]
+    static let doors=[12.82,29.88,35.04,54.35,59.85,82.01,87.99,117.10,123.35]
+    static let entries=[9.02,26.16,39.96,49.17,65.53,76.43,93.65,111.64,128.86]
+    static let windows:[[Double]]=[
+        [1.71,3.54,5.37,7.20],[18.31,20.36,22.41,24.46],
+        [41.76,43.32],[45.72,47.44],[67.42,69.28],[72.55,74.53],
+        [95.23,97.18,98.78],[101.20,103.15,105.20,107.14,109.17],
+        [132.06,133.87,135.77,137.76,139.54]]
+    static let slots=[[-1.42,0.0,1.42],[-1.61,-0.805,0,0.805,1.61]]
+    static func stalls(_ i:Int)->[Double] {
+        let left=entries[i]<doors[i]
+        let extent=left ? entries[i]-splits[i]:splits[i+1]-entries[i]
+        let count=max(0,Int((extent-1.42)/2.55))
+        return (0..<count).map {k in
+            let dx=0.25+2.55*Double(k)
+            return left ? splits[i]+dx:splits[i+1]-dx-2.55
+        }
+    }
     static func fit(_ town:inout Town,_ roofs:inout [Int:Roof],_ survey:Survey) {
         for (id,p) in [(north,range),(south,opposite)] {
             let i=town.buildings.firstIndex{$0.id==id}!, old=town.buildings[i]
@@ -75,17 +92,25 @@ enum Bertie {
                 precondition(distance(hit.point,p)<0.001 && hit.normal.y>0.9)
             }
         }
+        try JSONEncoder().encode([doors,entries,splits]).write(to:URL(fileURLWithPath:"build/bertie-openings.json"))
         for i in 0..<9 {
-            let left=splits[i], right=splits[i+1], shutter=i%2==0 ? right-3.13:left+3.13
-            let entrance=shutter+(i%2==0 ? -4.1:4.1)+0.3
-            for (x,kind) in [(shutter,SurfaceKind.metal),(entrance,.glass)] {
+            let shutter=doors[i], entrance=entries[i]+0.3
+            precondition(shutter-2.46>splits[i] && shutter+2.46<splits[i+1])
+            for x in stalls(i) {
+                precondition(x+2.55<shutter-2.46 || x>shutter+2.46)
+                precondition(x+2.55<entries[i]-1.1 || x>entries[i]+1.1)
+            }
+            var probes:[(Double,SurfaceKind)]=[(shutter+0.32,.metal),(entrance,.glass)]
+            if i==3 {probes[0]=(shutter+0.44,.glass)}
+            if i>=7 {probes+=slots[i-7].map{(shutter+$0,.glass)}}
+            for (x,kind) in probes {
                 let p=at(x,0), y=world.survey.height(p)+1.55
                 precondition(world.clear(p+n*1.1) && !world.clear(p-n*0.1))
                 let hit=world.contact(v(p+n*1.1,y),v(p-n,y))
                 precondition(hit?.material==kind,"Loading bay \(i+9) expected \(kind)")
             }
         }
-        print("Verified both Bertie Road roofs, nine shutters, glazed doors and approaches")
+        print("Verified both Bertie Road roofs, eight shutters, eight vision panels, glazed frontage and nine entrance approaches")
     }
 }
 
@@ -105,8 +130,8 @@ extension World {
         collect(.metal)
         for i in 0..<9 {
             let a=Bertie.splits[i]-half, b=Bertie.splits[i+1]-half
-            let side=i%2==0 ? -1.0:1.0
-            let door=side<0 ? b-3.13:a+3.13, entry=door+4.1*side
+            let door=Bertie.doors[i]-half, entry=Bertie.entries[i]-half
+            let side=entry<door ? -1.0:1.0
             let probe=residential.register(Front(m,f.point((a+b)/2,0.36),f.u),3.25,"bertie/\(i+9)")
             func pane(_ x:Double,_ z:Double,_ w:Double,_ lo:Double,_ hi:Double) {
                 windows.add(residential.probes[probe],probe,f,x,w,lo,hi,
@@ -114,12 +139,55 @@ extension World {
             }
             let floor=survey.height(f.point(door,0))-ground
             let top=min(h-0.35,floor+4.63)
-            let paint=i==7 ? 0x86bbd6:0x237cc1
+            let paint=[0x236cb0,0x1265b8,0xcacdd0,0x204c7e,0x126bc4,
+                       0x228ccf,0x218ad0,0x9bcde1,0x1078bc][i]
             f.box(door,0.066,4.91,0.12,floor-0.42,top+0.21,frame)
             f.panel(door,0.135,4.59,floor-0.4,top,paint)
-            for y in stride(from:floor+0.08,to:top,by:0.115) {
-                f.panel(door,0.142,4.59,y,y+0.011,0x275b87)
+            if i==3 {
+                // The fourth opening has a blue-framed glazed lower section
+                // and a long white fascia in place of a rolling door.
+                f.box(door,0.154,4.62,0.066,floor+2.44,floor+3.46,white)
+                f.box(door,0.157,4.59,0.056,floor+2.34,floor+2.46,blue)
+                f.sign("12",0.86,0.44,0.193,floor+2.95,frame,door)
+                for j in -2...2 {
+                    let x=door+Double(j)*0.884
+                    f.box(x,0.168,0.066,0.086,floor,floor+2.36,blue)
+                }
+                collect(.metal)
+                for j in 0..<4 {
+                    let x=door+(Double(j)-1.5)*0.884
+                    f.panel(x,0.159,0.814,floor+0.24,floor+2.32,0x314654)
+                    pane(x,0.163,0.81,floor+0.25,floor+2.31)
+                }
+                collect(.glass)
+            } else {
+                // Rolled edges catch light and cast narrow shadows up close.
+                let rib=i==7 ? 0x6da4c5:(i==2 ? 0x939fa3:0x295a84)
+                for y in stride(from:floor+0.08,to:top,by:0.115) {
+                    let a=f.pos(door-2.295,0.135,y), b=f.pos(door+2.295,0.135,y)
+                    let fold=v(f.n*0.008,0.012)
+                    m.quad(a,b,b+fold,a+fold,rib)
+                    m.quad(a+fold,b+fold,b+V(0,0.034,0),a+V(0,0.034,0),paint)
+                }
+                if i>=7 {
+                    if i==8 {
+                        for y in [0.41,1.54,3.33] {
+                            f.panel(door,0.148,4.58,floor+y-0.14,floor+y+0.14,0x93d4e4)
+                        }
+                    }
+                    for dx in Bertie.slots[i-7] {
+                        let x=door+dx
+                        f.box(x,0.157,0.641,0.045,floor+1.391,floor+1.689,frame)
+                        collect(.metal)
+                        f.panel(x,0.183,0.553,floor+1.44,floor+1.64,0x233d50)
+                        pane(x,0.186,0.55,floor+1.442,floor+1.638)
+                        collect(.glass)
+                    }
+                }
             }
+            // Small exterior light and a bracket on the entrance side.
+            f.box(door+side*2.83,0.089,0.31,0.14,top-0.24,top+0.02,metal)
+            f.box(door+side*2.83,0.186,0.24,0.10,top-0.20,top-0.038,white)
             f.box(door,0.135,4.93,0.27,top,top+0.185,blue)
             f.box(door,0.152,4.64,0.058,floor-0.16,floor+0.085,0x303338)
             for s in [-1.0,1.0] {
@@ -144,9 +212,8 @@ extension World {
                 pane(entry+s,0.155,0.688,floor+0.33,floor+2.25)
                 pane(entry+s,0.152,0.688,4.69,h-0.33)
             }
-            let space=b-a-8.32, count=max(2,Int(space/1.53))
-            for j in 0..<count {
-                let x=entry+side*(1.12+(Double(j)+0.5)*space/Double(count))
+            for position in Bertie.windows[i] {
+                let x=position-half
                 for level in 0...1 {
                     if level==0 && (i==1 || i==5) {continue}
                     let lo=level==0 ? floor+0.94:4.68, hi=level==0 ? floor+2.18:h-0.32
@@ -268,12 +335,8 @@ extension World {
         }
         precondition(islands.count==4)
         for i in 0..<9 {
-            let a=Bertie.splits[i], b=Bertie.splits[i+1]
-            let sign=i%2==0 ? 1.0:-1.0
-            let edge=sign>0 ? a:b
-            for j in 0..<Int((b-a-8)/2.55) {
-                let x=edge+sign*(Double(j)*2.55+0.38)
-                let next=x+sign*2.55
+            for x in Bertie.stalls(i) {
+                let next=x+2.55
                 if islands.contains(where:{distance($0,simd_clamp($0,P(min(x,next),2.1),P(max(x,next),7.1)))<1.38}) {continue}
                 for line in [x,next] {
                     ribbon(Bertie.at(line,2.1),Bertie.at(line,7.1),0.084,0.049,0xddd8c9)

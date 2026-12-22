@@ -574,6 +574,9 @@ if CommandLine.arguments.contains("--test") {
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
         for (name,x,z,target,pitch) in [("bertie-unit",14.6,10.6,14.6,0.158),
+                                        ("bertie-pair",85.0,10.6,85.0,0.158),
+                                        ("bertie-lights",120.3,10.6,120.3,0.158),
+                                        ("bertie-glazed",56.99,10.6,56.99,0.158),
                                         ("bertie-west",106.3,12.7,79.8,0.106),
                                         ("bertie-east",74.2,9.3,96.4,0.106)] {
             let p=Bertie.at(x,z), d=Bertie.at(target,0)-p
@@ -665,7 +668,7 @@ if CommandLine.arguments.contains("--test") {
         for (label,face,axis) in [
             ("pub",SixBells.left-laneAxis*1.6,laneAxis),
             ("terrace",BellsRow.start+BellsRow.u*3.97,BellsRow.u),
-            ("loading",Bertie.at(82.4,0.023),Bertie.u),
+            ("loading",Bertie.at(78.48,0.023),Bertie.u),
             ("old",Hall.point(-4.85,-1.4375),Hall.along),
             ("house",row.point(row.splits[0]/2,0.009),row.u),
             ("render",BellLane.point(5.96,0),BellLane.axis)] {
