@@ -4,6 +4,7 @@ import json
 import broadwaters
 import arnold
 import blake
+import stock
 import mapbox_earcut as ear
 import numpy as np
 from national_grid import registration
@@ -309,6 +310,9 @@ if __name__=='__main__':
         key=b['id']
         if key in CUSTOM:continue
         poly=sh.Polygon(b['points'])
+        if stock.owns(key):
+            models[key]=stock.roof(key,poly,survey['roofs'][str(key)])
+            continue
         data=samples(poly,osm if key in osm_ids else derived)
         model=fit(poly,b,data)
         # Small outbuildings and plots with a mixed skyline can fail the

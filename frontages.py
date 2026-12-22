@@ -15,6 +15,7 @@ import rasterio
 import shapely as sh
 
 from annexes import divide
+import stock
 
 
 def load(name):
@@ -32,6 +33,9 @@ for name in ('ground', 'first', 'surface'):
     with rasterio.open(f'build/{name}.tif') as ds:
         assert ds.res == (1, 1) and ds.crs.to_epsg() == 27700
         rasters[name], grid = ds.read(1).astype(float), ds.transform
+old = stock.outdated_cells(rasters['ground'].shape, grid)
+for name in ('first', 'surface'):
+    rasters[name][old] = rasters['ground'][old]
 footprints = {str(b['id']): b['points'] for b in town['buildings'] + survey['buildings']}
 
 
@@ -75,7 +79,7 @@ def chimneys():
     for key, home in homes.items():
         roof = roofs.get(key)
         # The brick cottage terraces already have stacks on their party walls.
-        if not roof or roof['kind'] in ('estimated', 'flat') or (home['style'] == 'cottage' and home['splits']):
+        if stock.owns(key) or not roof or roof['kind'] in ('estimated', 'flat') or (home['style'] == 'cottage' and home['splits']):
             continue
         p, r, c = cells(sh.Polygon(footprints[key]).buffer(-.4))
         if len(p) < 12:

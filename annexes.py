@@ -17,6 +17,7 @@ import rasterio
 import shapely as sh
 
 import roofs as R
+import stock
 from national_grid import registration
 
 FIRST = 9800000000
@@ -214,7 +215,7 @@ if __name__ == '__main__':
     result, rows, skipped = [], [], []
     for b in town['buildings']+survey['buildings']:
         key = str(b['id'])
-        if b['id'] in custom or key not in models or models[key]['kind'] == 'clinic' or sh.Polygon(b['points']).area < 55:
+        if b['id'] in custom or stock.owns(b['id']) or key not in models or models[key]['kind'] == 'clinic' or sh.Polygon(b['points']).area < 55:
             continue
         # The centre was matched to photographs building by building.
         if np.hypot(*np.mean(b['points'], axis=0)) < 150 or b['id'] == NELSON:

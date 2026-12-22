@@ -18,6 +18,7 @@ import rasterio
 import shapely as sh
 
 import roofs as R
+import stock
 from national_grid import registration
 
 KINDS = {'flat', 'gable', 'hip', 'double', 'estimated'}
@@ -248,7 +249,7 @@ if __name__ == '__main__':
     result, rows, tried, failed, tested = {}, [], 0, [], []
     for b in town['buildings']+survey['buildings']:
         key = str(b['id'])
-        if b['id'] in custom or key not in homes or models.get(key, {}).get('kind') not in KINDS:
+        if b['id'] in custom or stock.owns(b['id']) or key not in homes or models.get(key, {}).get('kind') not in KINDS:
             continue
         if 'wing' in homes[key] or 'garageRun' in homes[key]:
             continue
