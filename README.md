@@ -1233,7 +1233,7 @@ So 43 are likely to be buildings that the model should have. The 123 on open gro
 Many streets run beside a tall hedge that belongs to a side garden, a works or a field. [hedges.py](hedges.py) samples both sides of every named street once a metre in the 2022 Environment Agency first-return surface. It keeps continuous raised strips near the back of the pavement, 1 to 3 m high and at least 5 m long, with lower ground behind them and nothing in the model there yet. That gives 300 sections, 2.1 km in all.
 
 - **Surveyed:** which stretches have a hedge, and its height.
-- **Estimated:** species and trimming. Every hedge is drawn about 0.9 m thick, though many are thicker. Where the survey puts a hedge on the estimated pavement, it is moved to the back of the pavement. Some sections could be overgrown fences or walls.
+- **Estimated:** species and trimming. Every hedge is drawn about 0.9 m thick, though many are thicker. Where the survey puts a hedge on the estimated pavement, it is moved to the back of the pavement. Some sections are really fences or walls. A comparison by eye found one, a timber fence by Pearce Court.
 - **Left out for play:** hedges within 18 m of the Business Park combat course, which needs open sightlines.
 
 Three stretches were compared by eye with Google Street View (April 2026 where dated). Nothing was measured, traced or saved into the project. On Towersey Road, Garden City and Kingsey Road the hedge is on the right side of the street and about the right height. Two differences remain. The hedge side of Towersey Road has a grass verge, where the model has a pavement. The works side of Garden City has a crash barrier and a verge in front of a lower hedge.
