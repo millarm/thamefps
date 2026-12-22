@@ -1124,8 +1124,10 @@ final class World {
         var localSurvey=try JSONDecoder().decode(Survey.self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("survey.json")))
         var fronts=try JSONDecoder().decode([Int:Home].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("homes.json"))).filter{!LeaTerrace.replaced.contains($0.key) && !Sharman.replaced.contains($0.key)}
         for site in Outer.local.sites {fronts[site.building.id]=site.home}
+        try Annexes.load(url.deletingLastPathComponent(),&fronts)
         homes=fronts
         var fitted=try JSONDecoder().decode([Int:Roof].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("roofs.json")))
+        Annexes.fit(&mapped,&fitted,&localSurvey)
         BertieCourt.fit(&localSurvey,&fitted)
         try Crescent.fit(url,&mapped,&fitted,&localSurvey)
         ParkStreet.fit(&mapped,&fitted,&localSurvey)
@@ -1537,8 +1539,10 @@ final class World {
         let peak=home==nil ? 0:roofs[b.id]?.vertices.map(\.z).max() ?? 0
         let pitchedHome=home != nil && roofs[b.id]?.pitchedHome==true
         let rowShop=SwanRow.shops[b.id]
-        let brick=b.id==SwanLane.east ? 0x9d5740:b.id==98168987 ? 0x9e503d:rowShop?.paint ?? home?.brick(b.id) ?? (office ? 0xe1c296:flats ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][b.id%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6])
-        let roof=b.id==SwanLane.east ? 0x514f50:home?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? (b.id==Bertie.north ? 0xb8bdbe:b.id==Bertie.south ? 0xb8bebe:0xb7bdbe):[0x554847,0x494850,0x854d3d][b.id%3]
+        // Extensions share the colours of the building they adjoin.
+        let origin=Annexes.parent[b.id] ?? b.id
+        let brick=b.id==SwanLane.east ? 0x9d5740:b.id==98168987 ? 0x9e503d:rowShop?.paint ?? (home ?? homes[origin])?.brick(origin) ?? (office ? 0xe1c296:flats ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][origin%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][origin%6])
+        let roof=b.id==SwanLane.east ? 0x514f50:(home ?? homes[origin])?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? (b.id==Bertie.north ? 0xb8bdbe:b.id==Bertie.south ? 0xb8bebe:0xb7bdbe):[0x554847,0x494850,0x854d3d][origin%3]
         if (Arnold.side...Arnold.green).contains(b.id) {arnoldReturn(b,m,h,roof);return}
         if b.id==Broadwaters.gable {
             let model=roofs[b.id]!
@@ -1636,6 +1640,11 @@ final class World {
                 m.wall(a,c,-0.5,h,0xe6dac4)
                 continue
             }
+            let covered=Annexes.cover(b,a,c,self)
+            if covered != nil && Annexes.parent[b.id] != nil {
+                m.wall(a,c,-0.5,h,brick)
+                continue
+            }
             let storefront = !factory && retailEdge(a,c) && shopApproach((a+c)/2,n)
             if EastRow.ids.contains(b.id) && dot(n,EastRow.n)>0.99999 {
                 eastFront(b,Front(m,(a+c)/2,u),len,h,ground)
@@ -1670,6 +1679,7 @@ final class World {
             if !pitchedHome {m.wall(a+n*0.09,c+n*0.09,h-0.19,h+0.05,0x423833)}
             if len<2.1 || h<3 {continue}
             if let home,abs(dot(n,home.n))<0.5 {
+                if covered != nil {continue}
                 gableEnd(home,b,m,a,c,h,ground,peak)
                 continue
             }
@@ -1697,11 +1707,12 @@ final class World {
                 let upper=home==nil ? nil:Home.upperWindow(base,h,peak)
                 for f in 0..<max(floors,upper==nil ? 1:2) {
                     if storefront && f==0 {continue}
-                    let door=home==nil && f==0 && j==count/2
+                    let door=home==nil && Annexes.parent[b.id]==nil && f==0 && j==count/2
                     let level=f==1 ? upper:nil
                     let row=Double(f)*pitch+shift
                     let bottom=level?.lowerBound ?? (row+(door ? 0.06:0.84))
                     var top=level?.upperBound ?? (row+2.42)
+                    if let covered,ground+bottom<covered+0.15 {continue}
                     if let grade {
                         // A low eave can accommodate a shorter sash but must
                         // never truncate the door leaf or its fanlight.

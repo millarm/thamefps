@@ -14,12 +14,15 @@ from pyproj import Transformer
 import rasterio
 import shapely as sh
 
+from annexes import divide
+
 
 def load(name):
     return json.loads(Path(name + '.json').read_text())
 
 
 town, survey, homes, roofs, streets = map(load, ('town', 'survey', 'homes', 'roofs', 'streets'))
+divide(town, survey, homes, roofs)
 lon, lat = town['origin']
 to_grid = Transformer.from_crs(4326, 27700, always_xy=True)
 to_world = Transformer.from_crs(27700, 4326, always_xy=True)

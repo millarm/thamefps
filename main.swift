@@ -161,6 +161,7 @@ if CommandLine.arguments.contains("--test") {
     checkRoofs()
     checkHomes()
     checkFrontages(world)
+    checkAnnexes(world)
     checkMarston()
     Cromwell.check(world)
     Weldon.check(world)
