@@ -162,6 +162,7 @@ if CommandLine.arguments.contains("--test") {
     checkRoofs()
     checkHomes()
     checkFrontages(world)
+    checkOutbuildings(world)
     checkKerbCars(world)
     checkAnnexes(world)
     checkWings(world)

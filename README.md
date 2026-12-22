@@ -1171,7 +1171,7 @@ Differences that remain:
 - Real streets have more parked cars than the next section adds, and many stand partly on the pavement.
 - Hampden Avenue and the rest of Maple Road have long clipped hedges along the pavement that the grids mostly miss.
 - Churchill Crescent has a tall clipped hedge at its junction. The model has open grass there.
-- Garden City has buff-brick bungalows with garages, low brick walls and timber fences. The model has the bungalows but not the garages, walls or fences.
+- Garden City has buff-brick bungalows with garages, low brick walls and timber fences. The model has the bungalows and some of the garages, but not the walls or fences.
 
 Run `build/geo/bin/python -B frontages.py` to rebuild `frontages.json`, then `bash build.sh --bake-homes` and `bash build.sh --bake-walk`.
 
@@ -1205,13 +1205,36 @@ A few surveyed plants on verges now stand inside a new house.
 
 [homes.py](homes.py) also has a second, more tolerant pass for homes without a front. It accepts homes on footpaths (121) and address points on or near a wall, and spaces the doors evenly. The number of homes comes from the address points. Which wall is the front, and where each door stands, are estimates.
 
-Run `build/geo/bin/python -B survey.py`, then `roofs.py`, `annexes.py`, `wings.py`, `homes.py`, then `annexes.py`, `wings.py` and `homes.py` once more so that new houses keep their fronts whole, then `gardens.py`, `frontages.py`, `drive_cars.py` and `kerb_cars.py`, followed by `bash build.sh --bake-cars`, `--bake-homes` and `--bake-walk`.
+Run `build/geo/bin/python -B survey.py`, then `roofs.py`, `annexes.py`, `wings.py`, `homes.py`, then `annexes.py`, `wings.py` and `homes.py` once more so that new houses keep their fronts whole, then `gardens.py`, `frontages.py`, `drive_cars.py`, `kerb_cars.py` and `outbuildings.py`, followed by `bash build.sh --bake-cars`, `--bake-homes` and `--bake-walk`.
 
 ### Outlines that overlap a road or neighbour
 
 The importer dropped any Ordnance Survey outline that lapped over a road or another building, even by a square metre. That lost whole blocks, such as two at St Andrews Court. It also lost one house of many pairs, where OpenStreetMap has only the other. [clipped.py](clipped.py) cuts the overlap away and keeps a piece if it holds an address no building has yet, is at least 3.8 m wide and 34 m² in area, and has a roof in the 2022 surface. This adds 26 buildings. The cut edges follow the neighbouring outline, so a shared wall can be up to about a metre out. Within 150 m of the Town Hall nothing is added, because that area was matched to photographs building by building.
 
-Of 5,409 distinct address points more than 218 m from the Town Hall, 539 now have no building within a metre, down from 1,129. At least 90 of these stand in open fields beside the Western Bypass and Weavers Branch, where neither OpenStreetMap nor OS OpenMap Local shows a road or a building. They look like numbers reserved for homes not yet built or mapped, so nothing is drawn there. Others are land, substations or outbuildings.
+Of 5,409 distinct address points more than 218 m from the Town Hall, 539 now have no building within a metre, down from 1,129. At least 90 of these stand in open fields beside the Western Bypass and Weavers Branch, where neither OpenStreetMap nor OS OpenMap Local shows a road or a building. They look like numbers reserved for homes not yet built or mapped, so nothing is drawn there. The 539 divide roughly like this:
+
+| Where the address point is | Count |
+| --- | --- |
+| Within 5 m of the centre line of a road, so probably a street record or a plot entrance | 180 |
+| Open ground in the 2022 survey, and on no current Ordnance Survey outline | 123 |
+| The two fields | 98 |
+| On a current Ordnance Survey outline that is not drawn | 61 |
+| 1 to 5 m from a drawn building | 55 |
+| In or beside a garage, store or shed added below | 7 |
+| On a solid raised surface with no outline | 6 |
+| On low or leafy ground | 9 |
+
+So 67 are likely to be buildings that the model should have. The 123 on open ground may be homes built since the survey, such as those by Mays Field, but no source used here shows their shape.
+
+### Garages, stores and sheds
+
+The maps leave out most small outbuildings. [outbuildings.py](outbuildings.py) looks for compact, solid blocks between 1.75 and 4.6 m high in the 2022 Environment Agency surface that nothing else in the model explains. It fits a rectangle to each, one height level at a time, so that a garage is parted from the hedge or roof it touches. A block is kept if the rectangle matches its outline and a flat or evenly pitched roof fits its top within 22 cm. That gives 808 outbuildings.
+
+- **Surveyed:** position, size, height and roof shape, limited by the one-metre grid. Sides can be up to about a metre out, and some irregular garages are narrower than in life.
+- **Estimated:** what each one is. The 321 with room for a car and an open way to a road are drawn as garages, with a door for about every 2.9 m of width. The rest are 290 brick stores and 197 timber sheds, divided by floor area. Doors, materials, colours and the paving before the garages are estimates.
+- **Left out:** anything within 150 m of the Town Hall, more than 38 m from a house front, on a road or parking space, or shaped like a parked van. Some real sheds are lost this way, and a few caravans or dense hedges may have been drawn as buildings.
+
+Run `outbuildings.py` last, after `kerb_cars.py`, because blocks must stay clear of parked cars and planting. [Outbuildings.swift](Outbuildings.swift) draws them and checks that each one blocks walking and shots.
 
 ### The Stock Road estate
 
