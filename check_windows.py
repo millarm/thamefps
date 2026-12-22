@@ -279,7 +279,7 @@ def check():
     recovered = {f'street/{b}/{i}' for b, sides in [(9701000007,[2]),(9701000012,[0,2]),(9701000017,[2])]
                  for i in sides}
     assert {k for k in streets if k.startswith('street/97010000')} == recovered
-    assert len(set(streets)-recovered) == 712 and not any(k.split('/')[1] in garages for k in streets)
+    assert len(set(streets)-recovered) == 705 and not any(k.split('/')[1] in garages for k in streets)
     assert {key for key in atlas if key.startswith('east/')} == {'east/107', 'east/108', 'east/109'}
     assert {key for key in atlas if key.startswith('greyhound/')} == {'greyhound/upper', 'greyhound/court'}
     assert {key for key in atlas if key.startswith('bazaar/')} == {'bazaar/1038739039', 'bazaar/1038739040'}

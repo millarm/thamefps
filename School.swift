@@ -5,7 +5,7 @@ import simd
 /// site's main axis, with d increasing towards the south. Heights are above the
 /// site datum. The mapped footprints still control walking.
 enum School {
-    enum Style {case sixties, range, hall, tiled, cabin, phoenix, sports, plain, victorian, band, modern, science, slate, link, stone, umber}
+    enum Style {case sixties, range, hall, tiled, cabin, phoenix, sports, plain, victorian, band, modern, science, slate, link, stone, umber, barley, church, steel}
     enum Shape {case profile, hip, hipped, pyramid, corner}
     struct Frame {
         let origin:P, u:P
@@ -14,16 +14,42 @@ enum School {
     }
     struct Site {
         let name:String, datum:Double, main:Frame, blocks:[Block]
-        var turned=[Int:Frame](), extra=[Int:[[V]]]()
+        var turned=[Int:Frame](), extra=[Int:[[V]]](), outlines=[Int:[P]]()
         func frame(_ id:Int)->Frame {turned[id] ?? main}
         func triangles(_ id:Int)->[[V]] {blocks.filter{$0.id==id}.flatMap{$0.roof}+(extra[id] ?? [])}
+        func points(_ id:Int)->[P]? {outlines[id]?.map{frame(id).at($0.x,$0.y)}}
+        /// Files for check_schools.py: roofs, then any outlines that replace the map.
+        func save(_ name:String) throws {
+            try export().write(to:URL(fileURLWithPath:"build/\(name)-school-roofs.json"))
+            let plans=Dictionary(uniqueKeysWithValues:outlines.keys.map{(String($0),points($0)!.map{[$0.x,$0.y]})})
+            try JSONEncoder().encode(plans).write(to:URL(fileURLWithPath:"build/\(name)-school-outlines.json"))
+        }
         /// Roof triangles as map x, map z and height above sea level.
         func export() throws->Data {
             try JSONEncoder().encode(Set(blocks.map(\.id)).sorted().flatMap{id in triangles(id).map{t in t.map{q in
                 let p=frame(id).at(q.x,q.y);return [p.x,p.y,q.z+datum]}}})
         }
     }
-    static let sites=[LowerSchool.site,UpperSchool.site,JohnHampden.site]
+    /// Replace mapped outlines that do not match the survey. The flat mesh
+    /// keeps the roof area checks and wall height consistent with the new plan.
+    static func fit(_ town:inout Town,_ roofs:inout [Int:Roof]) {
+        for site in sites {for (id,plan) in site.outlines {
+            let i=town.buildings.firstIndex{$0.id==id}!, points=site.points(id)!
+            let low=site.blocks.filter{$0.id==id}.map{k in k.line.map(\.y).min()!-k.floor}.min()!
+            town.buildings[i]=Building(id:id,name:town.buildings[i].name,points:points,height:low)
+            let xs=Set(plan.map(\.x)).sorted(), ds=Set(plan.map(\.y)).sorted()
+            var vertices=points.map{V($0.x,$0.y,0)}, faces=[Int]()
+            for (a,b) in zip(xs,xs.dropFirst()) {
+                for (c,d) in zip(ds,ds.dropFirst()) where inside(P((a+b)/2,(c+d)/2),plan) {
+                    let k=vertices.count
+                    for q in [P(a,c),P(b,c),P(b,d),P(a,d)] {let p=site.frame(id).at(q.x,q.y);vertices.append(V(p.x,p.y,0))}
+                    faces += [k,k+1,k+2,k,k+2,k+3]
+                }
+            }
+            roofs[id]=Roof(kind:"flat",base:low,vertices:vertices,faces:faces,edges:(0..<plan.count).flatMap{[$0,($0+1)%plan.count]})
+        }}
+    }
+    static let sites=[LowerSchool.site,UpperSchool.site,JohnHampden.site,BarleyHill.site,StJosephs.site]
     static let lookup=Dictionary(uniqueKeysWithValues:sites.enumerated().flatMap{(i,s) in Set(s.blocks.map(\.id)).map{($0,i)}})
     static func site(_ id:Int)->Site {sites[lookup[id]!]}
 
@@ -173,8 +199,9 @@ extension World {
             if cross(b-a,c-a).y>0 {m.tri(a,b,c,tint)} else {m.tri(a,c,b,tint)}
         }
         for k in blocks {
-            let tiled=[.tiled,.victorian,.slate,.stone].contains(k.style)
-            let tiles=k.style == .slate || k.style == .stone ? [0x54575a,0x4d5154,0x5b5e5f,0x505355,0x575a5b]:k.style == .victorian ? [0x6d5243,0x745646,0x66493b,0x7a5c49,0x6f503f]:clay
+            let pitched=Set(k.line.map(\.y)).count>1
+            let tiled=[.tiled,.victorian,.slate,.stone,.church].contains(k.style) || k.style == .barley && pitched
+            let tiles=[.slate,.stone,.church].contains(k.style) ? [0x54575a,0x4d5154,0x5b5e5f,0x505355,0x575a5b]:k.style == .victorian ? [0x6d5243,0x745646,0x66493b,0x7a5c49,0x6f503f]:clay
             let tint=k.style == .sports ? 0x758087:k.style == .cabin ? 0x8d8f8c:k.style == .science ? 0x4a545c:k.style == .modern ? 0x8f989b:0x6e6f6d
             for t in k.roof {up(t,tiled ? tiles[0]:tint)}
             if tiled {
@@ -209,10 +236,11 @@ extension World {
                 let f=S.front(k,side,m), length=S.length(k,side)
                 for run in S.runs(k,side) {
                     let from=run.from, to=run.to
+                    if k.style == .church {continue}
                     // Follow the roof edge with a shallow fascia or gutter.
                     let ink=k.style == .sports ? 0x2f8fb0:k.style == .range ? 0xdcdad2:k.style == .hall ? 0x7f2c36:
                         k.style == .phoenix ? 0x3d434d:k.style == .cabin ? 0xc9cac4:k.style == .modern || k.style == .link ? 0xe2e4e0:k.style == .science ? 0x30383e:dark
-                    let deep=k.style == .sports ? 0.45:k.style == .phoenix ? 0.36:k.style == .hall ? 0.4:0.2
+                    let deep=k.style == .sports ? 0.45:k.style == .phoenix ? 0.36:k.style == .steel ? 0.42:k.style == .hall ? 0.4:0.2
                     for (s,e) in S.cuts(k,side,from,to) {
                         let a=S.height(k,side,s)+0.03, c=S.height(k,side,e)+0.03, z=0.09
                         m.quad(f.pos(s,z,a-deep),f.pos(e,z,c-deep),f.pos(e,z,c),f.pos(s,z,a),ink)
@@ -333,6 +361,32 @@ extension World {
                             let x=from+pitch*(Double(j)+0.5)
                             schoolSash(f,x,1.0,base+1.05,base+min(3.0,eave-0.35),3,6,collect)
                         }
+                    case .barley:
+                        guard clear>=2.2 && eave>2 else {continue}
+                        // White casements in red surrounds, repeated upstairs on the tall block.
+                        let red=0x8e3038, bays=max(1,Int(clear/3.8)), pitch=clear/Double(bays), w=min(2.2,pitch-0.8)
+                        func casement(_ x:Double,_ lo:Double,_ hi:Double) {
+                            f.box(x,0.012,w+0.2,0.05,lo-0.1,hi+0.1,red)
+                            panes(f,x-w/2,x+w/2,lo,hi-0.42,1.1,white)
+                            panes(f,x-w/2,x+w/2,hi-0.38,hi,1.1,white)
+                        }
+                        for j in 0..<bays {
+                            let x=from+pitch*(Double(j)+0.5)
+                            if clear>11 && j==bays/2 {door(f,x,1.7,base,red,white)}
+                            else {casement(x,base+0.95,base+min(2.35,eave-0.35))}
+                            if eave>5.5 {casement(x,base+3.75,base+5.15)}
+                        }
+                    case .steel:
+                        // Dark framed glazing from floor to fascia, with brick between.
+                        guard clear>=2.6 && eave>2.2 else {continue}
+                        let bays=max(1,Int(clear/5.2)), pitch=clear/Double(bays), w=pitch-1.3, black=0x25282b
+                        for j in 0..<bays {
+                            let x=from+pitch*(Double(j)+0.5), head=eave-0.48
+                            panes(f,x-w/2,x+w/2,base+0.15,base+0.85,1.2,black)
+                            panes(f,x-w/2,x+w/2,base+0.9,base+head-0.5,1.2,black)
+                            panes(f,x-w/2,x+w/2,base+head-0.45,base+head,1.2,black)
+                        }
+                    case .church: break
                     case .umber:
                         guard clear>=2.6 && eave>2.2 else {continue}
                         // Tall white windows wrap the corners below a pale spandrel.
@@ -404,6 +458,7 @@ extension World {
             let f=S.front(blocks[0],b.id==LowerSchool.phoenix ? 0:1,m)
             f.rod(f.pos(0.1,0.1,-0.8),f.pos(0.1,0.1,5.2),0.05,dark)
         }
+        if b.id==StJosephs.church {stJosephs(m,collect)}
         if b.id==JohnHampden.house {johnHampden(m,collect)}
         if site.name==UpperSchool.site.name {upperSchool(b,m,panes,collect)}
         collect(.metal)
@@ -418,6 +473,8 @@ extension World {
         case .cabin:tint=0xc9c4b4
         case .phoenix:tint=0x494b55
         case .stone:tint=0xc39d69
+        case .church:tint=0x985a43
+        case .steel:tint=0x754632
         case .umber:tint=0x6b4c44
         case .victorian:tint=0xa45a3d
         case .modern:tint=0x985a43

@@ -3,6 +3,7 @@
 Run after --test --render, with the EA rasters in build. The block heights were
 read from the same survey, so this is a fit check and not independent evidence."""
 import json
+from pathlib import Path
 import numpy as np, rasterio, shapely as sh
 from shapely.ops import unary_union
 from national_grid import registration
@@ -12,7 +13,9 @@ SITES={
               105274482,105274485,331926944,331926951,331926952,804723605],0.98),
     'upper':([168205991,168205992,168206000,168206002,168206004,168206688,168206690,
               331926937,729719312],0.98),
-    'hampden':([331922857,331922864,331922866,331922867,9000000739],0.98)}
+    'hampden':([331922857,331922864,331922866,331922867,9000000739],0.98),
+    'barley':([105355171,105355174,105355180,105355184,105355313,105355773,105356034,105356930,105356935],0.98),
+    'josephs':([97682968,152403605,152660478,168207203],0.98)}
 town=json.load(open('town.json'));lon,lat=town['origin'];grid=registration()
 buildings=town['buildings']+json.load(open('survey.json'))['buildings']
 for name,(IDS,cover) in SITES.items():
@@ -20,6 +23,10 @@ for name,(IDS,cover) in SITES.items():
     plan=[sh.Polygon(t[:,:2]) for t in tris]
     outline={b['id']:sh.Polygon(b['points']).buffer(0) for b in buildings if b['id'] in IDS}
     assert len(outline)==len(IDS)
+    # Some outlines are corrected to the survey when the game loads.
+    fitted=Path('build/'+name+'-school-outlines.json')
+    if fitted.exists(): outline.update({int(i):sh.Polygon(p) for i,p in json.load(open(fitted)).items()})
+    assert set(outline)==set(IDS)
     roof=unary_union([p.buffer(0.02) for p in plan]);mapped=unary_union(list(outline.values()))
     missing,extra=mapped.difference(roof).area,roof.difference(mapped).area
     print(name,f'Outline {mapped.area:.0f} m2, not roofed {missing:.0f} m2, beyond outline {extra:.0f} m2')

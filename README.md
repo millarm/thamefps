@@ -1282,6 +1282,36 @@ These parts are estimates:
 
 The survey shows a low strip along the south side of the infant block that is missing from the OpenStreetMap outline, so it is not modelled. Fences, gates and play equipment are left out.
 
+### Barley Hill Primary School
+
+[BarleyHill.swift](BarleyHill.swift) replaces nine generic buildings with 34 blocks. The site is mostly single-storey classrooms with crossing gables, around a hall and one two-storey block. Heights are from the 1 m Environment Agency surface model.
+
+The OpenStreetMap outlines here sit up to 2.7 m from the surveyed roofs, and they miss two links and part of a temporary classroom. The game replaces them when it loads with outlines traced from the survey, so walking and collisions follow the corrected plan.
+
+Photographs on the school’s [home page](https://www.barley-hill.oxon.sch.uk/) show orange-red brick gables and a window in a dark red surround. They do not show a whole building. These parts are estimates:
+
+- the size and position of every window and door
+- the brown roof tiles and the white temporary buildings
+- the extent of the paving and playground
+
+Two nearby survey outlines are left as generic buildings because it is not clear that they belong to the school. Play equipment, fences and gates are left out.
+
+### St Joseph’s Church and School
+
+[StJosephs.swift](StJosephs.swift) replaces four generic buildings on Brook Lane with 20 blocks. Heights are from the 1 m Environment Agency surface model.
+
+The church was designed by John D. Holmes and opened in June 1997, according to [Taking Stock](https://taking-stock.org.uk/building/thame-st-joseph/). Its road front follows the photographs there and in [Patrick Comerford’s article](https://www.patrickcomerford.com/2025/10/saint-josephs-church-in-thame-has.html). They show the slate roofs, gabled windows with timber tracery, half-timbered gable, spirelet, entrance and red sign. Photographs on the [school’s website](https://www.st-josephs.oxon.sch.uk/) show the dark framed glazing and deep fascia of the main school block.
+
+The survey shows a sloping-roofed wing at the south-east corner of the school that is missing from OpenStreetMap. Its outline is added from the survey.
+
+These parts are estimates:
+
+- the rear and end walls of the church, which repeat details from the road front
+- the walls of the new wing, the smaller pitched building and the temporary classroom
+- the spacing of the school’s glazing
+
+The church entrance is drawn flat on the wall, although the real one is recessed. No photographs or people are included for either site.
+
 ### Residential garages and Ireton Court
 
 [Garages.swift](Garages.swift) uses the 13 individual garage buildings and two garage rows tagged in the local OpenStreetMap extract, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL 1.0. [garages.json](garages.json) is derived from the same footprint and survey data as the housing layer. In Explore, select **15 Ireton Court** to walk down the service lane. Compare `build/ireton.png`, `ireton-back.png` and `ireton-door.png`. The two rows follow [way 734238650](https://www.openstreetmap.org/way/734238650) and [way 734238651](https://www.openstreetmap.org/way/734238651). Their front walls measure 22.92 m and 27.95 m and face the mapped service road. The fitted flat roofs sit about 2.40 m and 2.54 m above the local building datums. Eight and ten closed bays are estimated from these lengths.
