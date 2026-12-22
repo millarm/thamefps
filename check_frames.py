@@ -435,6 +435,39 @@ def presentation_modes(path, rows):
               f'median GPU end to presentation {statistics.median(delays):.2f} ms')
 
 
+def street_views(rows):
+    """Group displayed intervals by the view at the end of each interval."""
+    if "camera_east_m" not in rows[0]:
+        return []
+    groups = {}
+    for i, row in enumerate(rows):
+        east, south, height, pitch, yaw = (
+            float(row[key]) for key in ("camera_east_m", "camera_south_m", "camera_height_m",
+                                       "camera_pitch_rad", "camera_yaw_rad"))
+        if not all(map(math.isfinite, (east, south, height, pitch, yaw))) or not row["street"]:
+            raise ValueError(f"invalid camera location at frame {i}")
+        if not i or row["map_visible"] == "true" or rows[i-1]["map_visible"] == "true":
+            continue
+        heading = math.floor(-yaw * 4 / math.pi + .5) % 8
+        key = (row["street"], math.floor(east/20), math.floor(south/20), heading)
+        groups.setdefault(key, []).append(row)
+    return sorted(groups.items(), key=lambda pair: sum(float(r["interval_ms"]) > 25
+                                                       for r in pair[1]), reverse=True)
+
+
+def report_streets(rows):
+    for (name, x, z, direction), group in street_views(rows)[:5]:
+        late = [r for r in group if float(r["interval_ms"]) > 25]
+        if not late:
+            break
+        compass = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")[direction]
+        gpu = statistics.median(float(r["gpu_ms"]) for r in group)
+        worst = max(late, key=lambda r: float(r["interval_ms"]))
+        print(f"  {name} facing {compass}, 20 m square centred at ({20*x+10}, {20*z+10}),"
+              f" {len(late)}/{len(group)} intervals over 25 ms, median GPU {gpu:.2f} ms,"
+              f" longest {float(worst['interval_ms']):.2f} ms at frame {worst['frame']}")
+
+
 def audit(path):
     with path.open(newline="") as stream:
         rows = list(csv.DictReader(stream))
@@ -500,6 +533,7 @@ def audit(path):
         print(f"  {name} (ms): median {values[n//2]:.2f}, p95 {values[95*n//100]:.2f}, max {values[-1]:.2f}")
 
     long_intervals(path, rows)
+    report_streets(rows)
     depth = presentation_depth(rows)
     print("  earlier frames awaiting presentation at poll (frames: polls): " +
           ", ".join(f"{n}: {depth[n]}" for n in sorted(depth)))

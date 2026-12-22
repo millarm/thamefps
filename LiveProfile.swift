@@ -15,6 +15,7 @@ private final class FrameSample: @unchecked Sendable {
     var busyAcquisition=false, direct=false, cadenceProbe=false
     var simulated=0.0, shots=0, bursts=0, cleared=0
     var pollWait=0.0, encoded=0.0, pixels=CGSize.zero, resizeTick=0
+    let eye=camera.position, pitch=Double(camera.eulerAngles.x)
     let yaw=Double(camera.eulerAngles.y)
     let site:Int, fixedYaw:Double
     private var end=0.0, notified=0.0
@@ -458,7 +459,7 @@ final class LiveProfile {
             catch {print(error);exit(3)}
         }
         let start=frames[0].start
-        var output="frame,simulation_s,draw_s,encode_ms,gpu_ms,presented_s,draw_to_present_ms,interval_ms,callback,error,sunlight_updates,acquire_ms,sample_to_present_ms,sample_interval_ms,gpu_end_s,notified_s,site,fixed_yaw_rad,camera_yaw_rad,width_px,height_px,resize_tick,sunlight_slides,sunlight_prepared,sunlight_hits,sunlight_immediate,prefetch_gpu_ms,prefetch_errors,busy_acquisition,direct_presentation,cadence_probe,map_visible,simulation_ms,shots,active_bursts,drones_cleared,poll_wait_ms\n"
+        var output="frame,simulation_s,draw_s,encode_ms,gpu_ms,presented_s,draw_to_present_ms,interval_ms,callback,error,sunlight_updates,acquire_ms,sample_to_present_ms,sample_interval_ms,gpu_end_s,notified_s,site,fixed_yaw_rad,camera_yaw_rad,width_px,height_px,resize_tick,sunlight_slides,sunlight_prepared,sunlight_hits,sunlight_immediate,prefetch_gpu_ms,prefetch_errors,busy_acquisition,direct_presentation,cadence_probe,map_visible,simulation_ms,shots,active_bursts,drones_cleared,poll_wait_ms,camera_east_m,camera_south_m,camera_height_m,camera_pitch_rad,street\n"
         var delivered=[Double](), gpu=[Double](), latency=[Double](), response=[Double](), cadence=[Double](), errors=0, skipped=0, pending=0
         var mapIntervals=[Double]()
         for (i,s) in frames.enumerated() {
@@ -474,7 +475,10 @@ final class LiveProfile {
             let period=i>0 ? (s.sampled-frames[i-1].sampled)*1000:0
             if time>0 {response.append(sampleTime)}
             if i>0 {cadence.append(period)}
-            output+="\(i),\(s.simulation),\(s.start-start),\(s.encoded*1000),\(cost*1000),\(time>0 ? time-start:0),\(time>0 ? (time-s.start)*1000:0),\(interval),\(callback),\(error),\(s.sunlightUpdates),\(wait),\(sampleTime),\(period),\(end-start),\(notified-start),\(s.site),\(s.fixedYaw),\(s.yaw),\(Int(s.pixels.width)),\(Int(s.pixels.height)),\(s.resizeTick),\(s.sunlightSlides),\(s.prepared),\(s.hits),\(s.immediate),\(s.prefetchGPU*1000),\(s.prefetchErrors),\(s.busyAcquisition),\(s.direct),\(s.cadenceProbe),\(s.mapVisible),\(s.simulated*1000),\(s.shots),\(s.bursts),\(s.cleared),\(s.pollWait*1000)\n"
+            // Resolve names after the replay so the lookup cannot delay a frame.
+            let street=streetName(P(Double(s.eye.x),Double(s.eye.z))).replacingOccurrences(of:"\"",with:"\"\"")
+            output+="\(i),\(s.simulation),\(s.start-start),\(s.encoded*1000),\(cost*1000),\(time>0 ? time-start:0),\(time>0 ? (time-s.start)*1000:0),\(interval),\(callback),\(error),\(s.sunlightUpdates),\(wait),\(sampleTime),\(period),\(end-start),\(notified-start),\(s.site),\(s.fixedYaw),\(s.yaw),\(Int(s.pixels.width)),\(Int(s.pixels.height)),\(s.resizeTick),\(s.sunlightSlides),\(s.prepared),\(s.hits),\(s.immediate),\(s.prefetchGPU*1000),\(s.prefetchErrors),\(s.busyAcquisition),\(s.direct),\(s.cadenceProbe),\(s.mapVisible),\(s.simulated*1000),\(s.shots),\(s.bursts),\(s.cleared),\(s.pollWait*1000),"
+            output+="\(s.eye.x),\(s.eye.z),\(s.eye.y),\(s.pitch),\"\(street)\"\n"
         }
         let path=mapTour ? "build/map-tour.csv":(tour ? "build/tour.csv":"build/live.csv")
         do {try output.write(toFile:path,atomically:true,encoding:.utf8)}
