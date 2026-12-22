@@ -1282,6 +1282,7 @@ final class World {
             let stock=SCNMaterial()
             stock.lightingModel = .lambert
             stock.isDoubleSided=true
+            stock.shaderModifiers=[.surface:Front.packagePrint]
             stock.emission.contents=color(0x17130f)
             g.materials=[stock]
             let fronts=shelfFronts[key]!.vert

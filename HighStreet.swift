@@ -205,7 +205,8 @@ private struct ShopRange {
             for i in -1...1 {f.panel(x,0.048,width*0.52,1.48+Double(i)*0.188,1.55+Double(i)*0.188,0x687889)}
             return
         }
-        let palette=[0xdb9a3e,0x964934,0x829342,0xdedbc0,0x668292,0xa7844b,0x9b3636]
+        let (stock,flat)=world.shopBatches(f)
+        let chemist=world.glazing.probes[probe].name=="Boots"
         for j in 0..<3 {
             let y=low+0.22+Double(j)*0.39
             f.box(x,-0.59,width,0.57,y,y+0.046,0x918471)
@@ -214,8 +215,7 @@ private struct ShopRange {
             for k in 0..<cols {
                 let col=Double(k)+0.5, centre=x+width*(col/Double(cols)-0.5)
                 let seed=Int(abs(x*11))+j*9+k/3
-                f.box(centre,-0.47,0.135,0.185,y+0.046,y+0.21+Double(seed%3)*0.043,palette[seed%7])
-                f.panel(centre,-0.375,0.119,y+0.114,y+0.159,white)
+                stock.package(flat,centre,-0.426,0.135,y+0.046,y+0.21+Double(seed%3)*0.043,seed,chemist)
             }
         }
     }
