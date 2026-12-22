@@ -223,6 +223,22 @@ build/Thame.app/Contents/MacOS/Thame --test --render --profile --replay
 - `--replay` renders the entire challenge at 1920 × 1080 with a simulated 60 Hz input stream, the HUD and a 48 kHz stereo mix combining the continuous environment with 47 synthesized clips. It saves `profile.csv`, `replay.wav`, `warning.png`, `impact.png` and `clear.png`. The timing columns separate simulation and audio, scene updates and readback, and HUD composition. The synchronous work includes copying images into CPU memory. Physical input, output-device latency and live display pacing require separate verification.
 - Optional `bash replay.sh` exports `build/Thame-Replay.mp4` from the same run with a 1.2 s result animation. It uses FFmpeg from PATH or installs imageio-ffmpeg in the build environment. The encoder runs concurrently and can affect timing. No encoder is needed to play. Pass a number from 2 to 7 to export another course. For example, `bash replay.sh 5` uses the gamepad driver and writes `build/Thame-Course-5.mp4`. Replays share a temporary audio and profiling output, so run one at a time.
 
+### Live scenery comparison
+
+On an Apple M4 at 1920 × 1080 with 2× MSAA and audio, I compared the parent `7eb9a3e` and the scenery commit `74b7976`. Each build used its checked-in reflections. This isolates the scenery change before the later reflection refresh. I ran baseline, scenery, scenery, baseline in separate processes with no other build or game profile running. Background macOS services were active. The cameras rotate once in 2.4 seconds at each stop. The three residential views were checked visually for visible panels.
+
+| View | Median GPU ms before | After | GPU p95 ms before | After |
+| --- | ---: | ---: | ---: | ---: |
+| Church Meadow | 7.18 | 8.36 | 10.45 | 11.75 |
+| Tennis Courts | 7.26 | 8.49 | 9.55 | 11.73 |
+| Northern estate | 7.36 | 7.34 | 10.75 | 10.47 |
+| Eastern estate | 6.93 | 7.15 | 10.45 | 10.71 |
+| Southern estate | 6.69 | 6.85 | 8.87 | 9.58 |
+
+Each cell uses 252 samples across two runs, excluding entry frames. Both sports grounds cost roughly 1.2 ms more GPU time at the median. All four runs displayed all 635 frames. The 95th percentile presentation interval stayed at 18.97 ms at every site. One baseline interval reached 37.95 ms on the northern estate. Both scenery runs held 52.70 fps without any intervals over 25 ms. These short sweeps establish performance at this display cadence. They do not establish sustained 60 fps.
+
+Run `python3 -B compare_scenery.py 7eb9a3e 74b7976` from a checkout containing both revisions. The script extracts isolated copies under `build/scenery-*`, substitutes the five identical viewpoints in each live tour, adjusts the expected stop count in each copy’s frame checker, and saves logs, CSV files and frame audits there. It leaves the playable app untouched. Allow about 1.2 GB for both builds.
+
 ### Live display test
 
 Run this from the repository root with a display attached. A temporary window plays the challenge with scripted controls and audio, then exits. It leaves the mouse free. Keep the window visible during the test.
