@@ -71,9 +71,13 @@ def stop_posts(path):
     r, g, b = read(path)
     assert r.shape == (576, 768)
     steel = (r < 49) & (g < 55) & (b < 67)
-    columns = steel[420:455, 287:452].mean(axis=0) > .74
-    spans = [s[0] for s in find_objects(label(columns)[0])]
-    return np.array([287+(s.start+s.stop-1)/2 for s in spans if 2 <= s.stop-s.start <= 7])
+    # A rear support visible through the glass is interrupted by the
+    # seat. Keep the partially shaded edges for the centroid, but
+    # require the core to cover at least 90% of the scan.
+    coverage = steel[420:455, 287:452].mean(axis=0)
+    spans = [s[0] for s in find_objects(label(coverage > .74)[0])]
+    return np.array([287+(s.start+s.stop-1)/2 for s in spans
+                     if 2 <= s.stop-s.start <= 7 and coverage[s].max() >= .90])
 
 
 def check_stop():

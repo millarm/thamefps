@@ -125,44 +125,14 @@ extension World {
             let angle=Double(i)*Double.pi/2
             let normal=across*cos(angle)+along*sin(angle), tangent=P(-normal.y,normal.x)
             let base=turret+normal*1.26
-            let center=v(base,14.12)
             let f=Front(m,base,-tangent)
-            f.circle(0,-0.005,14.12,1.065,0x161b23)
-            for s in [-1.0,1.0] {
-                for h in [13.24,15.0] {
-                    f.circle(s*0.954,0.013,h,0.109,0xae905a)
-                    f.circle(s*0.954,0.019,h,0.066,0x302a27)
-                }
-                f.box(s*1.125,0.025,0.063,0.09,12.98,15.18,0x937647)
-            }
-            f.circle(0,0.008,14.12,0.965,0xb0925d)
-            f.circle(0,0.011,14.12,0.925,0xe2dfcf)
-            f.circle(0,0.014,14.12,0.648,0x35312e)
-            f.circle(0,0.016,14.12,0.628,0xf5ebd7)
+            let dialStart=m.vert.count
             hallClockTrim(f)
-            let numerals=["XII","I","II","III","IV","V","VI","VII","VIII","IX","X","XI"]
-            for j in 0..<12 {
-                let theta=Double(j)*Double.pi/6
-                let radial=v(-tangent*sin(theta),cos(theta))
-                let horizontal=v(-tangent*cos(theta),-sin(theta))
-                let origin=center+v(normal*0.021,0)+radial*0.775
-                let chars=Array(numerals[j])
-                for (i,ch) in chars.enumerated() {
-                    let p=origin+horizontal*((Double(i)-Double(chars.count-1)/2)*0.092)
-                    func stroke(_ a:Double,_ b:Double) {
-                        let top=p+radial*0.1+horizontal*a, low=p-radial*0.1+horizontal*b
-                        let w=horizontal*0.014
-                        m.quad(top-w,top+w,low+w,low-w,0x252327)
-                    }
-                    if ch=="I" {stroke(0,0)}
-                    else if ch=="V" {stroke(-0.04,0);stroke(0.04,0)}
-                    else {stroke(-0.038,0.038);stroke(0.038,-0.038)}
-                }
-            }
             for q in [-0.9,-0.3,0.3,0.9] {
-                f.panel(q,0.025,0.45,12.21,12.75,0x1e2025)
-                for k in 0..<5 {
-                    let y=12.24+Double(k)*0.103
+                f.panel(q,0.025,0.49,11.97,12.31,0xbcb9ad)
+                f.panel(q,0.025,0.49,12.31,12.75,0x1e2025)
+                for k in 0..<2 {
+                    let y=12.36+Double(k)*0.195
                     f.box(q,0.048,0.44,0.074,y,y+0.035,0x77716b)
                 }
             }
@@ -176,60 +146,135 @@ extension World {
             f.m.tri(f.pos(-0.46,0.045,14.063),f.pos(-0.46,0.045,14.177),f.pos(-0.61,0.045,14.12),0x151819)
             f.circle(0,0.055,14.12,0.088,0x24201b)
             f.circle(0,0.061,14.12,0.038,0xc0a363)
-            let left=turret+normal*1.62+tangent*1.62, right=turret+normal*1.62-tangent*1.62
-            let l=turret+normal*0.49+tangent*0.49, r=turret+normal*0.49-tangent*0.49
-            structure {
-                m.quad(v(left,15.4),v(right,15.4),v(r,16.0),v(l,16.0),slate)
-                m.tri(v(l,16),v(r,16),v(turret,19.5),0x716f71)
+            hallDetails.append(CornerPart(m,dialStart,.metal))
+            // Flared lead apron, tapered square lantern and rolled seams.
+            let profile=[(1.62,15.4),(1.02,15.66),(0.77,15.99),(0.60,16.30),
+                         (0.50,16.45),(0.345,18.27),(0.21,20.05)]
+            func corner(_ j:Int,_ side:Double)->V {
+                let (r,y)=profile[j]
+                return v(turret+(normal+tangent*side)*r,y)
             }
-            f.rod(v(left,15.41),v(l,16.015),0.032,0x37363a)
-            f.rod(v(l,16.015),v(turret,19.51),0.026,0x444349)
-            f.rod(v(l,16.015),v(r,16.015),0.03,0x4b4945)
+            for j in 1..<profile.count {
+                let a=corner(j-1,1), b=corner(j-1,-1), c=corner(j,-1), d=corner(j,1)
+                structure {m.quad(a,b,c,d,j<5 ? slate:0x77777b)}
+                f.rod(a,d,0.029,0x444349)
+                if j>=4 {f.rod(c,d,0.021,0x504f50)}
+            }
         }
-        block(0,-9.6,0.075,0.075,19.4,20.7,0x292b2e)
-        for i in 0..<7 {
-            let w=0.28*sqrt(1-pow((Double(i)-3)/3.5,2))
-            let h=19.42+0.04*Double(i)
-            block(0,-9.6,w,w,h,h+0.04,0xac8751)
-        }
-        for i in 0..<2 {
-            let axis=i==0 ? across:along
-            let a=turret-axis*0.71, b=turret+axis*0.71
-            m.wall(a,b,20.18,20.23,0x292b2e)
-            m.tri(v(b,20.08),v(b,20.33),v(b+axis*0.27,20.205),0x292b2e)
-            m.wall(a,a+axis*0.23,20.09,20.32,0x292b2e)
-        }
-        block(0,-9.6,0.12,0.12,20.62,20.74,0xb19159)
+        structure {block(0,-9.6,0.55,0.55,20.02,20.13,0x38373b)}
+        let vaneStart=m.vert.count
+        hallVane(Front(m,turret,P(0,1)))
+        hallDetails.append(CornerPart(m,vaneStart,.metal))
     }
 }
 
 extension World {
-    // Raised rim and divided minute track around the four clock faces.
-    // The finer applied metalwork is interpreted from the street views.
+    // Tom Bastin's west view shows the N/S bar broadside and the E/W bar
+    // nearly end-on. Use map north independently of the hall footprint.
+    private func hallVane(_ f:Front) {
+        let iron=0x262831
+        func post(_ y:Double,_ top:Double,_ r:Double) {
+            f.rod(f.pos(0,0,y),f.pos(0,0,top),r,iron,12)
+        }
+        post(20.1,20.63,0.135)
+        post(20.92,23.60,0.035)
+        // Turned base, egg finial and pin head.
+        let profile=[(20.12,0.27),(20.22,0.22),(20.34,0.16),(20.44,0.15),
+                     (20.52,0.19),(20.68,0.226),(20.82,0.226),(20.98,0.174),
+                     (21.07,0.088),(21.09,0.03)]
+        for j in 1..<profile.count {
+            func point(_ i:Int,_ k:Int)->V {
+                let (h,r)=profile[i], a=Double(k)*Double.pi/8
+                return f.pos(r*cos(a),r*sin(a),h)
+            }
+            for k in 0..<16 {
+                f.m.quad(point(j-1,k),point(j-1,k+1),point(j,k+1),point(j,k),0x595557)
+            }
+        }
+        post(23.52,23.65,0.075)
+        post(22.18,22.33,0.077)
+        for bar in [f,Front(f.m,f.origin,P(1,0))] {
+            bar.rod(bar.pos(-0.88,0,22.26),bar.pos(0.88,0,22.26),0.025,iron)
+            for k in [-1.0,1.0] {
+                func trace(_ path:[P],_ radius:Double) {
+                    for (a,b) in zip(path,path.dropFirst()) {
+                        bar.rod(bar.pos(k*a.x,0,a.y),bar.pos(k*b.x,0,b.y),radius,iron,5)
+                    }
+                }
+                trace([P(0,22.10),P(0.09,21.87),P(0.28,21.66),P(0.34,21.54),
+                       P(0.30,21.42),P(0.20,21.39),P(0.12,21.45),P(0.14,21.53),
+                       P(0.20,21.54)],0.022)
+                trace([P(0,21.10),P(0.12,21.55),P(0.09,21.88),P(0.16,22.01),
+                       P(0.23,21.99),P(0.22,21.91),P(0.17,21.90)],0.019)
+            }
+        }
+        // Open iron letters, with thickness so they read from either side.
+        func letter(_ bar:Front,_ x:Double,_ points:[P]) {
+            for (a,b) in zip(points,points.dropFirst()) {
+                bar.rod(bar.pos(x+a.x,0,22.26+a.y),bar.pos(x+b.x,0,22.26+b.y),0.023,iron,6)
+            }
+        }
+        let e=Front(f.m,f.origin,P(1,0))
+        letter(f,-0.89,[P(-0.07,-0.11),P(-0.07,0.11),P(0.07,-0.11),P(0.07,0.11)])
+        letter(f,0.89,[P(0.07,0.10),P(-0.06,0.10),P(-0.08,0.03),P(0.07,-0.03),P(0.06,-0.10),P(-0.08,-0.10)])
+        letter(e,0.89,[P(0.07,0.10),P(-0.07,0.10),P(-0.07,-0.10),P(0.07,-0.10)])
+        letter(e,0.89,[P(-0.07,0),P(0.05,0)])
+        letter(e,-0.89,[P(-0.12,0.11),P(-0.06,-0.11),P(0,0.04),P(0.06,-0.11),P(0.12,0.11)])
+        // Fixed pennant with a forked tail. Its hidden profile is inferred.
+        let blade=Front(f.m,f.origin,normalize(P(-0.88,0.47)))
+        func p(_ x:Double,_ y:Double)->V {blade.pos(x,0,y)}
+        blade.rod(p(-0.74,22.94),p(0.77,22.94),0.032,iron)
+        f.m.quad(p(-0.57,22.77),p(-0.57,23.11),p(0.12,23.17),p(0.12,22.71),iron)
+        f.m.tri(p(-0.57,22.94),p(-0.81,23.17),p(-0.16,23.14),iron)
+        f.m.tri(p(-0.57,22.94),p(-0.81,22.71),p(-0.16,22.74),iron)
+        f.m.tri(p(0.53,22.81),p(0.53,23.07),p(0.81,22.94),iron)
+        let curl=[p(0.06,22.96),p(0.13,23.19),p(0.24,23.27),
+                  p(0.34,23.24),p(0.36,23.15),p(0.30,23.11),p(0.25,23.16)]
+        for (a,b) in zip(curl,curl.dropFirst()) {blade.rod(a,b,0.023,iron,5)}
+    }
+
     private func hallClockTrim(_ f:Front) {
-        let iron=0x20232b, brass=0xb29665, trim=0x494647
+        let iron=0x20232b, trim=0x494647
+        f.panel(0,-0.006,2.29,12.97,15.19,0xd3cfc2)
+        // Eight braces run out from each bezel into the pale case.
+        for j in 0..<8 {
+            let a=Double(j)*Double.pi/4
+            let d=v(f.u*cos(a),-sin(a))*0.065
+            let r=v(f.u*sin(a),cos(a))
+            let p=f.pos(0,0.001,14.12)+r*0.99
+            let q=f.pos(0,0.001,14.12)+r*(j%2==0 ? 1.14:1.52)
+            f.m.quad(p-d,p+d,q+d,q-d,iron)
+        }
+        f.circle(0,0.007,14.12,1.035,iron)
+        f.circle(0,0.012,14.12,0.928,0xf0eee4)
         func rim(_ j:Int,_ r:Double,_ z:Double)->V {
             let a=Double(j)*Double.pi/60
             return f.pos(sin(a)*r,z,14.12+cos(a)*r)
         }
         for j in 0..<120 {
-            f.m.quad(rim(j,1.049,-0.016),rim(j+1,1.049,-0.016),
-                     rim(j+1,1.019,0.062),rim(j,1.019,0.062),trim)
-            f.m.quad(rim(j,1.019,0.062),rim(j+1,1.019,0.062),
-                     rim(j+1,0.954,0.062),rim(j,0.954,0.062),iron)
-            f.m.quad(rim(j,0.954,0.062),rim(j+1,0.954,0.062),
-                     rim(j+1,0.918,0.011),rim(j,0.918,0.011),brass)
+            func band(_ r:Double,_ z:Double,_ inner:Double,_ front:Double,_ tint:Int) {
+                f.m.quad(rim(j,r,z),rim(j+1,r,z),rim(j+1,inner,front),rim(j,inner,front),tint)
+            }
+            band(1.049,0.002,1.019,0.062,trim)
+            band(1.019,0.062,0.954,0.062,iron)
+            band(0.954,0.062,0.914,0.012,trim)
+            band(0.853,0.019,0.804,0.019,iron)
+            band(0.571,0.019,0.514,0.019,iron)
             if j%2==0 {
                 let a=Double(j)*Double.pi/60
-                let d=v(f.u*cos(a),-sin(a))*(j%10==0 ? 0.014:0.007)
-                let p=rim(j,j%10==0 ? 0.862:0.886,0.024), q=rim(j,0.925,0.024)
+                let d=v(f.u*cos(a),-sin(a))*(j%10==0 ? 0.023:0.012)
+                let p=rim(j,0.845,0.023), q=rim(j,0.921,0.023)
                 f.m.quad(p-d,p+d,q+d,q-d,iron)
+            }
+            if j%10==0 {
+                // Twelve broad hour bars with shoulders at the inner ring.
+                f.m.quad(rim(j-2,0.55,0.021),rim(j+2,0.55,0.021),
+                         rim(j+1,0.65,0.021),rim(j-1,0.65,0.021),iron)
+                f.m.quad(rim(j-1,0.65,0.021),rim(j+1,0.65,0.021),
+                         rim(j+1,0.815,0.021),rim(j-1,0.815,0.021),iron)
             }
         }
         for s in [-1.0,1.0] {
-            for y in [13.24,15.0] {
-                f.circle(s*0.954,0.028,y,0.029,brass)
-            }
             f.box(s*1.155,0.048,0.092,0.112,12.99,15.19,iron)
         }
         // Shadow line and individual brackets beneath the flared roof.
@@ -992,9 +1037,23 @@ func checkHall() {
     precondition(distance(lower.point,ray(0,Hall.end,1.5))<0.03)
     precondition(world.unobstructed(ray(-6,10,4),ray(6,10,4)))
     precondition(!world.unobstructed(ray(-6,10,2),ray(6,10,2)))
-    for h in [14.1,17.0] {
-        precondition(!world.unobstructed(ray(-4,-9.6,h),ray(4,-9.6,h)))
+    for k in [-1.0,1.0] {
+        for along in [true,false] {
+            func hit(_ h:Double)->Contact? {
+                let x=along ? 0:k*4, z=along ? k*4:0
+                return world.contact(ray(x,z-9.6,h),ray(0,-9.6,h))
+            }
+            precondition(hit(14.12)?.material == .metal)
+            for (height,radius) in [(16.45,0.50),(18.27,0.345),(19.16,0.2775)] {
+                let impact=hit(height)!
+                precondition(abs(distance(impact.point,ray(0,-9.6,height))-radius)<0.005)
+            }
+            precondition(hit(20.78)?.material == .metal && hit(22.26)?.material == .metal)
+            precondition(hit(23.74)==nil)
+        }
     }
+    precondition(world.unobstructed(ray(-4,-9.16,19.16),ray(4,-9.16,19.16)))
+    print("Validated four dial strikes, tapered spire, finial, compass bars and clear sky")
     precondition(world.clear(point(0,12)) && !world.clear(point(0,11.3)))
     print("Validated Town Hall rear setback, parapet, lower and upper walls and shot clearance")
 }
