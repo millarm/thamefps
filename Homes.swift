@@ -443,7 +443,9 @@ final class DoorAudit {
         // The schools now have modelled entrances in place of generated doors:
         // 64 at Lord Williams's Lower School, 130 at the Upper School, 38
         // at John Hampden and 85 across Barley Hill and St Joseph's.
-        precondition(count>=4215 && raised>380 && buried>370)
+        // Extensions divided from their outlines have none on the sides that
+        // used to carry a generated door, a further 150.
+        precondition(count>=4065 && raised>=364 && buried>=345)
         precondition((0.105...0.115).contains(northRise ?? -1))
     }
 }

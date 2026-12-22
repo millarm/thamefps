@@ -7,6 +7,7 @@ import numpy as np
 import rasterio
 from rasterio.errors import NotGeoreferencedWarning
 from scipy.ndimage import map_coordinates
+from annexes import divide
 
 
 def load(name):
@@ -245,7 +246,9 @@ def check():
     restored = {str(r['building']['id']): r['home'] for r in sites}
     assert len(restored) == len(sites) == 18 and not restored.keys() & homes.keys()
     homes.update(restored)
-    buildings = load('town')['buildings'] + [r['building'] for r in sites] + survey['buildings']
+    town = load('town')
+    divide(town, survey, homes)
+    buildings = town['buildings'] + [r['building'] for r in sites] + survey['buildings']
     assert homes.pop('9000001207')['style']=='south'
     for key in ['9000000470','9000000475']:
         assert homes.pop(key)['style']=='lea'
@@ -278,8 +281,8 @@ def check():
     assert {k for k in atlas if k.startswith('bakery/')} == {'bakery/front','bakery/door','bakery/lane','bakery/wing'}
     # Ordinary end walls carry one small landing window or none, so they need
     # no reflection view. Rear and street walls of the same houses keep theirs.
-    footprints = {str(b['id']): b['points'] for b in load('town')['buildings'] + load('survey')['buildings']}
-    for name, h in load('homes').items():
+    footprints = {str(b['id']): b['points'] for b in buildings}
+    for name, h in homes.items():
         if name not in footprints:
             continue
         front = np.subtract(h['b'], h['a'])
@@ -292,7 +295,7 @@ def check():
             sides = [np.subtract(q, p) for q in (plan[i-1], plan[(i+1) % len(plan)])]
             assert any(abs(np.dot(d, front)) > .85*np.linalg.norm(d) for d in sides if np.any(d)), (name, i)
     assert not any(k.startswith('street/97010000') for k in streets)
-    assert len(set(streets)) == 567 and not any(k.split('/')[1] in garages for k in streets)
+    assert len(set(streets)) == 577 and not any(k.split('/')[1] in garages for k in streets)
     assert {key for key in atlas if key.startswith('east/')} == {'east/107', 'east/108', 'east/109'}
     assert {key for key in atlas if key.startswith('greyhound/')} == {'greyhound/upper', 'greyhound/court'}
     assert {key for key in atlas if key.startswith('bazaar/')} == {'bazaar/1038739039', 'bazaar/1038739040'}

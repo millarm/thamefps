@@ -1150,17 +1150,31 @@ Twelve ordinary streets were compared with Google Street View from the same posi
 The most widespread differences, and what changed:
 
 - **End walls.** Each side wall had a full row of large windows on every floor. Real end walls mostly have one small window or none. [Frontages.swift](Frontages.swift) now gives two in three a single small window and leaves the rest plain. Which houses have one is a guess. The 142 reflection views those walls used have been removed.
-- **Chimneys.** Most houses had none. [frontages.py](frontages.py) looks for small solid returns at least 0.75 m above the fitted roof, near the ridge, in the 1 m Environment Agency grids. It finds 290 stacks on 240 homes, of which 286 are drawn. Their positions are good to about a metre. The brick, caps and pots are generic. Stacks low on a roof slope are left out because a dormer can look the same.
+- **Chimneys.** Most houses had none. [frontages.py](frontages.py) looks for small solid returns at least 0.75 m above the fitted roof, near the ridge, in the 1 m Environment Agency grids. It finds 286 stacks on 235 homes, of which 282 are drawn. Their positions are good to about a metre. The brick, caps and pots are generic. Stacks low on a roof slope are left out because a dormer can look the same.
 - **Front boundaries.** Real gardens usually end in a low wall, hedge or fence, but the model had open lawns. The grids show a continuous narrow rise behind the pavement at 124 places. These are now 75 brick walls (340 m) and 49 clipped hedges (239 m). Both stop shots and block walking. The grids cannot tell a wall from a hedge, so rises under 0.95 m are drawn as walls.
 
 Differences that remain:
 
 - Many more front walls, fences and hedges exist than the grids can show. Thin walls under about 0.3 m disappear in a 1 m grid.
 - Parked cars are common on every street seen. Open data does not show where they usually stand.
-- The mapped outline on the south-east side of Nelson Street joins several houses under one low roof. Two-storey houses with bay windows stand there.
+- Bay windows on Nelson Street are not modelled. Its roof heights are covered in the next section.
 - The Cotmore Gardens houses have steep tile-hung upper floors, and those near the Maple Road viewpoint have dark timber dormers and patterned brick. The shared house styles show neither.
 
 Run `build/geo/bin/python -B frontages.py` to rebuild `frontages.json`, then `bash build.sh --bake-homes` and `bash build.sh --bake-walk`.
+
+### Houses with lower extensions
+
+Some mapped outlines cover both a two-storey building and a low extension or garage. One fitted roof then sat too low on the first part and too high on the second. [annexes.py](annexes.py) tries one straight cut through each outline and fits a roof to each side from the 1 m Environment Agency grids. It chooses the cut on four fifths of the pixels and keeps it only if the reserved fifth also fits clearly better. This divides 165 outlines, 71 of them homes. On their 5,631 reserved pixels the mean height error falls from 1.31 m to 0.73 m. This figure covers only outlines that passed the test, so it says nothing about the rest of the town.
+
+One outline on Nelson Street is handled separately. The grid shows a low row about 22 m long, open ground, then a taller end house, so it becomes two buildings with a gap between them.
+
+Limits:
+
+- Extensions have no generated doors, because nothing shows where they are. Their windows follow the generic pattern.
+- Another 29 homes would need a cut through the front wall, which would move their doors and gardens. They are unchanged.
+- Buildings within 150 m of the Town Hall and buildings with their own models are left alone.
+
+Run `build/geo/bin/python -B annexes.py`, then `frontages.py`, `bash build.sh --bake-homes` and `bash build.sh --bake-walk` to rebuild.
 
 ### Residential entrances
 
