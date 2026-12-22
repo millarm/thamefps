@@ -356,6 +356,12 @@ extension World {
                     guard distance_squared(origin+ray*min(1,max(0,u)),car.p)<5.76 else {continue}
                     for (a,b,c) in car.hull {cast(a,b,c,.metal)}
                 }
+                for i in vehicles.kerbIndex[key] ?? [] where checkedCars.insert(KerbCar.first+i).inserted {
+                    let car=vehicles.kerb[i]
+                    let u=dot(car.p-origin,ray)/max(1e-10,dot(ray,ray))
+                    guard distance_squared(origin+ray*min(1,max(0,u)),car.p)<5.76 else {continue}
+                    for (a,b,c) in KerbCar.hulls[car.shape] {cast(car.world(a),car.world(b),car.world(c),.metal)}
+                }
                 // A fork can straddle cell edges. Rechecking a small
                 // number of shared trees avoids a set on every short ray.
                 for tree in treeShells[key] ?? [] where tree.intersects(from,delta,closest) {

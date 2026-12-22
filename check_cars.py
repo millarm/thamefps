@@ -24,7 +24,11 @@ def heights(grid,x,z):
 town=json.load(open('town.json'))
 probes=np.array(json.load(open('Vehicles.json')))
 drives=json.load(open('drive_cars.json'))
-assert probes.shape==(160+len(drives)+8,3) and np.isfinite(probes).all()
+# Shared reflections for the kerbside cars follow the individual ones.
+count=160+len(drives)+8
+assert len(probes)>count and probes.shape[1]==3 and np.isfinite(probes).all()
+shared=probes[count:]
+probes=probes[:count]
 centres=probes[:,[0,2]]
 bays=dict(zip(town['bayIDs'],np.array(town['bays'])))
 assert len(bays)==27 and set(town['charging'])==set(range(1559129773,1559129785))
@@ -213,9 +217,10 @@ print('Overhead median contrast, empty / occupied',np.median(empty),np.median(pa
 assert (parked>10).sum()>=57 and np.median(parked)>np.median(empty)+10
 
 atlas=image('Vehicles.jpg')
-rows=(len(probes)+5)//6
+tiles=len(probes)+len(shared)
+rows=(tiles+5)//6
 assert atlas.shape==(3,rows*128,4608)
-faces=atlas.reshape(3,rows,128,6,6,128).transpose(1,3,4,0,2,5).reshape(rows*6,6,3,128,128)[:len(probes)]
+faces=atlas.reshape(3,rows,128,6,6,128).transpose(1,3,4,0,2,5).reshape(rows*6,6,3,128,128)[:tiles]
 sky,ground=faces[:,4].mean(axis=(1,2,3)),faces[:,5].mean(axis=(1,2,3))
 assert (sky-ground).min()>25
 assert faces[:,:4].std(axis=(2,3,4)).min()>18

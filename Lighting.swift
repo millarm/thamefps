@@ -36,7 +36,7 @@ extension World {
         for p in [MarketSeats.hallBin,MarketSeats.bin] {
             ctx.fillEllipse(in:CGRect(x:p.x-0.31,y:p.y-0.31,width:0.62,height:0.62))
         }
-        for car in vehicles.cars {
+        for car in vehicles.places {
             for x in MotorCar.centres {
                 let p=car.p+x*car.u
                 ctx.fillEllipse(in:CGRect(x:p.x-0.83,y:p.y-0.83,width:1.66,height:1.66))
@@ -121,7 +121,7 @@ extension World {
         ctx.restoreGState()
         // Outside the central contact map, soften the transition from
         // daylight to the shaded ground under each parked vehicle.
-        for car in vehicles.cars {
+        for car in vehicles.places {
             ctx.saveGState()
             ctx.translateBy(x:car.p.x,y:car.p.y)
             ctx.rotate(by:atan2(car.u.y,car.u.x))
