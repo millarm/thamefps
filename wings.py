@@ -241,7 +241,8 @@ if __name__ == '__main__':
     original, derived = registration(), registration(legacy=True)
     mapped = {b['id'] for b in town['buildings']}
     # Buildings named in the code have their own models or measured details.
-    source = ''.join(f.read_text() for f in Path('.').glob('*.swift'))
+    # Maple Road only adds brickwork and a hedge to these roofs.
+    source = ''.join(f.read_text() for f in Path('.').glob('*.swift') if f.name != 'MapleRoad.swift')
     custom = {int(k.replace('_', '')) for k in re.findall(r'\b\d[\d_]{5,}\b', source)}
     custom |= {r['id'] for r in load('annexes')}
     result, rows, tried, failed, tested = {}, [], 0, [], []

@@ -480,8 +480,10 @@ final class DoorAudit {
         // 64 at Lord Williams's Lower School, 130 at the Upper School, 38
         // at John Hampden and 85 across Barley Hill and St Joseph's.
         // Extensions divided from their outlines have none on the sides that
-        // used to carry a generated door, a further 150.
-        precondition(count>=4065 && raised>=364 && buried>=345)
+        // used to carry a generated door, a further 150. Splitting merged
+        // outlines added houses, and 717 more walls now have a proper
+        // front instead of generated doors.
+        precondition(count>=3100 && raised>=245 && buried>=245)
         precondition((0.105...0.115).contains(northRise ?? -1))
     }
 }

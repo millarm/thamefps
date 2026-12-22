@@ -10,6 +10,7 @@ import weldon
 import broadwaters
 import arnold
 import blake
+import terraces
 
 town=json.load(open('town.json'))
 lon,lat=town['origin']
@@ -73,6 +74,7 @@ with zipfile.ZipFile('build/os.zip') as archive:
         key=9000000000+len(extra)
         heights[key]=h
         extra.append(dict(id=key,name='',height=h[0],points=np.round(poly.exterior.coords[:-1],2).tolist()))
+drawn={b['id']:b['points'] for b in extra}
 marston.rebuild(extra,heights,roof)
 # The broad outline opposite Glenham Road straddles way 98029994.
 # Use its short edge for orientation and fit three separate ridges to
@@ -130,6 +132,12 @@ weldon.rebuild(extra,heights,roof)
 broadwaters.rebuild(extra,heights)
 arnold.rebuild(extra,heights)
 blake.rebuild(extra,heights)
+with rasterio.open('build/first.tif') as canopy:
+    first=canopy.read(1)-ground
+addresses=(np.loadtxt('build/thame-points.csv',delimiter=',')[:,::-1]-[lon,lat])*[69060,-111260]
+# Leave alone every outline the estate modules above have refined.
+refined={b['id'] for b in extra if drawn.get(b['id'])!=b['points']}
+terraces.rebuild(extra,heights,town,height,first,pixel,local,roof,addresses,boundary,refined)
 print('Additional OS footprints',len(extra))
 # First returns see more of the crown than the last returns used for roofs.
 # Require penetration nearby to suppress roofs, then sample in descending

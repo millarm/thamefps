@@ -44,7 +44,7 @@ for key, home in homes.items():
         # Project forward from the end of the rounded strip. A road centre
         # line must lie half its nominal width away along that projection.
         ray = sh.LineString([end, end + 10 * n])
-        if key in pedestrian:
+        if key in pedestrian or home.get('footpath'):
             assert any(abs(network.geometries[i].intersection(ray).distance(sh.Point(end))
                            - town['roads'][i]['width']*.5) < .01
                        for i in network.query(ray, predicate='intersects')), (key, j, 'street or footpath')

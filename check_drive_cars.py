@@ -18,6 +18,7 @@ def check(renders):
     streets = load('streets')
     public = sh.STRtree(sh.polygons(np.array(streets['road']+streets['walk'])))
     walks, bodies, gaps, feet, residuals = [], [], [], [], []
+    plates = 0
     for i, site in enumerate(sites,160):
         plan = home[str(site['home'])]
         j = site['bay']
@@ -51,9 +52,13 @@ def check(renders):
         eye = p+n*(run-site['depth']+1.75)+u*(site['side']*3.42)
         view = sh.LineString([eye, p+2.143*n])
         hidden = any(view.distance(sh.LineString([h['a'],h['b']]))<.6 for h in load('frontages')['boundaries'] if h['height']>.9)
-        if renders and hidden:
-            print(i, 'plate behind a garden hedge, not checked')
-        if renders and not hidden:
+        # So can a car parked at the kerb.
+        others = np.delete(probes[:,[0,2]], i, axis=0)
+        parked = min(view.distance(sh.Point(q)) for q in others) < 1.6
+        if renders and (hidden or parked):
+            print(i, 'plate behind', 'a garden hedge,' if hidden else 'a parked car,', 'not checked')
+        if renders and not hidden and not parked:
+            plates += 1
             image = read(f'build/drive-car-{i}.png')
             assert image.shape==(3,768,1024)
             r,g,b = image
@@ -77,6 +82,7 @@ def check(renders):
             assert contrast>35, (i,contrast)
             assert (amber.mean()<.1 if site['outward'] else amber.mean()>.7), i
             print(i, 'plate',cx,cy,'amber',round(amber.mean(),3),'contrast',contrast)
+    assert not renders or plates >= .75*len(sites)
     assert all(w.disjoint(b) for b in bodies for w in walks)
     assert min(gaps)>1.65 and min(feet)>.13 and max(residuals)<.009
     print('Minimum wall and public surface gaps (m)', min(gaps),min(feet))

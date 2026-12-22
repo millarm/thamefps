@@ -269,7 +269,7 @@ def check():
         'barns/east','barns/hall','barns/entrance','barns/rooms','barns/west','barns/north'}
     assert {"street/950078072/5","street/950078071/1","street/950078068/1","street/950078068/0"}.issubset(streets)
     # Two more surveyed walls now face the new Mays Field road.
-    assert {'street/9000001324/3','street/9000001324/4'}.issubset(streets)
+    assert {'street/9000001324/2','street/9000001324/4'}.issubset(streets)
     # The Hazelton Close cottages now use dedicated street and garden probes.
     assert not any(k.startswith('street/9000001127/') for k in streets)
     assert not any(k.startswith("street/9000001133/") for k in streets)
@@ -295,7 +295,7 @@ def check():
             sides = [np.subtract(q, p) for q in (plan[i-1], plan[(i+1) % len(plan)])]
             assert any(abs(np.dot(d, front)) > .85*np.linalg.norm(d) for d in sides if np.any(d)), (name, i)
     assert not any(k.startswith('street/97010000') for k in streets)
-    assert len(set(streets)) == 577 and not any(k.split('/')[1] in garages for k in streets)
+    assert len(set(streets)) == 520 and not any(k.split('/')[1] in garages for k in streets)
     assert {key for key in atlas if key.startswith('east/')} == {'east/107', 'east/108', 'east/109'}
     assert {key for key in atlas if key.startswith('greyhound/')} == {'greyhound/upper', 'greyhound/court'}
     assert {key for key in atlas if key.startswith('bazaar/')} == {'bazaar/1038739039', 'bazaar/1038739040'}
