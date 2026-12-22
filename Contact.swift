@@ -139,6 +139,12 @@ extension World {
                 for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
             }
         }
+        let lea=LeaTerrace.at(5,26)
+        if distance_squared(lea,simd_clamp(lea,simd_min(origin,end),simd_max(origin,end)))<1024 {
+            for part in leaTerraceParts where part.intersects(rayMin,rayMax) {
+                for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
+            }
+        }
         let mercian=Mercian.at(42,0)
         if distance_squared(mercian,simd_clamp(mercian,simd_min(origin,end),simd_max(origin,end)))<4900 {
             for part in mercianParts where part.intersects(rayMin,rayMax) {

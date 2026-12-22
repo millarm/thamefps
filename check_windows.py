@@ -212,6 +212,8 @@ def check():
     survey = load('survey')
     homes = load('homes')
     buildings = load('town')['buildings'] + survey['buildings']
+    for key in ['9000000470','9000000475']:
+        assert homes.pop(key)['style']=='lea'
     names = [str(b['id']) for b in buildings if str(b['id']) in homes]
     atlas = load('Streetscape')
     assert [key for key in atlas if key.isdigit()] == names and len(names) == len(homes)
@@ -325,7 +327,9 @@ def check():
     assert {k for k in atlas if k.startswith('burgage/')}==burgage
     mercian={'mercian/'+str(i)+'-'+face for i in range(4) for face in ['front','rear','side']}
     assert {k for k in atlas if k.startswith('mercian/')}==mercian
-    assert len(atlas) == len(mercian)+len(burgage)+len(moats)+len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
+    lea={'lea/'+str(i)+'-'+face for i in range(5) for face in ['front','rear']}
+    assert {k for k in atlas if k.startswith('lea/')}==lea
+    assert len(atlas) == len(lea)+len(mercian)+len(burgage)+len(moats)+len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():

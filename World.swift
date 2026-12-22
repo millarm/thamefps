@@ -871,6 +871,7 @@ final class World {
     var keysParts=[CornerPart]()
     var courtParts=[CornerPart]()
     var westgateParts=[CornerPart]()
+    var leaTerraceParts=[CornerPart]()
     var mercianParts=[CornerPart]()
     var burgageParts=[CornerPart]()
     var moatsParts=[CornerPart]()
@@ -909,6 +910,7 @@ final class World {
             }
             return false
         }
+        if distance_squared(p,LeaTerrace.at(5,26))<1024 && LeaTerrace.porches.contains(where:blocked) {return false}
         if distance_squared(p,Barns.centre)<1600 && barnBarriers.contains(where:blocked) {return false}
         if distance_squared(p,ChurchCorner.a)<4900 && cornerBarriers.contains(where:blocked) {return false}
         for b in grid[SIMD2<Int>(floor(p/20))] ?? [] {
@@ -986,7 +988,7 @@ final class World {
         }
         woodland=try JSONDecoder().decode([SIMD4<Double>].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("woodland.json")))
         var localSurvey=try JSONDecoder().decode(Survey.self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("survey.json")))
-        homes=try JSONDecoder().decode([Int:Home].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("homes.json")))
+        homes=try JSONDecoder().decode([Int:Home].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("homes.json"))).filter{!LeaTerrace.replaced.contains($0.key)}
         var fitted=try JSONDecoder().decode([Int:Roof].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("roofs.json")))
         BertieCourt.fit(&localSurvey,&fitted)
         try Crescent.fit(url,&mapped,&fitted,&localSurvey)
@@ -998,6 +1000,7 @@ final class World {
         CrossKeys.fit(&mapped,&fitted)
         ParkCourt.fit(&mapped,&fitted,&localSurvey)
         Westgate.fit(&mapped,&fitted)
+        LeaTerrace.fit(&mapped,&fitted,&localSurvey)
         Mercian.fit(&mapped,&fitted,&localSurvey)
         Burgage.fit(&mapped,&fitted,&localSurvey)
         Moats.fit(&mapped,&fitted)
@@ -1008,7 +1011,7 @@ final class World {
         Oxford.fit(&mapped,&fitted)
         Summersbee.fit(&mapped,&fitted)
         Windmill.fit(&localSurvey,&fitted)
-        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds+GasAlley.shrubs+ParkCourt.beds+Westgate.beds+Corbetts.beds+GrainStore.beds+Michaelis.beds+Moats.beds+Burgage.beds+Mercian.beds
+        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds+GasAlley.shrubs+ParkCourt.beds+Westgate.beds+Corbetts.beds+GrainStore.beds+Michaelis.beds+Moats.beds+Burgage.beds+Mercian.beds+LeaTerrace.beds
         survey=localSurvey
         for office in Office.blocks {office.fit(&mapped,&fitted,survey)}
         HighStreet.fit(&mapped,&fitted)
@@ -1114,6 +1117,7 @@ final class World {
         keysForecourt()
         courtPaving()
         westgateGarden()
+        leaTerraceGround()
         mercianGround()
         burgageGround()
         moatsGarden()
@@ -1234,6 +1238,7 @@ final class World {
         if CrossKeys.ranges.indices.contains(b.id-CrossKeys.first) {return b.height}
         if ParkCourt.ranges.indices.contains(b.id-ParkCourt.first) {return b.height}
         if Westgate.sections.indices.contains(b.id-Westgate.first) {return b.height}
+        if LeaTerrace.runs.indices.contains(b.id-LeaTerrace.first) {return b.height}
         if Mercian.runs.indices.contains(b.id-Mercian.first) {return b.height}
         if Burgage.runs.indices.contains(b.id-Burgage.first) {return b.height}
         if Moats.plans.indices.contains(b.id-Moats.first) {return b.height}
@@ -1286,6 +1291,7 @@ final class World {
         if CrossKeys.ranges.indices.contains(b.id-CrossKeys.first) {crossKeys(b,m);return}
         if ParkCourt.ranges.indices.contains(b.id-ParkCourt.first) {parkCourt(b,m);return}
         if Westgate.sections.indices.contains(b.id-Westgate.first) {westgate(b,m);return}
+        if LeaTerrace.runs.indices.contains(b.id-LeaTerrace.first) {leaTerrace(b,m);return}
         if Mercian.runs.indices.contains(b.id-Mercian.first) {mercian(b,m);return}
         if Burgage.runs.indices.contains(b.id-Burgage.first) {burgage(b,m);return}
         if Moats.plans.indices.contains(b.id-Moats.first) {moats(b,m);return}

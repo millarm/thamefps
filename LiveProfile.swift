@@ -97,6 +97,8 @@ final class LiveProfile {
         Viewpoint("Park Street terrace",ParkCourt.at(-4.81,26.45),ParkCourt.at(-17.8,12),0.131),
         Viewpoint("Westgate Court",Westgate.at(11.16,-15.31),Westgate.at(12.54,0),0.139),
         Viewpoint("Westgate garages",Westgate.at(12.54,24.78),Westgate.at(12.3,11.86),0.195),
+        Viewpoint("Cromwell turn",LeaTerrace.at(14,9),LeaTerrace.at(7.5,7.8),0.23),
+        Viewpoint("Cromwell drives",LeaTerrace.at(17,45),LeaTerrace.at(8,41.7),0.13),
         Viewpoint("Mercian Road",Mercian.at(3,-14),Mercian.at(5,1),0.19),
         Viewpoint("Mercian south",Mercian.south(9,-12),Mercian.south(7,1),0.15),
         Viewpoint("Hazelton Close",Burgage.at(26.346,15.229),Burgage.at(22.58,23.91),0.0935),

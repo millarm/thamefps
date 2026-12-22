@@ -773,6 +773,11 @@ extension World {
         }
         for (i,t) in gardenReturns.enumerated() {
             let p=P(t.x,t.z), base=survey.point(p,0)
+            if LeaTerrace.onDrive(p) {
+                // Keep the random sequence stable for all later gardens.
+                for _ in 0..<7 {_=plants.next()}
+                continue
+            }
             let key=PKey(floor(p/42))
             let h=t.height, r=t.radius, start=plants.next()*Double.pi
             // A pulse reaching the ground is consistent with an open
