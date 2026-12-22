@@ -577,6 +577,7 @@ if CommandLine.arguments.contains("--test") {
                                         ("bertie-pair",85.0,10.6,85.0,0.158),
                                         ("bertie-lights",120.3,10.6,120.3,0.158),
                                         ("bertie-glazed",56.99,10.6,56.99,0.158),
+                                        ("bertie-parking",103.1,13.4,103.1,0.115),
                                         ("bertie-west",106.3,12.7,79.8,0.106),
                                         ("bertie-east",74.2,9.3,96.4,0.106)] {
             let p=Bertie.at(x,z), d=Bertie.at(target,0)-p
@@ -1352,7 +1353,7 @@ if CommandLine.arguments.contains("--test") {
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:road ? 1340:tower ? 1280:1100,height:road ? 1304:tower ? 960:name=="church-photo" ? 1072:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
-        for (site,car) in zip(world.driveCars,world.vehicles.cars.suffix(world.driveCars.count)) {
+        for (site,car) in zip(world.driveCars,world.vehicles.cars.dropLast(Bertie.parked.count).suffix(world.driveCars.count)) {
             let home=world.homes[site.home]!
             let eye=car.p+home.n*(home.runs[site.bay]-site.depth+1.75)+home.u*(site.side*3.42)
             let delta=car.p-eye

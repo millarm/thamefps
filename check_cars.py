@@ -24,7 +24,7 @@ def heights(grid,x,z):
 town=json.load(open('town.json'))
 probes=np.array(json.load(open('Vehicles.json')))
 drives=json.load(open('drive_cars.json'))
-assert probes.shape==(160+len(drives),3) and np.isfinite(probes).all()
+assert probes.shape==(160+len(drives)+8,3) and np.isfinite(probes).all()
 centres=probes[:,[0,2]]
 bays=dict(zip(town['bayIDs'],np.array(town['bays'])))
 assert len(bays)==27 and set(town['charging'])==set(range(1559129773,1559129785))
@@ -137,6 +137,28 @@ for slot,p in zip([0,2,6,9,10,14],centres[154:160]):
 print('Bertie Court minimum mirror envelope clearance from road edge (m)',round(min(margins),3))
 assert min(margins)>.8
 
+# Units 9–17. Check the occupied spaces independently of the Swift
+# allocator, including the two deliberately empty bays under Unit 16.
+corner = np.array([608.35,784.42])
+along = np.array([138.63,32.33])
+along /= np.linalg.norm(along)
+across = along[::-1]*[-1,1]
+roads = [(LineString(r['points']),r['width']/2) for r in town['roads']
+         if len(r['points'])>=2 and LineString(r['points']).distance(Point(corner))<155]
+margins = []
+for x,p in zip([1.525,4.075,22.575,69.465,72.515,98.175,106.325,108.875],centres[-8:]):
+    expected = corner+x*along+4.6*across
+    assert np.linalg.norm(p-expected)<.001
+    body = Polygon([p+i*2.144*across+j*1.101*along for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]])
+    bay = Polygon([expected+i*2.5*across+j*1.275*along for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]])
+    assert bounds.covers(body) and bay.covers(body)
+    for a,z in [(17.40,6.84),(43.96,11.27),(45.62,4.77),(70.43,10.61)]:
+        assert body.distance(Point(corner+a*along+z*across))>1.30
+    margins.append(min(body.distance(line)-half for line,half in roads))
+    bodies.append(body)
+print('Bertie north minimum mirror envelope clearance from road edge (m)',round(min(margins),3))
+assert min(margins)>2
+
 gap=min(a.distance(b) for a,b in combinations(bodies,2))
 print('Minimum separation of mapped vehicle envelopes (m)',round(gap,3))
 assert gap>.15
@@ -155,8 +177,12 @@ fine=heights(yard,(x-680)/2,(z-810)/2)
 coarse=heights(base,x/10+155,z/10+110)
 for label,g in [('town',coarse),('yard',fine)]:
     print(label,len(x),'cars, median, p95 and max height error (m)',np.percentile(abs(raw-g),[50,95,100]))
-assert len(x)==36 and max(abs(raw-fine))<.025
-assert np.percentile(abs(raw-fine),95)<.02
+errors=abs(raw-fine)
+# Retain the original yard checks. The two additional bays lie within
+# four metres of the north seam of the 2 m terrain grid.
+assert mask[:-8].sum()==36 and mask[-8:].sum()==2
+assert errors[:-2].max()<.025 and np.percentile(errors[:-2],95)<.02
+assert errors[-2:].max()<.03
 
 
 def image(name):

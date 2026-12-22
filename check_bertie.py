@@ -194,6 +194,25 @@ def glazing():
         print('Unit',unit,'verified',len(offsets),'panes and surrounding finish')
 
 
+def forecourt():
+    # Project the five bay centres at Units 15–16. Look through the
+    # empty pair to the hedge, then lower the sample to the tarmac.
+    image = np.array(Image.open('build/bertie-parking.png').convert('RGB'),float)
+    assert image.shape == (800,1280,3)
+    focal = 400/np.tan(np.deg2rad(25.5))
+    for x in [98.175,101.225,103.775,106.325,108.875]:
+        centre = round(640+focal*(x-103.1)/(13.4-4.6))
+        strip = image[:,centre-44:centre+44]
+        r,g,b = strip[530:570].transpose(2,0,1)
+        leaves = ((g>1.08*r)&(g>1.3*b)).mean()
+        contrast = strip[610:650].mean(axis=2).std()
+        if x in (101.225,103.775):
+            assert leaves>.85 and contrast<6, (x,leaves,contrast)
+        else:
+            assert leaves<.08 and contrast>15, (x,leaves,contrast)
+    print('Verified three parked cars and two clear views of the hedge')
+
+
 def shutters():
     # Measure both visible shutters at the boundary of Units 14 and 15.
     image = np.array(Image.open('build/bertie-pair.png').convert('RGB'),float)
@@ -220,5 +239,6 @@ if __name__ == '__main__':
     openings()
     glazing()
     shutters()
+    forecourt()
     cabin()
     upper_windows()

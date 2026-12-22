@@ -11,7 +11,7 @@ def check(renders):
     assert sites == fit()
     home = load('homes')
     probes = np.array(load('Vehicles'))
-    assert probes.shape == (160+len(sites),3)
+    assert probes.shape == (160+len(sites)+8,3)
     survey = load('survey')
     ground = np.array(survey['elevation']).reshape(-1,311)/100
     ground -= ground[110,155]

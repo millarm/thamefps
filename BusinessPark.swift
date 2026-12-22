@@ -31,6 +31,38 @@ enum Bertie {
             return left ? splits[i]+dx:splits[i+1]-dx-2.55
         }
     }
+    // Approximate occupancy in the IPIF aerial, indexed by unit and by
+    // stall from the party wall. Preserve the two open spaces at Unit 16.
+    static let parked:[(unit:Int,slot:Int,outward:Bool,paint:Int)]=[
+        (9,0,true,0x243b59),(9,1,false,0xe0dfd7),(10,2,true,0xdedfdc),
+        (13,0,false,0x863a34),(14,0,true,0x304c70),(15,0,false,0x483e49),
+        (16,2,true,0xb7bdc3),(16,3,false,0x303743)]
+    static let beds=[(0.20,7.36,8.52),(95.25,110.18,1.02)]
+    static func planting(_ survey:Survey)->[World.Verge] {
+        var plants=[World.Verge]()
+        for (start,end,z) in beds {
+            let count=Int(ceil((end-start)/1.8))
+            for j in 0..<count {
+                let p=at(start+(Double(j)+0.5)*(end-start)/Double(count),z)
+                plants.append(World.Verge([p.x,p.y,0.96+0.07*cos(p.x*3),0.56,u.x,u.y],alongScale:0.83))
+            }
+        }
+        for p in islands(survey) {
+            // Give each shrub its own stem either side of the tree.
+            for side in [-0.48,0.48] {
+                let q=at(p.x+side,p.y)
+                plants.append(World.Verge([q.x,q.y,0.62,0.74,u.x,u.y],alongScale:0.38))
+            }
+        }
+        return plants
+    }
+    static func islands(_ survey:Survey)->[P] {
+        survey.trees.compactMap { tree in
+            let d=P(tree.x,tree.y)-range[0]
+            let x=dot(d,u), z=dot(d,n)
+            return x>0 && x<width && z>2 && z<12 ? P(x,z):nil
+        }
+    }
     static func fit(_ town:inout Town,_ roofs:inout [Int:Roof],_ survey:Survey) {
         for (id,p) in [(north,range),(south,opposite)] {
             let i=town.buildings.firstIndex{$0.id==id}!, old=town.buildings[i]
@@ -108,6 +140,12 @@ enum Bertie {
                 precondition(world.clear(p+n*1.1) && !world.clear(p-n*0.1))
                 let hit=world.contact(v(p+n*1.1,y),v(p-n,y))
                 precondition(hit?.material==kind,"Loading bay \(i+9) expected \(kind)")
+            }
+        }
+        for x in entries+doors {
+            for j in 0...68 {
+                let z=1.1+Double(j)*0.1
+                precondition(world.clear(at(x,z)),"Obstructed access at \(x), \(z)")
             }
         }
         print("Verified both Bertie Road roofs, eight shutters, eight vision panels, glazed frontage and nine entrance approaches")
@@ -307,12 +345,16 @@ extension World {
         yard(-5,-3.6,152,48.1)
         // Individual stems come from the canopy survey. Keep the low
         // edging and paint clear of the service road and shutter openings.
-        var islands=[P]()
-        for tree in survey.trees {
-            let p=P(tree.x,tree.y), d=p-Bertie.range[0]
-            let x=dot(d,Bertie.u), z=dot(d,Bertie.n)
-            guard x>0 && x<Bertie.width && z>2 && z<12 else {continue}
-            islands.append(P(x,z))
+        for (start,end,z) in Bertie.beds {
+            ribbon(Bertie.at(start,z),Bertie.at(end,z),1.42,0.053,0x645239)
+            for edge in [z-0.71,z+0.71] {
+                ribbon(Bertie.at(start,edge),Bertie.at(end,edge),0.13,0.074,0xbcb4a2)
+            }
+            barrier(Bertie.at(start+0.49,z),Bertie.at(end-0.49,z),0.59)
+        }
+        let islands=Bertie.islands(survey)
+        for centre in islands {
+            let x=centre.x, z=centre.y, p=Bertie.at(x,z)
             func ring(_ radius:Double)->[P] {
                 (0..<16).map { j in
                     let a=Double(j)*Double.pi/8
