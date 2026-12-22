@@ -8,6 +8,35 @@ struct Course {
     let start:P, anchors:[P], armour:[Int], rate:Double, sway:Double
     var pitch:Field?=nil
     var garden=false
+    var arcade=false
+    static func swanWalk()->Course {
+        let path=Swan.route
+        return Course(name:"Swan Walk",briefing:"Push through both archways. Track low drones under cover and high ones over the lane.",
+                      start:path[0],anchors:[path[1],path[2],(path[2]+path[3])/2,path[3],
+                          path[4]+(path[5]-path[4])*0.65,path[5],path[6],path[7],P(186.64,61.63)],
+                      armour:[1,2,2,2,3,2,2,2,3],rate:1.75,sway:0.68,arcade:true)
+    }
+    // A lower, narrower oval under the two lintels. Outside the
+    // passages alternate sides and rise above the shop signs.
+    private func passageFlight(_ i:Int,_ travel:P,_ phase:Double)->V {
+        let covered=i==0 || i==1 || i==5 || i==6
+        // The fourth station is the pinch point between two projecting
+        // shops. Keep the rotor guards above the canopies there.
+        let span:Double
+        switch i {
+        case 3: span=0.12
+        case 4,5: span=0.21
+        default: span=covered ? 0.28:sway
+        }
+        let side=sin(phase)*(i%2==0 ? 1.0:-1.0)
+        let p=anchors[i]+P(-travel.y,travel.x)*(span*side)+travel*(0.14*cos(phase))
+        let height:Double
+        if covered {height=(i<2 ? 1.91:1.63)+0.19*cos(phase)}
+        else if i==3 {height=4.92+0.38*cos(phase)}
+        else if i==8 {height=3.92+1.12*cos(phase)}
+        else {height=2.24+0.58*cos(phase)}
+        return world.survey.point(p,height)
+    }
     /// Distances along the same park paths used in Explore. Only
     /// the two targets on the return across open grass sit off the paths.
     static func crescentCircuit(_ town:Town)->Course {
@@ -41,6 +70,7 @@ struct Course {
         let j=min(i,anchors.count-1)
         let phase=seconds*rate+Double(j)*1.13
         let travel=normalize(anchors[j]-(j==0 ? start:anchors[j-1]))
+        if arcade {return passageFlight(j,travel,phase)}
         if garden {
             // Fly a vertical figure eight. Keep the low points near the
             // lane centre until the course opens onto the park.
@@ -93,11 +123,21 @@ let courses=[
            anchors:[P(-21,-20),P(1,-16),P(24,-20),P(42,-8),P(39,15),P(17,21),
                     P(-5,17),P(-27,21),P(-42,5),P(-21,0),P(1,-1),P(23,1)].map{Field.rugby.at($0.x,$0.y)},
            armour:[1,2,2,3,2,2,2,3,2,2,2,3],rate:1.48,sway:2.46,pitch:.rugby),
-    Course.crescentCircuit(world.town)
+    Course.crescentCircuit(world.town),
+    Course.swanWalk()
 ]
 
 extension Run {
     var course:Course {courses[courseID]}
+    // The test pilot advances from opening to opening, still aiming at
+    // the moving target. Do not cut diagonally through the shop returns.
+    var passageMove:P? {
+        guard course.arcade else {return nil}
+        let station=index==0 ? course.start:course.anchors[index-1]
+        let delta=station-position, d=length(delta)
+        if d<0.32 {return .zero}
+        return P(dot(delta,right),dot(delta,forward))/d
+    }
     var core:Int {course.armour[min(index,course.armour.count-1)]-damage}
     static func challenge(_ id:Int)->Run {
         var run=Run()
@@ -133,6 +173,29 @@ struct CourseRecords {
     func save() {UserDefaults.standard.set(times,forKey:Self.key)}
 }
 
+// A clear shot to the core can still leave a rotor embedded in a
+// shopfront. Sample both edges of the banked rotor disc for all yaws.
+private func checkArcade(_ c:Course) {
+    for k in 1...6 {
+        precondition(streetName((Swan.route[k]+Swan.route[k+1])/2)=="SWAN WALK")
+    }
+    for i in c.anchors.indices {
+        for j in 0..<48 {
+            let a=c.target(i,Double(j)*Double.pi/(24*c.rate))
+            precondition(world.unobstructed(a-V(0,0.44,0),a+V(0,0.44,0)))
+            for h in [-0.16,0.22] {
+                let centre=a+V(0,h,0)
+                for k in 0..<16 {
+                    let theta=Double(k)*Double.pi/8
+                    let edge=centre+V(cos(theta)*1.18,0,sin(theta)*1.18)
+                    precondition(world.unobstructed(centre,edge),"Rotor at station \(i+1) near \(edge)")
+                }
+            }
+        }
+    }
+    print("Swan Walk",c.distanceMetres,"m, both passages and all nine rotor paths clear")
+}
+
 func checkCourses() {
     var picker=CoursePicker(), records=CourseRecords()
     var paused=Run.challenge(4)
@@ -140,7 +203,7 @@ func checkCourses() {
     let cues=paused.advance(Run.step,Controls(fire:true))
     precondition(cues.contains(.armour) && !cues.contains(.hit) && paused.core==1)
     precondition(paused.index==0 && paused.damageWarning && paused.ammo==11 && !records.record(paused))
-    for id in [5,6,0] {precondition(picker.browse(1,from:paused).courseID==id)}
+    for id in Array(5..<courses.count)+[0] {precondition(picker.browse(1,from:paused).courseID==id)}
     picker.cancel()
     let resumed=picker.start(paused,explore:false)
     precondition(resumed.core==1 && resumed.lock==paused.lock && resumed.time==paused.time)
@@ -170,6 +233,7 @@ func checkCourses() {
     }
 
     for (id,c) in courses.enumerated() where id>0 {
+        if c.arcade {checkArcade(c)}
         precondition(c.armour.count==c.anchors.count)
         precondition(c.armour.allSatisfy{(1...3).contains($0)})
         for (i,p) in c.anchors.enumerated() {

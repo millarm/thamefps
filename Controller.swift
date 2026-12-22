@@ -232,7 +232,8 @@ final class ControllerReplay {
         let delta=run.target-run.eye,flat=P(delta.x,delta.z)
         let yaw=atan2(dot(flat,run.right),dot(flat,run.forward))
         let pitch=atan2(delta.y,length(flat))-run.pitch
-        let close=length(flat)<(run.courseID==0 ? 11:17)
+        let passage=run.passageMove
+        let close=passage.map{$0 == .zero} ?? (length(flat)<(run.courseID==0 ? 11:17))
         let offset=P(yaw,pitch)
         // Proportional steering with the same acceleration curve and
         // radial dead zone a physical thumbstick passes through.
@@ -241,7 +242,9 @@ final class ControllerReplay {
         let steering=error>0.0001 ? offset*(radius/error):P.zero
         pad.rightThumbstick.setValueForXAxis(Float(steering.x),yAxis:Float(steering.y))
         let dodgeCentre=run.course.garden ? Crescent.centre:run.course.pitch?.centre
-        if let centre=dodgeCentre,let bolt=run.incoming,bolt.travel(run.elapsed)<bolt.range+2 {
+        if let passage {
+            pad.leftThumbstick.setValueForXAxis(Float(passage.x),yAxis:Float(passage.y))
+        } else if let centre=dodgeCentre,let bolt=run.incoming,bolt.travel(run.elapsed)<bolt.range+2 {
             // Strafe toward open ground on the visible pulse. Hold the same
             // world direction even when tracking the next drone mid-turn.
             if launchTime != bolt.launched {
@@ -254,7 +257,7 @@ final class ControllerReplay {
         } else {
             pad.leftThumbstick.setValueForXAxis(0,yAxis:close || abs(yaw)>0.42 ? 0:1)
         }
-        pad.leftThumbstickButton?.setValue(close ? 0:1)
+        pad.leftThumbstickButton?.setValue(close || passage != nil ? 0:1)
         pad.leftTrigger.setValue(close ? 1:0)
         let aligned=close && run.zoom>0.8 && error<(run.course.garden ? 0.014:0.028)
         if tapOnly {

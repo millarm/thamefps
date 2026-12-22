@@ -19,6 +19,15 @@ enum Swan {
         let tangent=normalize(route[0]-P(134.49,93.35))
         return P(-tangent.y,tangent.x)
     }()
+    static func contains(_ p:P)->Bool {
+        if inside(p,court) {return true}
+        for i in [1,5,6] {
+            let a=route[i], d=route[i+1]-a
+            let t=dot(p-a,d)/length_squared(d)
+            if t>=0 && t<=1 && distance_squared(p,a+t*d)<2.89 {return true}
+        }
+        return false
+    }
     static let rise=0.132
     static let eaves=6.38
     // The exported service-road edge runs obliquely to the passage.

@@ -247,7 +247,11 @@ final class HUD:NSView {
                 }
                 color(0x3e5259).setFill()
                 for b in world.town.buildings+world.survey.buildings where distance_squared(mid,b.points[0])<170000 {
-                    let shape=path(b.points);shape.close();shape.fill()
+                    if course.arcade,let pieces=world.swanPlans[b.id] {
+                        for piece in pieces {let shape=path(piece);shape.close();shape.fill()}
+                    } else {
+                        let shape=path(b.points);shape.close();shape.fill()
+                    }
                 }
                 color(0x72828a).setStroke()
                 for road in world.town.roads where road.width>=3.5 {

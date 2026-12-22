@@ -409,6 +409,9 @@ func replayInput(_ run:inout Run)->Controls {
     let flat=P(delta.x,delta.z)
     let yaw=atan2(-flat.x,-flat.y), pitch=atan2(delta.y,length(flat))
     run.turn(P(run.yaw-yaw,pitch-run.pitch))
+    if let move=run.passageMove {
+        return Controls(move:move,aim:move == .zero,fire:move == .zero && run.zoom>0.8)
+    }
     let close=length(flat)<(run.courseID==0 ? 11:17)
     return Controls(move:P(0,close ? 0:1),sprint:true,aim:close,fire:close && run.zoom>0.8)
 }

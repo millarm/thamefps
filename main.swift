@@ -20,6 +20,7 @@ let equipment=Equipment(camera,world.scene)
 let gun=equipment.weapon, drone=equipment.drone
 
 func streetName(_ p:P)->String {
+    if distance_squared(p,Swan.route[3])<625 && Swan.contains(p) {return "SWAN WALK"}
     for (field,name) in zip(Field.all,["FOOTBALL PITCH","RUGBY PITCH","HOCKEY PITCH","CRICKET SQUARE"]) where field.contains(p) {
         return name
     }
@@ -273,8 +274,8 @@ if CommandLine.arguments.contains("--test") {
                 }
                 menu.state=r
             }
-            if id==4 || r.course.pitch != nil || r.course.garden {
-                let prefix=id==4 ? "course-":r.course.garden ? "circuit-":"touchline-"
+            if id==4 || r.course.pitch != nil || r.course.garden || r.course.arcade {
+                let prefix=r.course.arcade ? "walk-":id==4 ? "course-":r.course.garden ? "circuit-":"touchline-"
                 let compact=HUD(frame:NSRect(x:0,y:0,width:800,height:540))
                 compact.state=r;compact.browsing=true
                 try compact.snapshot(shot,prefix+"compact")
@@ -286,11 +287,15 @@ if CommandLine.arguments.contains("--test") {
                     let events=run.advance(1.0/60,input)
                     let frame:String
                     if run.result == .clear {frame="win"}
+                    // Wait for the next aim press. Zoom still lingers on
+                    // the preceding kill while the pilot starts walking.
+                    else if r.course.arcade && input.aim && !input.fire && run.zoom>0.68,
+                            let site=[1:"hotel",3:"shops",4:"turn",6:"passage",8:"lane"][run.index], !frames.contains(site) {frame=site}
                     else if r.course.garden && run.zoom>0.79,
                             let site=[5:"pavilion",8:"lawn",12:"finish"][run.index], !frames.contains(site) {frame=site}
                     else if events.contains(.armour) {frame="armour"}
                     else if run.reload>0.48 && run.reload<0.54 {frame="recharge"}
-                    else if run.index==4 && run.zoom>0.79 {frame="turn"}
+                    else if !r.course.arcade && run.index==4 && run.zoom>0.79 {frame="turn"}
                     else {continue}
                     if frame.isEmpty || !frames.insert(frame).inserted {continue}
                     camera.position=sc(run.eye)
