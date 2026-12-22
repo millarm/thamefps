@@ -1201,7 +1201,7 @@ OS OpenMap Local often draws a whole row of houses, gaps included, as one shape,
 
 Rectangles are trimmed clear of neighbours, roads and mapped footpaths, so some walls are up to about a metre out. Nothing within 218 m of the Town Hall is changed, nor are buildings with their own models. `modelled.json` lists the outlines that Swift code creates or reshapes, so the search treats them as occupied. Write it with `build/Thame.app/Contents/MacOS/Thame --export-outlines modelled.json`.
 
-About 200 address points outside the centre still have no building. Many are flats east of the town centre near the former station, whose tall roofs merge into one shape. A few surveyed plants on verges now stand inside a new house.
+About 200 address points outside the centre still have no building. Many are on new streets around Stock Road, Beatrice Gardens and Charles Jones Road. The 2022 survey still shows the factory buildings that stood there before, so it cannot give the new houses' outlines or heights. A few surveyed plants on verges now stand inside a new house.
 
 [homes.py](homes.py) also has a second, more tolerant pass for homes without a front. It accepts homes on footpaths (121) and address points on or near a wall, and spaces the doors evenly. The number of homes comes from the address points. Which wall is the front, and where each door stands, are estimates.
 
