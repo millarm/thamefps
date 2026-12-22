@@ -369,6 +369,16 @@ A separate High Street repeat with the probe hit a 220.63 ms GPU stall at 10.46 
 
 With the probe off, the 1080p controller replays before the native resize fix cleared 41 drones in 72 shots and presented all 7,081 submitted frames at 52.31–52.64 fps. Across the five courses, median sampling to presentation was 36.70 ms. There were 21 intervals over 25 ms with a 56.92 ms maximum. The 16-stop tour presented 2,020 frames at 52.39 fps, including six arrivals over 25 ms. All eleven map confirmations took 18.97 ms from the preceding presentation. These tests used a simulated gamepad on one M4 Mac.
 
+### Shot tests around landmarks
+
+The collision meshes of 11 landmarks, including the Town Hall, Birdcage and St Mary’s, carry a hierarchy of bounding boxes in [Contact.swift](Contact.swift). It covers contiguous groups of up to 16 triangles at the leaves. A ray that misses a box skips its descendants. Construction order stays intact for shots that hit overlapping surfaces at exactly the same distance. The boxes include a 0.01 mm margin for the edge tolerance of the triangle test. The mesh remains independent of camera level of detail.
+
+Run `build/Thame.app/Contents/MacOS/Thame --test --audit-shots` for the extended comparison. It casts oblique, vertical and outward rays around each landmark and tests shared edges and vertices at the Birdcage. Four paired passes alternate which algorithm runs first. The comparison covers the entire world query, including the same terrain and non-landmark tests in both paths. It requires exact agreement on misses, hit coordinates, normals and materials. The regular test runs a smaller set.
+
+On the M4, each pass returned 6,488 hits and 2,056 misses. The full scan took 429–433 ms per 8,544 rays and the indexed version took 316–320 ms, about 26% less time. In two 1080p Cornmarket controller replays bracketing a run of the previous build, the new build achieved 48.14 and 48.87 fps against 49.11 fps. Median input sampling to presentation stayed between 54.4 and 54.6 ms across all three. Every frame was presented and every run cleared the six targets with six shots. The query savings are measurable in isolation. These runs show no overall frame rate gain.
+
+The release keeps two drawables. In an experimental build, three with shared transactions achieved 52.64 fps but skipped the first frame and measured 52.75 ms median input latency, up from 34.76 ms in the preceding two-buffer run. Three with direct presentation and immediate polling reached 52.64 fps with 72.95 ms median latency. Compositor timing varied by a refresh even between two-buffer runs.
+
 ### Combat frame timing
 
 The live CSV records cumulative shots, drones cleared and the number of active impact effects. `simulation_ms` measures wall time from input sampling through the scene update, including controller playback, audio scheduling and camera placement. `simulation_s` is the game clock. [check_frames.py](check_frames.py) reports whole-frame GPU times separately for drone destructions, other shots and frames without shots. It lists shots that took more than 25 ms to appear after the preceding image and flags shots that never reached the display. This breakdown runs before the presentation audit so a skipped frame still leaves useful diagnostics and still fails the audit.

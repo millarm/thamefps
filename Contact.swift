@@ -25,22 +25,93 @@ struct TreeShell {
         lo=V(low); hi=V(high)
     }
     func intersects(_ origin:V,_ delta:V,_ limit:Double)->Bool {
-        var entry=0.0,exit=limit
-        for i in 0..<3 {
-            if abs(delta[i])<1e-12 {
-                if origin[i]<lo[i] || origin[i]>hi[i] {return false}
+        intersectsBox(lo,hi,origin,delta,limit)
+    }
+}
+
+private func intersectsBox(_ lo:V,_ hi:V,_ origin:V,_ delta:V,_ limit:Double)->Bool {
+    var entry=0.0,exit=limit
+    for i in 0..<3 {
+        if abs(delta[i])<1e-12 {
+            if origin[i]<lo[i] || origin[i]>hi[i] {return false}
+        } else {
+            let t=(lo[i]-origin[i])/delta[i], u=(hi[i]-origin[i])/delta[i]
+            entry=max(entry,min(t,u))
+            exit=min(exit,max(t,u))
+            if entry>exit {return false}
+        }
+    }
+    return true
+}
+
+// Preserve construction order, including ties on coplanar materials. Each
+// rejected box skips an entire contiguous subtree without a traversal stack.
+struct ShotBounds {
+    struct Node {
+        let lo:V, hi:V, start:Int, end:Int
+        var next:Int
+    }
+    private var nodes=[Node]()
+    fileprivate var root:Node {nodes[0]}
+    init(_ count:Int,_ triangle:(Int)->(V,V,V)) {
+        func build(_ start:Int,_ end:Int) {
+            let at=nodes.count
+            var lo=V(repeating:.infinity), hi = -lo
+            if end-start<=16 {
+                for i in start..<end {
+                    let (a,b,c)=triangle(i)
+                    lo=simd_min(lo,simd_min(a,simd_min(b,c)))
+                    hi=simd_max(hi,simd_max(a,simd_max(b,c)))
+                }
+                // Allow for the barycentric tolerance at edges and vertices.
+                nodes.append(Node(lo:lo-0.00001,hi:hi+0.00001,start:start,end:end,next:at+1))
             } else {
-                let t=(lo[i]-origin[i])/delta[i], u=(hi[i]-origin[i])/delta[i]
-                entry=max(entry,min(t,u))
-                exit=min(exit,max(t,u))
-                if entry>exit {return false}
+                nodes.append(Node(lo:lo,hi:hi,start:0,end:0,next:0))
+                let mid=(start+end)/2
+                build(start,mid)
+                let right=nodes.count
+                build(mid,end)
+                lo=simd_min(nodes[at+1].lo,nodes[right].lo)
+                hi=simd_max(nodes[at+1].hi,nodes[right].hi)
+                nodes[at]=Node(lo:lo,hi:hi,start:0,end:0,next:nodes.count)
             }
         }
-        return true
+        build(0,count)
+    }
+    func visit(_ from:V,_ delta:V,_ limit:Double,_ face:(Int)->Void) {
+        var i=0
+        while i<nodes.count {
+            let node=nodes[i]
+            if !intersectsBox(node.lo,node.hi,from,delta,limit) {i=node.next;continue}
+            for j in node.start..<node.end {face(j)}
+            i+=1
+        }
     }
 }
 
 extension World {
+    func indexLandmarks() {
+        func index(_ id:Int,_ faces:[(V,V,V)]) {
+            shotBounds[id]=ShotBounds(faces.count){faces[$0]}
+        }
+        func index(_ id:Int,_ faces:[(V,V,V,SurfaceKind)]) {
+            shotBounds[id]=ShotBounds(faces.count){i in
+                let (a,b,c,_)=faces[i]
+                return (a,b,c)
+            }
+        }
+        index(Greyhound.id,greyhoundShell)
+        index(Thatch.id,thatchShell)
+        index(1355446716,museumShell)
+        index(Hall.id,hallShell)
+        index(StMary.id,churchShell)
+        index(BellsRow.id,rowShell)
+        index(SixBells.id,bellsShell)
+        index(Birdcage.id,birdShell)
+        index(BlackHorse.id,horseShell)
+        index(Mend.id,mendShell)
+        index(Bank.id,bankShell)
+    }
     func addCover(_ p:P,_ radius:Double,_ h:Double,_ low:Double=0,material:SurfaceKind = .stone) {
         let y=survey.height(p)
         let item=Cover(centre:p,radius:radius,bottom:y+low,top:y+h,material:material)
@@ -52,6 +123,9 @@ extension World {
     /// Nearest surface on a finite segment. The query serves aim, drone
     /// visibility, and impact effects, independently of render detail.
     func contact(_ from:V,_ to:V)->Contact? {
+        contact(from,to,indexed:true)
+    }
+    fileprivate func contact(_ from:V,_ to:V,indexed:Bool)->Contact? {
         let origin=P(from.x,from.z), end=P(to.x,to.z), ray=end-origin
         let delta=to-from
         let steps=max(1,Int(ceil(length(ray)*2)))
@@ -59,6 +133,10 @@ extension World {
         var seen=Set<Int>(), last=PKey(Int.max,Int.max)
         var closest=1.0000001, normal=V.zero
         var finish=SurfaceKind.stone
+        func visit(_ id:Int,_ count:Int,_ face:(Int)->Void) {
+            if indexed,let bounds=shotBounds[id] {bounds.visit(from,delta,closest,face)}
+            else {for i in 0..<count {face(i)}}
+        }
         func accept(_ t:Double,_ n:V,_ material:SurfaceKind = .stone) {
             guard t>=0 && t<=1 && t<closest && length_squared(n)>1e-14 else {return}
             finish=material
@@ -307,7 +385,10 @@ extension World {
                         continue
                     }
                     if b.id==Greyhound.id {
-                        for (a,c,d) in greyhoundShell {cast(a,c,d)}
+                        visit(b.id,greyhoundShell.count) { i in
+                            let (a,c,d)=greyhoundShell[i]
+                            cast(a,c,d)
+                        }
                         let lo=simd_min(from,to), hi=simd_max(from,to)
                         for part in courtDetails where part.intersects(lo,hi) {
                             for (a,c,d,kind) in part.faces {cast(a,c,d,kind)}
@@ -315,15 +396,24 @@ extension World {
                         continue
                     }
                     if b.id==Thatch.id {
-                        for (a,c,d,kind) in thatchShell {cast(a,c,d,kind)}
+                        visit(b.id,thatchShell.count) { i in
+                            let (a,c,d,kind)=thatchShell[i]
+                            cast(a,c,d,kind)
+                        }
                         continue
                     }
                     if b.id==1355446716 {
-                        for (a,c,d,kind) in museumShell {cast(a,c,d,kind)}
+                        visit(b.id,museumShell.count) { i in
+                            let (a,c,d,kind)=museumShell[i]
+                            cast(a,c,d,kind)
+                        }
                         continue
                     }
                     if b.id==Hall.id {
-                        for (a,c,d) in hallShell {cast(a,c,d)}
+                        visit(b.id,hallShell.count) { i in
+                            let (a,c,d)=hallShell[i]
+                            cast(a,c,d)
+                        }
                         let lo=simd_min(from,to), hi=simd_max(from,to)
                         for part in hallDetails where part.intersects(lo,hi) {
                             for (a,c,d,kind) in part.faces {cast(a,c,d,kind)}
@@ -331,7 +421,10 @@ extension World {
                         continue
                     }
                     if b.id==StMary.id {
-                        for (a,c,d) in churchShell {cast(a,c,d)}
+                        visit(b.id,churchShell.count) { i in
+                            let (a,c,d)=churchShell[i]
+                            cast(a,c,d)
+                        }
                         continue
                     }
                     if let shell=bellShell[b.id] {for (a,c,d) in shell {cast(a,c,d)}}
@@ -348,11 +441,17 @@ extension World {
                         }
                     }
                     if b.id==BellsRow.id {
-                        for (a,c,d,finish) in rowShell {cast(a,c,d,finish)}
+                        visit(b.id,rowShell.count) { i in
+                            let (a,c,d,finish)=rowShell[i]
+                            cast(a,c,d,finish)
+                        }
                     }
                     if b.id==Barns.id || b.id==ChurchCorner.stand {continue}
                     if b.id==SixBells.id {
-                        for (a,c,d,finish) in bellsShell {cast(a,c,d,finish)}
+                        visit(b.id,bellsShell.count) { i in
+                            let (a,c,d,finish)=bellsShell[i]
+                            cast(a,c,d,finish)
+                        }
                     }
                     if b.id==Bakery.id {
                         let lo=simd_min(from,to), hi=simd_max(from,to)
@@ -361,13 +460,22 @@ extension World {
                         }
                     }
                     if b.id==Birdcage.id {
-                        for (a,c,d,finish) in birdShell {cast(a,c,d,finish)}
+                        visit(b.id,birdShell.count) { i in
+                            let (a,c,d,finish)=birdShell[i]
+                            cast(a,c,d,finish)
+                        }
                     }
                     if b.id==BlackHorse.id {
-                        for (a,c,d,finish) in horseShell {cast(a,c,d,finish)}
+                        visit(b.id,horseShell.count) { i in
+                            let (a,c,d,finish)=horseShell[i]
+                            cast(a,c,d,finish)
+                        }
                     }
                     if b.id==Mend.id {
-                        for (a,c,d,finish) in mendShell {cast(a,c,d,finish)}
+                        visit(b.id,mendShell.count) { i in
+                            let (a,c,d,finish)=mendShell[i]
+                            cast(a,c,d,finish)
+                        }
                     }
                     if b.id==950078059 {
                         let lo=simd_min(from,to), hi=simd_max(from,to)
@@ -376,7 +484,10 @@ extension World {
                         }
                     }
                     if b.id==Bank.id {
-                        for (a,c,d) in bankShell {cast(a,c,d)}
+                        visit(b.id,bankShell.count) { i in
+                            let (a,c,d)=bankShell[i]
+                            cast(a,c,d)
+                        }
                         let lo=simd_min(from,to), hi=simd_max(from,to)
                         for part in bankDetails where part.intersects(lo,hi) {
                             for (a,c,d,kind) in part.faces {cast(a,c,d,kind)}
@@ -470,7 +581,55 @@ extension World {
     }
 }
 
+func checkShotBounds() {
+    let audit=CommandLine.arguments.contains("--audit-shots")
+    var rays=[(V,V)]()
+    precondition(world.shotBounds.count==11)
+    for id in world.shotBounds.keys.sorted() {
+        let root=world.shotBounds[id]!.root
+        precondition(root.lo.x.isFinite && root.hi.x.isFinite)
+        let centre=(root.lo+root.hi)/2, extent=(root.hi-root.lo)/2
+        let radius=length(extent)+2
+        let n=audit ? 256:12
+        for i in 0..<n {
+            let angle=Double(i)*2.39996323
+            let axis=V(cos(angle),0,sin(angle))
+            let level=Double(i%11)/5-1
+            let eye=centre+axis*radius+V(0,level*extent.y,0)
+            let target=centre-axis*radius+V(0,extent.y*sin(7*angle),0)
+            rays.append((eye,target))
+            let q=centre+axis*extent*Double(i%13)/10
+            rays.append((q+V(0,radius,0),q-V(0,radius,0)))
+            rays.append((eye,eye+axis*8))
+        }
+    }
+    // Shared vertices and coplanar edge hits depend on traversal order.
+    for (a,b,c,_) in world.birdShell.prefix(32) {
+        let n=cross(b-a,c-a)
+        if length_squared(n)<1e-10 {continue}
+        for p in [a,(a+b)/2,(a+b+c)/3] {
+            rays.append((p+normalize(n),p-normalize(n)))
+        }
+    }
+    func trace(_ indexed:Bool)->([Contact?],Double) {
+        let start=ProcessInfo.processInfo.systemUptime
+        let hits=rays.map{world.contact($0.0,$0.1,indexed:indexed)}
+        return (hits,(ProcessInfo.processInfo.systemUptime-start)*1000)
+    }
+    for i in 0..<(audit ? 4:1) {
+        let first=trace(i%2==0), second=trace(i%2 != 0)
+        let (fast,slow)=i%2==0 ? (first,second):(second,first)
+        for (a,b) in zip(fast.0,slow.0) {
+            precondition(a?.point==b?.point && a?.normal==b?.normal && a?.material==b?.material)
+        }
+        let count=fast.0.compactMap{$0}.count
+        precondition(count>0 && count<rays.count)
+        print("Landmark rays",rays.count,"hits",count,"full ms",slow.1,"indexed ms",fast.1)
+    }
+}
+
 func checkContacts() {
+    checkShotBounds()
     // A downward shot should hit an interior roof plane before reaching
     // terrain. Compare against a triangle centroid rather than a wall height.
     let roof=world.roofs[220455259]!
