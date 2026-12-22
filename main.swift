@@ -90,6 +90,7 @@ if CommandLine.arguments.contains("--grain-study") {
 
 if let i=CommandLine.arguments.firstIndex(of:"--look") {try lookAround(Array(CommandLine.arguments.dropFirst(i+1)));exit(0)}
 if CommandLine.arguments.contains("--acoustics") {try Soundscape.checkAcoustics();exit(0)}
+if CommandLine.arguments.contains("--profile-shelves") {try profileShelves();exit(0)}
 if CommandLine.arguments.contains("--test") {
     Synthesis.validate()
     checkAmbience()
