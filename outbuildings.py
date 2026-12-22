@@ -1,0 +1,255 @@
+"""Find garages and sheds that no map outline covers.
+
+OpenStreetMap and OS OpenMap Local leave out most small outbuildings. The 2022
+EA surface shows them as compact, solid, low blocks. This step looks at raised
+cells which nothing in the model explains, fits a rectangle to each block and
+keeps the ones with straight sides and a smooth, solid top. Hedges, trees and
+vehicles fail at least one of those tests. A block is called a garage if it is
+large enough for a car and can be reached from a road. That is an estimate, as
+are its door, roof covering and colours.
+"""
+import json
+from collections import Counter
+from pathlib import Path
+
+import numpy as np
+import rasterio
+import shapely as sh
+from scipy.ndimage import binary_opening, find_objects, label
+
+import stock
+from national_grid import registration
+from terraces import coverage, fit, rect
+
+
+def load(name):
+    return json.loads(Path(name+'.json').read_text())
+
+
+town, survey, streets = load('town'), load('survey'), load('streets')
+lon, lat = town['origin']
+grid = registration(legacy=True)
+with rasterio.open('build/ground.tif') as g, rasterio.open('build/surface.tif') as s, rasterio.open('build/first.tif') as f:
+    ground = g.read(1)
+    height, first = s.read(1)-ground, f.read(1)-ground
+    old = stock.outdated_cells(ground.shape, s.transform)
+height[old] = first[old] = 0
+
+
+def pixel(p):
+    x, y = np.atleast_2d(p).T
+    e, n = grid.transform(lon+x/69060, lat-y/111260)
+    return np.column_stack((e-469000, 207100-n))
+
+
+def local(q):
+    q = np.atleast_2d(q)
+    a, b = grid.transform(q[:, 0]+469000, 207100-q[:, 1], direction='INVERSE')
+    return np.column_stack(((a-lon)*69060, (lat-b)*111260))
+
+
+def paint(mask, shapes, grow):
+    for q in shapes:
+        poly = sh.Polygon(pixel(q)).buffer(grow)
+        l, t, r, b = map(int, poly.bounds)
+        yy, xx = np.mgrid[t:b+1, l:r+1]
+        k = sh.contains_xy(poly, xx+.5, yy+.5)
+        mask[yy[k], xx[k]] = True
+
+
+def blocks():
+    """Fitted rectangles in grid cells with their mean and edge heights."""
+    known = np.zeros(height.shape, bool)
+    paint(known, [b['points'] for b in town['buildings']+survey['buildings']], .55)
+    paint(known, load('modelled'), .55)
+    raised = (height > 1.75) & (height < 4.6) & (first-height < .5) & ~known
+    # Drop one-cell strips: fences and the rims of taller roofs.
+    square2 = np.ones((2, 2))
+    whole = binary_opening(raised, square2)
+    masks = [whole]
+    # A flat roof often touches a hedge or a neighbour. Looking at one level
+    # at a time parts them.
+    for base in np.arange(1.75, 4.1, .2):
+        masks.append(binary_opening(whole & (np.abs(height-base-.3) <= .3), square2))
+    found = []
+    for mask in masks:
+        tag, n = label(mask)
+        for i, sl in enumerate(find_objects(tag), 1):
+            k = tag[sl] == i
+            area = int(k.sum())
+            if not 7 <= area <= 260:
+                continue
+            ys, xs = np.nonzero(k)
+            cells = np.column_stack((xs+sl[1].start+.5, ys+sl[0].start+.5))
+            # Skip obviously ragged shapes before the slower fit.
+            box = sh.MultiPoint(cells).minimum_rotated_rectangle.buffer(.5, join_style='mitre')
+            if area < .62*box.area:
+                continue
+            l, t = cells.min(axis=0)-3
+            r, b = cells.max(axis=0)+3
+            yy, xx = np.mgrid[int(t):int(b)+1, int(l):int(r)+1]
+            if yy.min() < 0 or xx.min() < 0 or yy.max() >= height.shape[0] or xx.max() >= height.shape[1]:
+                continue
+            around = np.column_stack((xx.ravel()+.5, yy.ravel()+.5))
+            got = fit(cells, around, (tag[yy, xx] == i).ravel().astype(float))
+            if got is None:
+                continue
+            found.append(measure(*got, area, around, xx, yy))
+    return [f for f in found if f]
+
+
+def measure(q, score, area, around, xx, yy):
+    """Heights inside a rectangle and how well a simple roof explains them."""
+    inner = coverage([*q[:2], max(q[2]-1.2, 1), max(q[3]-1.2, 1), q[4]], around) > .5
+    z = height[yy, xx].ravel()[inner]
+    if len(z) < 3:
+        return None
+    d = around[inner]-q[:2]
+    a = np.abs(-d[:, 0]*np.sin(q[4])+d[:, 1]*np.cos(q[4]))
+    c = np.abs(d[:, 0]*np.cos(q[4])+d[:, 1]*np.sin(q[4]))
+    fits = []
+    for x in (a, c, None):
+        A = np.column_stack((np.ones(len(z)), x)) if x is not None else np.ones((len(z), 1))
+        w = np.linalg.lstsq(A, z, rcond=None)[0]
+        fits.append((np.sqrt(np.mean((A@w-z)**2)), w))
+    return dict(q=q, score=score, area=area, z=z, along=fits[0], across=fits[1], flat=fits[2],
+                gap=float(np.median((first-height)[yy, xx].ravel()[inner])))
+
+
+def obstacles():
+    """Everything an outbuilding may not touch, split by what a wall may meet."""
+    homes = load('homes')
+    walls = [sh.Polygon(b['points']).buffer(0) for b in town['buildings']+survey['buildings']]
+    walls += [sh.Polygon(q).buffer(0) for q in load('modelled')]
+    keep = [sh.Polygon(q).buffer(.15) for q in streets['road']+streets['walk']]
+    keep += [sh.LineString(r['points']).buffer(r['width']/2+.35) for r in town['roads']]
+    keep += [sh.Polygon(q).buffer(.1) for q in town['lots']+town['bays']]
+    keep += [sh.Point(t[0], t[1]).buffer(.45) for t in survey['trees']+town['trees']]
+    for name in ('woodland', 'scrub', 'verges', 'park_hedges'):
+        keep += [sh.Point(t[0], t[1]).buffer(.4) for t in load(name)]
+    keep += [sh.Point(g['x'], g['z']).buffer(.25) for g in load('gardens')]
+    for car in load('kerb_cars'):
+        p, u = np.array(car['p']), np.array(car['u'])
+        keep.append(sh.LineString([p-u*2, p+u*2]).buffer(1.2))
+    for b in load('frontages')['boundaries']:
+        keep.append(sh.LineString([b['a'], b['b']]).buffer(.35))
+    for car in load('drive_cars'):
+        h = homes[str(car['home'])]
+        a, b = np.array(h['a']), np.array(h['b'])
+        n = np.array([a[1]-b[1], b[0]-a[0]])/np.linalg.norm(b-a)
+        keep.append(sh.Polygon([a, b, b+n*13, a+n*13]))
+    # A clear strip before every house front. Blocks are trimmed back to it.
+    strips = []
+    for h in homes.values():
+        a, b = np.array(h['a']), np.array(h['b'])
+        n = np.array([a[1]-b[1], b[0]-a[0]])/np.linalg.norm(b-a)
+        strips.append(sh.Polygon([a, b, b+n*2.2, a+n*2.2]).buffer(0))
+    return walls, keep, strips, homes
+
+
+def square(ring):
+    """Centre, long axis, length and width of a rectangle."""
+    ring = np.array(ring)[:4]
+    a, b = ring[1]-ring[0], ring[2]-ring[1]
+    if np.linalg.norm(a) < np.linalg.norm(b):
+        a, b = b, a
+    return ring.mean(axis=0), a/np.linalg.norm(a), float(np.linalg.norm(a)), float(np.linalg.norm(b))
+
+
+def choose(found):
+    from terraces import apart
+    walls, keep, strips, homes = obstacles()
+    solid, clear = sh.STRtree(walls), sh.STRtree(keep)
+    limits = sh.STRtree(walls+strips)
+    ways = sh.STRtree([sh.LineString(r['points']) for r in town['roads'] if r['width'] >= 3])
+    keys = list(homes)
+    fronts = sh.STRtree([sh.LineString([h['a'], h['b']]) for h in homes.values()])
+    paved = sh.STRtree(walls+[k for k in keep]+[sh.Polygon(q).buffer(0) for q in streets['drives']])
+    edge = sh.Polygon(town['boundary']).buffer(-3)
+    site = sh.Polygon(stock.SITE)
+    count, placed, out = Counter(), [], []
+    # Prefer the largest block that fits well, so a level slice never
+    # replaces the whole pitched roof it came from.
+    for b in sorted(found, key=lambda b: -b['area']*(b['score']-.5)):
+        shape = min(b['along'][0], b['across'][0], b['flat'][0])
+        if b['score'] < .7 or shape > .22 or b['q'][3] < 2:
+            count['uneven or ragged'] += 1
+            continue
+        ring = local(rect(b['q']))
+        poly = sh.Polygon(ring)
+        if any(poly.intersection(p).area > .25*poly.area for p in placed):
+            count['same block again'] += 1
+            continue
+        c = np.array(poly.centroid.coords[0])
+        if not edge.contains(poly) or np.hypot(*c) < 150 or site.intersects(poly):
+            count['outside the area'] += 1
+            continue
+        if fronts.query_nearest(poly, return_distance=True, all_matches=False)[1][0] > 38:
+            count['away from houses'] += 1
+            continue
+        if (b['q'][3] < 2.4 and 4.3 < b['q'][2] < 7 and ways.query_nearest(poly, return_distance=True, all_matches=False)[1][0] < 16
+                and solid.query_nearest(poly, return_distance=True, all_matches=False)[1][0] > .7):
+            count['shaped like a van'] += 1
+            continue
+        if clear.query(poly, predicate='intersects').size:
+            count['on a road, tree or car'] += 1
+            continue
+        poly = apart(poly, [limits.geometries[j] for j in limits.query(poly)]+[p for p in placed if p.intersects(poly)])
+        if poly is None:
+            count['inside a building'] += 1
+            continue
+        home = keys[int(fronts.query_nearest(poly, all_matches=False)[0])]
+        c, u, l, w = square(poly.exterior.coords)
+        if w < 1.8 or l*w < 5 or l > 6*w:
+            count['too thin'] += 1
+            continue
+        # Ridge along the long side, along the short side, or a flat roof.
+        level = float(np.median(b['z']))
+        roof, eave, ridge = 'flat', level, level
+        for kind, (error, coef), half in (('long', b['along'], w/2), ('short', b['across'], l/2)):
+            if len(coef) == 2 and -1.1 < coef[1] < -.12 and error < .72*b['flat'][0] and error <= shape+.01:
+                roof, ridge, eave = kind, coef[0], coef[0]+coef[1]*half
+        eave = float(np.clip(eave, 1.75, 3.4))
+        ridge = float(np.clip(ridge, eave, eave+2))
+        entry = dict(p=c.round(2).tolist(), u=u.round(4).tolist(), l=round(l, 2), w=round(w, 2),
+                     eave=round(eave, 2), ridge=round(ridge, 2), roof=roof, use='shed', doors=0, side=0,
+                     home=int(home), apron=0)
+        # A garage must fit a car and have an open way to a road.
+        n = np.array([-u[1], u[0]])
+        best = None
+        for side, (d, reach, span) in enumerate(((u, l/2, w), (-u, l/2, w), (n, w/2, l), (-n, w/2, l))):
+            if span < 2.55 or 2*reach < 4.1 or level < 1.95:
+                continue
+            start = c+d*(reach+.2)
+            j, far = ways.query_nearest(sh.Point(start), return_distance=True, all_matches=False)
+            end = np.array(sh.get_coordinates(sh.shortest_line(sh.Point(start), ways.geometries[j[0]]))[1])
+            if far[0] > 32 or (end-start)@d < .35*far[0]:
+                continue
+            lane = sh.LineString([start, start+d*2.6, end]).buffer(1)
+            if any(lane.intersection(walls[k]).area > .15 for k in solid.query(lane)):
+                continue
+            if best is None or far[0] < best[0]:
+                best = (float(far[0]), side, span, start, d)
+        if best:
+            entry.update(use='garage', side=best[1], doors=max(1, round(best[2]/2.9)))
+            # Paving before the doors, as far as nothing else is in the way.
+            far, side, span, start, d = best
+            across = np.array([-d[1], d[0]])*(span/2-.2)
+            for depth in (5.5, 4.5, 3.5, 2.5, 1.5):
+                pad = sh.Polygon([start-across, start+across, start+across+d*depth, start-across+d*depth])
+                if not paved.query(pad, predicate='intersects').size and not any(pad.intersects(p) for p in placed):
+                    entry['apron'] = depth
+                    break
+        elif l*w > 15:
+            entry['use'] = 'store'
+        placed.append(poly)
+        out.append(entry)
+        count[entry['use']] += 1
+    out.sort(key=lambda e: e['p'])
+    return out, count
+
+
+if __name__ == '__main__':
+    out, count = choose(blocks())
+    print(dict(count))
+    Path('outbuildings.json').write_text(json.dumps(out, separators=(',', ':'))+'\n')
