@@ -45,6 +45,7 @@ final class Batch {
              0xd5a679,0x928678,0x947968,0xb97861,0x985a43,0xe1c296: return 2
         // Business Park loading bays, the Elms, Six Bells row and house plinths.
         case 0x9a583f,0xa76145,0xa96045,0x754632: return 2
+        case 0x6b4c44: return 2 // John Hampden’s later ranges
         case 0xb6a993,0xc39d69,0xa98b65: return 4 // St Mary’s and Lightfoots
         // Painted render, including the jettied frontage at No. 24.
         case 0xf2e9d7,0xbe9f76,0xe9e5d9,0xe6dac4,0xd6b777,0xe6d9c0,0xe3dac4,0xe8e5da,0xc9c4b4,
@@ -1079,7 +1080,7 @@ final class World {
         Oxford.fit(&mapped,&fitted)
         Summersbee.fit(&mapped,&fitted)
         Windmill.fit(&localSurvey,&fitted)
-        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+Outer.local.hedge.map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds+GasAlley.shrubs+ParkCourt.beds+Westgate.beds+Corbetts.beds+GrainStore.beds+Michaelis.beds+Moats.beds+Burgage.beds+Mercian.beds+SwanLane.beds+Sharman.beds+LeaTerrace.beds+Bertie.planting(localSurvey)
+        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+Outer.local.hedge.map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds+GasAlley.shrubs+ParkCourt.beds+Westgate.beds+Corbetts.beds+GrainStore.beds+Michaelis.beds+Moats.beds+Burgage.beds+Mercian.beds+SwanLane.beds+Sharman.beds+LeaTerrace.beds+JohnHampden.beds+Bertie.planting(localSurvey)
         ChurchMeadow.clear(&localSurvey)
         survey=localSurvey
         for office in Office.blocks {office.fit(&mapped,&fitted,survey)}
@@ -1235,6 +1236,7 @@ final class World {
         hampdenCourts()
         lowerSchoolYards()
         upperSchoolYards()
+        johnHampdenYards()
         overheadLines()
         vegetation()
         parking()

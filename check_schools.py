@@ -11,12 +11,14 @@ SITES={
     'lower':([105272218,105272650,105272654,105273340,105273344,105273495,105274478,
               105274482,105274485,331926944,331926951,331926952,804723605],0.98),
     'upper':([168205991,168205992,168206000,168206002,168206004,168206688,168206690,
-              331926937,729719312],0.98)}
+              331926937,729719312],0.98),
+    'hampden':([331922857,331922864,331922866,331922867,9000000739],0.98)}
 town=json.load(open('town.json'));lon,lat=town['origin'];grid=registration()
+buildings=town['buildings']+json.load(open('survey.json'))['buildings']
 for name,(IDS,cover) in SITES.items():
     tris=np.array(json.load(open('build/'+name+'-school-roofs.json')))
     plan=[sh.Polygon(t[:,:2]) for t in tris]
-    outline={b['id']:sh.Polygon(b['points']).buffer(0) for b in town['buildings'] if b['id'] in IDS}
+    outline={b['id']:sh.Polygon(b['points']).buffer(0) for b in buildings if b['id'] in IDS}
     assert len(outline)==len(IDS)
     roof=unary_union([p.buffer(0.02) for p in plan]);mapped=unary_union(list(outline.values()))
     missing,extra=mapped.difference(roof).area,roof.difference(mapped).area
