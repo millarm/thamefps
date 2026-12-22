@@ -1214,6 +1214,19 @@ if CommandLine.arguments.contains("--test") {
                 name=="play-photo" ? CGSize(width:1050,height:787):CGSize(width:1200,height:800)
             let shot=renderer.daylightShot(atTime:0,with:size,antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+            if name=="wood-fork" && CommandLine.arguments.contains("--check-leaves") {
+                // Strafe past the low branch at eye level. Keep the look
+                // direction fixed and revisit the centre to check stability.
+                let centre=camera.position
+                for i in -10...10 {
+                    let step=p+P(Double(i)*0.024,0)
+                    camera.position=sc(v(step,world.walkingHeight(step)+rise))
+                    let frame=renderer.daylightShot(atTime:0,with:size,antialiasingMode:.multisampling4X)
+                    let file=URL(fileURLWithPath:"build/leaf-step-\(i+10).png")
+                    try NSBitmapImageRep(data:frame.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:file)
+                }
+                camera.position=centre
+            }
         }
         for (name,anchor,axis,x,z,aim,pitch,fov) in [
             ("kiosk-door",Kiosk.centre,Kiosk.u,0,3.75,0,-0.058,49.0),

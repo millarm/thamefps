@@ -16,6 +16,44 @@ private func spray()->CGImage {
                     space:CGColorSpaceCreateDeviceRGB(),bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue)!
     var rng=RandomStream(state:41)
     c.setLineCap(.round)
+    // Keep leaf shape and colour independent of the fork sequence.
+    var detail=RandomStream(state:1839)
+    func leaf(_ base:P,_ angle:Double,_ size:Double,_ tone:Double) {
+        let along=P(cos(angle),sin(angle))*size, across=P(-along.y,along.x)
+        let half=0.185+detail.next()*0.119,fold=detail.next()*0.15-0.075
+        let luminance=tone*(0.78+detail.next()*0.39)
+        let hue=detail.next()*0.13
+        func pt(_ u:Double,_ w:Double)->CGPoint {
+            let q=base+along*u+across*w
+            return CGPoint(x:q.x,y:q.y)
+        }
+        let start=pt(0,0),tip=pt(1,fold),centre=pt(0.55,-fold*0.71)
+        for side in [-1.0,1.0] {
+            let lit=side*across.y>0
+            let l=luminance*(lit ? 1.12:0.87)
+            c.setFillColor(red:l*(0.58+hue),green:l*0.82,blue:l*(0.39-hue*0.55),alpha:1)
+            c.move(to:start)
+            c.addCurve(to:tip,control1:pt(0.23,side*half*1.36),control2:pt(0.58,side*half*0.96))
+            c.addQuadCurve(to:start,control:centre)
+            c.fillPath()
+        }
+        c.setStrokeColor(red:luminance*0.84,green:luminance*0.95,blue:luminance*0.5,alpha:0.71)
+        c.setLineWidth(0.74)
+        c.move(to:start);c.addQuadCurve(to:tip,control:centre);c.strokePath()
+    }
+    func shoot(_ p:P,_ angle:Double,_ tone:Double) {
+        let dir=P(cos(angle),sin(angle))
+        let end=p+dir*(15+detail.next()*12)
+        c.setStrokeColor(red:0.33,green:0.31,blue:0.15,alpha:1)
+        c.setLineWidth(1.34)
+        c.move(to:CGPoint(x:p.x,y:p.y));c.addLine(to:CGPoint(x:end.x,y:end.y));c.strokePath()
+        for i in 0..<4 {
+            let turn=(i%2==0 ? 1.0:-1.0)*(1.32-0.22*Double(i)+detail.next()*0.4)
+            let root=p+(end-p)*(0.12+0.236*Double(i))
+            leaf(root,angle+turn,14+detail.next()*11,tone)
+        }
+        leaf(end,angle+detail.next()*0.4-0.2,15+detail.next()*8,tone)
+    }
     func branch(_ p:P,_ angle:Double,_ size:Double,_ depth:Int){
         let dir=P(cos(angle),sin(angle))
         let end=p+dir*size
@@ -27,27 +65,21 @@ private func spray()->CGImage {
                 branch(end-dir*size*rng.next()*0.32,angle+Double(j)*0.84+0.58*(rng.next()-0.5),size*(0.59+0.22*rng.next()),depth-1)
             }
         } else {
-            let tone=0.33+rng.next()*0.32+0.34*end.y/768
-            for _ in 0..<12 {
-                let t=rng.next()*6.283, d=39*sqrt(rng.next())
-                let q=end+P(cos(t),sin(t))*d
-                let l=tone*(0.64+0.52*rng.next())
-                c.saveGState()
-                c.translateBy(x:q.x,y:q.y); c.rotate(by:t+0.9*rng.next())
-                c.setFillColor(red:l*0.66,green:l*0.82,blue:l*0.36,alpha:1)
-                c.fillEllipse(in:CGRect(x:-11,y:-5,width:14+8*rng.next(),height:6+4*rng.next()))
-                c.restoreGState()
-            }
+            // Retain the original branch placements. The earlier twelve
+            // leaves used one tone draw and six samples per leaf.
+            for _ in 0..<73 {_=rng.next()}
+            let tone=0.325+detail.next()*0.34+0.30*end.y/768
+            let spread=0.65+detail.next()*0.74
+            shoot(end,angle-spread,tone)
+            shoot(end-dir*size*0.31,angle+spread,tone*0.91)
         }
     }
     for i in 0..<18 {
         branch(P(384,375),Double(i)*2.399,78+49*rng.next(),4)
     }
-    for _ in 0..<410 {
-        let angle=rng.next()*6.283, r=158*sqrt(rng.next())
-        let l=0.43+0.33*rng.next()
-        c.setFillColor(red:l*0.63,green:l*0.8,blue:l*0.34,alpha:1)
-        c.fillEllipse(in:CGRect(x:370+cos(angle)*r,y:370+sin(angle)*r,width:18,height:13))
+    for _ in 0..<192 {
+        let angle=detail.next()*6.283, r=153*sqrt(detail.next())
+        shoot(P(384,375)+P(cos(angle),sin(angle))*r,angle,0.45+0.29*detail.next())
     }
     return c.makeImage()!
 }
@@ -354,6 +386,7 @@ extension World {
         let image=spray()
         sunlight.setSpray(image)
         leaves.diffuse.contents=image; leaves.diffuse.mipFilter = .linear
+        leaves.diffuse.maxAnisotropy=2
         leaves.blendMode = .replace
         sunlight.bind(leaves)
         leaves.shaderModifiers=[.surface:"""
@@ -361,9 +394,32 @@ extension World {
         texture2d<float> sunNear;
         texture2d<float> sunFar;
         #pragma body
+        // A projected spray can be narrow because of its angle or
+        // because it follows a tall bough. Measure both before discarding
+        // any lanes. The ratio is area divided by squared axis lengths.
+        float2 dx=dfdx(_surface.diffuseTexcoord),dy=dfdy(_surface.diffuseTexcoord);
+        float area=abs(dx.x*dy.y-dx.y*dy.x);
+        float axes=dot(dx,dx)+dot(dy,dy);
         // Cut the silhouette before SceneKit attenuates fog by opacity.
         // Partial texture coverage must not darken fully obscured trees.
         if (_surface.diffuse.a < 0.43) { discard_fragment(); }
+        // Seen along its plane, a cluster of leaves can turn into a
+        // narrow streak. Reveal the crossing sprays in small, stable
+        // patches anchored to this branch. Leave distant coverage alone.
+        float range2=dot(_surface.position,_surface.position);
+        if (range2<400.0) {
+            if (area<0.39*axes) {
+                float2 st=_surface.diffuseTexcoord*36.0;
+                float2 f=fract(st);
+                f=f*f*(3.0-2.0*f);
+                float2 cell=floor(st);
+                float4 hash=fract((cell.x+float4(0,1,0,1))*0.1031+(cell.y+float4(0,0,1,1))*0.3717);
+                hash=fract(hash*(hash+33.33)*17.83);
+                float value=mix(mix(hash.x,hash.y,f.x),mix(hash.z,hash.w,f.x),f.y);
+                float keep=smoothstep(0.218,0.39,area/max(axes,1e-14));
+                if (value>mix(keep,1.0,smoothstep(100.0,400.0,range2))) discard_fragment();
+            }
+        }
         _surface.diffuse.a = 1.0;
         // Translucent foliage retains skylight inside the crown.
         float3 p=(scn_frame.inverseViewTransform*float4(_surface.position,1.0)).xyz;
