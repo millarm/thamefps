@@ -212,6 +212,7 @@ def check():
     survey = load('survey')
     homes = load('homes')
     buildings = load('town')['buildings'] + survey['buildings']
+    assert homes.pop('9000001207')['style']=='south'
     for key in ['9000000470','9000000475']:
         assert homes.pop(key)['style']=='lea'
     names = [str(b['id']) for b in buildings if str(b['id']) in homes]
@@ -233,7 +234,8 @@ def check():
     assert {'street/9000001324/3','street/9000001324/4'}.issubset(streets)
     # The Hazelton Close cottages now use dedicated street and garden probes.
     assert not any(k.startswith('street/9000001127/') for k in streets)
-    assert len(streets) == 725 and not any(k.split('/')[1] in garages for k in streets)
+    assert not any(k.startswith("street/9000001133/") for k in streets)
+    assert len(streets) == 716 and not any(k.split('/')[1] in garages for k in streets)
     assert {key for key in atlas if key.startswith('east/')} == {'east/107', 'east/108', 'east/109'}
     assert {key for key in atlas if key.startswith('greyhound/')} == {'greyhound/upper', 'greyhound/court'}
     assert {key for key in atlas if key.startswith('bazaar/')} == {'bazaar/1038739039', 'bazaar/1038739040'}
@@ -329,7 +331,11 @@ def check():
     assert {k for k in atlas if k.startswith('mercian/')}==mercian
     lea={'lea/'+str(i)+'-'+face for i in range(5) for face in ['front','rear']}
     assert {k for k in atlas if k.startswith('lea/')}==lea
-    assert len(atlas) == len(lea)+len(mercian)+len(burgage)+len(moats)+len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
+    sharman={'sharman/'+str(i)+'-'+face for i in range(15) for face in ['a','b']}
+    sharman.remove('sharman/6-b')
+    sharman.update({'sharman/0-left','sharman/0-right','sharman/3-end','sharman/6-end','sharman/11-end'})
+    assert {k for k in atlas if k.startswith('sharman/')}==sharman
+    assert len(atlas) == len(sharman)+len(lea)+len(mercian)+len(burgage)+len(moats)+len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+68+24+len(backs)+len(hall)+len(bertie)+len(end)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():

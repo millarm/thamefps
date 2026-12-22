@@ -106,6 +106,7 @@ if CommandLine.arguments.contains("--test") {
     try ParkCourt.check(world)
     try Westgate.check(world)
     try LeaTerrace.check(world)
+    try Sharman.check(world)
     try Mercian.check(world)
     try Burgage.check(world)
     try Moats.check(world)
@@ -838,6 +839,14 @@ if CommandLine.arguments.contains("--test") {
             ("lea-pair",LeaTerrace.at(19,26.8),LeaTerrace.at(10,25),1.64,0.135),
             ("lea-drives",LeaTerrace.at(18.64,44.7),LeaTerrace.at(8,41.86),1.67,0.124),
             ("lea-row",LeaTerrace.at(36,-1),LeaTerrace.at(6,23),26,-0.56),
+            ("sharman-photo",Sharman.at(-2.63916,-5.84519),Sharman.at(3.26649,2.22471),1.74958,0.156938),
+            ("sharman-pair",Sharman.at(-1.48,-6.51),Sharman.at(3.9,1.8),1.57,0.214),
+            ("sharman-bungalows",Sharman.at(-8,-11.7),Sharman.at(-10.52,1.72),1.58,0.104),
+            ("sharman-garden",Sharman.at(35,-7.2),Sharman.at(45,5),1.64,0.146),
+            ("sharman-court",Sharman.at(27.5,-4.1),Sharman.at(43.7,1.31),3.81,-0.05),
+            ("sharman-road",Sharman.at(15.7,-40.11),Sharman.at(31,-25),1.63,0.15),
+            ("sharman-row",Sharman.at(3,-1),Sharman.at(36,-12),42,-0.79),
+            ("poplars-outbuilding",Sharman.poplars(10,-6),Sharman.poplars(3,3),1.61,0.078),
             ("mercian-photo",Mercian.at(0.3255,-18.5),Mercian.at(1.7544,-8.6026),2.4,0.071025),
             ("mercian-west",Mercian.west(-3,-11),Mercian.west(3.2,1.3),1.65,0.134),
             ("mercian-south",Mercian.south(9,-12),Mercian.south(7,1),1.65,0.15),
@@ -976,6 +985,11 @@ if CommandLine.arguments.contains("--test") {
             if name.hasPrefix("westgate-") && rise<5 {precondition(world.clear(p),name)}
             if name.hasPrefix("corbetts-") && rise<5 {precondition(world.clear(p),name)}
             if name.hasPrefix("grain-") && rise<3 {precondition(world.clear(p),name)}
+            if name=="sharman-photo" {
+                precondition(world.clear(p))
+                camera.camera!.fieldOfView=53.45978
+                camera.position=sc(v(p,world.survey.height(Sharman.at(4.125,5.45))+rise))
+            }
             if name=="lea-photo" {
                 precondition(world.clear(p))
                 camera.camera!.fieldOfView=37.10507
@@ -1025,7 +1039,7 @@ if CommandLine.arguments.contains("--test") {
             if name=="gallery-photo" {camera.camera!.fieldOfView=61.006989}
             if name=="pearce" {camera.camera!.fieldOfView=28}
             if name=="pearce-head" {camera.camera!.fieldOfView=19}
-            let size=name=="lea-photo" ? CGSize(width:1600,height:1062):name=="mercian-photo" ? CGSize(width:1530,height:1020):name=="hazelton-photo" ? CGSize(width:1240,height:826):name=="moats-end" ? CGSize(width:1380,height:918):name=="moats-photo" ? CGSize(width:1480,height:982):name=="moats-aerial" ? CGSize(width:2048,height:1152):name=="michaelis-photo" ? CGSize(width:1380,height:920):name=="grain-photo" ? CGSize(width:1600,height:1048):name=="wellington-photo" ? CGSize(width:1380,height:922):name=="corbetts-photo" ? CGSize(width:1600,height:1044):name=="westgate-photo" ? CGSize(width:1620,height:1080):name=="park-garden" ? CGSize(width:1380,height:926):name=="keys-photo" ? CGSize(width:960,height:720):
+            let size=name=="sharman-photo" ? CGSize(width:1536,height:1024):name=="lea-photo" ? CGSize(width:1600,height:1062):name=="mercian-photo" ? CGSize(width:1530,height:1020):name=="hazelton-photo" ? CGSize(width:1240,height:826):name=="moats-end" ? CGSize(width:1380,height:918):name=="moats-photo" ? CGSize(width:1480,height:982):name=="moats-aerial" ? CGSize(width:2048,height:1152):name=="michaelis-photo" ? CGSize(width:1380,height:920):name=="grain-photo" ? CGSize(width:1600,height:1048):name=="wellington-photo" ? CGSize(width:1380,height:922):name=="corbetts-photo" ? CGSize(width:1600,height:1044):name=="westgate-photo" ? CGSize(width:1620,height:1080):name=="park-garden" ? CGSize(width:1380,height:926):name=="keys-photo" ? CGSize(width:960,height:720):
                 name=="gas-photo" ? CGSize(width:720,height:960):
                 name=="seymour-photo" ? CGSize(width:1160,height:507):
                 name=="seymour-court" ? CGSize(width:930,height:407):

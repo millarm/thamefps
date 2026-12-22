@@ -145,6 +145,13 @@ extension World {
                 for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
             }
         }
+        let sharmanCentre=Sharman.at(31,-9),shed=Sharman.poplars(2.75,6)
+        if distance_squared(sharmanCentre,simd_clamp(sharmanCentre,simd_min(origin,end),simd_max(origin,end)))<3249 ||
+            distance_squared(shed,simd_clamp(shed,simd_min(origin,end),simd_max(origin,end)))<81 {
+            for part in sharmanParts where part.intersects(rayMin,rayMax) {
+                for (a,b,c,kind) in part.faces {cast(a,b,c,kind)}
+            }
+        }
         let mercian=Mercian.at(42,0)
         if distance_squared(mercian,simd_clamp(mercian,simd_min(origin,end),simd_max(origin,end)))<4900 {
             for part in mercianParts where part.intersects(rayMin,rayMax) {
