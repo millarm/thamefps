@@ -1093,6 +1093,24 @@ After `--test --render`, run `build/geo/bin/python -B check_works.py`. The test 
 
 In the 1500 × 844 check the five marked corners were 3.61–11.05 pixels from the rendered formwork. On the M4 at 1920 × 1080 the 16-stop map replay presented all 816 frames at 52.64 fps. The 21-location camera tour presented 2,666 frames at 52.68 fps. Each run had one display interval over 25 ms. The simulated controller replay cleared Business Park in 20 shots with 60 shield remaining, presenting 1,483 frames at 52.63 fps with two intervals over 25 ms.
 
+### Solar roofs, sports grounds and overhead lines
+
+[outer.py](outer.py) writes [outer.json](outer.json) from the local thame.osm extract and the Environment Agency rasters. It is a derived database © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under ODbL 1.0. Run `build/geo/bin/python -B outer.py` after changing the map or survey.
+
+[Solar.swift](Solar.swift) places 114 of the 142 rooftop solar arrays mapped inside the boundary. Each uses its mapped position, compass bearing and module count, laid on a fitted roof slope facing within 60° of that bearing. Twenty-three arrays have no building within 3.5 m in either outline source, including one with 1,012 modules near the community hospital. Five have no matching slope. These 28 are omitted. The placed arrays contain 1,245 of their 1,271 mapped modules. Row layout, module size and colour are estimates.
+
+[Overhead.swift](Overhead.swift) draws the mapped wood-pole lines near the boundary, with nine poles inside it. First returns at most poles are 5.6 to 8 m high. The crossarms, three conductors and sag are inferred. The conductors are visual only.
+
+[Grounds.swift](Grounds.swift) covers three places that were plain grass:
+
+- **Church Meadow.** The 2022 ground model shows the cricket table as a raised rectangle of about 41 × 24 m. The surface returns show a net cage 3.7 m high and a low wall along the burial ground. The [town council](https://thametowncouncil.gov.uk/?p=19714) describes the kissing gate in that wall. The boundary circle, strips, sightscreen positions, stone and number of net lanes are interpretations.
+- **Tennis courts and bowling green.** The outlines come from OpenStreetMap. Fence returns reach about 2.75 m, and a cross fence with returns near the nets fits five courts. Surface colours, gates and rink layout are estimates.
+- **Lord Williams’s Lower School.** The asphalt outline is mapped. The four netball courts are assumed.
+
+Mapped hedges within 40 m of the boundary now have plants where the survey returns exceed 0.6 m. Fifteen small outlines without a mapped height use a single storey, replacing the 6.1 m default where it applied. Their first returns are below 3.6 m.
+
+Use `--look name:x,z,targetX,targetZ,eye,pitch,fov` to render any viewpoint to `build/<name>.png` without the test suite. For example, `build/Thame.app/Contents/MacOS/Thame --look cricket:-92,-318,-79,-341,1.67,-0.03,67`. The built-in tests check the arrays against the impact roofs, pole and wall collisions, court surfaces, net lanes and all three entrances.
+
 ### Residential garages and Ireton Court
 
 [Garages.swift](Garages.swift) uses the 13 individual garage buildings and two garage rows tagged in the local OpenStreetMap extract, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL 1.0. [garages.json](garages.json) is derived from the same footprint and survey data as the housing layer. In Explore, select **15 Ireton Court** to walk down the service lane. Compare `build/ireton.png`, `ireton-back.png` and `ireton-door.png`. The two rows follow [way 734238650](https://www.openstreetmap.org/way/734238650) and [way 734238651](https://www.openstreetmap.org/way/734238651). Their front walls measure 22.92 m and 27.95 m and face the mapped service road. The fitted flat roofs sit about 2.40 m and 2.54 m above the local building datums. Eight and ten closed bays are estimated from these lengths.

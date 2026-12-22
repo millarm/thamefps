@@ -23,6 +23,7 @@ extension World {
     func groundKind(_ p:P)->SurfaceKind {
         if let layer=streetLayer(p).1 {return layer}
         if p.x < -850 && p.y>165 && p.y<410 && Field.all.contains(where:{$0.contains(p)}) {return .grass}
+        if ChurchMeadow.grass(p) || Courts.grass(p) {return .grass}
         return turf.vegetated(p) ? .grass:.asphalt
     }
     func footing(_ p:P)->SurfaceKind {
