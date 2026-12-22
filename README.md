@@ -867,6 +867,10 @@ For a matched live test, two signed bundles used the same executable. One omitte
 
 All six Cornmarket selections took one 18.97 ms display interval. Three earlier ASTC trials saw ten gaps over 25 ms and a maximum of 75.89 ms. The reduced memory requirement is repeatable here. Neither encoding reproduced the 285 ms gap, so its cause remains uncertain.
 
+### Checking texture bindings under LLDB
+
+The [Mac sampler audit](Tests/Samplers.md) compares normal and debugger launches and measures individual texture contributions in eleven views. It also reproduces SceneKit’s eight-sampler diagnostic on a single plane. The audit runs in a separate app bundle.
+
 ### Texture memory and fast travel after the town-centre window update
 
 [Ground.swift](Ground.swift) keeps only the two slope channels that the surface shaders sample. On unified-memory devices the loader requests shared storage for normal maps. When the source is shared RGBA8 or BGRA8, each of the 12 mip levels is copied to RG8. Other formats and devices keep the source texture. On the M4, Metal reported 180,486,144 bytes for the eight original textures and 90,963,968 bytes for their replacements. Each input is released after conversion. The source JPEGs, resolution and colour maps are unchanged.

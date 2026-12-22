@@ -1,0 +1,11 @@
+hall:-34,-13,-5,-5,1.67,0.22,55:sunNear,sunFar,roadColor,pathColor,pathRelief,woodGrain,streetSky
+church:-261.69,-347.24,-236.8,-391.9,1.67,0.16,51:ashlarColor,ashlarRelief,leaves
+leisure:-986.6512,154.3983,-978.0379,166.9223,1.53,0,39.4:oldColor,oldRelief,renderColor,renderRelief
+brook:-483.35,380.25,-474.97,362.49,1.67,-0.16,55:barkColor,barkRelief,leaves
+road:-34,-13,-5,-5,1.67,-1.03,61:roadColor,roadRelief
+park:-163,-286,-178,-316,1.67,-0.25,56:turfMap,lawnColor,lawnRelief
+homes:730.731,634.651,743.524,627.672,1.67,0.127,53:houseColor,houseRelief
+roof:730.731,634.651,743.524,627.672,9.5,-0.23,50:slateColor,slateRelief
+trees:-368,168.56,-367,181,1.67,-0.1,60:leaves,barkColor,barkRelief,turfMap,sunFar
+soil:-224,136,-221,136,1.67,-1.15,55:leafColor,leafRelief
+clay:75,107,76,112,12,-0.65,50:tileColor,tileRelief
