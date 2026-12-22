@@ -22,6 +22,9 @@ LOW, HIGH = .95, 3.0
 COURSE = [(686.8, 924.8), (692.2, 902.2), (698.93, 876.96), (704.5, 851.8), (709.97, 826.46),
           (697.42, 823.39), (675.4, 818.02), (651.0, 812.05), (627.7, 806.38), (604.0, 800.55)]
 
+# Street views show a timber fence here, not a hedge.
+FENCES = [((-3.2, 488.9), 14)]
+
 
 def rise(p):
     q = pixel(p)
@@ -127,7 +130,10 @@ def find():
                         if keep:
                             lines.append(trace)
                         for a, b in keep:
-                            out.append(dict(a=a.round(2).tolist(), b=b.round(2).tolist(), height=round(h, 2), road=road['name']))
+                            entry = dict(a=a.round(2).tolist(), b=b.round(2).tolist(), height=round(h, 2), road=road['name'])
+                            if any(np.hypot(*((a+b)/2-c)) < r for c, r in FENCES):
+                                entry['fence'] = True
+                            out.append(entry)
                 i = j+1
     return out
 
