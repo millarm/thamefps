@@ -1056,6 +1056,7 @@ if CommandLine.arguments.contains("--test") {
             ("grain-north",GrainStore.at(-4.12,-2.91),GrainStore.at(0.13,10.17),1.69,0.138),
             ("grain-aerial",GrainStore.at(32,34),GrainStore.at(3.9,12.8),26,-0.595),
             ("wellington-photo",Wellington.at(8.396,16.688),Wellington.at(5.704,6.688),1.939,0.168735),
+            ("wellington-doors",Wellington.at(3.069,13.461),Wellington.at(6.968,3.461),1.731,-0.03084),
             ("wellington-east",Wellington.at(38.6,14.55),Wellington.at(20,6.32),1.69,0.137),
             ("wellington-west",Wellington.at(-2.2,9.52),Wellington.at(15.1,6.83),1.69,0.098),
             ("wellington-aerial",Wellington.at(29.5,35),Wellington.at(18.7,3.8),32,-0.67),
@@ -1221,8 +1222,8 @@ if CommandLine.arguments.contains("--test") {
             }
             if name=="grain-yard" {camera.camera!.fieldOfView=69}
             if name.hasPrefix("wellington-") && rise<5 {precondition(world.clear(p),name)}
-            if name=="wellington-photo" {
-                camera.camera!.fieldOfView=52.675
+            if name=="wellington-photo" || name=="wellington-doors" {
+                camera.camera!.fieldOfView=name=="wellington-photo" ? 52.675:69.844
                 camera.position=sc(v(p,world.survey.height(Wellington.rows[0].plan.reduce(.zero,+)/4)+rise))
             }
             if name=="corbetts-photo" {camera.camera!.fieldOfView=56.304}
@@ -1240,6 +1241,7 @@ if CommandLine.arguments.contains("--test") {
             if name=="pearce" {camera.camera!.fieldOfView=28}
             if name=="pearce-head" {camera.camera!.fieldOfView=19}
             let size=name=="lane-garden" ? CGSize(width:1280,height:852):name=="lane-photo" ? CGSize(width:1660,height:1108):name=="sharman-photo" ? CGSize(width:1536,height:1024):name=="lea-photo" ? CGSize(width:1600,height:1062):name=="mercian-photo" ? CGSize(width:1530,height:1020):name=="hazelton-photo" ? CGSize(width:1240,height:826):name=="moats-end" ? CGSize(width:1380,height:918):name=="moats-photo" ? CGSize(width:1480,height:982):name=="moats-aerial" ? CGSize(width:2048,height:1152):name=="michaelis-photo" ? CGSize(width:1380,height:920):name=="grain-photo" ? CGSize(width:1600,height:1048):name=="wellington-photo" ? CGSize(width:1380,height:922):name=="corbetts-photo" ? CGSize(width:1600,height:1044):name=="westgate-photo" ? CGSize(width:1620,height:1080):name=="park-garden" ? CGSize(width:1380,height:926):name=="keys-photo" ? CGSize(width:960,height:720):
+                name=="wellington-doors" ? CGSize(width:1024,height:768):
                 name=="gas-photo" ? CGSize(width:720,height:960):
                 name=="seymour-photo" ? CGSize(width:1160,height:507):
                 name=="seymour-court" ? CGSize(width:930,height:407):

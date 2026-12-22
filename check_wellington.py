@@ -115,15 +115,16 @@ print('West roof samples',len(errors),'old and new median, p90',np.percentile(fl
 assert len(errors)>120 and np.median(errors)<min(.42,np.median(flat))
 assert np.percentile(errors,90)<min(1.7,np.percentile(flat,90))
 
-# Detect two brass plates and the low black plate on the slate door. Compare
+# Detect a silver plate, a brass plate and the low black plate on the slate door. Compare
 # horizontal centres only, since the ironwork varies with door type.
 frame=read('build/wellington-photo.png')
 assert frame.shape==(3,922,1380)
 red,green,blue=frame.astype(float)
 brass=(red>140)&(green>125)&(green-blue>25)&(red-green<51)
 centres=[]
-for x in [168,386]:
-    rows,cols=np.where(brass[660:760,2*x-40:2*x+40])
+silver=(green>165)&(blue>152)&(np.abs(red-blue)<34)
+for x,mask,low,high in [(168,silver,701,712),(386,brass,713,729)]:
+    rows,cols=np.where(mask[low:high,2*x-40:2*x+40])
     assert len(cols)>55
     centres.append(x-20+np.median(cols)/2)
 rows,cols=np.where(green[762:790,936:990]<48)
@@ -190,3 +191,42 @@ slats=np.where((blind[1:-1]>blind[:-2])&(blind[1:-1]>blind[2:])&(blind[1:-1]>125
 print('Casement rail contrast, diamond border pixels, slats',round(rail,1),rim,len(slats))
 assert rail>45 and rim>150 and crop(552,560,365,371).mean()<65
 assert len(slats)==12 and np.all((np.diff(slats)>=4)&(np.diff(slats)<=7))
+
+# Four columns on each storey of the first cottage, with three internal
+# bars. Sample between the horizontal rails, clear of the white jambs.
+for top,left in [(411,376),(597,412)]:
+    profile=green[top:top+10,left:left+58].mean(0)
+    bars=np.flatnonzero(profile>175)
+    groups=np.split(bars,np.where(np.diff(bars)>1)[0]+1)
+    centres=[round(np.mean(g),1) for g in groups if len(g)]
+    print('Sash bars at row',top,centres)
+    assert len(centres)==3 and np.allclose(centres,[12,30,49],atol=3)
+
+# The small lights flank a solid mullion above the silver knocker.
+for left in [310,336]:
+    assert green[610:622,left:left+13].mean()>150
+assert green[610:622,326:333].mean()<75
+assert np.sum(green[637:653,321:333]>130)>25
+assert np.sum(green[682:701,335:351]>145)>55
+
+# Compare door centres in the second, oblique photo. The dark entrances
+# have a continuous silhouette. On the fourth, measure the two banks of
+# glass inside the white stile and exclude the darker brick reveals.
+_,wide,_=read('build/wellington-doors.png').astype(float)
+assert wide.shape==(768,1024)
+offsets=[]
+for x,y,width,threshold in [(74,400,72,75),(579,400,54,89),(683,400,44,145),(938,377,20,160)]:
+    profile=np.median(wide[y-23:y+23,x-width:x+width],axis=0)
+    dark=np.flatnonzero(profile<threshold)+x-width
+    groups=[a for a in np.split(dark,np.flatnonzero(np.diff(dark)>1)+1) if len(a)>5]
+    assert len(groups)==(2 if x==938 else 1)
+    assert sum(map(len,groups))>width*0.85
+    offsets.append((groups[0][0]+groups[-1][-1])/2-x)
+print('Door offsets in second photograph (px)',np.array(offsets))
+assert np.max(np.abs(offsets))<=12
+for left in [931,945]:
+    profile=wide[344:406,left:left+4].mean(1)
+    rails=np.flatnonzero(profile>185)
+    groups=np.split(rails,np.flatnonzero(np.diff(rails)>1)+1)
+    assert len(groups)==2 and all(len(a) for a in groups)
+    assert np.allclose([np.mean(a) for a in groups],[20,41],atol=2)

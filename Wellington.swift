@@ -87,6 +87,15 @@ enum Wellington {
                     if got != kind || world.clear(p) {failures.append("opening \(j) \(y) \(String(describing:got))")}
                 }
                 hit(r.door(j),1.25,.wood)
+                if j==0 {
+                    for side in [-1.0,1.0] {hit(r.door(j)+side*0.193,1.98,.glass)}
+                    hit(r.door(j),0.875,.metal)
+                }
+                if j==3 {
+                    hit(r.door(j)+0.139,1.26,.glass)
+                    hit(r.door(j),0.49,.wood)
+                    hit(r.door(j),0.893,.metal)
+                }
                 hit(j%2==0 ? 0.66:-0.66,1.56,.glass)
                 hit(0,r.eave-0.99,.glass)
             }
@@ -115,7 +124,7 @@ enum Wellington {
         try JSONEncoder().encode(lines).write(to:URL(fileURLWithPath:"build/wellington-lines.json"))
         try JSONEncoder().encode(triangles).write(to:URL(fileURLWithPath:"build/wellington-roofs.json"))
         if !failures.isEmpty {print("Wellington failures",failures.prefix(12));preconditionFailure("Wellington")}
-        print("Verified Wellington Street ridges, two western stacks, two metal aerials, nine entries, eighteen panes and 360 walk samples")
+        print("Verified Wellington Street ridges, two western stacks, two metal aerials, nine entries, three door lights, two letter plates, eighteen windows and 360 walk samples")
     }
 }
 
@@ -190,10 +199,10 @@ extension World {
                     }
                 }
                 func window(_ x:Double,_ y:Double,_ w:Double,_ height:Double) {
-                    let cols=rear || paint ? 1:(j==0 || j==3 ? 3:2)
+                    let cols=rear || paint ? 1:(j==0 ? 4:(j==3 ? 3:2))
                     let casement = !rear && j==1
                     let divided = !rear && j==2
-                    e.window(x,0.069,w,y,y+height,casement || divided ? 1:cols,casement ? 1:(cols==3 ? 4:2),white)
+                    e.window(x,0.069,w,y,y+height,casement || divided ? 1:cols,casement ? 1:(cols>=3 ? 4:2),white)
                     if casement {
                         // Wide upper fanlight over two casements. The ground
                         // floor has finer bars across both lower leaves.
@@ -213,7 +222,13 @@ extension World {
                         }
                     } else if divided {
                         q.panel(x,0.136,0.029,y,y+height,white)
-                        if y<3 {
+                        if y>3 {
+                            // Closely spaced slats on both upper lights.
+                            for k in 0..<25 {
+                                let level=y+0.052+Double(k)*0.053
+                                q.panel(x,0.108,w-0.166,level,level+0.014,0x9ca5a1)
+                            }
+                        } else {
                             for k in 0..<12 {
                                 let level=y+0.793+Double(k)*0.053
                                 q.box(x,0.108,w-0.159,0.022,level,level+0.018,0xc7c5b7)
@@ -228,7 +243,27 @@ extension World {
                 let door=r.door(j),side=j%2==0 ? 1.0:-1.0
                 var start=m.vert.count
                 q.box(door,0.169,1.016,0.274,-0.485,0.096,0x393539)
-                if rear || j != 2 {
+                if !rear && j==3 {
+                    // White half-glazed replacement door with a recessed
+                    // lower panel. Keep its three narrow glazing bars solid.
+                    q.box(door,0.076,0.971,0.106,-0.05,2.339,0xd4cfc3)
+                    q.panel(door,0.132,0.847,0.163,2.264,0x595753)
+                    q.panel(door,0.137,0.819,0.175,2.251,white)
+                    q.panel(door,0.142,0.646,0.269,0.793,0x948f86)
+                    q.panel(door,0.146,0.603,0.291,0.769,0xdbd8d0)
+                    q.box(door,0.18,0.965,0.278,0.083,0.172,0x4c4947)
+                    save(start,.wood)
+                    start=m.vert.count
+                    q.panel(door,0.15,0.634,1.006,2.157,0x354550)
+                    for k in 0..<9 {
+                        let dx=Double(k-4)*0.067
+                        q.panel(door+dx,0.153,0.029,1.012,2.15,0x52636c)
+                    }
+                    save(start,.glass)
+                    start=m.vert.count
+                    q.box(door,0.174,0.032,0.032,1.004,2.16,white)
+                    for y in [1.389,1.774] {q.box(door,0.174,0.633,0.032,y-0.015,y+0.015,white)}
+                } else if rear || j != 2 {
                     e.door(door,0.071,0.823,2.255,rear ? 0x5c5145:doors[j])
                 } else {
                     q.box(door,0.086,0.979,0.147,-0.18,2.355,iron)
@@ -248,12 +283,38 @@ extension World {
                     q.circle(door,0.19,1.497,0.062,0x1b1b1c)
                     q.circle(door,0.192,1.503,0.033,0x584e42)
                 }
-                if !rear && j==3 {
-                    q.panel(door,0.132,0.68,0.772,2.146,0x36434a)
-                    q.panel(door,0.143,0.027,0.772,2.146,white)
-                    for y in [1.12,1.46,1.8] {q.panel(door,0.143,0.68,y,y+0.029,white)}
-                }
                 save(start,.wood)
+                if !rear && j==0 {
+                    // Two small patterned lights above the fielded panels.
+                    start=m.vert.count
+                    for side in [-1.0,1.0] {
+                        let mid=door+side*0.193
+                        q.panel(mid,0.119,0.234,1.885,2.079,0x82918d)
+                        for k in -3...3 {
+                            let dx=Double(k)*0.029
+                            q.panel(mid+dx,0.122,0.011,1.891,2.073,0xabb0a4)
+                        }
+                    }
+                    save(start,.glass)
+                }
+                if !rear && [0,1,3].contains(j) {
+                    start=m.vert.count
+                    let metal=j==1 ? 0xb89154:0xb6b8b2
+                    let z=j==3 ? 0.172:0.153
+                    let x=door+0.348
+                    q.box(x,z,0.05,0.042,0.946,1.174,metal)
+                    q.box(x-0.052,z+0.046,0.134,0.051,1.046,1.078,metal)
+                    if j != 1 {
+                        q.box(door,z,0.335,0.038,0.832,0.928,0x454648)
+                        q.box(door,z+0.018,0.301,0.021,0.851,0.915,metal)
+                    }
+                    if j==0 {
+                        q.circle(door,0.134,1.617,0.052,metal)
+                        q.circle(door,0.137,1.617,0.033,iron)
+                        q.box(door,0.146,0.019,0.038,1.546,1.708,metal)
+                    }
+                    save(start,.metal)
+                }
                 arch(door,2.361,0.92)
                 window(side*0.66,0.831,1.041,1.475)
                 window(0,h-1.742,1.063,1.423)
@@ -263,6 +324,20 @@ extension World {
                     q.box(-1.11,0.072,1.51,0.054,2.903,3.166,0xe5d8bc)
                     q.box(-1.11,0.103,1.48,0.021,2.922,3.148,0x644337)
                     q.sign("WELLINGTON STREET",1.397,0.15,0.119,3.034,white,-1.11)
+                    save(start,.metal)
+                }
+                if j==2 {
+                    // Two service pipes fork below the lintel at the change
+                    // from red brick to white paint.
+                    start=m.vert.count
+                    for side in [-1.0,1.0] {
+                        let x = -span/2+0.094+side*0.028
+                        q.rod(q.pos(x,0.056,-0.14),q.pos(x,0.056,2.42),0.015,0x494647)
+                        q.rod(q.pos(x,0.056,2.42),q.pos(x+side*0.072,0.055,2.56),0.015,0x494647)
+                        q.rod(q.pos(x+side*0.072,0.055,2.56),q.pos(x+side*0.136,0.014,2.59),0.015,0x494647)
+                    }
+                    for y in [0.34,1.34,2.34] {q.box(-span/2+0.094,0.058,0.114,0.042,y,y+0.024,iron)}
+                    q.box(door+0.659,0.04,0.108,0.034,1.31,1.46,0x474547)
                     save(start,.metal)
                 }
                 if j==1 {
