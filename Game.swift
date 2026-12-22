@@ -548,6 +548,7 @@ final class Game: MTKView {
         hoverStop=nil
         hud.pinCursor=nil;hud.pinError=false;hud.cursorReady=false
         hud.mapOpen.toggle()
+        updateWalk()
         if hud.mapOpen {
             sounds.ambience.listen(nil)
             taps.bind(nil)
@@ -667,9 +668,13 @@ final class Game: MTKView {
         } else {run.toggleWaypoint(hud.selection)}
         toggleMap()
     }
+    private func updateWalk() {
+        hud.navigator.update(run) { [weak self] in self?.hud.needsDisplay=true }
+    }
     private func clearMark() {
         guard hud.mapOpen else {return}
         run.waypoint=nil
+        updateWalk()
         hud.pinCursor=nil;hud.pinError=false
         hud.state=run;hud.needsDisplay=true
     }
@@ -784,6 +789,7 @@ final class Game: MTKView {
         sounds.ambience.listen(pose)
         display(pose)
         if now>=streetUpdate {hud.street=streetName(pose.position);streetUpdate=now+0.35}
+        if run.exploring || hud.navigator.goal != nil {updateWalk()}
         hud.running=true;hud.state=pose;hud.needsDisplay=true
         if run.result != .playing {
             if profile==nil && hud.records.record(run) {

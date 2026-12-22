@@ -13,9 +13,9 @@ In Explore, approach either yellow button box at the Cornmarket crossing and fac
 
 Press **M** or D-pad up in Explore to open the north-up map and release the mouse pointer. The orange arrow shows your location and heading. Click a numbered pin or destination row, or use the up and down arrows or D-pad, to preview a stop. The live view above the list looks out from the selected arrival point. Choose **Travel** with Return or A to go there. Close the map with M, Escape or B to stay where you are. The map is disabled during challenges.
 
-To walk there, choose **Set waypoint** with P or controller X. The map closes and a direction arrow shows the straight-line distance in metres. Choose your own path around buildings and water. To remove the waypoint, reopen the map, select the marked stop and press P or X again. Selecting a different waypoint replaces the current one. The marker clears within 3 m of arrival or when you fast travel.
+To walk there, choose **Set waypoint** with P or controller X. The map closes. Follow the orange arrow and remaining walking distance at the top of the screen. LEFT and RIGHT cues give the distance to the next bend. Reopen the map to see the solid orange route and the walking distance to the marked stop. Other stops still show straight-line distances. The game recalculates if you leave the route. To remove the waypoint, reopen the map, select the marked stop and press P or X again. Selecting a different waypoint replaces the current one. The marker clears within 3 m when the destination is reachable in a straight walk, or when you fast travel.
 
-To mark your own destination, **right-click or Control-click** the map. With a controller, move the right stick and press **X** to drop the pin. The dotted line shows the direct bearing. Only numbered stops support fast travel. If the point is blocked, the game searches up to 8 m away for clear ground. A point outside the boundary or with no clear ground nearby leaves the old waypoint intact. Press **Delete** or controller **Y** on the map to clear the waypoint without closing the map.
+To mark your own destination, **right-click or Control-click** the map. With a controller, move the right stick and press **X** to drop the pin. Custom pins use the same walking directions. A dotted line shows the direct bearing while a route is being calculated. If no path is found, the display says **DIRECT** and keeps that bearing. Only numbered stops support fast travel. If the point is blocked, the game searches up to 8 m away for clear ground. A point outside the boundary or with no clear ground nearby leaves the old waypoint intact. Press **Delete** or controller **Y** on the map to clear the waypoint without closing the map.
 
 Use **← / →** or the **D-pad left and right** on the start, pause or result screen to browse nine 90-second courses. The camera moves to the start and the map shows the route, with orange for the starting point and cyan for the drone positions. **Click, Return or A** commits the selection. **Escape or B** cancels a preview and restores the previous screen. A paused run keeps its current drone, armour damage, ammo and timer while you browse. Starting another course replaces that run.
 
@@ -595,6 +595,30 @@ On the M4, all 2,032 frames in the 16-site test presented at 52.70 fps with no i
 The five 1080p controller snapshot courses cleared 41 drones in 72 shots. All 7,091 frames presented, with 11 intervals over 25 ms and a 37.95 ms maximum. Per-course rates were 52.58–52.65 fps and median sample-to-presentation times were 55.60–55.61 ms. No physical gamepad was connected.
 
 A High Street trial with direct Metal presentation and display sync disabled reduced median sampling to presentation to 13.58 ms but ran at 47.17 fps with 242 intervals over 25 ms. Waiting 6 ms after acquiring a drawable with direct synchronized presentation gave 48.36 ms and 79 intervals over 25 ms. Deferring acquisition in the shared transaction also caused missing presentations. Those experimental modes were removed. The game starts with the synchronized HUD transaction and can switch to the fallback described above. Input latency remains variable.
+
+### Walking directions in Explore
+
+[Walk.swift](Walk.swift) samples the same player clearance as the game every 40 cm and saves the result in [Walk.lzfse](Walk.lzfse). The grid covers the whole playable area with an exterior margin. It favours pavement, pedestrian paths and mapped roads over open ground and adds a cost beside obstacles. It excludes stream centre strips except for mapped crossings and the detailed bridge areas. It uses the same OpenStreetMap and survey inputs as the town. The network models game movement. It can cross roads, fields or private land and has no information about legal access, traffic or temporary closures. Use it only in the game.
+
+A background worker runs weighted A* on an 80 cm lattice with a finer 40 cm retry. It tracks the bridge deck separately from the trail. At an ambiguous map pin, the opening selects the lower trail and the approach selects the deck. The search simplifies each route into straight legs, then checks them against the live movement code at intervals of at most 8 cm. Rejected links trigger another search. The route favours useful paths without guaranteeing the shortest walk. Small gaps can be missed and a disconnected pin or an exhausted search budget returns to a direct bearing.
+
+The HUD shows the distance left along the path and upcoming turns of at least 32° within 60 m. It advances at a bend only if the next leg is reachable. Leaving the current segment by over 3.2 m or losing the clear line triggers a fresh search. Replacing the destination cancels pending work. A late result cannot overwrite a new route. Marked locations and travel use the existing map controls.
+
+For a new town layout, rebuild the app first. Run the following from the repository root to regenerate the grid, package it and verify the walks.
+
+```sh
+app=build/Thame.app/Contents/MacOS/Thame
+"$app" --bake-walk
+bash build.sh
+"$app" --walk-test --all-pairs
+"$app" --test --render
+"$app" --live-profile --full-hd --map-tour --verify-overlay
+build/geo/bin/python -B check_map.py --overlay
+```
+
+The extended check verifies all 342 ordered journeys between different stops, all 19 routes from the Cornmarket spawn, a football pitch pin from Town Hall, Swan Walk, and the deck and trail at each of two bridges. It also follows the HUD bearing with ordinary movement controls from Cornmarket to each stop, checks cancellation and deliberately moves the player away from the route. Inspect `build/map-pin.png`, `build/map-marked.png`, `build/waypoint.png` and `build/waypoint-turn.png`. The indicator describes the next change of direction along the route, independent of which way the camera faces.
+
+The M4 release passed all 367 route checks. All 19 movement replays reached the 3 m arrival radius on their first plan. The Town Hall to football pitch pin measured 1,432 m along the route against 1,191 m directly. At 1080p the live map tour presented 960 of 960 frames at 52.54 fps with three 37.95 ms intervals during sunlight redraws. The Cornmarket controller replay presented 1,102 of 1,102 frames at 52.70 fps without a gap over 25 ms. These are scripted tests with no physical gamepad connected.
 
 ### Live destination previews
 

@@ -309,7 +309,8 @@ struct Run {
         }
         if exploring {
             crossing.update(input.fire || pendingFire,buttonSide)
-            if let waypoint,distance_squared(position,waypoint.point)<9 {self.waypoint=nil}
+            if let waypoint,distance_squared(position,waypoint.point)<9,
+               WalkPoint(self).reaches(waypoint.arrival) {self.waypoint=nil}
             return
         }
         // Use the authoritative eye after movement, never an old position

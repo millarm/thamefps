@@ -79,6 +79,7 @@ final class HUD:NSView {
     var aimEditor:AimEditor?
     var vibrationAvailable=false, vibrationEnabled=true
     var sight=SightGuide()
+    let navigator=WalkNavigator()
     var state=Run(), running=false, street="CORNMARKET"
     let white=color(0xf6f5ee), accent=color(0x87e8e2), orange=color(0xff9d60)
     private struct Key:Hashable {
@@ -374,7 +375,9 @@ final class HUD:NSView {
                 }
                 if let guide=r.guide {
                     fill(cx-108,h-73,216,48,dark,0.84)
-                    let d=guide.direction,side=P(d.y,-d.x)
+                    let active=navigator.goal==guide.stop
+                    let route=active ? navigator.progress?.guidance(r):nil
+                    let d=route?.0 ?? guide.direction,side=P(d.y,-d.x)
                     let arrow=NSBezierPath()
                     for (i,p) in [d*13,-d*10+side*9,-d*5,-d*10-side*9].enumerated() {
                         let q=NSPoint(x:cx-82+p.x,y:h-49+p.y)
@@ -382,7 +385,8 @@ final class HUD:NSView {
                     }
                     arrow.close();orange.setFill();arrow.fill()
                     label(guide.stop.name,cx-58,h-49,14,white,true)
-                    label("\(Int(guide.metres.rounded())) m   DIRECT",cx-58,h-65,11,orange)
+                    let detail=route?.1 ?? (active && navigator.pending ? "Finding route…":"\(Int(guide.metres.rounded())) m   DIRECT")
+                    label(detail,cx-58,h-65,11,orange)
                 }
             } else {
                 fill(w-235,h-73,210,48,dark,0.76)

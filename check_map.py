@@ -163,14 +163,23 @@ def compare():
         return (r>218)&(g>90)&(g<182)&(b<130)
     # The football pin stays visible as the right stick moves to rugby.
     for name in ['map-pin','map-cursor']:
-        assert orange(name)[284:304,77:94].sum()>65
+        ink=orange(name)
+        assert ink[284:304,77:94].sum()>65
+        # The route to the football pitch bends south by the brook.
+        # The old straight bearing only reached ten pixels in this strip.
+        assert ink[281:319,125:209].sum()>105
+        assert ink[240:315,88:253].sum()>310
+        assert ink[82:111,375:485].sum()>90
         white=read(name)[:,286:312,110:137].min(axis=0)>200
         assert white.sum()>25 if name=='map-cursor' else white.sum()==0
     marked=orange('map-marked')
     assert marked[278:288,307:317].sum()>15
+    assert marked[246:292,267:299].sum()>20
     row=round(223+11*(468-223)/(STOPS-1))
     assert marked[row-5:row+6,555:565].sum()>15
     assert orange('waypoint')[34:64,416:439].sum()>100
+    turn=orange('waypoint-turn')
+    assert turn[34:64,416:439].sum()>100 and turn[48:67,510:599].sum()>65
     for name in ['map-compact','map-centre']:
         image=read(name)
         assert image.shape==(3,540,800)

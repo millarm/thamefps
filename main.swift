@@ -6,6 +6,8 @@ import simd
 let world=try autoreleasepool {try World(url:Bundle.main.url(forResource:"town",withExtension:"json")!)}
 if CommandLine.arguments.contains("--bake-cars") || CommandLine.arguments.contains("--bake-water") || CommandLine.arguments.contains("--bake-glass") || CommandLine.arguments.contains("--bake-homes") {exit(0)}
 let spawn=Crossing.centre
+if CommandLine.arguments.contains("--bake-walk") {try WalkGrid.bake();exit(0)}
+if CommandLine.arguments.contains("--walk-test") {WalkGrid.audit(CommandLine.arguments.contains("--all-pairs"));exit(0)}
 let route=[P(0.76,22.21),P(-9.07,11.59),P(-20.27,-0.52),P(-29.56,-10.56),P(-45.68,-27.99),P(-71.16,-55.52)]
 let camera=SCNNode()
 camera.camera=SCNCamera()
@@ -93,6 +95,7 @@ if CommandLine.arguments.contains("--test") {
     try Soundscape.checkAcoustics()
     SightGuide.check()
     checkMap()
+    WalkGrid.check()
     DrawableCadence.check()
     InputTiming.check()
     checkElms()
@@ -440,11 +443,13 @@ if CommandLine.arguments.contains("--test") {
         try mapShot(smallMap,"map-compact")
         smallMap.state.toggleWaypoint(11)
         smallMap.selection=11
+        smallMap.navigator.preview(smallMap.state)
         try mapShot(smallMap,"map-marked")
         smallMap.state.travel(to:0)
         smallMap.selection=7
         try mapShot(smallMap,"map-centre")
         precondition(smallMap.state.dropPin(Field.football.centre))
+        smallMap.navigator.preview(smallMap.state)
         try mapShot(smallMap,"map-pin")
         smallMap.pinCursor=Field.rugby.centre
         try mapShot(smallMap,"map-cursor")
@@ -455,12 +460,36 @@ if CommandLine.arguments.contains("--test") {
         let guideHUD=HUD(frame:hud.bounds)
         guideHUD.state=Run(exploring:true)
         guideHUD.state.toggleWaypoint(11)
+        guideHUD.navigator.preview(guideHUD.state)
         guideHUD.running=true
         camera.position=sc(guideHUD.state.eye)
         camera.eulerAngles=sc(V(0,guideHUD.state.yaw,0))
         equipment.apply(guideHUD.state)
         let guideView=renderer.daylightShot(atTime:0,with:hud.bounds.size,antialiasingMode:.multisampling2X)
         try guideHUD.snapshot(guideView,"waypoint")
+        guideHUD.state.toggleWaypoint(15)
+        guideHUD.navigator.preview(guideHUD.state)
+        let walking=guideHUD.navigator.progress!
+        let stops=walking.path.stops
+        for j in 1..<(stops.count-1) {
+            let d=stops[j].p-stops[j-1].p
+            let next=stops[j+1].p-stops[j].p
+            guard length(d)>6,dot(normalize(d),normalize(next))<0.7 else {continue}
+            var visit=guideHUD.state
+            visit.position=stops[j].p-normalize(d)*min(length(d),11)
+            visit.yaw=atan2(-d.x,-d.y)
+            visit.floorOffset=world.streetRise(visit.position)-0.05
+            guideHUD.state=visit
+            guideHUD.navigator.showLeg(j)
+            guideHUD.street=streetName(visit.position)
+            camera.position=sc(visit.eye)
+            camera.eulerAngles=sc(V(0,visit.yaw,0))
+            let corner=renderer.daylightShot(atTime:0,with:hud.bounds.size,antialiasingMode:.multisampling2X)
+            try guideHUD.snapshot(corner,"waypoint-turn")
+            break
+        }
+        camera.position=sc(world.survey.point(spawn,1.67))
+        camera.eulerAngles=SCNVector3(0,0.53,0)
         equipment.apply(Run())
         try renderSurfaces(renderer,hud)
         try renderClearance(renderer,hud)

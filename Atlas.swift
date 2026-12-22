@@ -463,10 +463,25 @@ extension HUD {
         text(String(format:"%02d / %02d",selection+1,viewpoints.count),preview.maxX-59,h-52,12,white)
         let gap=stopSpacing
         let highlight=min(36,gap-2)
-        if case .pin(let target)=state.waypoint {
+        let walk=navigator.goal==state.waypoint ? navigator.progress:nil
+        if let walk {
+            let line=path([state.position]+walk.points)
+            line.lineCapStyle = .round
+            stroke(line,0x0c202a,5)
+            stroke(line,0xffa45b,2.7)
+        } else if let target=state.waypoint?.point {
             let leader=path([state.position,target])
             leader.setLineDash([3,5],count:2,phase:0)
             stroke(leader,0xff9d60,1.4)
+        }
+        if let target=state.waypoint {
+            let length=walk?.distanceLeft(state.position) ?? distance(target.point,state.position)
+            let mode=walk != nil ? "WALK":navigator.pending ? "FINDING ROUTE":"DIRECT"
+            let info=navigator.pending ? mode:"\(Int(length.rounded())) m   "+mode
+            let chip=NSRect(x:panel.maxX-141,y:panel.maxY-39,width:128,height:26)
+            color(0x10232f).setFill()
+            NSBezierPath(roundedRect:chip,xRadius:6,yRadius:6).fill()
+            text(info,chip.midX,chip.midY-7,12,orange,true,true)
         }
         let markers=mapMarkers()
         for (i,stop) in viewpoints.enumerated() {
@@ -484,7 +499,8 @@ extension HUD {
             }
             text(String(format:"%02d",i+1),x+10,y,13,ink)
             text(stop.name,x+40,y-1,gap<22 ? 13:15,ink,true)
-            text("\(Int(distance(stop.p,state.position)))m",preview.maxX-50,y,11,ink)
+            let metres=state.waypoint == .stop(i) ? walk?.distanceLeft(state.position):nil
+            text("\(Int(metres?.rounded() ?? distance(stop.p,state.position)))m",preview.maxX-50,y,11,metres==nil ? ink:orange)
             let rect=NSRect(x:p.x-10,y:p.y-10,width:20,height:20)
             let dot=NSBezierPath(ovalIn:rect)
             color(0x10232f).setFill();dot.fill()
