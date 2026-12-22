@@ -1171,7 +1171,7 @@ Differences that remain:
 - Real streets have more parked cars than the next section adds, and many stand partly on the pavement.
 - Hampden Avenue and the rest of Maple Road have long clipped hedges along the pavement that the grids mostly miss.
 - Churchill Crescent has a tall clipped hedge at its junction. The model has open grass there.
-- Garden City has buff-brick bungalows with garages, low brick walls and timber fences. The model has the bungalows and some of the garages, but not the walls or fences.
+- Garden City has buff-brick bungalows with garages, low brick walls and timber fences. The model has the bungalows, some of the garages and the tall hedges by the road. The low walls and the fences are too thin for the one-metre survey, so they are left out rather than guessed.
 
 Run `build/geo/bin/python -B frontages.py` to rebuild `frontages.json`, then `bash build.sh --bake-homes` and `bash build.sh --bake-walk`.
 
@@ -1205,7 +1205,7 @@ A few surveyed plants on verges now stand inside a new house.
 
 [homes.py](homes.py) also has a second, more tolerant pass for homes without a front. It accepts homes on footpaths (121) and address points on or near a wall, and spaces the doors evenly. The number of homes comes from the address points. Which wall is the front, and where each door stands, are estimates.
 
-Run `build/geo/bin/python -B survey.py`, then `roofs.py`, `annexes.py`, `wings.py`, `homes.py`, then `annexes.py`, `wings.py` and `homes.py` once more so that new houses keep their fronts whole, then `gardens.py`, `frontages.py`, `drive_cars.py`, `kerb_cars.py` and `outbuildings.py`, followed by `bash build.sh --bake-cars`, `--bake-homes` and `--bake-walk`.
+Run `build/geo/bin/python -B survey.py`, then `roofs.py`, `annexes.py`, `wings.py`, `homes.py`, then `annexes.py`, `wings.py` and `homes.py` once more so that new houses keep their fronts whole, then `gardens.py`, `frontages.py`, `drive_cars.py`, `kerb_cars.py`, `outbuildings.py` and `hedges.py`, followed by `bash build.sh --bake-cars`, `--bake-homes` and `--bake-walk`.
 
 ### Outlines that overlap a road or neighbour
 
@@ -1228,6 +1228,16 @@ Of 5,409 distinct address points more than 218 m from the Town Hall, 514 now hav
 
 So 43 are likely to be buildings that the model should have. The 123 on open ground may be homes built since the survey, such as those by Mays Field, but no source used here shows their shape.
 
+### Roadside hedges
+
+Many streets run beside a tall hedge that belongs to a side garden, a works or a field. [hedges.py](hedges.py) samples both sides of every named street once a metre in the 2022 Environment Agency first-return surface. It keeps continuous raised strips near the back of the pavement, 1 to 3 m high and at least 5 m long, with lower ground behind them and nothing in the model there yet. That gives 300 sections, 2.1 km in all.
+
+- **Surveyed:** which stretches have a hedge, and its height.
+- **Estimated:** species and trimming. Every hedge is drawn about 0.9 m thick, though many are thicker. Where the survey puts a hedge on the estimated pavement, it is moved to the back of the pavement. Some sections could be overgrown fences or walls.
+- **Left out for play:** hedges within 18 m of the Business Park combat course, which needs open sightlines.
+
+Run `hedges.py` after `outbuildings.py`.
+
 ### Garages, stores and sheds
 
 The maps leave out most small outbuildings. [outbuildings.py](outbuildings.py) looks for compact, solid blocks between 1.75 and 4.6 m high in the 2022 Environment Agency surface that nothing else in the model explains. It fits a rectangle to each, one height level at a time, so that a garage is parted from the hedge or roof it touches. A block is kept if the rectangle matches its outline and a flat or evenly pitched roof fits its top within 22 cm. That gives 806 outbuildings.
@@ -1236,7 +1246,7 @@ The maps leave out most small outbuildings. [outbuildings.py](outbuildings.py) l
 - **Estimated:** what each one is. The 319 with room for a car and an open way to a road are drawn as garages, with a door for about every 2.9 m of width. The rest are 289 brick stores and 198 timber sheds, divided by floor area. Doors, materials, colours and the paving before the garages are estimates.
 - **Left out:** anything within 150 m of the Town Hall, more than 38 m from a house front, on a road or parking space, or shaped like a parked van. Some real sheds are lost this way, and a few caravans or dense hedges may have been drawn as buildings.
 
-Run `outbuildings.py` last, after `kerb_cars.py`, because blocks must stay clear of parked cars and planting. [Outbuildings.swift](Outbuildings.swift) draws them and checks that each one blocks walking and shots.
+Run `outbuildings.py` after `kerb_cars.py`, because blocks must stay clear of parked cars and planting. [Outbuildings.swift](Outbuildings.swift) draws them and checks that each one blocks walking and shots.
 
 ### The Stock Road estate
 
