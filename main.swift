@@ -168,6 +168,7 @@ if CommandLine.arguments.contains("--test") {
     checkContacts()
     try checkSurfaces()
     checkWetlands()
+    try Leisure.check(world)
     checkMarks()
     try Soundscape.checkVoiceStart()
     checkEquipment()
@@ -743,7 +744,11 @@ if CommandLine.arguments.contains("--test") {
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
         // Matched views on the same opening, for parallax checks.
-        let row=world.homes[766732854]!
+        let houseID=766732854
+        let row=world.homes[houseID]!
+        // Residential panes follow the shop slots. Geometry added elsewhere
+        // in town may change the ordering of the reflection cameras.
+        let houseKey=128+world.residential.probes.firstIndex{$0.name==String(houseID)}!
         for (id,name,shift,z) in [(9000000464,"lea-entry",1.24,2.77),(9000000464,"lea-door",0.0,1.6),
                                   (766732854,"chinnor-door",-0.54,2.38),(766732758,"chinnor-step",0.68,2.41)] {
             let home=world.homes[id]!, x=home.splits[0]*0.763
@@ -778,7 +783,7 @@ if CommandLine.arguments.contains("--test") {
                 drone.eulerAngles=sc(V(0,atan2(-n.x,-n.y),0.11))
                 let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:768),antialiasingMode:.multisampling4X)
                 let visible=tag=="left" || tag=="right"
-                precondition(mirror.keys==(visible ? [name=="home" ? 590:4]:[]))
+                precondition(mirror.keys==(visible ? [name=="home" ? houseKey:4]:[]))
                 let reuse=tag=="clear" && !CommandLine.arguments.contains("--always-clear-mirror")
                 precondition(mirror.passes==before+(reuse ? 0:1) && mirror.reused==savedClears+(reuse ? 1:0))
                 print("Mirror",name,tag,mirror.keys)

@@ -372,7 +372,9 @@ def check():
     sharman.remove('sharman/6-b')
     sharman.update({'sharman/0-left','sharman/0-right','sharman/3-end','sharman/6-end','sharman/11-end'})
     assert {k for k in atlas if k.startswith('sharman/')}==sharman
-    assert len(atlas) == len(swan_lane)+len(sharman)+len(lea)+len(mercian)+len(burgage)+len(moats)+len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+75+24+len(backs)+len(hall)+len(bertie)+len(end)
+    leisure={'leisure/'+key for key in ('entry','wing','pool','south','annex')}
+    assert {k for k in atlas if k.startswith('leisure/')}==leisure
+    assert len(atlas) == len(leisure)+len(swan_lane)+len(sharman)+len(lea)+len(mercian)+len(burgage)+len(moats)+len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+75+24+len(backs)+len(hall)+len(bertie)+len(end)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():
