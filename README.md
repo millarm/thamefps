@@ -1151,7 +1151,7 @@ The most widespread differences, and what changed:
 
 - **End walls.** Each side wall had a full row of large windows on every floor. Real end walls mostly have one small window or none. [Frontages.swift](Frontages.swift) now gives two in three a single small window and leaves the rest plain. Which houses have one is a guess. The 142 reflection views those walls used have been removed.
 - **Chimneys.** Most houses had none. [frontages.py](frontages.py) looks for small solid returns at least 0.75 m above the fitted roof, near the ridge, in the 1 m Environment Agency grids. It finds 286 stacks on 235 homes, of which 282 are drawn. Their positions are good to about a metre. The brick, caps and pots are generic. Stacks low on a roof slope are left out because a dormer can look the same.
-- **Front boundaries.** Real gardens usually end in a low wall, hedge or fence, but the model had open lawns. The grids show a continuous narrow rise behind the pavement at 124 places. These are now 75 brick walls (340 m) and 49 clipped hedges (239 m). Both stop shots and block walking. The grids cannot tell a wall from a hedge, so rises under 0.95 m are drawn as walls.
+- **Front boundaries.** Real gardens usually end in a low wall, hedge or fence, but the model had open lawns. The grids show a continuous narrow rise behind the pavement at 124 places. These are now 75 brick walls (340 m) and 49 clipped hedges (239 m). Both stop shots and block walking. The grids cannot tell a wall from a hedge, so rises under 0.95 m are drawn as walls. Hedges are drawn as trimmed boxes covered in small leaf cards. The trimmed shape, colour and 0.5 to 1 m width are estimates.
 
 Differences that remain:
 

@@ -16,7 +16,9 @@ struct Frontages:Decodable {
             let length=distance(b.a,b.b), u=(b.b-b.a)/length, count=max(1,Int((length/0.62).rounded()))
             return (0..<count).map {
                 let p=b.a+u*(length*(Double($0)+0.5)/Double(count))
-                return World.Verge([p.x,p.y,b.height,0.47,u.x,u.y],alongScale:0.46)
+                var section=World.Verge([p.x,p.y,b.height,0.47,u.x,u.y],alongScale:0.46)
+                section.clipped=length/Double(count)
+                return section
             }
         }
     }
@@ -79,7 +81,7 @@ extension World {
                 let low=ends.min()!-0.2, top=b.height+(ends[0]+ends[1])/2
                 if b.hedge {
                     // A dark core behind the leaf cards closes the gaps.
-                    parkMesh(p,u,material:.grass) {$0.box(0,0,run-0.04,0.24,low,top*0.8,0x43582f)}
+                    parkMesh(p,u,material:.grass) {$0.box(0,0,run+0.02,0.40,low,top-0.13,0x2c3a20)}
                 } else {
                     parkMesh(p,u) { f in
                         f.box(0,0,run,0.215,low,top-0.06,homes[b.home]!.brick(b.home))
