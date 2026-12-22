@@ -118,6 +118,8 @@ for k,group in homes.items():
                     if style in ('south','vale','brick') and hi-lo>6.85 and end>6.8 and (key+j)%4!=2:
                         wide=sh.LineString([door+n*.09,door+n*end]).buffer(1.38,cap_style='flat')
                         drive=not len(bt.query(wide,predicate='intersects'))
+        # This end wall on Maple Road has no door.
+        if key==665449863:run,drive=0,False
         runs.append(run)
         drives.append(drive)
     plans[key]=dict(a=a.tolist(),b=c.tolist(),splits=splits.round(3).tolist(),style=style,runs=runs,drives=drives)

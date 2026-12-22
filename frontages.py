@@ -23,6 +23,7 @@ def load(name):
 
 town, survey, homes, roofs, streets = map(load, ('town', 'survey', 'homes', 'roofs', 'streets'))
 divide(town, survey, homes, roofs)
+roofs.update(load('wings'))
 lon, lat = town['origin']
 to_grid = Transformer.from_crs(4326, 27700, always_xy=True)
 to_world = Transformer.from_crs(27700, 4326, always_xy=True)

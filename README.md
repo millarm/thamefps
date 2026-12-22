@@ -1150,21 +1150,22 @@ Twelve ordinary streets were compared with Google Street View from the same posi
 The most widespread differences, and what changed:
 
 - **End walls.** Each side wall had a full row of large windows on every floor. Real end walls mostly have one small window or none. [Frontages.swift](Frontages.swift) now gives two in three a single small window and leaves the rest plain. Which houses have one is a guess. The 142 reflection views those walls used have been removed.
-- **Chimneys.** Most houses had none. [frontages.py](frontages.py) looks for small solid returns at least 0.75 m above the fitted roof, near the ridge, in the 1 m Environment Agency grids. It finds 287 stacks on 236 homes, of which 283 are drawn. Their positions are good to about a metre. The brick, caps and pots are generic. Stacks low on a roof slope are left out because a dormer can look the same.
+- **Chimneys.** Most houses had none. [frontages.py](frontages.py) looks for small solid returns at least 0.75 m above the fitted roof, near the ridge, in the 1 m Environment Agency grids. It finds 290 stacks on 239 homes, of which 286 are drawn. Their positions are good to about a metre. The brick, caps and pots are generic. Stacks low on a roof slope are left out because a dormer can look the same.
 - **Front boundaries.** Real gardens usually end in a low wall, hedge or fence, but the model had open lawns. The grids show a continuous narrow rise behind the pavement at 124 places. These are now 75 brick walls (340 m) and 49 clipped hedges (239 m). Both stop shots and block walking. The grids cannot tell a wall from a hedge, so rises under 0.95 m are drawn as walls. Hedges are drawn as trimmed boxes covered in small leaf cards. The trimmed shape, colour and 0.5 to 1 m width are estimates.
 
 - **Cotmore Gardens.** Fourteen two-storey houses now have pale ground floors, a strip of tiled roof across the front, and white or timber boarding with wide windows above. The street name selects the houses and the design follows the general character of the street. A test for the strip in the 1 m grids found it no more often here (40%) than on other streets (45%), so the survey neither confirms nor places it. Which houses have timber, and every dimension, are guesses. In the real street the main roof also sweeps down beside the upper storey. That is not modelled.
 
 - **Nelson Street.** The pair of houses with twin front gables has stone bay windows, sashes, white gable boards and a low front wall. They follow the general character of the street. All of their sizes are estimates, as is the single door in the middle. The bays on other houses in the street are not modelled.
 
+- **Maple Road.** The estate's houses now have red brick with dark corner bricks and bands, and brown timber windows. One house turns a blank end wall to the road, with two brick diamonds, a small gabled timber window and a clipped hedge in front. That house was seen from the street. The same brick details on its neighbours are an assumption, and all sizes are estimates.
+
 Differences that remain:
 
 - Many more front walls, fences and hedges exist than the grids can show. Thin walls under about 0.3 m disappear in a 1 m grid.
 - Real streets have more parked cars than the next section adds, and many stand partly on the pavement.
-- Hampden Avenue and Maple Road have long clipped hedges along the pavement that the grids mostly miss.
+- Hampden Avenue and the rest of Maple Road have long clipped hedges along the pavement that the grids mostly miss.
 - Churchill Crescent has a pale concrete road laid in slabs and a tall clipped hedge at its junction. The model has tarmac and open grass there.
 - Garden City has buff-brick bungalows with garages, low brick walls and timber fences. The model has the bungalows but not the garages, walls or fences.
-- The houses near the Maple Road viewpoint have dark timber dormers and patterned brick. The shared house styles show neither.
 
 Run `build/geo/bin/python -B frontages.py` to rebuild `frontages.json`, then `bash build.sh --bake-homes` and `bash build.sh --bake-walk`.
 
@@ -1187,6 +1188,8 @@ On the M4 at 1920 × 1080, the town tour presented 52.67 frames per second with 
 ### Houses with lower extensions
 
 Some mapped outlines cover both a two-storey building and a low extension or garage. One fitted roof then sat too low on the first part and too high on the second. [annexes.py](annexes.py) tries one straight cut through each outline and fits a roof to each side from the 1 m Environment Agency grids. It chooses the cut on four fifths of the pixels and keeps it only if the reserved fifth also fits clearly better. This divides 165 outlines, 71 of them homes. On their 5,631 reserved pixels the mean height error falls from 1.31 m to 0.73 m. This figure covers only outlines that passed the test, so it says nothing about the rest of the town.
+
+[wings.py](wings.py) gives L and T shaped homes a ridge along each wing. It splits the outline into the largest rectangles inside it, gives each a hipped or gabled roof at one pitch, and keeps the highest at every point. Some mapped outlines sit a metre or more from the survey: about 1.5 m on the Maple Road estate. So the old and new roofs may each look for their own offset, up to 1.5 m each way, before they are compared. Both choose it on four pixels in five and are scored on the fifth. Of 128 homes tested, 50 get a joined roof, and their mean error falls from 0.57 to 0.31 m on 917 reserved pixels. Those 50 were chosen because they improved on these pixels, so the gain is somewhat flattering. The outlines themselves are not moved. Run it after `roofs.py` and `annexes.py`, then run `frontages.py`.
 
 One outline on Nelson Street is handled separately. The grid shows a low row about 22 m long, open ground, then a taller end house, so it becomes two buildings with a gap between them. Roof returns run about 2.5 m in front of the end house's outline, towards the road. The house is moved forward 1.2 m, which is what the mapped pavement allows, so it is still about 1.3 m too far back. The grid also shows its ridge running along the street, two smaller gables in front and a wing behind, and `annexes.py` builds that roof. The even pitch and the gable widths are estimates. A low lean-to beside the wing is left out.
 
