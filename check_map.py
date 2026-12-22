@@ -10,9 +10,7 @@ from rasterio.enums import Resampling
 from rasterio.errors import NotGeoreferencedWarning
 from rasterio.windows import Window
 
-from check_frames import audit
-
-STOPS=19
+from check_frames import audit, MAP_STOPS as STOPS
 
 
 def actions(quick=False):
@@ -72,6 +70,10 @@ def timing(path):
             stop,step=divmod(i,48)
             visible=5<=step<28 or (stop==STOPS and (32<=step<36 or 41<=step<45))
             assert row['map_visible']==str(visible).lower(), (i,row['map_visible'])
+    # Verify the confirmed ground location, separately from the preview.
+    for i,landmark in [(19,'CHURCH MEADOW'),(20,'TENNIS COURTS')]:
+        for row in rows[48*i+28:48*(i+1)]:
+            assert row['street']==landmark, (row['frame'], row['street'], landmark)
     first=rows[5]
     cpu=float(first['encode_ms'])-float(first['acquire_ms'])
     print('First opening after drawable acquisition, CPU and GPU ms',
@@ -135,8 +137,8 @@ def compare():
     print('Live preview bounds',rect)
     assert np.max(np.abs(np.array(rect)-[1324,109,558,283]))<=2
     live=read('live-frame',rect)
-    brook=read('map-brook',(710,73,290,157))
-    hall=read('map',(710,73,290,157))
+    brook=read('map-brook',(710,63,290,157))
+    hall=read('map',(710,63,290,157))
     assert min(live.std(),brook.std(),hall.std())>24
     # The same crossing seen at slightly different aspect ratios and times
     # must match better than a different destination in the same slot.
@@ -149,7 +151,7 @@ def compare():
     # Sky, paving and vegetation recur across town. Each card must match
     # its own arrival more closely than every other destination.
     names = {1:'map', 4:'map-brook'}
-    cards = [read(names.get(i, f'map-stop-{i}'), (710,73,290,157)).ravel()
+    cards = [read(names.get(i, f'map-stop-{i}'), (710,63,290,157)).ravel()
              for i in range(1,STOPS+1)]
     arrivals = [read(f'stop-{i}', (0,0,1024,576)).ravel() for i in range(1,STOPS+1)]
     scores = np.corrcoef(cards+arrivals)[:STOPS,STOPS:]
@@ -175,15 +177,24 @@ def compare():
     marked=orange('map-marked')
     assert marked[278:288,307:317].sum()>15
     assert marked[246:292,267:299].sum()>20
-    row=round(223+11*(468-223)/(STOPS-1))
+    row=round(204+11*(479-204)/(STOPS-1))
     assert marked[row-5:row+6,555:565].sum()>15
     assert orange('waypoint')[34:64,416:439].sum()>100
     turn=orange('waypoint-turn')
     assert turn[34:64,416:439].sum()>100 and turn[48:67,510:599].sum()>65
-    for name in ['map-compact','map-centre']:
+    for name,selected in [('map-compact',STOPS-1),('map-centre',7)]:
         image=read(name)
         assert image.shape==(3,540,800)
-        assert image[:,75:194,530:774].std()>24
+        assert image[:,65:184,530:774].std()>24
+        # The smallest supported window must show number, name and
+        # distance for every stop. Only the chosen row has cyan ink.
+        for i in range(STOPS):
+            y=round(204+275*i/(STOPS-1))
+            r,g,_=image[:,y-5:y+6,532:771]
+            counts=[(part>180).sum() for part in (g[:,:28],g[:,34:183],g[:,185:])]
+            assert min(counts)>25 and counts[1]>100, (name,i,counts)
+            accent=((g-r>40)&(g>180)).sum()
+            assert accent>100 if i==selected else accent==0, (name,i,accent)
 
 
 def check_overlay():
@@ -192,8 +203,8 @@ def check_overlay():
     opening=read('map-opening')
     assert opening.shape==(3,283,558)
     first=read('map-opening',(0,0,558,283))
-    hall=read('map',(710,73,290,157))
-    brook=read('map-brook',(710,73,290,157))
+    hall=read('map',(710,63,290,157))
+    brook=read('map-brook',(710,63,290,157))
     same,other=[np.corrcoef(first.ravel(),a.ravel())[0,1] for a in (hall,brook)]
     print('Opening frame vs Town Hall and Cuttle Brook',same,other)
     assert first.std()>24 and same>.65 and same>other+.25
@@ -210,7 +221,7 @@ def check_overlay():
     assert arrow[265:304,340:380].sum()>40
     for i in range(STOPS):
         y=round(288+i*360/(STOPS-1))
-        r,g=rgba[:2,y-10:y+10,835:1065]
+        r,g=rgba[:2,y-8:y+8,835:1065]
         accent=((g-r>40)&(g>180)).sum()
         if i==3:
             assert accent>100 and green[y,834]>45

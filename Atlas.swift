@@ -32,8 +32,28 @@ let viewpoints=[
     Viewpoint("Southern Road Rec",P(-171.75,235),P(-176,230),-0.155),
     Viewpoint("Chinnor Bridge",P(976.22,797.46),P(995.93,802.25),0.074),
     Viewpoint("Upper High Street",P(127.07,126.5),P(153.95,101.88),0.043),
-    Viewpoint("Playing Fields",Field.hockey.at(29,7),Field.hockey.at(45.7,0),-0.042)
+    Viewpoint("Playing Fields",Field.hockey.at(29,7),Field.hockey.at(45.7,0),-0.042),
+    Viewpoint("Church Meadow",P(-163,-286),P(-178,-316),0.03),
+    Viewpoint("Tennis Courts",P(874,454),P(886,432),-0.092)
 ]
+
+// Use the original mapped recreation outlines for both the HUD and map.
+// Pick by an interior point so an import can reorder the polygons.
+enum SportsPlaces {
+    static let grounds:[(name:String,outline:[P],fill:Int)]=[
+        ("CHURCH MEADOW",P(-79,-341.5),0x386750),
+        ("TENNIS COURTS",P(905,461),0x318880),
+        ("BOWLING GREEN",P(844.6,425.7),0x51865b)
+    ].map { name,point,fill in
+        let matches=world.town.greens.filter{inside(point,$0)}
+        precondition(matches.count==1,"Expected a single mapped outline for "+name)
+        return (name,matches[0],fill)
+    }
+    static func name(_ p:P)->String? {
+        guard (p.x < 10 && p.y < -250) || (p.x>815 && p.y>395 && p.y<500) else {return nil}
+        return grounds.first{inside(p,$0.outline)}?.name
+    }
+}
 
 enum Waypoint:Equatable {
     case stop(Int), pin(P)
@@ -194,6 +214,17 @@ func checkMap(){
         visit.travel(to:i);timed.travel(to:i)
         precondition(visit.position==viewpoints[i].p && world.clear(visit.position) && timed.position==spawn)
     }
+    for stop in viewpoints.suffix(2) {
+        precondition(streetName(stop.p)==stop.name.uppercased())
+        // Keep the arrival radius on the playable side of the fence.
+        for j in 0..<24 {
+            let a=Double(j)*Double.pi/12
+            let q=stop.p+P(cos(a),sin(a))*3
+            precondition(world.clear(q) && streetName(q)==stop.name.uppercased(),"Arrival at "+stop.name)
+        }
+    }
+    precondition(streetName(P(844.6,425.7))=="BOWLING GREEN")
+    precondition(SportsPlaces.name(spawn)==nil)
     visit.toggleWaypoint(11);timed.toggleWaypoint(11)
     precondition(visit.waypoint == .stop(11) && timed.guide==nil)
     visit.toggleWaypoint(11)
@@ -236,6 +267,8 @@ func checkMap(){
         let hud=HUD(frame:NSRect(origin:.zero,size:size))
         precondition(hud.mapAction(at:.zero)==nil)
         hud.mapOpen=true
+        precondition(hud.stopRow(0).height>=13.5 && hud.stopRow(0).maxY<hud.previewRect.minY)
+        precondition(hud.stopRow(viewpoints.count-1).minY>hud.travelButton.maxY)
         func centre(_ r:NSRect)->NSPoint {NSPoint(x:r.midX,y:r.midY)}
         for stop in viewpoints {
             hud.state.position=stop.p
@@ -268,11 +301,12 @@ func checkMap(){
 }
 
 extension HUD {
+    private var compactStops:Bool {bounds.height<640}
     var previewRect:NSRect {
         let w=bounds.width, h=bounds.height
         let width=round(min(424,max(248,min(w*0.29,(h-300)*1.05))))
         let height=round(min(width*0.54,h-417))
-        return NSRect(x:w-24-width,y:h-73-height,width:width,height:height)
+        return NSRect(x:w-24-width,y:h-(compactStops ? 63:73)-height,width:width,height:height)
     }
     func previewViewport(_ size:CGSize)->CGRect {
         let r=previewRect, sx=size.width/bounds.width, sy=size.height/bounds.height
@@ -301,9 +335,10 @@ extension HUD {
     func point(_ p:P)->NSPoint {
         NSPoint(x:mapPanel.midX+(p.x-30)*mapScale,y:mapPanel.midY-(p.y-84)*mapScale)
     }
-    private var stopSpacing:Double {min(47,(previewRect.minY-99)/Double(viewpoints.count-1))}
+    private var firstStopY:Double {previewRect.minY-(compactStops ? 18:27)}
+    private var stopSpacing:Double {min(47,(firstStopY-(compactStops ? 61:72))/Double(viewpoints.count-1))}
     func stopRow(_ i:Int)->NSRect {
-        let mid=previewRect.minY-27-Double(i)*stopSpacing
+        let mid=firstStopY-Double(i)*stopSpacing
         return NSRect(x:previewRect.minX,y:mid-stopSpacing/2,width:previewRect.width,height:stopSpacing)
     }
     var markButton:NSRect {NSRect(x:travelButton.minX-174,y:16,width:166,height:32)}
@@ -392,6 +427,12 @@ extension HUD {
             color(0x233640).setFill();border.fill()
             color(0x285346).setFill()
             for green in town.greens {path(green,true).fill()}
+            for ground in SportsPlaces.grounds {
+                let area=path(ground.outline,true)
+                color(ground.fill).setFill()
+                area.fill()
+                stroke(area,0x93b9a2,0.75)
+            }
             for field in Field.all {
                 let h=field.half, at=field.at
                 let area=path([at(-h.x,-h.y),at(h.x,-h.y),at(h.x,h.y),at(-h.x,h.y)],true)
@@ -497,8 +538,8 @@ extension HUD {
                 color(0x223843).setFill()
                 NSBezierPath(roundedRect:NSRect(x:x,y:y+8-highlight/2,width:preview.width,height:highlight),xRadius:6,yRadius:6).fill()
             }
-            text(String(format:"%02d",i+1),x+10,y,13,ink)
-            text(stop.name,x+40,y-1,gap<22 ? 13:15,ink,true)
+            text(String(format:"%02d",i+1),x+10,y,gap<16 ? 12:13,ink)
+            text(stop.name,x+40,y-1,gap<16 ? 12:gap<22 ? 13:15,ink,true)
             let metres=state.waypoint == .stop(i) ? walk?.distanceLeft(state.position):nil
             text("\(Int(metres?.rounded() ?? distance(stop.p,state.position)))m",preview.maxX-50,y,11,metres==nil ? ink:orange)
             let rect=NSRect(x:p.x-10,y:p.y-10,width:20,height:20)

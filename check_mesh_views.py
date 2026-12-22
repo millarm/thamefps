@@ -1,6 +1,7 @@
 """Compare fixed camera captures across renderer-only changes."""
 import argparse
 from pathlib import Path
+from check_frames import MAP_STOPS
 import warnings
 
 import numpy as np
@@ -15,7 +16,7 @@ VIEWS = ("aggregate", "boots", "business-park", "chinnor", "flags", "gameplay",
 
 SURFACES = ("bank", "chinnor", "gameplay", "hall", "market", "meadow",
             "rail-arch", "row-photo", "sash-left", "terrace",
-            *(f"stop-{i}" for i in range(1,20)),
+            *(f"stop-{i}" for i in range(1, MAP_STOPS+1)),
             *(f"wall-{kind}-{i}" for kind in ("house","old","render") for i in (0,1)))
 
 
