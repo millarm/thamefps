@@ -950,7 +950,7 @@ final class World {
     }
     func clear(_ p:P)->Bool {
         if !inside(p,town.boundary) || SouthernWorks.contains(p) {return false}
-        if Wetlands.blocks(p) {return false}
+        if Wetlands.blocks(p) || Allotments.blocks(p) {return false}
         if Rail.near(p) && Rail.inChannel(p) {return false}
         for edge in parkEdges[PKey(floor(p/20))] ?? [] where edge.blocks(p) {return false}
         for (c,r) in churchCover[PKey(floor(p/20))] ?? [] where distance_squared(p,c)<r*r {return false}
@@ -1080,7 +1080,7 @@ final class World {
         Oxford.fit(&mapped,&fitted)
         Summersbee.fit(&mapped,&fitted)
         Windmill.fit(&localSurvey,&fitted)
-        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+Outer.local.hedge.map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds+GasAlley.shrubs+ParkCourt.beds+Westgate.beds+Corbetts.beds+GrainStore.beds+Michaelis.beds+Moats.beds+Burgage.beds+Mercian.beds+SwanLane.beds+Sharman.beds+LeaTerrace.beds+JohnHampden.beds+StJosephs.beds+Bertie.planting(localSurvey)
+        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+Outer.local.hedge.map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds+GasAlley.shrubs+ParkCourt.beds+Westgate.beds+Corbetts.beds+GrainStore.beds+Michaelis.beds+Moats.beds+Burgage.beds+Mercian.beds+SwanLane.beds+Sharman.beds+LeaTerrace.beds+JohnHampden.beds+StJosephs.beds+Allotments.local.hedge.map(Verge.init)+Bertie.planting(localSurvey)
         ChurchMeadow.clear(&localSurvey)
         survey=localSurvey
         for office in Office.blocks {office.fit(&mapped,&fitted,survey)}
@@ -1239,6 +1239,7 @@ final class World {
         upperSchoolYards()
         johnHampdenYards()
         barleyHillYards()
+        allotments()
         overheadLines()
         vegetation()
         parking()
