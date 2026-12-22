@@ -72,7 +72,7 @@ extension World {
                 for k in 0..<count where random.next()<0.86 {
                     let c=p(s+(Double(k)+0.5)*step,(random.next()-0.5)*0.08)
                     guard inside(Allotments.at(c.x,c.y),plan) else {continue}
-                    plant(c,0.1+random.next()*0.11,0.2,5,green,&random)
+                    plant(c,0.1+random.next()*0.11,0.2,4,green,&random)
                 }
             }
         }
@@ -93,14 +93,18 @@ extension World {
         for (i,p) in Allotments.fitness.enumerated() {fitnessStation(p,i)}
     }
 
-    /// Splayed leaves on both faces.
+    /// Splayed leaves. The material draws both faces. Seedlings go with the
+    /// shop joinery, which is hidden beyond 81 m.
     private func plant(_ c:P,_ height:Double,_ spread:Double,_ leaves:Int,_ tint:Int,_ random:inout RandomStream) {
-        let p=Allotments.at(c.x,c.y), root=survey.point(p,0.01), m=tile(p), turn=random.next()*6.3
+        let p=Allotments.at(c.x,c.y), root=survey.point(p,0.01), turn=random.next()*6.3
+        let key=PKey(floor(p/32))
+        if height<0.24 && joinery[key]==nil {joinery[key]=Batch()}
+        let m=height<0.24 ? joinery[key]!:tile(p)
         for i in 0..<leaves {
             let t=turn+Double(i)*2.4, dir=P(cos(t),sin(t)), side=P(-dir.y,dir.x)
             let r=spread*(0.55+random.next()*0.5), h=height*(0.6+random.next()*0.4), wide=0.09+height*0.13
             let tip=root+v(dir*r,h), a=root+v(dir*r*0.45+side*wide,h*0.6), b=root+v(dir*r*0.45-side*wide,h*0.6)
-            for (x,y,z) in [(root,a,tip),(root,tip,b)] {m.tri(x,y,z,tint);m.tri(x,z,y,tint)}
+            m.tri(root,a,tip,tint);m.tri(root,tip,b,tint)
         }
     }
 

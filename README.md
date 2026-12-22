@@ -257,7 +257,9 @@ These live controller replays used an Apple M4 at 1920 × 1080 with 2× MSAA on 
 
 About 95% of the frames after the change were drawn at full resolution. With resolution fixed at 100%, the shorter shaders alone cut median GPU time from 12.0 to 9.5 ms on course 8 and from 14.4 to 12.2 ms on course 9.
 
-Both shader paths were rendered at full resolution in 1,025 test views. Of 851 million pixels, 17,788 differed. One view, `book-entry`, exceeded the comparison limit: 108 pixels along one door board differed by more than six levels, against a limit of 102. The cause is a tie between two touching faces.
+The allotment seedlings were also drawn twice and at every distance. They are now drawn once and hidden beyond 81 m. In a fixed allotment view, GPU time fell from 8.3 to 3.6 ms. The 65-stop tour then showed all 8,245 frames at 52.63 fps, with 11 intervals over 25 ms.
+
+Before the seedling change, both shader paths were rendered at full resolution in 1,025 test views. Of 851 million pixels, 17,788 differed. One view, `book-entry`, exceeded the comparison limit: 108 pixels along one door board differed by more than six levels, against a limit of 102. The cause is a tie between two touching faces.
 
 ### Live scenery comparison
 
