@@ -71,7 +71,11 @@ def check_frame(cam):
     # The right shaft receives the hanging baskets' shadow. Separate
     # limestone from red brick by relative colour, then verify both
     # silhouette edges against the projected 290 mm cylinder.
-    shaft = ((red > 123) & (blue > 105) & (red > blue) &
+    # Deep shade removes the warm direct light. Accept the darker
+    # neutral edge only if all three channels are close together.
+    lit_or_shaded = ((red > 123) & (blue > 105)) | (
+        (blue > 82) & (red-blue < red*.11) & (red-green < red*.055))
+    shaft = (lit_or_shaded & (red > blue) &
              (red-blue < red*.235) & (red-green < red*.13))
     theta = np.arange(64) * (2*np.pi/64)
     for side in (-1, 1):

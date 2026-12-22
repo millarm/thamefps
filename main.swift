@@ -1286,6 +1286,7 @@ if CommandLine.arguments.contains("--test") {
             ("hall-pier",Hall.point(-4.85,-1.4375),Hall.along,-0.65,3.54,-1.955,0.25,69.0),
             ("hall-scroll",Hall.point(-4.85,4.4275),Hall.along,-2.0,5.34,0,0.541,24.0),
             ("hall-dormer",Hall.point(-4.85,-8.95),Hall.along,-2.8,11.7,0,0.585,21.0),
+            ("hall-vane",Hall.point(0,-9.6),P(0,1),-3.36,23.14,0,0.70,10.5),
             ("hall-stack",Hall.point(-Hall.stackFace,Hall.stackZ),Hall.along,3.8,13.2,0,0.554,21.0),
             ("croft",P(-145.15,-149.8),P(9,2.4),5.9,11.8,4.42,0.158,42.0),
             ("croft-detail",P(-145.15,-149.8),P(9,2.4),4.4,5.75,4.5,0.14,49.0),
@@ -1643,10 +1644,10 @@ if CommandLine.arguments.contains("--test") {
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
-        for (name,p,look,fov) in [("bank",Bank.point(1.3,17.4),Bank.point(0.94,0),41.0),("passage",Bank.point(Bank.aisle(-3.3),-3.3),Bank.point(Bank.archX,0),70.0),("bank-angle",Bank.point(10.3,12.4),Bank.centre,53.0),("buttons",Crossing.point(1.34,1.94),Crossing.point(4.24,1.94),68.0),("crossing",P(25,49),P(14,36),51.0),("supermarket",P(15,18),P(-1,35),46.0),("boots",P(-24,4),P(-29,8),57.0),("display",P(-26,7),P(-29,8),61.0),("terrace",P(-11,20),P(-26,9),55.0),("museum",P(-193.63,-159.41),P(-187.28,-174.32),37.0),("kerb",P(-23,-5),P(-18,-7),64.0),("hall",P(-34,-13),P(-5,-5),49.0),("turret",P(-32,-12),P(-8.86,-8.64),15.0),("market",P(-71.16,-55.52),P(-10,-8),61.0),("parking",P(-69,-61),P(-45,-42),57.0),("cornmarket",P(1,21),P(45,69),57.0)] {
+        for (name,p,look,fov) in [("bank",Bank.point(1.3,17.4),Bank.point(0.94,0),41.0),("passage",Bank.point(Bank.aisle(-3.3),-3.3),Bank.point(Bank.archX,0),70.0),("bank-angle",Bank.point(10.3,12.4),Bank.centre,53.0),("buttons",Crossing.point(1.34,1.94),Crossing.point(4.24,1.94),68.0),("crossing",P(25,49),P(14,36),51.0),("supermarket",P(15,18),P(-1,35),46.0),("boots",P(-24,4),P(-29,8),57.0),("display",P(-26,7),P(-29,8),61.0),("terrace",P(-11,20),P(-26,9),55.0),("museum",P(-193.63,-159.41),P(-187.28,-174.32),37.0),("kerb",P(-23,-5),P(-18,-7),64.0),("hall",P(-34,-13),P(-5,-5),53.0),("turret",P(-32,-12),P(-8.86,-8.64),15.0),("market",P(-71.16,-55.52),P(-10,-8),61.0),("parking",P(-69,-61),P(-45,-42),57.0),("cornmarket",P(1,21),P(45,69),57.0)] {
             let dir=normalize(look-p)
             camera.position=sc(world.survey.point(p,1.67))
-            camera.eulerAngles=sc(V(name=="bank" ? 0.222:name=="bank-angle" ? 0.24:name=="crossing" ? -0.07:name=="display" ? -0.056:name=="kerb" ? -0.39:name=="turret" ? 0.49:name=="hall" ? 0.235:name=="museum" ? 0.128:0.09,atan2(-dir.x,-dir.y),0))
+            camera.eulerAngles=sc(V(name=="bank" ? 0.222:name=="bank-angle" ? 0.24:name=="crossing" ? -0.07:name=="display" ? -0.056:name=="kerb" ? -0.39:name=="turret" ? 0.49:name=="hall" ? 0.281:name=="museum" ? 0.128:0.09,atan2(-dir.x,-dir.y),0))
             camera.camera!.fieldOfView=fov
             let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
             let data=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
