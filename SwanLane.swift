@@ -116,6 +116,21 @@ enum SwanLane {
             }
         }
         let edge=at(12.76,17.55), y=world.survey.height(edge)
+        // Check the soil and rim geometry from above, even where leaves
+        // overlap the containers. Walk across the clear middle of the patio.
+        for (c,h) in [(at(10.00,17.675),0.496),(at(12.07,18.16),0.492),(at(12.27,17.01),0.355)] {
+            let g=world.survey.height(c)
+            let hit=world.contact(v(c,g+1.15),v(c,g))
+            guard !world.clear(c),hit?.material == .stone,abs((hit?.point.y ?? -100)-g-h)<0.008 else {
+                print("Planter contact",c,g,String(describing:hit))
+                preconditionFailure("Swan Walk garden")
+            }
+        }
+        let lattice=at(10.13,17.884),height=world.survey.height(lattice)+0.276+0.154*6+0.1195
+        let slat=world.contact(v(lattice-n*0.41,height),v(lattice+n*0.02,height))
+        precondition(slat?.material == .wood)
+        for k in 0...45 {precondition(world.clear(at(10.83+Double(k)*0.016,16.76)))}
+        print("Verified three planter impacts, lattice timber and patio crossing")
         precondition(!world.clear(edge) && world.clear(edge-u*0.79))
         precondition(!world.unobstructed(v(edge-u,y+1),v(edge+u,y+1)))
         precondition(world.unobstructed(v(edge-u,y+2.3),v(edge+u,y+2.3)))
@@ -273,7 +288,9 @@ extension World {
         for x in [-1.045,1.065] {
             for j in -9...9 {
                 let t=Double(j)/9,y=2.312-0.069*t*t
-                f.box(x+t*0.945,0.053,0.099,0.081,y,y+0.216,j%3==0 ? 0x564744:0x493f3c)
+                let triple=i==5 && x>0
+                let centre=triple ? 1.26:x, pitch=triple ? 0.091:0.105
+                f.box(centre+Double(j)*pitch,0.053,pitch-0.006,0.081,y,y+0.216,j%3==0 ? 0x564744:0x493f3c)
             }
         }
         if i==5 {
@@ -296,8 +313,8 @@ extension World {
             pane(1.065,0.083,1.61,0.225,2.196,2)
         } else {
             pane(-1.13,0.077,0.862,1.154,2.056,2)
-            pane(1.065,0.075,1.57,1.007,2.149,3)
-            f.box(1.065,0.117,1.66,0.167,0.896,0.973,0x9d5740)
+            pane(1.26,0.075,1.34,1.007,2.149,3)
+            f.box(1.26,0.117,1.44,0.167,0.896,0.973,0x9d5740)
         }
         for x in [-1.045,1.065] {
             let k=m.vert.count
@@ -351,6 +368,7 @@ extension World {
                 }
             }
         }
+        swanPlanting(curve)
         // Stone flags meet the curved wall and the step in the party line.
         for j in 0..<8 {
             let d=14.58+0.62*Double(j)
@@ -368,5 +386,131 @@ extension World {
         let point=SwanLane.across
         stoneApron(point(-6.675,8.92),point(0.92,8.92),point(0.92,10.5391),point(-6.233,10.5391),0xa29584)
         stoneApron(point(-6.233,10.5391),point(0.92,10.5391),point(0.92,10.62),point(-6.232,10.62),0xa29584)
+    }
+}
+
+extension World {
+    /// Courtyard planting seen looking east along the last two casements.
+    /// Pots and lattice receive impacts. Leaves are permeable like the hedges.
+    private func swanPlanting(_ wall:[P]) {
+        let p=SwanLane.at,u=SwanLane.u
+        let box=p(10.00,17.675), tub=p(12.07,18.16), urn=p(12.27,17.01)
+        barrier(box-u*0.117,box+u*0.117,0.154)
+        parkMesh(box,u) {f in
+            f.box(0,0,0.502,0.303,0.124,0.46,0x514f50)
+            f.box(0,0,0.54,0.343,0.146,0.185,0x696768)
+            f.box(0,0,0.548,0.352,0.438,0.487,0x716d69)
+            f.box(0,0,0.494,0.301,0.486,0.496,0x423221)
+            for x in [-0.217,0.217] {f.box(x,0.152,0.021,0.019,0.186,0.436,0x696763)}
+            for side in [-1.0,1.0] {
+                f.rod(f.pos(side*0.244,0,0.318),f.pos(side*0.269,0,0.318),0.065,0x656260,10)
+            }
+            f.rod(f.pos(0,0.15,0.316),f.pos(0,0.171,0.316),0.066,0x74706b,10)
+            f.rod(f.pos(0,0.17,0.316),f.pos(0,0.19,0.316),0.038,0x56514e,8)
+        }
+        for (c,r,h,ink) in [(tub,0.269,0.392,0x353639),(urn,0.221,0.24,0x877254)] {
+            barrier(c,c,r)
+            parkMesh(c,u) {f in
+                func ring(_ j:Int,_ size:Double,_ y:Double)->V {
+                    let t=Double(j)*Double.pi/10
+                    return f.pos(sin(t)*r*size,cos(t)*r*size,0.138+h*y)
+                }
+                let profile=[P(0.636,0),P(0.89,0.43),P(0.958,0.87),P(1.038,0.88),P(1.038,1),P(0.91,1),P(0.902,0.904)]
+                for j in 0..<20 {
+                    for (a,b) in zip(profile,profile.dropFirst()) {
+                        f.m.quad(ring(j,a.x,a.y),ring(j+1,a.x,a.y),ring(j+1,b.x,b.y),ring(j,b.x,b.y),ink)
+                    }
+                    f.m.tri(ring(j,0.902,0.904),ring(j+1,0.902,0.904),ring(0,0,0.904),0x433425)
+                    if c==tub {
+                        f.rod(ring(j,0.68,0.05),ring(j,0.91,0.43),0.012,0x474648,4)
+                        f.rod(ring(j,0.91,0.43),ring(j,0.969,0.87),0.012,0x474648,4)
+                    }
+                }
+            }
+        }
+        parkMesh(p(10.13,17.884),u,material:.wood) {f in
+            for sign in [-1.0,1.0] {
+                f.box(sign*0.113,0,0.023,0.056,0.26,2.24,0x9c8668)
+                for j in 0..<12 {
+                    let y=0.276+Double(j)*0.154
+                    f.rod(f.pos(sign*0.107,sign*0.012,y),f.pos(-sign*0.107,sign*0.012,y+0.239),0.019,0xc3b192,4)
+                }
+            }
+        }
+        let m=tile(box)
+        func at(_ q:P,_ y:Double)->V {survey.point(q,y)}
+        let f=Front(m,box,u)
+        let ink=[0x334422,0x65772f,0x506326,0x8a923e,0x384d29,0x737f39,0x526132]
+        // Fold each leaf along its midrib. Vary directions deterministically
+        // so all six reflection faces and the sunlight pass see the same plant.
+        func tuft(_ centre:V,_ span:V,_ count:Int,_ seed:Int,_ size:Double) {
+            for j in 0..<count {
+                let t=Double(seed)*7.156+Double(j)*2.399963, a=t*3.71+Double(seed)*0.491
+                let d=V(cos(t),cos(a),sin(t))
+                let o=centre+d*span*(0.73+0.26*sin(7.23*t))
+                let spread=V(cos(a),0,sin(a))*size
+                let tip=V(-sin(a),0.61*cos(t)-0.37,cos(a))*size*1.76
+                let mid=o+tip*0.49+V(0,size*0.24,0)
+                let l=o+tip*0.39-spread*0.54,r=l+spread*1.08
+                let tint=ink[(j+seed)%ink.count]
+                m.quad(o,l,o+tip,mid,tint);m.quad(o,mid,o+tip,r,tint)
+            }
+        }
+        func branch(_ path:[V],_ radius:Double) {
+            for (a,b) in zip(path,path.dropFirst()) {f.rod(a,b,radius,0x5c4832,5)}
+        }
+        for (j,c) in [box-u*0.109,box+u*0.113,tub].enumerated() {
+            Front(m,c,u).flowers(0,0,0.519+survey.height(c),j+4)
+        }
+        let stem=at(urn,0.344)
+        for i in 0..<7 {
+            let t=Double(i)*2.4
+            let tip=stem+V(0.153*cos(t),0.47+0.177*sin(t*4.77),0.146*sin(t))
+            branch([stem,stem+(tip-stem)*0.44+V(0.036,0,-0.058),tip],0.012)
+            tuft(tip,V(0.085,0.11,0.081),29,i,0.044)
+        }
+        let base=p(10.68,18.14)
+        Front(m,base,u).box(0,0,0.533,0.554,survey.height(base)+0.128,survey.height(base)+0.166,0x443626)
+        for j in 0...3 {
+            tuft(at(base+u*(0.12*Double(j)-0.18),0.254),V(0.08,0.079,0.144),38,j,0.061)
+            let off=Double(j)*0.022
+            branch([at(base+u*off,0.159),at(p(10.5+off,18.02+0.07*cos(52*off)),0.74+1.6*off),
+                    at(p(10.21+off,17.82+0.04*sin(76*off)),1.28+0.14*cos(68*off)),at(p(10.04+off,17.82),2.13)],0.012)
+        }
+        for i in 0..<18 {
+            let t=Double(i)/17
+            let end=at(p(9.03+2.35*t,17.72+0.107*cos(27*t)),2.29+0.076*sin(46*t))
+            branch([at(p(10.13,17.81),1.75),at(p(10.0+0.32*t,17.8),2.175),end],0.01)
+            tuft(end,V(0.178,0.147,0.183),46,i,0.052)
+        }
+        branch([at(p(12.36,16.05),0.147),at(p(12.52,16.02),0.719),at(p(12.31,15.6),1.86)],0.024)
+        for i in 0..<18 {
+            let t=Double(i)/17
+            let point=t<0.33 ? p(12.36+0.48*t,16.05-0.09*t):p(12.52-0.313*(t-0.33),16.02-0.63*(t-0.33))
+            tuft(at(point,0.18+1.66*t),V(0.031,0.062,0.034),8,i,0.041)
+        }
+        // A rounded crown rises behind the coping in the reverse view.
+        for i in 0..<17 {
+            let t=Double(i)*2.4
+            let c=at(p(13.13+0.29*cos(t),17.26+0.353*sin(t)),1.87+0.35*cos(t*4.1))
+            tuft(c,V(0.264,0.255,0.258),106,i,0.073)
+        }
+        for (i,pair) in zip(wall,wall.dropFirst()).enumerated() {
+            let (a,b)=pair
+            let n=Int(ceil(distance(a,b)/0.123))
+            for j in 0..<(n+(i==wall.count-2 ? 2:0)) {
+                let c=a+(b-a)*Double(j)/Double(n)
+                let s=i*61+j
+                tuft(at(c,1.849+0.054*cos(Double(s))),V(0.146,0.126,0.178),47,s,0.065)
+                if i>=6 {
+                    for k in 0..<8 {
+                        let phase=Double(37*s+k)*1.78
+                        let centre=c+u*(0.04*sin(phase))+SwanLane.n*(0.029*cos(phase))
+                        tuft(at(centre,1.63-Double(k)*0.17+0.064*sin(7*phase)),
+                             V(0.181,0.149,0.205),65,37*s+k,0.079)
+                    }
+                }
+            }
+        }
     }
 }
