@@ -679,8 +679,7 @@ For a new town layout, rebuild the app first. Run the following from the reposit
 
 ```sh
 app=build/Thame.app/Contents/MacOS/Thame
-"$app" --bake-walk
-bash build.sh
+bash build.sh --bake-walk
 "$app" --walk-test --all-pairs
 "$app" --test --render
 "$app" --live-profile --full-hd --map-tour --verify-overlay
@@ -2114,11 +2113,14 @@ build/geo/bin/python roads.py
 build/geo/bin/python check_roads.py
 build/geo/bin/python check_passages.py
 build/geo/bin/python check_footways.py
-bash build.sh --bake-cars
-bash build.sh --bake-water
-bash build.sh --bake-glass
-bash build.sh --bake-homes
+bash build.sh --bake-all
+swiftc -O check_atlases.swift -o build/check-atlases
+build/check-atlases
 ```
+
+Run the full bake in a clean working copy with a private build directory. It overwrites the generated files in that copy. The script compiles once, signs the app before each capture, and packages each new atlas before starting the next pass. It runs vehicles, water, shop glass and residential windows in that order, then generates the walking grid, verifies the final signature and runs the native tests. The individual options `--bake-cars`, `--bake-water`, `--bake-glass`, `--bake-homes` and `--bake-walk` remain available. The atlas comparison requires the ASTC resources generated with Xcode’s textureconverter.
+
+The scenery build with Church Meadow and the tennis courts refreshed 11,736 reflection views. The walking grid and capture positions reproduced exactly. The lower outbuildings expose more of the skyline in the residential glass. Thin overhead wires can break into dots in a 96-pixel water reflection. The 14 compressed mip levels used 244,645,888 bytes on the M4, compared with 984,367,104 bytes for the decoded textures.
 
 All four reflection captures call [ReflectionAtlas.swift](ReflectionAtlas.swift) before writing. If more than 0.1% of the uncompressed pixels are bright magenta, the export fails and preserves the existing atlas. SceneKit can draw this colour when a material fails to compile. The test suite checks a red control image and a deliberately corrupted sample. This catches widespread shader failures but can miss a small affected surface.
 

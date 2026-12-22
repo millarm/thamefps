@@ -30,24 +30,32 @@ pack_atlas() {
         mv "build/$name.ktx" "$dest"
     fi
 }
-if [ "${1:-}" = "--bake-cars" ]; then
-    "$app/MacOS/Thame" --bake-cars
-fi
+# Bake against one executable. Each pass reads the resources already
+# staged in the app. A fresh scene may have changed several manifests,
+# so defer the full game test until all requested passes have finished.
+mode=${1:-}
+bake() {
+    if [ "$mode" = "--bake-all" ] || [ "$mode" = "$1" ]; then
+        codesign --force --sign - build/Thame.app
+        "$app/MacOS/Thame" "$1"
+    fi
+}
+bake --bake-cars
 cp Vehicles.json Vehicles.jpg "$app/Resources/"
 pack_atlas Vehicles 4
-if [ "${1:-}" = "--bake-water" ]; then
-    "$app/MacOS/Thame" --bake-water
-fi
+bake --bake-water
 cp Water.json Water.jpg "$app/Resources/"
 pack_atlas Water 3
-if [ "${1:-}" = "--bake-glass" ]; then
-    "$app/MacOS/Thame" --bake-glass
-fi
-if [ "${1:-}" = "--bake-homes" ]; then
-    "$app/MacOS/Thame" --bake-homes
-fi
-cp Streetscape.json Streetscape.jpg Reflections.jpg "$app/Resources/"
+bake --bake-glass
+cp Reflections.jpg "$app/Resources/"
 pack_atlas Reflections 4
+bake --bake-homes
+cp Streetscape.json Streetscape.jpg "$app/Resources/"
 pack_atlas Streetscape 3
+if [ "$mode" = "--bake-all" ] || [ "$mode" = "--bake-walk" ]; then
+    bake --bake-walk
+    cp Walk.lzfse "$app/Resources/"
+fi
 codesign --force --sign - build/Thame.app
+codesign --verify --strict build/Thame.app
 "$app/MacOS/Thame" --test
