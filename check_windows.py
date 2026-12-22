@@ -276,10 +276,23 @@ def check():
         f'swan-lane/{i}-{side}' for i in range(6) for side in ('court','rear','gable')
         if side!='gable' or i%3!=1}
     assert {k for k in atlas if k.startswith('bakery/')} == {'bakery/front','bakery/door','bakery/lane','bakery/wing'}
-    recovered = {f'street/{b}/{i}' for b, sides in [(9701000007,[2]),(9701000012,[0,2]),(9701000017,[2])]
-                 for i in sides}
-    assert {k for k in streets if k.startswith('street/97010000')} == recovered
-    assert len(set(streets)-recovered) == 705 and not any(k.split('/')[1] in garages for k in streets)
+    # Ordinary end walls carry one small landing window or none, so they need
+    # no reflection view. Rear and street walls of the same houses keep theirs.
+    footprints = {str(b['id']): b['points'] for b in load('town')['buildings'] + load('survey')['buildings']}
+    for name, h in load('homes').items():
+        if name not in footprints:
+            continue
+        front = np.subtract(h['b'], h['a'])
+        front /= np.linalg.norm(front)
+        plan = footprints[name]
+        for i, p in enumerate(plan):
+            if f'street/{name}/{i}' not in streets:
+                continue
+            # Winding decides whether the capture is indexed by either end.
+            sides = [np.subtract(q, p) for q in (plan[i-1], plan[(i+1) % len(plan)])]
+            assert any(abs(np.dot(d, front)) > .85*np.linalg.norm(d) for d in sides if np.any(d)), (name, i)
+    assert not any(k.startswith('street/97010000') for k in streets)
+    assert len(set(streets)) == 567 and not any(k.split('/')[1] in garages for k in streets)
     assert {key for key in atlas if key.startswith('east/')} == {'east/107', 'east/108', 'east/109'}
     assert {key for key in atlas if key.startswith('greyhound/')} == {'greyhound/upper', 'greyhound/court'}
     assert {key for key in atlas if key.startswith('bazaar/')} == {'bazaar/1038739039', 'bazaar/1038739040'}

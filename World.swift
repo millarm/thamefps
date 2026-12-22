@@ -1150,7 +1150,8 @@ final class World {
         Summersbee.fit(&mapped,&fitted)
         Windmill.fit(&localSurvey,&fitted)
         let parkHedges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("park_hedges.json"))).map(Verge.init)
-        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+parkHedges+Outer.local.hedge.map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds+GasAlley.shrubs+ParkCourt.beds+Westgate.beds+Corbetts.beds+GrainStore.beds+Michaelis.beds+Moats.beds+Burgage.beds+Mercian.beds+SwanLane.beds+Sharman.beds+LeaTerrace.beds+JohnHampden.beds+StJosephs.beds+Allotments.local.hedge.map(Verge.init)+Bertie.planting(localSurvey)
+        try Frontages.load(url.deletingLastPathComponent())
+        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+parkHedges+Outer.local.hedge.map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds+GasAlley.shrubs+ParkCourt.beds+Westgate.beds+Corbetts.beds+GrainStore.beds+Michaelis.beds+Moats.beds+Burgage.beds+Mercian.beds+SwanLane.beds+Sharman.beds+LeaTerrace.beds+JohnHampden.beds+StJosephs.beds+Allotments.local.hedge.map(Verge.init)+Frontages.local.planting+Bertie.planting(localSurvey)
         ChurchMeadow.clear(&localSurvey)
         survey=localSurvey
         for office in Office.blocks {office.fit(&mapped,&fitted,survey)}
@@ -1298,6 +1299,7 @@ final class World {
         for b in buildings {indexFootprint(b)}
         for b in buildings {build(b)}
         solarRoofs(buildings)
+        frontages(buildings)
         elmsPark()
         playingFields()
         recreationGround()
@@ -1667,6 +1669,10 @@ final class World {
             }
             if !pitchedHome {m.wall(a+n*0.09,c+n*0.09,h-0.19,h+0.05,0x423833)}
             if len<2.1 || h<3 {continue}
+            if let home,abs(dot(n,home.n))<0.5 {
+                gableEnd(home,b,m,a,c,h,ground,peak)
+                continue
+            }
             let count=max(1,Int(len/3.2))
             let floors=(b.id==SwanLane.east || b.id==Wellington.neighbour) ? 2:max(1,Int((h+0.4)/3))
             let centre=(a+c)*0.5
