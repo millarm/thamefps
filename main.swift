@@ -150,6 +150,7 @@ if CommandLine.arguments.contains("--test") {
     checkFittedFootways()
     checkGarages()
     world.turf.check(world)
+    try Deli.check(world)
     try Nightingale.check(world)
     checkContacts()
     try checkSurfaces()
@@ -256,6 +257,25 @@ if CommandLine.arguments.contains("--test") {
             camera.eulerAngles=sc(V(pitch,atan2(-d.x,-d.y),0))
             camera.camera!.fieldOfView=fov
             let shot=renderer.daylightShot(atTime:0,with:photo ? CGSize(width:1700,height:1204):CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+            let data=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+            try data.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
+        for (name,x,z,tx,tz,pitch,fov) in [
+            ("deli-front",4.0,13.8,4.0,0.0,0.218,43.0),
+            ("deli-corner",-5.613,2.8013,0.0437,0.0,0.05414,41.827),
+            ("deli-door",-1.56,0.42,0.71,-0.79,-0.13,61.0),
+            ("pump-lane",-1.23,-8.5,-1.23,1.0,0.086,64.0),
+            ("deli-awning",7.44,2.34,2.1,0.13,0.02,59.0)] {
+            let p=Deli.at(x,z), d=Deli.at(tx,tz)-p
+            print("Deli camera",name,world.clear(p))
+            precondition(world.clear(p))
+            let photo=name=="deli-corner"
+            let height=world.survey.height(Deli.at(4,0))+1.521
+            camera.position=sc(photo ? v(p,height):world.survey.point(p,1.67+world.streetRise(p)))
+            camera.eulerAngles=sc(V(pitch,atan2(-d.x,-d.y),0))
+            camera.camera!.fieldOfView=fov
+            let size=photo ? CGSize(width:1920,height:1080):CGSize(width:1280,height:800)
+            let shot=renderer.daylightShot(atTime:0,with:size,antialiasingMode:.multisampling4X)
             let data=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
             try data.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }

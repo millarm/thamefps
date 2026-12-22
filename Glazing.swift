@@ -132,10 +132,15 @@ final class Glazing {
 func checkRetail() {
     let panes=world.glazing
     print("Registered \(panes.probes.count) shop, kiosk and shelter views with \(panes.paneCount) panes")
-    precondition(panes.probes.count==80 && panes.paneCount==388,"Unexpected frontages \(panes.probes.count), panes \(panes.paneCount)")
+    precondition(panes.probes.count==82 && panes.paneCount==395,"Unexpected frontages \(panes.probes.count), panes \(panes.paneCount)")
     precondition(panes.probes.filter{$0.name=="Town Hall K6"}.count==3)
     for probe in panes.probes where !probe.name.hasSuffix(" shelter") && probe.name != "Town Hall K6" {
         let p=P(probe.centre.x,probe.centre.z)
+        if probe.name=="Deli entrance" {
+            let pane=v(Deli.entrance+Deli.out*0.01,probe.centre.y)
+            precondition(world.unobstructed(probe.centre,pane))
+            continue
+        }
         if probe.name=="Gloria’s corner" {
             // The western return faces the perpendicular passage wall.
             // Check the actual capture point and the oblique view from the court.

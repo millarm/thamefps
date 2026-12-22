@@ -116,7 +116,7 @@ def check_corner_reflection():
     eye = centre - 3.2175*u + .3675*out + .095*facing
     gap = abs((eye-pts[8]) @ normal)
     assert .35 < gap < .37
-    rgb = read('Reflections.jpg', rasterio.windows.Window(256, 3072, 256, 256))
+    rgb = read('Reflections.jpg', rasterio.windows.Window(7*256, 12*256, 256, 256))
     image = rgb.mean(axis=0)
     assert image.std() > 7 and (rgb[0]-rgb[2]).mean() > 12
     def pitch(x):
@@ -197,15 +197,17 @@ def check():
     # A probe between two walls previously returned a near-uniform grey
     # square (4.5 levels RMS contrast). Read one row of frontages at a time.
     contrast = []
-    for row in range(20):
+    for row in range(21):
         strip = rasterio.windows.Window(0, row*256, 3072, 256)
         grey = read('Reflections.jpg', strip).mean(axis=0)
         contrast.extend(grey.reshape(256, 12, 256).std(axis=(0, 2)))
-    # 80 probes occupy all 20 rows, with three views per probe.
-    assert len(contrast) == 240
+    # The angled entrance and Pump Lane return bring the inventory to
+    # 82 probes. The final row contains two empty three-view slots.
+    assert len(contrast) == 252 and max(contrast[246:]) < 1
+    contrast = contrast[:246]
     check_corner_reflection()
     for i, value in enumerate(contrast):
-        if i != 145:
+        if i != 151:
             assert value > 15, f'Check enclosed shop capture {i}'
     print(f'{len(contrast)} shop, kiosk and shelter views, including the passage wall')
 

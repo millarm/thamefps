@@ -229,7 +229,7 @@ func checkRoofs() {
         precondition(mesh.base.isFinite && mesh.base>0 && mesh.faces.count%3==0 && mesh.edges.count%2==0)
         // The Birdcage mesh includes its low rear link and three-storey
         // gable in one surface. Its rise is measured from the link datum.
-        let maxRise=b.id==Birdcage.id ? 8.38:b.id==Bakery.id ? 8.14:6.51
+        let maxRise=b.id==Birdcage.id ? 8.38:b.id==Bakery.id ? 8.14:b.id==Deli.id ? 7.29:6.51
         precondition(mesh.vertices.allSatisfy{$0.x.isFinite && $0.y.isFinite && $0.z>=0 && $0.z<=maxRise})
         if world.homes[b.id] != nil && mesh.pitchedHome {
             let runs=mesh.ridgeRuns(), points=mesh.positions(mesh.base,mesh.base)
