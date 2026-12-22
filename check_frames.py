@@ -137,6 +137,48 @@ def combat_timing(path, rows):
               f" encoding {encode:.2f}, GPU {float(row['gpu_ms']):.2f}, {display}")
 
 
+def slow_spans(rows):
+    """Inclusive end-frame indices and elapsed ms of contiguous gaps over 25 ms.
+
+    The first row has no preceding presentation inside the comparison.
+    A run of N gaps spans N+1 displayed images.
+    """
+    start = None
+    duration = 0.
+    for row in rows[1:]:
+        gap = float(row["interval_ms"])
+        if gap > 25:
+            end = int(row["frame"])
+            if start is None:
+                start = end
+            duration += gap
+        elif start is not None:
+            yield start, end, duration
+            start, duration = None, 0.
+    if start is not None:
+        yield start, end, duration
+
+
+def report_pacing(rows):
+    # Exclude deliberately held draws, the switch itself and texture pool
+    # retirement when comparing controlled acquisition probes.
+    if rows[0].get('cadence_probe') == 'true':
+        rows = rows[80:]
+        if len(rows) < 2:
+            return
+        print("  Controlled probe, pacing after frame 80")
+    spans = list(slow_spans(rows))
+    total = sum(float(r['interval_ms']) for r in rows[1:])
+    slow = sum(duration for _, _, duration in spans)
+    print(f"  {len(rows)-1} intervals, {len(spans)} slow spans, "
+          f"{100*slow/total:.2f}% of elapsed time in gaps over 25 ms")
+    if spans:
+        start, end, elapsed = max(spans, key=lambda span: span[2])
+        location = f"frame {end}" if start==end else f"{end-start+1} gaps ending at frames {start}–{end}"
+        print(f"  longest slow span {elapsed:.2f} ms, {location}, "
+              f"{sum(a==b for a,b,_ in spans)} isolated gaps overall")
+
+
 def long_intervals(path, rows):
     """Locate where an eventual display gap first exceeds 25 ms.
 
@@ -550,6 +592,7 @@ def audit(path):
         n = len(values)
         print(f"  {name} (ms): median {values[n//2]:.2f}, p95 {values[95*n//100]:.2f}, max {values[-1]:.2f}")
 
+    report_pacing(rows)
     long_intervals(path, rows)
     report_streets(rows)
     depth = presentation_depth(rows)

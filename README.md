@@ -243,7 +243,7 @@ The live CSV now includes `window_visible` from AppKit at submission. [check_fra
 
 With visibility tracking, the two full redraw runs presented all 764 and 774 frames at 44.48 and 44.92 fps. The partial redraw run between them presented all 743 frames at 43.16 fps with 70.85% mean area. The window was visible at all 2,281 submissions. Partial redraws remain a profiling option only.
 
-The game uses an AppKit display link to acquire each Metal drawable before polling controls and advancing the simulation. The renderer uses two drawables and 2× MSAA where supported. It schedules the Metal buffer, then presents the drawable in the same Core Animation transaction as the HUD. The live test uses the same scene, simulation, sound engine and HUD as play. It substitutes scripted controls for human input. The first second and at least 35 frames warm up the renderer.
+The game uses an AppKit display link to acquire each Metal drawable before polling controls and advancing the simulation. The renderer starts with two drawables and 2× MSAA where supported. It schedules the Metal buffer, then presents the drawable in the same Core Animation transaction as the HUD. The live test uses the same scene, simulation, sound engine and HUD as play. It substitutes scripted controls for human input. The first second and at least 35 frames warm up the renderer.
 
 - `--full-hd` requests a 1920 × 1080 render target inside the test window. Omit it for the window's native backing dimensions. The profiler enforces the requested size on the Metal layer and checks every measured drawable. A mismatch stops the run before it exports misleading timings.
 - Add `--controller-replay` to `--live-profile --full-hd` to run the live challenge with a writable extended gamepad snapshot. Use `--course 1` through `--course 9` to choose the course. The tour option takes precedence if both are set.
@@ -420,7 +420,7 @@ Run `build/Thame.app/Contents/MacOS/Thame --test --audit-shots` for the extended
 
 On the M4, the original 11-landmark comparison returned 6,488 hits per pass and 2,056 misses. The full scan took 429–433 ms per 8,544 rays and the indexed version took 316–320 ms, about 26% less time. In two 1080p Cornmarket controller replays bracketing a run of the previous build, the new build achieved 48.14 and 48.87 fps against 49.11 fps. Median input sampling to presentation stayed between 54.4 and 54.6 ms across all three. Every frame was presented and every run cleared the six targets with six shots. The query savings are measurable in isolation. These runs show no overall frame rate gain.
 
-The release keeps two drawables. In an experimental build, three with shared transactions achieved 52.64 fps but skipped the first frame and measured 52.75 ms median input latency, up from 34.76 ms in the preceding two-buffer run. Three with direct presentation and immediate polling reached 52.64 fps with 72.95 ms median latency. Compositor timing varied by a refresh even between two-buffer runs.
+The original release kept two drawables. In an experimental build, three with shared transactions achieved 52.64 fps but skipped the first frame and measured 52.75 ms median input latency, up from 34.76 ms in the preceding two-buffer run. Three with direct presentation and immediate polling reached 52.64 fps with 72.95 ms median latency. Compositor timing varied by a refresh even between two-buffer runs.
 
 ### Cornmarket combat and cover
 
@@ -550,6 +550,24 @@ I tested [CAMetalDisplayLink with a preferred latency of one frame](https://deve
 | High Street | 56.81 ms, 0 long, 0 skipped | 36.54 ms, 1 long, 0 skipped |
 
 A separate High Street run requesting two frames of latency skipped two submissions, including the final shot. The one-frame request gave even spacing on two courses but failed to reduce the measured delay. The game retains the existing scheduler.
+
+### Timing a spare drawable during repeated stalls
+
+The game starts with two textures. If direct presentation is already active and three of the last four completed acquisitions each blocked a display tick, the renderer waits for submitted images to retire before enabling a third texture. One long wait still counts once. With two earlier pictures outstanding, the spare is available only in the final 4 ms before the next predicted presentation, using the last actual presentation time and a display interval of 15–21 ms. Otherwise the game waits for a presentation callback while AppKit processes events. A disconnected screen has the same 125 ms retirement limit as a resize. The texture pool stays expanded for the session. Input is still sampled after acquisition.
+
+Run `python3 -B test_frame_latency.py` and the native `--test` for the span and scheduling checks. To exercise the fallback under controlled conditions, run the following from the repository root.
+
+```sh
+app=build/Thame.app/Contents/MacOS/Thame
+"$app" --live-profile --full-hd --course 1 --controller-replay --crouch-replay --event-probe --spare-probe
+python3 -B check_events.py build/live.csv build/events.csv
+```
+
+The probe holds eight separated acquisitions at frames 8 through 64 and three more at 72–74. The native test checks the direct waits and activation. For normal measurements omit `--spare-probe`. The frame audit groups consecutive presentation intervals over 25 ms and reports how much of the elapsed time they occupy. For synthetic probes this additional measurement starts after frame 80. Whole-run rates and latency figures still include the controlled delays.
+
+On the M4, four 1080p High Street comparisons used the original eight-wait probe and the same scene from c969f8f. The trial enabled the timed spare as soon as direct presentation started. In run order, the longest stretch of consecutive slow intervals after frame 80 lasted 37.95 ms (timed), 265.63 ms (two textures), 189.74 ms (two textures) and 56.92 ms (timed). The two timed runs had only isolated gaps. The two controls had runs of seven and five. Median sample to presentation increased from 36.78–36.83 ms to 39.54–39.75 ms. An unrestricted three-texture trial reached 74.56 ms. These measurements motivated keeping the spare in reserve until repeated delays. Other work was running on the Mac during parts of the comparison. The simulated controller and timing probes cannot establish physical gamepad latency.
+
+The final policy presented 904 of 904 frames at 52.53 fps on High Street with three isolated intervals over 25 ms and 36.60 ms median sampling to presentation. This ordinary run stayed in the shared transaction. Two controlled `--spare-probe` replays each presented all 882 frames, with medians of 39.68 and 39.66 ms. After frame 80 the longest slow spans were 75.89 and 37.95 ms. Each replay cleared six drones in six shots. The controlled map tour presented all 960 frames and passed all 19 preview checks. Separate stepped and continuous resize runs presented every submission but did not activate the spare. The continuous resize itself ran at 17.72 fps.
 
 ### Recovery when display frames are delayed
 
@@ -912,7 +930,7 @@ The profiler warms up in Cornmarket before moving to the selected starting point
 
 ### Earlier display comparisons
 
-The presentation settings were compared on the same Apple M4 with a roughly 53 Hz display. At 1920 × 1080 the original scripted challenge measured 30.92 ms median from control sampling to presentation with two drawables, 50.16 ms with three, and 56.72 ms using a Metal display link configured for one frame. These short runs include window compositor latency. A separate pair of controller snapshot runs compared two drawables with asynchronous presentation and shared HUD transactions. Median times were 31.42 and 31.38 ms respectively, with nine and four intervals over 25 ms. The latter is the current setting. Single-run differences can vary with display timing and system load.
+The presentation settings were compared on the same Apple M4 with a roughly 53 Hz display. At 1920 × 1080 the original scripted challenge measured 30.92 ms median from control sampling to presentation with two drawables, 50.16 ms with three, and 56.72 ms using a Metal display link configured for one frame. These short runs include window compositor latency. A separate pair of controller snapshot runs compared two drawables with asynchronous presentation and shared HUD transactions. Median times were 31.42 and 31.38 ms respectively, with nine and four intervals over 25 ms. The latter is the initial setting. Single-run differences can vary with display timing and system load.
 
 The residential build presented every submitted drawable in both 1080p runs with no Metal errors. The controller snapshot finished with six drones, six shots and 60 shield.
 
@@ -2802,7 +2820,7 @@ I ran Museum Run with `--live-profile --full-hd --controller-replay --course 3` 
 | 2 | 10.23 | 10.26 | 49 | 55 |
 | 3 | 10.89 | 10.27 | 101 | 86 |
 
-Results varied between launches. The paired version had fewer long intervals in two of the three comparisons. The packaged build presented all 1,446 frames at 50.14 fps, with 74 intervals over 25 ms and 55.06 ms median control sampling to presentation. The controller was simulated. Separate trials with three drawables produced only one or two long intervals but raised median sampling to presentation to 73–74 ms. The game keeps two drawables.
+Results varied between launches. The paired version had fewer long intervals in two of the three comparisons. The packaged build presented all 1,446 frames at 50.14 fps, with 74 intervals over 25 ms and 55.06 ms median control sampling to presentation. The controller was simulated. Separate trials with three drawables produced only one or two long intervals but raised median sampling to presentation to 73–74 ms. The game now starts with two drawables and reserves a third for repeated stalls.
 
 The 60-stop tour presented 7,559 of 7,559 frames at 52.28 fps. Of 62 intervals over 25 ms, 30 followed jumps between locations. No Metal errors or missing callbacks occurred in either packaged replay.
 
