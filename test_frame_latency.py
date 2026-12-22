@@ -1,9 +1,25 @@
 """Regression cases for display-queue and input timing measurements."""
 import unittest
-from check_frames import depth_runs, event_delay, poll_depths, queue_transitions, shot_response, shot_polling
+from check_frames import depth_runs, event_delay, poll_depths, queue_transitions, shot_response, shot_polling, street_views
 
 
 class FrameLatency(unittest.TestCase):
+    def test_street_views(self):
+        def frame(i, x=-.01, yaw=0, gap=19, visible=False):
+            return dict(camera_east_m=x, camera_south_m=-20, camera_height_m=5,
+                        camera_pitch_rad=0, camera_yaw_rad=yaw, street="HIGH STREET",
+                        interval_ms=gap, frame=i, map_visible=str(visible).lower())
+
+        rows = [frame(0), frame(1), frame(2, 0, -1.57, 38), frame(3, 19, 4.71, 38),
+                frame(4, visible=True), frame(5, gap=38), frame(6, gap=38)]
+        groups = street_views(rows)
+        self.assertEqual([(key, [r["frame"] for r in frames]) for key, frames in groups],
+                         [(("HIGH STREET", 0, -1, 2), [2, 3]),
+                          (("HIGH STREET", -1, -1, 0), [1, 6])])
+        self.assertEqual(street_views([{"frame": 0}]), [])
+        with self.assertRaises(ValueError):
+            street_views([frame(0, float("nan"))])
+
     def test_arrival_integration(self):
         rows = [{}, dict(sample_interval_ms=20, sample_to_present_ms=30)]
         for actual, expected in zip(event_delay(rows), (40, 40, 49)):
