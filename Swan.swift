@@ -21,6 +21,25 @@ enum Swan {
     }()
     static let rise=0.132
     static let eaves=6.38
+    // The exported service-road edge runs obliquely to the passage.
+    // The footway ends on its centreline, beyond the visible kerb.
+    struct Landing {
+        let west, east:P
+        static let edge=P(175.81365,66.62029)
+        static let axis=normalize(P(181.7493,68.86232)-edge)
+        static let normal=P(-axis.y,axis.x)
+        static let run=0.98
+        static func depth(_ p:P)->Double {dot(p-edge,normal)}
+        static func grade(_ p:P)->Double {
+            0.05+(rise-0.05)*max(0,min(1,depth(p)/run))
+        }
+        let left=edge+axis*1.85, right=edge+axis*5.65
+        var plan:[P] {[west,route[6],east,right,left]}
+        func section(_ d:Double)->(P,P) {
+            (left+(west-left)*(d/Self.depth(west)),right+(east-right)*(d/Self.depth(east)))
+        }
+    }
+
     static func check(_ world:World) {
         let plan=world.town.buildings.first{$0.id==hotel}!.points
         let ground=world.survey.height(plan.reduce(P.zero,+)/Double(plan.count))
@@ -52,6 +71,21 @@ enum Swan {
             let segment=Array(route[i...(i==2 ? 5:i+1)].reversed())
             precondition(paths.contains{$0.points==segment})
         }
+        let apron=world.swanExit!
+        precondition(paths.contains{$0.pavedPath==1035876435 && $0.points==[route[7],route[6]]})
+        for i in 0...20 {
+            let d=Swan.Landing.run*Double(i)/20
+            let (a,b)=apron.section(d)
+            for j in 1...19 {
+                let p=a+(b-a)*Double(j)/20
+                let y=world.survey.height(p), expected=0.05+(rise-0.05)*Double(i)/20
+                precondition(abs(world.streetRise(p)-expected)<0.0001)
+                let impact=world.contact(v(p,y+0.38),v(p,y-0.1))!
+                precondition(abs(impact.point.y-y-expected)<0.0003,"Swan landing contact at \(p)")
+                if i>0 {precondition(world.footing(p) == .stone && impact.material == .stone)}
+            }
+        }
+        print("Validated 399 Swan Walk ramp heights and vertical impacts")
         var area=0.0
         for indices in paving {
             let p=indices.map{court[$0]}
@@ -99,6 +133,63 @@ enum Swan {
 }
 
 extension World {
+    func swanLanding(_ ramp:Swan.Landing) {
+        swanExit=ramp
+        // The road crosses a tile boundary. Check the positions actually
+        // uploaded on both sides, including any inherited batch offsets.
+        let batches=[tile(ramp.left),tile(ramp.right)]
+        let starts=batches.map{$0.vert.count}
+        let run=Swan.Landing.run
+        let (l,r)=ramp.section(run)
+        let middle=Swan.route[6]
+        // Split the concave landing at the bend in the building wall.
+        surface([ramp.west,middle,l],Swan.rise,0xa89379)
+        surface([middle,ramp.east,r,l],Swan.rise,0xa89379)
+        // The narrow header and the courses share edges, including at the
+        // change in grade. No coplanar decals or hidden overlapping strips.
+        let rows=[0.0,0.12,0.13,0.55,0.56,run]
+        let colours=[0x938776,0x514b44,0xac987e,0x514b44,0xa89379]
+        for (i,tint) in colours.enumerated() {
+            let (a,b)=ramp.section(rows[i]), (c,d)=ramp.section(rows[i+1])
+            surface([a,c,d,b],0,tint,grade:Swan.Landing.grade)
+        }
+        if CommandLine.arguments.contains("--test") {
+            var area=0.0
+            for (batch,start) in zip(batches,starts) {
+                for i in stride(from:start,to:batch.vert.count,by:3) {
+                    let points=batch.vert[i...i+2].map { vertex -> V in
+                        let v=V(vertex.pos), p=P(v.x,v.z)
+                        let y=survey.height(p)+Swan.Landing.grade(p)
+                        precondition(abs(v.y-y)<0.00001,"Swan ramp mesh height at \(p)")
+                        return v
+                    }
+                    let face=cross(points[1]-points[0],points[2]-points[0])
+                    precondition(face.y>0)
+                    area+=face.y/2
+                }
+            }
+            precondition(abs(area-5.847295)<0.0001,"Swan landing area \(area)")
+            print("Measured Swan landing mesh across both tiles",area)
+        }
+        // Exposed edges meet the grass. Split each at the top of the ramp
+        // and at terrain triangle boundaries, just like the walking surface.
+        for (a,b) in [(ramp.left,l),(l,ramp.west),(ramp.east,r),(r,ramp.right)] {
+            var cuts=[0.0,1.0]
+            for axis in [P(1,0),P(0,1),P(1,1)] {
+                let x=dot(a,axis), y=dot(b,axis)
+                for k in stride(from:floor(min(x,y)/10)*10+10,to:max(x,y),by:10) {
+                    cuts.append((k-x)/(y-x))
+                }
+            }
+            cuts.sort()
+            for (s,t) in zip(cuts,cuts.dropFirst()) {
+                let p=a+(b-a)*s, q=a+(b-a)*t
+                let h=survey.point(p,Swan.Landing.grade(p)), k=survey.point(q,Swan.Landing.grade(q))
+                tile(p).quad(h,survey.point(p,-0.01),survey.point(q,-0.01),k,0x877b6b)
+            }
+        }
+    }
+
     func swan(_ b:Building,_ m:Batch,_ h:Double) {
         let front=b.id==Swan.hotel, p=b.points, count=p.count
         let entry=front ? 12:0, exit=front ? 7:11
@@ -161,6 +252,7 @@ extension World {
         }
         let base=m.offset
         m.offset=0
+        if !front {swanLanding(Swan.Landing(west:lip(entry,-1),east:lip(entry,1)))}
         for tri in paving {
             let lo=PKey(floor(tri.reduce(tri[0],simd_min)/8))
             let hi=PKey(floor(tri.reduce(tri[0],simd_max)/8))

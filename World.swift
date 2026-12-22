@@ -857,6 +857,7 @@ final class World {
     var homeFaces=[Int:[HomeFace]]()
     var tiles=[SIMD2<Int>:Batch]()
     var refuges=[Refuge]()
+    var swanExit:Swan.Landing?
     var streetGrid=[PKey:[([P],Double,SurfaceKind)]]()
     var merchandise=[PKey:Batch](), shelfFronts=[PKey:Batch]()
     var joinery=[PKey:Batch]()
@@ -1095,6 +1096,9 @@ final class World {
                     ribbon(Chinnor.lower.point(9.7),b,1.8,0.04,0x9b9589)
                     continue
                 }
+                // Stone paving already fills the rear passage. Extending
+                // this path 40 cm outside it overlaps the joined footway.
+                if a==Swan.route[6] && b==Swan.route[5] {continue}
                 if a==Watkins.a && b==Watkins.b {continue}
                 if a==Rail.west && (b==Rail.east || b==Rail.foot) {continue}
                 if road.width<2 && length(a)<110 && abs(a.x-a.y)<46 {continue}

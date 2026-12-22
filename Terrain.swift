@@ -170,7 +170,7 @@ extension World {
         let u=normalize(b-a), side=P(-u.y,u.x)*width*0.5
         surface([a-side,a+side,b+side,b-side],h,tint,road:road)
     }
-    func surface(_ polygon:[P],_ h:Double,_ tint:Int,market:Bool=false,footway:Bool=false,extended:Bool=false,road:Bool=false,waterFace:((V,V,V)->Void)?=nil) {
+    func surface(_ polygon:[P],_ h:Double,_ tint:Int,market:Bool=false,footway:Bool=false,extended:Bool=false,road:Bool=false,grade:((P)->Double)?=nil,waterFace:((V,V,V)->Void)?=nil) {
         turf.exclude(polygon)
         var pieces=[polygon]
         var planes=[(P,Double)]()
@@ -217,6 +217,7 @@ extension World {
         }
         for poly in pieces where extended || (abs(poly[0].x)<1550 && poly[0].y > -1100 && poly[0].y<1140) {
             let m=tile(poly[0]), p=poly.map{q in
+                if let grade {return survey.point(q,grade(q))}
                 let rise=market ? marketRise(q,h):(footway ? footwayRise(q,h):h)
                 return road ? survey.roadPoint(q,rise):survey.point(q,rise)
             }

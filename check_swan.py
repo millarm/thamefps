@@ -126,7 +126,53 @@ def ironwork():
     assert red>.10 and blue>.045
 
 
+def landing():
+    """Project the actual service-road edge into the two opposing cameras."""
+    from PIL import Image
+    streets = json.loads(Path('streets.json').read_text())
+    grid = np.array(json.loads(Path('survey.json').read_text())['elevation']).reshape(-1,311)/100
+    a, b = [175.81365, 66.62029], [181.7493, 68.86232]
+    assert sum(a in face and b in face for face in streets['road']) == 1
+    a, b = np.array(a), np.array(b)
+    axis = (b-a)/np.linalg.norm(b-a)
+    for name, eye, aim, pitch, rise, sign in [
+        ('rear', [181.2,65.5], [171.76,73.17], .07, .05, -1),
+        ('exit', [175.85,69.85], [180.5,67.1], -.33, .132, 1)
+    ]:
+        eye = np.array(eye)
+        forward = (aim-eye)/np.linalg.norm(aim-eye)
+        right = np.array([-forward[1],forward[0]])
+        c, s = np.cos(pitch), np.sin(pitch)
+        with Image.open(f'build/swan-{name}.png') as im:
+            assert im.size == (1200,800)
+            rgb = np.asarray(im.convert('RGB'), dtype=int)
+        if name == 'rear':
+            # The former overlapping paths left a grey wedge just beyond
+            # the threshold. Only stone and narrow joints should remain.
+            patch = rgb[638:677,491:694]
+            assert (patch[:,:,0] > patch[:,:,2]+6).mean() > .97
+        errors = []
+        for t in np.arange(2, 5.55, .05):
+            p = a+t*axis
+            x, z = (p-eye)@right, (p-eye)@forward
+            y = height(p,grid)+.05-height(eye,grid)-1.67-rise
+            scale = 400/np.tan(np.deg2rad(33.5))/(c*z+s*y)
+            col, row = int(600+scale*x), 400-scale*(c*y-s*z)
+            if row > 788:
+                continue
+            # Sample from asphalt towards the lighter stone header.
+            offsets = np.arange(-8,9)
+            stripe = rgb[int(row)+sign*offsets,col-2:col+3,0]
+            levels = np.median(stripe,axis=1)
+            assert levels[:4].max() < 82 and levels[-4:].min() > 90
+            boundary = np.argmax(levels > 85)
+            errors.append(abs(int(row)+.5+sign*(offsets[boundary]-.5)-row))
+        print('Swan',name,'road edge samples',len(errors),'peak error px',round(max(errors),2))
+        assert len(errors) >= 30 and max(errors) < 1.5
+
+
 if __name__ == '__main__':
+    landing()
     old,new = compare()
     assert new.mean()<old.mean() and new.mean()<.42 and np.percentile(new,90)<.90
     skyline()
