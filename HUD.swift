@@ -37,6 +37,12 @@ final class HUD:NSView {
     private(set) var paints=0
     var records=CourseRecords()
     var newBest=false
+    private var previousBest=CourseRecords()
+    @discardableResult func finish(_ run:Run)->Bool {
+        previousBest=records
+        newBest=records.record(run)
+        return newBest
+    }
     var browsing=false
     var mapOpen=false {
         didSet {mapBackdrop?.isHidden = !mapOpen}
@@ -198,6 +204,50 @@ final class HUD:NSView {
             if browsing {label("ESC / B   BACK",left+512,54,14,orange)}
             label("WASD  Move    Shift  Sprint    C  Crouch    RMB  Aim    LMB  Fire    R  Reload    Esc  Pause",left,22,11,white)
             if !r.exploring {
+                if !browsing,!r.splits.isEmpty,r.index==r.splits.count {
+                    // Results retain the opponent from before a new record.
+                    // A paused or failed run shows only completed legs.
+                    let opponent=newBest ? previousBest:records
+                    let legs=CourseRecords.legs(r.splits)
+                    let best=opponent.splits[course.name].map(CourseRecords.legs)
+                    let x=30.0,y=h-238,width=344.0
+                    fill(x,y,width,154,dark,0.9)
+                    fill(x,y+152,width,2,accent)
+                    label("TIME PER DRONE",x+14,y+122,13,white,true)
+                    if let gap=opponent.gap(r) {
+                        label(CourseRecords.comparison(gap),x+width-14,y+122,12,gap>0 ? orange:accent,false,1)
+                    } else {
+                        label(String(format:"%.2f s TOTAL",r.splits.last!),x+width-14,y+122,12,accent,false,1)
+                    }
+                    let step=(width-28)/Double(course.anchors.count)
+                    let high=max(legs.max()!,best?.max() ?? 0)
+                    let scale=57.0/high
+                    let longest=legs.indices.max{legs[$0]<legs[$1]}!
+                    for i in course.anchors.indices {
+                        let mid=x+14+(Double(i)+0.5)*step,bar=min(step-7,29.0)
+                        fill(mid-bar/2,y+50,bar,57,white,0.075)
+                        if i<legs.count {
+                            let slower=best.map{legs[i]>$0[i]+0.005} ?? false
+                            fill(mid-bar/2,y+50,bar,max(1,legs[i]*scale),slower ? orange:accent,0.91)
+                            if let best {
+                                let tick=y+50+best[i]*scale
+                                fill(mid-bar/2-1,tick-2,bar+2,4,dark,0.7)
+                                fill(mid-bar/2-1,tick-1,bar+2,2,white)
+                            }
+                        }
+                        label(String(format:"%02d",i+1),mid,y+32,11,i<legs.count ? white:color(0x86979e),false,0.5)
+                    }
+                    if let best {
+                        let loss=legs.indices.max{legs[$0]-best[$0]<legs[$1]-best[$1]}!
+                        let delta=legs[loss]-best[loss]
+                        fill(x+14,y+16,15,2,white)
+                        label("BEST RUN",x+35,y+10,11,white)
+                        let note=delta>0.005 ? String(format:"LOST %.2f s ON %02d",delta,loss+1):"NO TIME LOST"
+                        label(note,x+width-14,y+10,11,delta>0.005 ? orange:accent,false,1)
+                    } else {
+                        label(String(format:"LONGEST   %02d    %.2f s",longest+1,legs[longest]),x+14,y+10,11,white)
+                    }
+                }
                 let box=NSRect(x:w-268,y:h-242,width:238,height:212)
                 fill(box.minX,box.minY,box.width,box.height,dark,0.86)
                 fill(box.minX,box.maxY-2,box.width,2,accent)
@@ -328,7 +378,8 @@ final class HUD:NSView {
             label(street,40,h-49,14,white,true)
             let elevation=r.walkingBase+world.survey.datum
             label("\(heading(r.yaw))    \(Int(elevation.rounded())) m ODN",40,h-65,11,accent)
-            if let edge=world.perimeter.nearest(r.position) {
+            let edge=world.perimeter.nearest(r.position)
+            if let edge {
                 let bottom=h-(r.exploring ? 73:129), tint=edge.southwest ? orange:accent
                 fill(w-232,bottom,207,48,dark,0.88)
                 let centre=NSPoint(x:w-206,y:bottom+24)
@@ -392,6 +443,15 @@ final class HUD:NSView {
                 fill(w-235,h-73,210,48,dark,0.76)
                 label("\(r.index) / \(r.course.anchors.count)  DRONES",w-218,h-57,14,white)
                 label("\(Int(ceil(90-r.time)))s",w-39,h-61,23,r.time>75 ? orange:accent,true,1)
+                if let stamp=r.splits.last,r.index==r.splits.count,r.time-stamp<2.4 {
+                    let gap=records.gap(r),ink=(gap ?? 0)>0 ? orange:accent
+                    let bottom=h-(edge==nil ? 104:160)
+                    fill(w-235,bottom,210,29,dark,0.86)
+                    fill(w-235,bottom,3,29,ink)
+                    label(String(format:"SPLIT %02d",r.index),w-222,bottom+7,12,white)
+                    let pace=gap.map(CourseRecords.comparison) ?? String(format:"%.2f s",stamp)
+                    label(pace,w-38,bottom+7,12,ink,false,1)
+                }
                 let delta=P(r.target.x,r.target.z)-r.position
                 let bearing=atan2(dot(r.right,delta),dot(r.forward,delta))
                 let arrow=abs(bearing)<0.12 ? "↑":bearing>0 ? "→":"←"

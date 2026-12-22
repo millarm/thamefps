@@ -183,17 +183,110 @@ func requestedCourse()->Int {
 }
 
 struct CourseRecords {
-    static let key="thame.courseBest.v1"
+    static let key="thame.courseBest.v1", splitKey="thame.courseSplits.v1"
     private(set) var times=[String:Double]()
-    mutating func record(_ run:Run)->Bool {
-        guard run.result == .clear, run.time>0, run.time<(times[run.course.name] ?? .infinity) else {return false}
-        times[run.course.name]=run.time
+    private(set) var splits=[String:[Double]]()
+
+    // A finish time from an older build remains valid without a split
+    // history. Only compare legs from a single, complete matching run.
+    static func valid(_ stamps:[Double],_ course:Course,_ finish:Double)->Bool {
+        guard stamps.count==course.anchors.count,stamps.last==finish,finish<90 else {return false}
+        var prior=0.0
+        for stamp in stamps {
+            guard stamp.isFinite && stamp>prior else {return false}
+            prior=stamp
+        }
         return true
     }
-    static func load()->CourseRecords {
-        CourseRecords(times:UserDefaults.standard.dictionary(forKey:key) as? [String:Double] ?? [:])
+    mutating func record(_ run:Run)->Bool {
+        let name=run.course.name
+        guard !run.exploring,run.result == .clear,run.index==run.course.anchors.count,
+              Self.valid(run.splits,run.course,run.time),
+              run.time<(times[name] ?? .infinity) else {return false}
+        times[name]=run.time
+        splits[name]=run.splits
+        return true
     }
-    func save() {UserDefaults.standard.set(times,forKey:Self.key)}
+    static func load(_ store:UserDefaults = .standard)->CourseRecords {
+        var result=CourseRecords()
+        let totals=store.dictionary(forKey:key) ?? [:]
+        let history=store.dictionary(forKey:splitKey) ?? [:]
+        for c in courses {
+            guard let t=totals[c.name] as? Double,t>0,t<90 else {continue}
+            result.times[c.name]=t
+            if let stamps=history[c.name] as? [Double],valid(stamps,c,t) {
+                result.splits[c.name]=stamps
+            }
+        }
+        return result
+    }
+    func save(_ store:UserDefaults = .standard) {
+        store.set(times,forKey:Self.key)
+        store.set(splits,forKey:Self.splitKey)
+    }
+
+    // Negative gaps mean the player reached that drone sooner.
+    func gap(_ run:Run)->Double? {
+        guard run.index>0,run.index==run.splits.count,let stamp=run.splits.last else {return nil}
+        if run.result == .clear {return times[run.course.name].map{stamp-$0}}
+        return splits[run.course.name].map{stamp-$0[run.index-1]}
+    }
+    static func comparison(_ gap:Double)->String {
+        if abs(gap)<0.005 {return "LEVEL"}
+        return String(format:"%.2f s %@",abs(gap),gap<0 ? "AHEAD":"BEHIND")
+    }
+    static func legs(_ stamps:[Double])->[Double] {
+        zip(stamps,[0]+stamps).map{$0-$1}
+    }
+}
+
+// Render and test against a separate, plausible prior clear. Never read or
+// modify the player's preferences when running an automated comparison.
+extension CourseRecords {
+    static func sample(_ run:Run,_ gap:Double)->CourseRecords {
+        var stamps=run.splits
+        // Distribute the gap over the slower legs. Preserve the opening
+        // shot and alternate gains and losses at subsequent checkpoints.
+        let finish=run.time-gap
+        for i in stamps.indices {
+            let swing=i>0 && i<stamps.count-1 ? min(0.13,0.12*(stamps[i]-stamps[i-1])):0
+            stamps[i]=stamps[i]*finish/run.time+(i%2==0 ? swing:-swing)
+        }
+        stamps[stamps.count-1]=finish
+        precondition(valid(stamps,run.course,finish))
+        return CourseRecords(times:[run.course.name:finish],splits:[run.course.name:stamps])
+    }
+
+    static func check(_ run:Run) {
+        let suite="Thame.SplitTest."+UUID().uuidString
+        let store=UserDefaults(suiteName:suite)!
+        defer {store.removePersistentDomain(forName:suite)}
+        let name=run.course.name
+        store.set([name:run.time+0.8],forKey:key)
+        var legacy=load(store)
+        precondition(legacy.splits.isEmpty && abs(legacy.gap(run)!+0.8)<1e-8)
+        precondition(legacy.record(run))
+        legacy.save(store)
+        let saved=load(store)
+        precondition(saved.times==legacy.times && saved.splits==legacy.splits)
+        precondition(saved.gap(run)==0 && saved.splits[name]==run.splits)
+        var faster=sample(run,-0.65),slower=sample(run,0.42)
+        precondition(abs(faster.gap(run)!+0.65)<1e-8 && abs(slower.gap(run)!-0.42)<1e-8)
+        let prior=slower.splits
+        precondition(faster.record(run) && faster.gap(run)==0)
+        precondition(!slower.record(run) && slower.splits==prior)
+        var failed=run
+        failed.result = .depleted
+        precondition(!slower.record(failed))
+        for bad in [Array(run.splits.dropLast()),Array(run.splits.reversed()),run.splits.map{$0+1},
+                    [Double](repeating:run.time,count:run.index)] {
+            store.set([name:bad],forKey:splitKey)
+            let recovered=load(store)
+            precondition(recovered.splits.isEmpty && recovered.times[name]==run.time)
+        }
+        precondition(comparison(-0.109)=="0.11 s AHEAD" && comparison(0.41)=="0.41 s BEHIND")
+        precondition(comparison(0)=="LEVEL")
+    }
 }
 
 // A clear shot to the core can still leave a rotor embedded in a
@@ -296,7 +389,18 @@ func checkCourses() {
                 if let bolt=passing,run.incoming==nil && !events.contains(.damage) && bolt.limit>bolt.range {dodges+=1}
                 if events.contains(.reload) {reloads+=1}
                 if events.contains(.armour) {armour+=1}
-                if events.contains(.hit) {hits+=1}
+                if events.contains(.hit) {
+                    hits+=1
+                    precondition(abs(run.time-run.splits.last!)<1/Double(hz)+Run.step)
+                    if hits==3 && hz==60 {
+                        _=picker.browse(1,from:run)
+                        picker.cancel()
+                        let back=picker.start(run,explore:false)
+                        precondition(back.splits==run.splits && back.time==run.time)
+                        precondition(records.gap(run)==run.splits.last!-records.splits[c.name]![2])
+                    }
+                }
+                precondition(run.splits.count==hits && run.index==hits)
                 precondition(world.clear(run.position))
                 if run.result != .playing {break}
             }
@@ -312,9 +416,10 @@ func checkCourses() {
             precondition(length(run.target).isFinite)
             precondition(armour+hits==run.shots && reloads==(run.shots-1)/12)
             if hz==30 {
+                CourseRecords.check(run)
                 precondition(records.record(run) && !records.record(run))
                 let retry=picker.start(run,explore:false)
-                precondition(retry.courseID==id && retry.time==0 && retry.ammo==12 && retry.position==c.start)
+                precondition(retry.courseID==id && retry.time==0 && retry.splits.isEmpty && retry.ammo==12 && retry.position==c.start)
             }
             print(String(format:"%@ %d Hz, %d drones, %d hits, reloads %d, %.2f s",c.name,hz,hits,run.shots,reloads,run.time))
         }

@@ -150,6 +150,7 @@ struct Run {
     var zoom=0.0, kick=0.0, flash=0.0, impact=0.0, hurt=0.0
     var ammo=12, index=0, shield=100, shots=0
     var cooldown=0.0, reload=0.0, elapsed=0.0, lock=0.0, grace=0.0
+    private(set) var splits=[Double]()
     var result=ResultState.playing
     var bursts=[Breakup](), settling=0.0
     var hitPoint=V.zero, beamStart=V.zero, beamEnd=V.zero, splash=V.zero
@@ -375,6 +376,7 @@ struct Run {
                     cues.append(.armour)
                     return
                 }
+                splits.append(time)
                 damage=0; index+=1; lock=0; grace=0.65
                 cues.append(.hit)
                 if index==course.anchors.count {result = .clear; cues.append(.success)}
@@ -719,6 +721,7 @@ func playtest(){
             }
         }
         print("Replay \(rate) Hz: \(run.index) drones, \(run.shots) shots, \(run.shield) shield, \(String(format:"%.2f",run.time)) s")
+        precondition(CourseRecords.valid(run.splits,run.course,run.time))
         precondition(run.result == .clear && run.shots==6 && history.contains(.success) && history.contains{$0.left==true} && history.contains{$0.left==false})
     }
 }

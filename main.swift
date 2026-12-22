@@ -380,6 +380,7 @@ if CommandLine.arguments.contains("--test") {
                 var run=r
                 let driver=ControllerReplay()
                 var frames=Set<String>()
+                var checkpoint:(Run,NSImage)?
                 while run.result == .playing && run.time<58 {
                     let input=driver.input(run)
                     let events=run.advance(1.0/60,input)
@@ -404,9 +405,41 @@ if CommandLine.arguments.contains("--test") {
                     equipment.apply(run)
                     let view=renderer.daylightShot(atTime:run.elapsed,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)
                     menu.browsing=false;menu.state=run;menu.running=run.result == .playing
-                    menu.newBest=menu.records.record(run)
+                    if run.result != .playing {menu.finish(run)}
                     menu.street=streetName(run.position)
                     try menu.snapshot(view,prefix+frame)
+                    if r.course.garden && frame=="win" {
+                        for (name,gap) in [("ahead",-0.65),("behind",0.42)] {
+                            compact.browsing=false
+                            compact.state=run
+                            compact.records = .sample(run,gap)
+                            compact.finish(run)
+                            precondition(compact.newBest == (gap<0))
+                            try compact.snapshot(view,"pace-"+name)
+                        }
+                    }
+                    if id==4 && frame=="turn" {
+                        checkpoint=(run,view)
+                        let split=HUD(frame:NSRect(x:0,y:0,width:1024,height:576))
+                        split.state=run
+                        split.street=menu.street
+                        try split.snapshot(view,"pace-paused")
+                        split.running=true
+                        try split.snapshot(view,"pace-live")
+                    }
+                    if id==4 && frame=="win",let (partial,image)=checkpoint {
+                        let hud=HUD(frame:NSRect(x:0,y:0,width:1024,height:576))
+                        hud.street=streetName(partial.position)
+                        hud.state=partial
+                        hud.running=true
+                        for (name,gap) in [("ahead",-1.7),("behind",1.7)] {
+                            hud.records = .sample(run,gap)
+                            precondition(hud.records.gap(partial)!*gap>0)
+                            try hud.snapshot(image,"pace-live-"+name)
+                        }
+                        hud.state.time=partial.splits.last!+2.5
+                        try hud.snapshot(image,"pace-expired")
+                    }
                 }
             }
         }

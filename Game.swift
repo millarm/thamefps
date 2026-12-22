@@ -792,10 +792,7 @@ final class Game: MTKView {
         if run.exploring || hud.navigator.goal != nil {updateWalk()}
         hud.running=true;hud.state=pose;hud.needsDisplay=true
         if run.result != .playing {
-            if profile==nil && hud.records.record(run) {
-                hud.records.save()
-                hud.newBest=true
-            }
+            if profile==nil && hud.finish(run) {hud.records.save()}
             pause(finish:true)
         }
     }
