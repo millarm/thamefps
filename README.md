@@ -1211,7 +1211,20 @@ Run `build/geo/bin/python -B survey.py`, then `roofs.py`, `annexes.py`, `wings.p
 
 The importer dropped any Ordnance Survey outline that lapped over a road or another building, even by a square metre. That lost whole blocks, such as two at St Andrews Court. It also lost one house of many pairs, where OpenStreetMap has only the other. [clipped.py](clipped.py) cuts the overlap away and keeps a piece if it holds an address no building has yet, is at least 3.8 m wide and 34 m² in area, and has a roof in the 2022 surface. This adds 26 buildings. The cut edges follow the neighbouring outline, so a shared wall can be up to about a metre out. Within 150 m of the Town Hall nothing is added, because that area was matched to photographs building by building.
 
-Of 5,409 distinct address points more than 218 m from the Town Hall, 539 now have no building within a metre, down from 1,129. At least 90 of these stand in open fields beside the Western Bypass and Weavers Branch, where neither OpenStreetMap nor OS OpenMap Local shows a road or a building. They look like numbers reserved for homes not yet built or mapped, so nothing is drawn there. Others are land, substations or outbuildings.
+Of 5,409 distinct address points more than 218 m from the Town Hall, 539 now have no building within a metre, down from 1,129. At least 90 of these stand in open fields beside the Western Bypass and Weavers Branch, where neither OpenStreetMap nor OS OpenMap Local shows a road or a building. They look like numbers reserved for homes not yet built or mapped, so nothing is drawn there. The 539 divide roughly like this:
+
+| Where the address point is | Count |
+| --- | --- |
+| Within 5 m of the centre line of a road, so probably a street record or a plot entrance | 180 |
+| Open ground in the 2022 survey, and on no current Ordnance Survey outline | 123 |
+| The two fields | 98 |
+| On a current Ordnance Survey outline that is not drawn | 61 |
+| 1 to 5 m from a drawn building | 55 |
+| In or beside a garage, store or shed added below | 7 |
+| On a solid raised surface with no outline | 6 |
+| On low or leafy ground | 9 |
+
+So 67 are likely to be buildings that the model should have. The 123 on open ground may be homes built since the survey, such as those by Mays Field, but no source used here shows their shape.
 
 ### Garages, stores and sheds
 
