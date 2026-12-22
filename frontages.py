@@ -176,8 +176,24 @@ def boundaries():
             yield dict(a=p.round(2).tolist(), b=q.round(2).tolist(), height=round(float(top), 2), hedge=bool(hedge), home=int(key))
 
 
+def tiled_fronts():
+    """Two-storey houses on Cotmore Gardens, which share one local design.
+
+    The street name selects them. The grids do not: a low step in front of the
+    first floor is just as common on other streets.
+    """
+    roads = [(r['name'], sh.LineString(r['points'])) for r in town['roads'] if r['name'] and r['width'] >= 3.5]
+    for key, h in homes.items():
+        a, b = np.array(h['a']), np.array(h['b'])
+        out = np.array([a[1] - b[1], b[0] - a[0]]) / np.linalg.norm(b - a)
+        near = min(roads, key=lambda r: r[1].distance(sh.Point((a + b) / 2 + out * 6)))
+        if near[0] == 'Cotmore Gardens' and near[1].distance(sh.Point((a + b) / 2)) < 22 and roofs[key]['base'] > 4 and h['style'] == 'south':
+            yield int(key)
+
+
 if __name__ == '__main__':
-    result = dict(chimneys=list(chimneys()), boundaries=list(boundaries()))
+    result = dict(chimneys=list(chimneys()), boundaries=list(boundaries()), tiled=list(tiled_fronts()))
+    print(len(result['tiled']), 'tiled fronts')
     b = result['boundaries']
     print(len(result['chimneys']), 'stacks on', len({c['home'] for c in result['chimneys']}), 'homes')
     for k in (False, True):
