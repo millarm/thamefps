@@ -1143,6 +1143,25 @@ With the garden layer on the M4 at 1920 × 1080, the 16-stop tour presented all 
 
 To rebuild just the housing data after preparing the survey environment, keep the same `thame.osm` extract, run `bash fetch-homes.sh` and then `build/geo/bin/python roofs.py`. The national ZIP download is about 621 MB. The script keeps a local subset of coordinate columns under `build/`. The game file contains frontage geometry, bay divisions, paving estimates and material classes keyed to building outlines. It omits address identifiers and the original point records.
 
+### Ordinary residential streets
+
+Twelve ordinary streets were compared with Google Street View from the same positions and headings: Queen's Road, Nelson Street, East Street, Garden City, Hampden Avenue, Churchill Crescent, Croft Road, Roundhead Drive, Maple Road, Ludsden Grove, Youens Drive and Cotmore Gardens. Street View was used only for visual comparison, to see which general features were missing. No imagery was saved to the project, traced, measured or used as a texture. Only the Nelson Street view, dated July 2023, loaded sharply. The other eleven were blurred, so they show general character but not detail, and their dates were not recorded.
+
+The most widespread differences, and what changed:
+
+- **End walls.** Each side wall had a full row of large windows on every floor. Real end walls mostly have one small window or none. [Frontages.swift](Frontages.swift) now gives two in three a single small window and leaves the rest plain. Which houses have one is a guess. The 142 reflection views those walls used have been removed.
+- **Chimneys.** Most houses had none. [frontages.py](frontages.py) looks for small solid returns at least 0.75 m above the fitted roof, near the ridge, in the 1 m Environment Agency grids. It finds 290 stacks on 240 homes, of which 286 are drawn. Their positions are good to about a metre. The brick, caps and pots are generic. Stacks low on a roof slope are left out because a dormer can look the same.
+- **Front boundaries.** Real gardens usually end in a low wall, hedge or fence, but the model had open lawns. The grids show a continuous narrow rise behind the pavement at 124 places. These are now 75 brick walls (340 m) and 49 clipped hedges (239 m). Both stop shots and block walking. The grids cannot tell a wall from a hedge, so rises under 0.95 m are drawn as walls.
+
+Differences that remain:
+
+- Many more front walls, fences and hedges exist than the grids can show. Thin walls under about 0.3 m disappear in a 1 m grid.
+- Parked cars are common on every street seen. Open data does not show where they usually stand.
+- The mapped outline on the south-east side of Nelson Street joins several houses under one low roof. Two-storey houses with bay windows stand there.
+- The Cotmore Gardens houses have steep tile-hung upper floors, and those near the Maple Road viewpoint have dark timber dormers and patterned brick. The shared house styles show neither.
+
+Run `build/geo/bin/python -B frontages.py` to rebuild `frontages.json`, then `bash build.sh --bake-homes` and `bash build.sh --bake-walk`.
+
 ### Residential entrances
 
 Visit Explore stop 11, turn towards the white weatherboarding and follow a garden path up to a recessed front door. Compare `build/lea-park.png`, `build/lea-entry.png` and `build/lea-door.png` with [figure 58 in the council design code](https://www.thametowncouncil.gov.uk/wp-content/uploads/2024/05/8c.-Thame-Detailed-Design-Codes-LR-Publication-06032023.pdf#page=63). At stop 10 look for paired doors along Chinnor Road. Compare `build/chinnor-detail.png`, `build/chinnor-door.png` and `build/chinnor-step.png` with [figure 78](https://www.thametowncouncil.gov.uk/wp-content/uploads/2024/05/8c.-Thame-Detailed-Design-Codes-LR-Publication-06032023.pdf#page=73). The photographs show a deep opening with a glazed door at Lea Park and a mix of diamond, rectangular and plain panels on brick terraces. They establish local design examples. The specific doors, fittings, recesses and dimensions are estimates.

@@ -160,6 +160,7 @@ if CommandLine.arguments.contains("--test") {
     try ReflectionAtlas.checkCapture()
     checkRoofs()
     checkHomes()
+    checkFrontages(world)
     checkMarston()
     Cromwell.check(world)
     Weldon.check(world)
