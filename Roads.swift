@@ -41,6 +41,7 @@ struct Streets:Decodable {
     let road,drives,walk,walls,paint,bars:[[P]]
     let kerbs:[[Bool]]
     let minis:[P]
+    let miniSigns:[MiniSign]
     static let raised=0.148
 }
 
@@ -134,6 +135,11 @@ extension World {
                 ribbon(p,q,0.12,0.058,0xe6e1d1)
             }
         }
+        for sign in data.miniSigns {
+            for mark in sign.marks {
+                ribbon(mark[0],mark[1],0.5,0.058,0xece7d7,road:true)
+            }
+        }
         for p in data.minis {miniRoundabout(p)}
     }
 
@@ -158,6 +164,7 @@ extension World {
 }
 
 func checkStreets() {
+    MiniSign.check(world)
     Wenman.local.check(world)
     precondition(world.refuges.count==8)
     for r in world.refuges {
@@ -420,5 +427,97 @@ struct Wenman:Decodable {
         }
         precondition(fence.allSatisfy{!inside($0,world.town.boundary)})
         print("Verified Wenman Road lamp contacts, \(fence.count) fence posts and \(roofs.count) additional roofs")
+    }
+}
+
+/// Diagram 611.1. The mesh and collision triangles share the same local
+/// coordinates, including the empty space either side of the narrow post.
+struct MiniSign:Decodable {
+    let node:Int, post:P, facing:P, marks:[[P]]
+    var n:P {normalize(facing)}
+    var u:P {P(n.y,-n.x)}
+    var historic:Bool {node==300850 || node==300863 || node==1111676269}
+    static let centre=2.43
+    func install(_ world:World) {
+        world.barrier(post,post,0.065)
+        world.parkMesh(post,u,material:.metal) {f in
+            f.m.offset+=world.streetRise(post)
+            let steel=historic ? 0x303636:0x878d8e, collar=historic ? 0x1e2526:0x676f70
+            let plate=0x9ca19f, blue=0x0065ae, chalk=0xf6f4eb, y=Self.centre
+            func shaft(_ lo:Double,_ hi:Double,_ r:Double,_ ink:Int) {
+                f.rod(v(post,lo),v(post,hi),r,ink,12)
+            }
+            shaft(-0.035,y+0.194,0.038,steel)
+            shaft(-0.02,0.078,0.065,collar)
+            shaft(0.078,0.109,0.052,steel)
+            shaft(y+0.18,y+0.209,0.041,collar)
+            if historic {
+                shaft(0.09,0.54,0.052,steel)
+                for h in [0.135,0.51,1.15,2.025] {
+                    shaft(h,h+0.032,h<0.6 ? 0.061:0.045,collar)
+                }
+            }
+            for h in [y-0.134,y+0.134] {
+                f.box(0,0.053,0.491,0.028,h-0.016,h+0.016,0x787e7b)
+                f.box(0,-0.004,0.092,0.087,h-0.013,h+0.013,collar)
+                for side in [-1.0,1.0] {
+                    f.box(side*0.06,0.027,0.017,0.025,h-0.01,h+0.01,plate)
+                }
+            }
+            f.rod(v(f.point(0,0.066),y),v(f.point(0,0.084),y),0.3,plate,48)
+            f.circle(0,0.085,y,0.299,blue)
+            f.circle(0,0.086,y,0.294,chalk)
+            f.circle(0,0.087,y,0.282,blue)
+            for i in 0..<3 {
+                let turn=Double(i)*2*Double.pi/3
+                func q(_ x:Double,_ h:Double)->V {
+                    v(f.point(x*cos(turn)-h*sin(turn),0.089),y+x*sin(turn)+h*cos(turn))
+                }
+                func arc(_ a:Double,_ r:Double)->V {q(cos(a)*r,sin(a)*r)}
+                for j in 0..<16 {
+                    let a=1.309-Double(j)*0.073, b=a-0.073
+                    f.m.quad(arc(a,0.168),arc(a,0.206),arc(b,0.206),arc(b,0.168),chalk)
+                }
+                let tip=q(0.199,-0.052), notch=q(0.184,0.018)
+                f.m.quad(tip,q(0.128,-0.009),q(0.116,0.048),notch,chalk)
+                f.m.quad(tip,notch,q(0.229,0.074),q(0.242,0.017),chalk)
+            }
+        }
+    }
+
+    static func check(_ world:World) {
+        let signs=world.miniSigns
+        precondition(signs.count==22 && Set(signs.map(\.node)).count==7)
+        print("Checking",signs.count,"mini-roundabout signs and",signs.flatMap(\.marks).count,"entry blocks")
+        for s in signs {
+            let floor=world.survey.height(s.post)+world.streetRise(s.post)
+            func ray(_ x:Double,_ y:Double,_ a:Double=0.46,_ b:Double = -0.46)->Bool {
+                let p=s.post+s.u*x
+                return world.contact(v(p+s.n*a,floor+y),v(p+s.n*b,floor+y))?.material == .metal
+            }
+            let paths=[0.0,0.65,0.85,1.05].map { world.clear(s.post+s.u*$0) }
+            let hits=[ray(0,1.41),ray(0.22,centre),ray(-0.22,centre,-0.46,0.46),
+                      ray(0.22,1.41),ray(0.24,centre+0.24),ray(-0.32,centre)]
+            precondition(paths==[false,true,true,true],"Blocked verge at \(s.post)")
+            // The road is on +u. Require a continuous player-width route
+            // on the verge side of the pole as well as an open carriageway.
+            let pass=[0.58,0.72,0.86,1.0].contains { inset in
+                (-6...6).allSatisfy { j in
+                    world.clear(s.post-s.u*inset+s.n*(Double(j)*0.16))
+                }
+            }
+            if !pass {print("No walking line behind post",s.node,s.post)}
+            precondition(pass)
+            for mark in s.marks {
+                precondition(abs(distance(mark[0],mark[1])-0.7)<0.0002)
+                for p in mark {
+                    if world.streetRise(p) != 0.05 || !world.clear(p) {
+                        print("Obstructed paint",s.node,p,world.streetRise(p),world.clear(p))
+                        preconditionFailure("Entry line outside clear carriageway")
+                    }
+                }
+            }
+            precondition(hits==[true,true,true,false,false,false])
+        }
     }
 }

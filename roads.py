@@ -119,7 +119,8 @@ terrace=sh.Polygon([bells[1],far,bells[2]+along*38.44-out*9.04,party])
 road=road.difference(terrace)
 outer=outer.union(edge.buffer(3.35,single_sided=True)).difference(terrace)
 # Follow both street walls around the mouth of Church Road.
-plots={b['id']:b['points'] for b in json.load(open('survey.json'))['buildings']}
+survey=json.load(open('survey.json'))
+plots={b['id']:b['points'] for b in survey['buildings']}
 brick=plots[9000000173]
 alms=plots[9000000174]
 for line in [brick[:3],alms[1:]+[plots[9000000259][2]]]:
@@ -170,7 +171,7 @@ outer=outer.difference(frontage)
 passages={}
 park=json.load(open('crescent.json'))
 crescent=park['blocks']
-buildings=town['buildings']+json.load(open('survey.json'))['buildings']+crescent
+buildings=town['buildings']+survey['buildings']+crescent
 plans={b['id']:sh.Polygon(b['points']).buffer(0) for b in buildings}
 boundary=sh.Polygon(town['boundary']).buffer(0)
 axes=sh.STRtree([line for line,_,_ in motor])
@@ -372,11 +373,11 @@ for line,w,t in motor:
 bars=[]
 for p,arms in joins.items():
     ring=any(a[2] for a in arms)
-    if p not in minis and not ring:continue
+    if not ring:continue
     for u,w,circle,one in arms:
         if circle or one or w<4:continue
         side=np.array([-u[1],u[0]])
-        c=np.array(p)+u*(6.35 if p in minis else 5.15)
+        c=np.array(p)+u*5.15
         for offset in (.0,.34):
             for d in np.arange(.13,w/2-.38,.62):
                 a=c+u*offset+side*d; b=a+side*.36
@@ -390,4 +391,80 @@ print('Centre dashes',len(paint),'entry bars',len(bars),'edge metres',round(walk
 data=dict(paths=paths,park=parkMesh,drives=mesh(drives),passages=passages,road=mesh(road)+mesh(apron),walk=mesh(walk),walls=walls,kerbs=kerbs,paint=paint,bars=bars,
           refuges=refuges,minis=list(minis),source=list(minis.values()),attribution=town['attribution'])
 print('Road triangles',len(data['road']),'walk triangles',len(data['walk']),'wall points',sum(map(len,walls)))
+
+
+def mini_signs(streets):
+    # Score the actual clipped kerb edges. A sign on the opposite side of a
+    # one-way exit would face traffic that cannot approach the junction.
+    road=sh.STRtree(sh.polygons(streets['road']))
+    walk=sh.STRtree(sh.polygons(streets['walk']))
+    walls=sh.STRtree(list(plans.values()))
+    trees=sh.STRtree(sh.points(town['trees']+[p[:2] for p in survey['trees']]))
+    def distance(index,points):
+        return sh.distance(points,index.geometries.take(index.nearest(points)))
+    signs=[]
+    for p,node in minis.items():
+        for r in town['roads']:
+            pts=tuple(map(tuple,r['points']))
+            if r['width']<3.5 or p not in pts:continue
+            j=pts.index(p)
+            tags=ways[pts]
+            for step in (1,-1):
+                if not 0<=j+step<len(pts):continue
+                if tags.get('oneway')==('yes' if step==1 else '-1'):continue
+                arm=sh.LineString(pts[j::step])
+                # Sample the kerb on the incoming driver's left. The local
+                # tangent can change between the entry line and the post.
+                stations,offsets=np.meshgrid(np.arange(7.85,13.01,.1),np.arange(.32,1.53,.1))
+                s=stations.ravel()
+                def along(x):
+                    return sh.get_coordinates(sh.line_interpolate_point(arm,x))
+                outward=along(s+1.6)-along(s-1.6)
+                outward/=np.linalg.norm(outward,axis=1)[:,None]
+                left=outward[:,::-1]*[-1,1]
+                posts=along(s)+left*(offsets.ravel()+r['width']/2)[:,None]
+                points=sh.points(posts)
+                setback=distance(road,points)
+                room=distance(walls,points)
+                clear=distance(trees,points)
+                foot=distance(walk,points)
+                ok=(setback>.32)&(room>1.12)&(clear>1.15)&(s<arm.length)
+                if r['width']>4 and tags.get('sidewalk') not in ('left','right','no'):ok &= foot<.001
+                # Keep the post and entry blocks out of the dropped kerb
+                # and the island at East Street / King's Road.
+                station=6.35
+                for refuge in refuges:
+                    delta=np.subtract(refuge['centre'],p)
+                    if np.linalg.norm(delta)>20:continue
+                    axis=np.array(refuge['axis'])
+                    axis/=np.linalg.norm(axis)
+                    offset=posts-refuge['centre']
+                    ok &= (abs(offset@axis)>2.35)|(abs(offset@(axis[::-1]*[-1,1]))>7)
+                    if arm.distance(sh.Point(refuge['centre']))<.1:
+                        station=min(station,arm.project(sh.Point(refuge['centre']))-3.37)
+                assert station>4
+                score=abs(s-7.85)+7*abs(setback-.47)+np.maximum(0,1.7-room)*3
+                assert ok.any(),(node,r['name'])
+                best=np.argmin(np.where(ok,score,np.inf))
+                # Diagram 1003.3, a 700 x 500 mm block on a metre pitch.
+                # Follow the bend as far as the approach line. In particular
+                # the western service road turns before the paint begins.
+                line=arm.interpolate(station)
+                axis=np.subtract(arm.interpolate(station+.5).coords[0],arm.interpolate(station-.5).coords[0])
+                axis/=np.linalg.norm(axis)
+                side=axis[::-1]*[-1,1]
+                start=np.array(line.coords[0])+(-.08 if r['width']<4 else .055)*side
+                marks=[]
+                for i in range(int(r['width']/2+.25)):
+                    a=start+i*side
+                    b=a+.7*side
+                    strip=sh.Polygon([a-.25*axis,b-.25*axis,b+.25*axis,a+.25*axis])
+                    if valid.contains(strip):marks.append(np.round([a,b],4).tolist())
+                assert len(marks)>=2,(node,r['name'])
+                signs.append(dict(node=node,post=posts[best].round(4).tolist(),
+                                  facing=outward[best].round(6).tolist(),marks=marks))
+    return signs
+
+
+data['miniSigns']=mini_signs(data)
 with open('streets.json','w') as f:json.dump(data,f,separators=(',',':'))

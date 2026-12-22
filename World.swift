@@ -871,6 +871,7 @@ final class World {
     var homeFaces=[Int:[HomeFace]]()
     var tiles=[SIMD2<Int>:Batch]()
     var refuges=[Refuge]()
+    var miniSigns=[MiniSign]()
     var swanDetails=[CornerPart]()
     var swanExit:Swan.Landing?
     var groundLayers=[PKey:[([P],Double,SurfaceKind)]]()
@@ -1203,6 +1204,8 @@ final class World {
         cornmarketCrossing()
         BankPavement.install(self)
         for r in refuges {crossingIsland(r)}
+        miniSigns=network.miniSigns
+        for sign in miniSigns {sign.install(self)}
         turf.finish()
         triangles+=sunlight.flags.triangles
         let light=Batch.material(contactMap(),sunlight), shade=Batch.material(woodlandLight(),sunlight)
