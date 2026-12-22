@@ -1111,6 +1111,22 @@ Mapped hedges within 40 m of the boundary now have plants where the survey retur
 
 Use `--look name:x,z,targetX,targetZ,eye,pitch,fov` to render any viewpoint to `build/<name>.png` without the test suite. For example, `build/Thame.app/Contents/MacOS/Thame --look cricket:-92,-318,-79,-341,1.67,-0.03,67`. The built-in tests check the arrays against the impact roofs, pole and wall collisions, court surfaces, net lanes and all three entrances.
 
+### Lord Williams’s Lower School
+
+[LowerSchool.swift](LowerSchool.swift) replaces 13 generic buildings on Towersey Road with 52 blocks. The outlines are from OpenStreetMap. Heights, ridges, valleys and the curved sports hall roof follow the 1 m Environment Agency surface model. The mapped footprints still control walking, so `Walk.lzfse` is unchanged.
+
+The school’s [image gallery](https://www.lordwilliams.oxon.sch.uk/image-gallery/2634.html) shows the coloured panels on the Phoenix studio, the blue trim and door on the sports hall, the glazed 1960s range with its red panels, and the tiled blocks with blue windows. Its pages on [creative arts rooms](https://www.lordwilliams.oxon.sch.uk/creative-arts-rooms/78929.html) and [sports facilities](https://www.lordwilliams.oxon.sch.uk/sports-facilities/78928.html) place the studio and sports hall at the Lower School. The photographs are not captioned, so matching them to individual blocks relies on their shape, height and surroundings. No photographs or people are included.
+
+These parts are estimates:
+
+- window and door positions on walls that the photographs do not show, including the whole youth centre
+- the extent of the paving and tarmac between buildings
+- the colours of the temporary classrooms and flat roofs
+
+The studio’s entrance foyer, the covered walkways, the shade canopy and the outdoor furniture are missing because they would change the walking grid. The site’s fences, gates and security arrangements are left out on purpose.
+
+After `--test --render`, run `build/geo/bin/python -B check_lower_school.py`. It compares the roofs with the outlines and the EA surface. The heights were read from that same surface, so this tests the fit and is not independent evidence.
+
 ### Residential garages and Ireton Court
 
 [Garages.swift](Garages.swift) uses the 13 individual garage buildings and two garage rows tagged in the local OpenStreetMap extract, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL 1.0. [garages.json](garages.json) is derived from the same footprint and survey data as the housing layer. In Explore, select **15 Ireton Court** to walk down the service lane. Compare `build/ireton.png`, `ireton-back.png` and `ireton-door.png`. The two rows follow [way 734238650](https://www.openstreetmap.org/way/734238650) and [way 734238651](https://www.openstreetmap.org/way/734238651). Their front walls measure 22.92 m and 27.95 m and face the mapped service road. The fitted flat roofs sit about 2.40 m and 2.54 m above the local building datums. Eight and ten closed bays are estimated from these lengths.
