@@ -30,7 +30,7 @@ func costStudy() {
         names[id]=names[id] ?? tag
         groups[g is SCNText ? "text":tag,default:[]].append(node)
     }
-    for (view,p,q) in [("Cornmarket SE",P(12,34),P(70,92)),("Cornmarket NW",P(40,58),P(-20,0)),("Swan Walk NE",P(168,72),P(200,45))] {
+    for (view,p,q) in [("Cornmarket SE",P(12,34),P(70,92)),("Cornmarket NW",P(40,58),P(-20,0)),("Swan Walk NE",P(168,72),P(200,45)),("Allotments",P(106.4,692.6),P(86.5,691.0))] {
         camera.position=sc(world.survey.point(p,1.67))
         let f=normalize(q-p);camera.eulerAngles=sc(V(0,atan2(-f.x,-f.y),0));camera.camera!.fieldOfView=57
         world.sunlight.prepare(camera.position,time:0)
