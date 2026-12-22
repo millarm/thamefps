@@ -4,6 +4,7 @@ import json
 import broadwaters
 import arnold
 import blake
+import standrews
 import stock
 import mapbox_earcut as ear
 import numpy as np
@@ -314,6 +315,9 @@ if __name__=='__main__':
             models[key]=stock.roof(key,poly,survey['roofs'][str(key)])
             continue
         data=samples(poly,osm if key in osm_ids else derived)
+        if key==standrews.ID:
+            models[key]=standrews.roof(b['points'],data)
+            continue
         model=fit(poly,b,data)
         # Small outbuildings and plots with a mixed skyline can fail the
         # minimum coverage test. Prefer a measured range from the previous
