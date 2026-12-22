@@ -441,9 +441,9 @@ final class DoorAudit {
     func check() {
         print("Fitted doors",count,"previously raised",raised,"buried",buried,"north rise",northRise ?? -1)
         // The schools now have modelled entrances in place of generated doors:
-        // 64 at Lord Williams's Lower School, 130 at the Upper School and 38 at
-        // John Hampden.
-        precondition(count>=4300 && raised>380 && buried>370)
+        // 64 at Lord Williams's Lower School, 130 at the Upper School, 38
+        // at John Hampden and 85 across Barley Hill and St Joseph's.
+        precondition(count>=4215 && raised>380 && buried>370)
         precondition((0.105...0.115).contains(northRise ?? -1))
     }
 }
