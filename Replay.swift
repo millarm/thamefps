@@ -197,3 +197,70 @@ func landscapeFilm(_ pipe:FileHandle,wind:Bool) throws {
         }
     }
 }
+
+/// Compare shelf detail at the same camera pose without waiting for display
+/// refresh. Alternate the order so that no mode always runs first or last.
+func profileShelves() throws {
+    let device=MTLCreateSystemDefaultDevice()!, queue=device.makeCommandQueue()!
+    let renderer=SCNRenderer(device:device,options:nil)
+    renderer.scene=world.scene; renderer.pointOfView=camera
+    let size=CGSize(width:1920,height:1080)
+    let desc=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.bgra8Unorm_srgb,width:1920,height:1080,mipmapped:false)
+    desc.storageMode = .private; desc.usage = .renderTarget
+    let target=device.makeTexture(descriptor:desc)!
+    let nodes=world.scene.rootNode.childNodes.filter{$0.name=="shelf stock"}
+    precondition(!nodes.isEmpty)
+    let original=nodes.map{$0.geometry!}
+    let reduced=original.map { source -> SCNGeometry in
+        let g=source.copy() as! SCNGeometry
+        let levels=source.levelsOfDetail!
+        g.levelsOfDetail=[SCNLevelOfDetail(geometry:levels[0].geometry!,worldSpaceDistance:28),levels[1]]
+        return g
+    }
+    gun.isHidden=true; drone.isHidden=true
+    var csv="view,round,mode,gpu_ms\n"
+    let modes=["current","early","empty"]
+    let orders=[[0,1,2],[2,1,0],[1,2,0],[0,2,1],[2,0,1],[1,0,2]]
+    let path=[spawn]+route
+    var views=path.indices.dropLast().map { ("route-\($0)",path[$0],path[$0+1]) }
+    let pane=HighStreet.point(-7.395,0.174)
+    views.append(("shop",pane+HighStreet.n*2.7,pane))
+    views.append(("across",pane+HighStreet.n*19,pane))
+    for (name,eye,look) in views {
+        let d=look-eye
+        camera.position=sc(world.survey.point(eye,1.67+world.streetRise(eye)))
+        camera.eulerAngles=sc(V(0,atan2(-d.x,-d.y),0))
+        world.sunlight.prepare(camera.position)
+        var costs=[[Double]](repeating:[],count:3)
+        for round in -6..<36 {
+            for mode in orders[(round+6)%6] {
+                try autoreleasepool {
+                    for (i,node) in nodes.enumerated() {
+                        node.isHidden=mode==2
+                        node.geometry=mode==1 ? reduced[i]:original[i]
+                    }
+                    SCNTransaction.flush()
+                    if round == -1 {
+                        let shot=ContactLight.capture.shot(renderer,0,size,.multisampling2X)
+                        let data=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+                        try data.write(to:URL(fileURLWithPath:"build/shelves-\(name)-\(modes[mode]).png"))
+                    }
+                    let command=queue.makeCommandBuffer()!
+                    ContactLight.capture.render(renderer,0,CGRect(origin:.zero,size:size),command,target,2)
+                    command.commit();command.waitUntilCompleted()
+                    let ms=1000*(command.gpuEndTime-command.gpuStartTime)
+                    precondition(command.status == .completed && ms>0)
+                    if round>=0 {
+                        costs[mode].append(ms)
+                        csv+="\(name),\(round),\(modes[mode]),\(ms)\n"
+                    }
+                }
+            }
+        }
+        print("Shelf GPU ms",name,costs.map { values in
+            let sorted=values.sorted()
+            return (sorted[17]+sorted[18])*0.5
+        })
+    }
+    try csv.write(toFile:"build/shelves.csv",atomically:true,encoding:.utf8)
+}
