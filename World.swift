@@ -1251,7 +1251,7 @@ final class World {
         if ParkCourt.ranges.indices.contains(b.id-ParkCourt.first) {return b.height}
         if Westgate.sections.indices.contains(b.id-Westgate.first) {return b.height}
         if LeaTerrace.runs.indices.contains(b.id-LeaTerrace.first) {return b.height}
-        if SwanLane.runs.indices.contains(b.id-SwanLane.first) {return b.height}
+        if b.id==SwanLane.east || SwanLane.runs.indices.contains(b.id-SwanLane.first) {return b.height}
         if Sharman.runs.indices.contains(b.id-Sharman.first) {return b.height}
         if Mercian.runs.indices.contains(b.id-Mercian.first) {return b.height}
         if Burgage.runs.indices.contains(b.id-Burgage.first) {return b.height}
@@ -1351,8 +1351,8 @@ final class World {
         let peak=home==nil ? 0:roofs[b.id]?.vertices.map(\.z).max() ?? 0
         let pitchedHome=home != nil && roofs[b.id]?.pitchedHome==true
         let rowShop=SwanRow.shops[b.id]
-        let brick=b.id==98168987 ? 0x9e503d:rowShop?.paint ?? home?.brick(b.id) ?? (office ? 0xe1c296:flats ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][b.id%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6])
-        let roof=home?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? (b.id==Bertie.north ? 0xb8bdbe:b.id==Bertie.south ? 0xb8bebe:0xb7bdbe):[0x554847,0x494850,0x854d3d][b.id%3]
+        let brick=b.id==SwanLane.east ? 0x9d5740:b.id==98168987 ? 0x9e503d:rowShop?.paint ?? home?.brick(b.id) ?? (office ? 0xe1c296:flats ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][b.id%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][b.id%6])
+        let roof=b.id==SwanLane.east ? 0x514f50:home?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? (b.id==Bertie.north ? 0xb8bdbe:b.id==Bertie.south ? 0xb8bebe:0xb7bdbe):[0x554847,0x494850,0x854d3d][b.id%3]
         if (Arnold.side...Arnold.green).contains(b.id) {arnoldReturn(b,m,h,roof);return}
         if b.id==Broadwaters.gable {
             let model=roofs[b.id]!
@@ -1367,6 +1367,9 @@ final class World {
         } else if let model=roofs[b.id] {model.draw(m,h,rowShop == nil ? roof:0x854d3d,EastRow.ids.contains(b.id) ? EastRow.brick(b.id):brick,concealedFront:b.id==Bank.id,customEaves:pitchedHome)}
         else if HighStreet.shop(b.id) {streetRoof(b,h){a,c,d,t in m.tri(a,c,d,t)}}
         else if !Cooperative.contains(b.id) {infillRoof(pts,m,h,roof,brick)}
+        if b.id==SwanLane.east {
+            tileCourses(m,SwanLane.eastRoof,[0x514f50,0x535153,0x504e50,0x565354],edge:0x363437)
+        }
         if b.id==158796971 {marketRoof(b,h){a,c,d,t in m.tri(a,c,d,t)}}
         if Cooperative.contains(b.id) {cooperative(b,m,ground,h)}
         let drive=drivePlans[b.id]
@@ -1474,7 +1477,7 @@ final class World {
             if !pitchedHome {m.wall(a+n*0.09,c+n*0.09,h-0.19,h+0.05,0x423833)}
             if len<2.1 || h<3 {continue}
             let count=max(1,Int(len/3.2))
-            let floors=max(1,Int((h+0.4)/3))
+            let floors=b.id==SwanLane.east ? 2:max(1,Int((h+0.4)/3))
             let centre=(a+c)*0.5
             let street=len<61 && streetFacing(centre,n)
             let entry=a+u*(len*(Double(count/2)+0.5)/Double(count))

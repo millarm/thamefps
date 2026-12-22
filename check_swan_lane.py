@@ -5,7 +5,7 @@ import rasterio
 import shapefile
 import shapely as sh
 from national_grid import registration
-from check_windows import height
+from check_windows import height, read
 
 town=json.load(open('town.json'))
 survey=json.load(open('survey.json'))
@@ -14,10 +14,11 @@ tx=registration()
 east,north=tx.transform(lon,lat)
 layer='build/os.zip/OS OpenMap Local (ESRI Shape File) SP/data/SP_Building.shp'
 features=['0434962B-4E92-4B5E-8CA3-691EB197E59A','5A35FD29-2715-4A68-A7AD-42126B1D3822']
+opposite='31211DEC-0F5B-4849-B037-946C7BB8FCB2'
 refs={}
 with shapefile.Reader(layer) as source:
-    for record in source.iterShapeRecords(bbox=(east+165,north-71,east+203,north-38)):
-        if record.record['ID'] in features:
+    for record in source.iterShapeRecords(bbox=(east+165,north-92,east+240,north-38)):
+        if record.record['ID'] in features+[opposite]:
             a,b=tx.transform(*np.array(record.shape.points).T,direction='INVERSE')
             refs[record.record['ID']]=sh.Polygon(np.column_stack(((a-lon)*69060,(lat-b)*111260)))
 plans=[sh.Polygon(p) for p in json.load(open('build/swan-lane-plans.json'))]
@@ -50,7 +51,7 @@ for layer in ['walk','road']:
 
 with rasterio.open('build/surface.tif') as dsm:
     i,j=dsm.index(east+144,north-14)
-    z=dsm.read(1,window=rasterio.windows.Window(j,i,75,68))
+    z=dsm.read(1,window=rasterio.windows.Window(j,i,105,85))
     rr,cc=np.indices(z.shape)
     a,b=tx.transform(dsm.transform.c+cc+j+.5,dsm.transform.f-rr-i-.5,direction='INVERSE')
 xy=np.stack(((a-lon)*69060,(lat-b)*111260),axis=-1)
@@ -77,7 +78,8 @@ print('All new roof samples',len(all_errors),np.percentile(all_errors,[50,90]).r
 assert len(all_errors)>150 and np.percentile(all_errors,90)<.28
 # Count the high returns removed with the coarse corners. Neighbouring
 # roofs can contaminate the outer half metre, so measure inside the gap.
-for ref in refs.values():
+for key in features:
+    ref=refs[key]
     excluded=ref.difference(model).buffer(-.5)
     mask=sh.contains_xy(excluded,*xy.transpose(2,0,1))
     above=z[mask]-[height(p,grid) for p in xy[mask]]
@@ -95,3 +97,58 @@ for i,key in enumerate([9000001037,9000001039]):
     b=compare(shared,triangles)
     print(key,len(a),'original and revised mean absolute errors, m',a.mean(),b.mean())
     assert len(a)>45 and b.mean()<.65*a.mean()
+
+# Compare the curved wall and hedge with the height returns between the
+# end house and the service lane. Exclude the building itself.
+east_axis=np.array([.909,.418])
+east_axis/=np.linalg.norm(east_axis)
+north_axis=east_axis[::-1]*[1,-1]
+local=xy-[177.54,63.46]
+x=np.sum(local*east_axis,axis=-1)
+d=np.sum(local*north_axis,axis=-1)
+wall=sh.LineString([(12.76,18.55),(12.76,16.9),(12.71,16.24),(12.54,15.65),
+                    (12.24,15.13),(11.82,14.74),(11.28,14.46),(10.73,14.32),(10.14,14.30)])
+away=sh.distance(wall,sh.points(x,d))
+strip=(x>9)&(x<14.9)&(d>12)&(d<18)
+for mask,expected in [(strip&(away<.75),True),(strip&(away>=1.5)&(away<2.4),False)]:
+    heights=z[mask]-[height(p,grid) for p in xy[mask]]
+    print('Garden wall' if expected else 'Open ground',len(heights),'returns,',sum(heights>1),'above 1 m')
+    assert len(heights)>=9 and (sum(heights>1)>=8 if expected else max(heights)<.4)
+
+east_plan=sh.Polygon(json.load(open('build/swan-east-plan.json')))
+assert sh.Polygon(town['boundary']).contains(east_plan)
+ref=refs[opposite]
+overlap=ref.intersection(east_plan).area/ref.union(east_plan).area
+print('Eastern outline intersection over union',overlap)
+assert overlap>.98
+others=[sh.Polygon(b['points']).buffer(0) for b in town['buildings']+survey['buildings']
+        if b['id'] not in (9000001036,9000001037,9000001039)]
+assert min(sh.distance(others+[model],east_plan))>2
+assert not sh.contains_xy(east_plan,*np.asarray(survey['trees'])[:,:2].T).any()
+points=uprn[sh.contains_xy(ref,*uprn.T)]
+assert len(np.unique(points,axis=0))==2 and sh.contains_xy(east_plan,*points.T).all()
+roof=np.array(json.load(open('build/swan-east-roof.json')))
+roof[:,:,1]+=grid[110,155]
+mesh=original['9000001036']
+old=next(sh.Polygon(b['points']) for b in survey['buildings'] if b['id']==9000001036)
+p=np.array(mesh['vertices'])[:,[0,2,1]]
+p[:,1]+=height(np.mean(np.array(old.exterior.coords)[:-1],axis=0),grid)+mesh['base']
+before=p[np.array(mesh['faces']).reshape(-1,3)]
+shared=old.intersection(east_plan).buffer(-.65)
+a,b=compare(shared,before),compare(shared,roof)
+print('East shared samples, mean and median absolute errors',len(b),a.mean(),b.mean(),np.median(a),np.median(b))
+print('East interior percentiles',np.percentile(compare(east_plan.buffer(-.65),roof),[50,90]))
+assert len(b)>230 and b.mean()<.45*a.mean() and np.median(b)<.17
+
+# Outer frame midpoints read from the reference at 830 x 554. Use a
+# band across the casements below the roof trim and above the sills.
+# The render is twice the reference size on both axes.
+image=read('build/lane-photo.png').reshape(3,554,2,830,2).mean(axis=(2,4))
+offsets=[]
+for left,right,centre in [(36,166,91),(249,371,310),(410,507,476)]:
+    band=image[:,195:216,left:right].mean(axis=0)
+    cols=np.flatnonzero(np.median(band,axis=0)<125)
+    assert len(cols)>55 and cols[-1]-cols[0]<114
+    offsets.append(float(left+(cols[0]+cols[-1])/2-centre))
+print('Upper casement horizontal offsets, reference pixels',offsets)
+assert max(map(abs,offsets))<25
