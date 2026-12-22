@@ -91,6 +91,7 @@ if CommandLine.arguments.contains("--test") {
     Synthesis.validate()
     checkAmbience()
     try Soundscape.checkAcoustics()
+    SightGuide.check()
     checkMap()
     DrawableCadence.check()
     InputTiming.check()
@@ -251,6 +252,28 @@ if CommandLine.arguments.contains("--test") {
         hud.aimEditor!.draft[.padY]=1
         try hud.snapshot(image,"aim-stick")
         hud.aimEditor=nil
+        for offset in [-4.0,4.0] {
+            var r=SightGuide.hotel(offset)
+            let panel=HUD(frame:hud.bounds)
+            panel.running=true;panel.street=streetName(r.position)
+            _=panel.sight.update(r)
+            r.elapsed=0.5
+            guard case .move(let p)=panel.sight.update(r) else {preconditionFailure("Hotel cue")}
+            let name=offset<0 ? "west":"east"
+            for step in ["approach","turn","open"] {
+                if step=="turn" {r.yaw+=Double.pi}
+                if step=="open" {
+                    r=SightGuide.walk(r,p)!
+                    let d=r.target-r.eye
+                    r.yaw=atan2(-d.x,-d.z);r.pitch=atan2(d.y,hypot(d.x,d.z))
+                }
+                panel.state=r
+                camera.position=sc(r.eye);camera.eulerAngles=sc(V(r.pitch,r.yaw,0))
+                equipment.apply(r)
+                let view=renderer.daylightShot(atTime:r.elapsed,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)
+                try panel.snapshot(view,"sight-"+name+"-"+step)
+            }
+        }
         let lines=Dictionary(uniqueKeysWithValues:courses.map{($0.name,[$0.start]+$0.anchors)})
         try JSONEncoder().encode(lines).write(to:URL(fileURLWithPath:"build/courses.json"))
         for id in courses.indices where id>0 {

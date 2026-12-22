@@ -78,6 +78,7 @@ final class HUD:NSView {
     var mapBase:NSImage?
     var aimEditor:AimEditor?
     var vibrationAvailable=false, vibrationEnabled=true
+    var sight=SightGuide()
     var state=Run(), running=false, street="CORNMARKET"
     let white=color(0xf6f5ee), accent=color(0x87e8e2), orange=color(0xff9d60)
     private struct Key:Hashable {
@@ -139,6 +140,7 @@ final class HUD:NSView {
     }
     override func draw(_ dirtyRect:NSRect) {
         paints+=1
+        if !running || state.exploring || state.result != .playing {sight=SightGuide()}
         if let aimEditor {drawAim(aimEditor);return}
         if mapOpen {drawMap();return}
         let w=bounds.width, h=bounds.height, cx=w/2, cy=h/2
@@ -400,7 +402,24 @@ final class HUD:NSView {
                         if i<r.core {fill(x,h-68,16,4,i==0 ? orange:accent)}
                     }
                 }
-                if let d=Self.turnHint(r,w/h) {
+                if let hint=sight.update(r) {
+                    fill(cx-78,h-107,156,30,dark,0.9)
+                    switch hint {
+                    case .stand:
+                        label("STAND FOR VIEW",cx,h-99,12,accent,true,0.5)
+                    case .move(let p):
+                        let flat=p-r.position, metres=length(flat)
+                        let d=P(dot(flat,r.right),dot(flat,r.forward))/metres
+                        let side=P(-d.y,d.x), c=P(cx-60,h-92)
+                        let path=NSBezierPath()
+                        for (i,t) in [c+d*10,c-d*7+side*7,c-d*4,c-d*7-side*7].enumerated() {
+                            let q=NSPoint(x:t.x,y:t.y)
+                            if i==0 {path.move(to:q)} else {path.line(to:q)}
+                        }
+                        path.close();accent.setFill();path.fill()
+                        label("CLEAR VIEW   \(max(1,Int(metres.rounded()))) m",cx+13,h-99,12,accent,true,0.5)
+                    }
+                } else if let d=Self.turnHint(r,w/h) {
                     let side=P(-d.y,d.x)
                     let centre=P(cx,cy)+d*min(h*0.27,w*0.31)
                     let arrow=NSBezierPath()
