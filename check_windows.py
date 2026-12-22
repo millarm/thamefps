@@ -241,7 +241,11 @@ def check():
 
     survey = load('survey')
     homes = load('homes')
-    buildings = load('town')['buildings'] + survey['buildings']
+    sites = load('outer')['sites']
+    restored = {str(r['building']['id']): r['home'] for r in sites}
+    assert len(restored) == len(sites) == 18 and not restored.keys() & homes.keys()
+    homes.update(restored)
+    buildings = load('town')['buildings'] + [r['building'] for r in sites] + survey['buildings']
     assert homes.pop('9000001207')['style']=='south'
     for key in ['9000000470','9000000475']:
         assert homes.pop(key)['style']=='lea'
@@ -272,7 +276,10 @@ def check():
         f'swan-lane/{i}-{side}' for i in range(6) for side in ('court','rear','gable')
         if side!='gable' or i%3!=1}
     assert {k for k in atlas if k.startswith('bakery/')} == {'bakery/front','bakery/door','bakery/lane','bakery/wing'}
-    assert len(streets) == 712 and not any(k.split('/')[1] in garages for k in streets)
+    recovered = {f'street/{b}/{i}' for b, sides in [(9701000007,[2]),(9701000012,[0,2]),(9701000017,[2])]
+                 for i in sides}
+    assert {k for k in streets if k.startswith('street/97010000')} == recovered
+    assert len(set(streets)-recovered) == 712 and not any(k.split('/')[1] in garages for k in streets)
     assert {key for key in atlas if key.startswith('east/')} == {'east/107', 'east/108', 'east/109'}
     assert {key for key in atlas if key.startswith('greyhound/')} == {'greyhound/upper', 'greyhound/court'}
     assert {key for key in atlas if key.startswith('bazaar/')} == {'bazaar/1038739039', 'bazaar/1038739040'}
