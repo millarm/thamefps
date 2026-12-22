@@ -508,9 +508,12 @@ final class Batch {
             col*=1.0-0.57*fine*(lines.x+lines.y-lines.x*lines.y);
             col*=1.0+0.14*fine*max(rim.x,rim.y);
         }
-        bool road=all(paint==float3(80,80,84));
+        bool yard=all(paint==float3(116,118,118));
+        bool lot=yard || all(paint==float3(103,105,106));
+        bool bayLine=all(paint==float3(221,216,201)) || all(paint==float3(228,221,202));
+        bool road=lot || all(paint==float3(80,80,84));
         bool gravel=all(paint==float3(211,194,163));
-        bool bitumen=gravel || all(paint==float3(136,132,126)) || all(paint==float3(121,121,119));
+        bool bitumen=gravel || all(paint==float3(155,149,137)) || all(paint==float3(136,132,126)) || all(paint==float3(121,121,119));
         bool settLine=all(paint==float3(219,192,109));
         bool setts=settLine || all(paint==float3(130,125,119));
         bool flags=all(paint==float3(171,161,142));
@@ -519,7 +522,7 @@ final class Batch {
                   all(paint==float3(148,142,132)) || all(paint==float3(163,155,141));
         bool channel=all(paint==float3(62,59,57)) || all(paint==float3(39,40,41));
         bool wornLine=all(paint==float3(205,180,105));
-        bool stripe=wornLine || all(paint==float3(236,231,215)) || all(paint==float3(225,223,211)) || all(paint==float3(222,197,117));
+        bool stripe=bayLine || wornLine || all(paint==float3(236,231,215)) || all(paint==float3(225,223,211)) || all(paint==float3(222,197,117));
         float2 slope=0;
         float2 dx=dfdx(p.xz),dy=dfdy(p.xz);
         if (all(paint==float3(100,77,64)) || all(paint==float3(81,59,48))) {
@@ -606,7 +609,16 @@ final class Batch {
                 float age=smoothstep(-0.2,0.65,sin(p.x*0.21+p.z*0.13)+0.4*patch);
                 grain+=max(-0.29-grain,0.0)*0.86*age;
                 float sheen=pow(1.0-abs(viewRay.y),5.0);
-                col=float3(0.107,0.104,0.101)*(1.0+0.12*patch+0.97*grain);
+                float3 base=float3(0.107,0.104,0.101);
+                if (lot) {
+                    // Lighter oxidised aggregate on the hardstanding. Sample
+                    // a second, coarser scale for uneven wear between stalls.
+                    constexpr sampler apron(coord::normalized,filter::linear,mip_filter::linear,address::repeat);
+                    float weather=pathColor.sample(apron,p.xz/17.3,gradient2d(dx/17.3,dy/17.3)).g;
+                    base=mix(float3(0.139,0.134,0.131),float3(0.163,0.154,0.149),float(yard));
+                    base*=clamp(1.0+0.79*(weather-0.23),0.78,1.22);
+                }
+                col=base*max(0.05,1.0+0.12*patch+0.97*grain);
                 col+=float3(0.022,0.03,0.041)*sheen;
             } else if (setts) {
                 // Courses run across the lane, with irregular stone lengths.
@@ -646,11 +658,13 @@ final class Batch {
             } else if (stripe) {
                 float chip=1.0-smoothstep(-0.88,-0.39,grain);
                 col=_surface.diffuse.rgb*(0.89+0.18*grain-0.58*chip);
-                if (wornLine) {
+                if (wornLine || bayLine) {
                     float grit=patchOffset(floor(p.xz*53.0)).y;
                     float wear=smoothstep(0.23,0.54,0.46*grit-0.49*grain+0.12*patch);
                     float fadeOut=smoothstep(0.01,0.065,max(length(dx),length(dy)));
-                    col=mix(col,float3(0.107,0.104,0.101)*(1.0+grain),mix(wear,0.25,fadeOut));
+                    float opacity=mix(wear,0.25,fadeOut);
+                    float3 under=bayLine ? float3(0.15,0.144,0.14):float3(0.107,0.104,0.101);
+                    col=mix(col,under*(1.0+grain),opacity*(bayLine ? 0.75:1.0));
                 }
             } else if (kerb) {
                 col=_surface.diffuse.rgb*(0.92+0.86*grain);
@@ -859,6 +873,7 @@ final class World {
     var refuges=[Refuge]()
     var swanDetails=[CornerPart]()
     var swanExit:Swan.Landing?
+    var groundLayers=[PKey:[([P],Double,SurfaceKind)]]()
     var streetGrid=[PKey:[([P],Double,SurfaceKind)]]()
     var merchandise=[PKey:Batch](), shelfFronts=[PKey:Batch]()
     var joinery=[PKey:Batch]()
@@ -1091,12 +1106,20 @@ final class World {
         ribbon(P(-146,-132),P(85,99),53,0.012,0xb7afa4)
         for road in town.roads where road.width<3.5 && road.grass != true && road.pavedPath==nil && road.parkWalk==nil {
             for (a,b) in zip(road.points,road.points.dropFirst()) where distance(a,b)>0.05 {
+                if a==ParkingArea.crossing.first && b==ParkingArea.crossing.last {
+                    let route=ParkingArea.crossing
+                    for (start,end) in zip(route,route.dropFirst()) {
+                        let extensionVector=normalize(end-start)*0.55
+                        groundStrip(start-extensionVector,end+extensionVector,road.width,0.04,0x9b9589)
+                    }
+                    continue
+                }
                 if a==Chinnor.street && b==Chinnor.turn {
-                    ribbon(Chinnor.upper.point(8.7),Chinnor.upper.point(9.75),1.8,0.04,0x9b9589)
+                    groundStrip(Chinnor.upper.point(8.7),Chinnor.upper.point(9.75),1.8,0.04,0x9b9589)
                     continue
                 }
                 if a==Chinnor.turn && b==Chinnor.foot {
-                    ribbon(Chinnor.lower.point(9.7),b,1.8,0.04,0x9b9589)
+                    groundStrip(Chinnor.lower.point(9.7),b,1.8,0.04,0x9b9589)
                     continue
                 }
                 // Stone paving already fills the rear passage. Extending
@@ -1106,7 +1129,7 @@ final class World {
                 if a==Rail.west && (b==Rail.east || b==Rail.foot) {continue}
                 if road.width<2 && length(a)<110 && abs(a.x-a.y)<46 {continue}
                 let u=normalize(b-a)
-                ribbon(a-u*0.4,b+u*0.4,road.width,0.04,road.width>2 ? 0x515459:0x9b9589)
+                groundStrip(a-u*0.4,b+u*0.4,road.width,0.04,road.width>2 ? 0x505054:0x9b9589)
             }
         }
         let pavingURL=url.deletingLastPathComponent().appendingPathComponent("paving.json")
@@ -1159,6 +1182,7 @@ final class World {
         upperHighParking()
         churchParking()
         bertieCourt()
+        indexGroundLayers(network)
         for car in driveCars {car.install(self)}
         for bay in Bertie.parked {
             let x=Bertie.stalls(bay.unit-9)[bay.slot]+1.275

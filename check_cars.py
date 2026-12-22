@@ -248,6 +248,29 @@ def pixels(points):
     scale=400/np.tan(np.deg2rad(27))/(22+elevation(eye)-elevation(points)-.054)
     return np.rint([600,400]+(points-eye)*scale[...,None]).astype(int)
 
+# OSM footway 40521403 originally ran straight through two newer
+# charging spaces. Compare the original strip with the narrow part of
+# the new crossing still exposed between the bay paint and raised kerb.
+way = root.find("way[@id='40521403']")
+points = (np.array([nodes[n.get('ref')] for n in way.findall('nd')])-town['origin'])*[69060,-111260]
+a,b = points[3:5].round(2)
+axis = (b-a)/np.linalg.norm(b-a)
+normal = axis[::-1]*[-1,1]
+old = LineString([a,b])
+crossing = LineString([a,a+axis*1.1+normal*2,b-axis*1.1+normal*2,b])
+spaces = [Polygon(bays[key]) for key in town['charging']]
+assert sum(old.intersects(bay) for bay in spaces)==2
+clearance = min(crossing.distance(bay) for bay in spaces)-.9
+assert clearance>.18
+
+# Sample off centre to avoid the green plug symbol in the open bay.
+section = a+np.linspace(2.4,6.45,100)[:,None]*axis
+def warmth(shift):
+    x,y=pixels(section+shift*normal).T
+    return np.median(plan[0,y,x]-plan[2,y,x])
+print('Crossing clearance (m), red minus blue on former and revised path',round(clearance,3),warmth(.55),warmth(1.25))
+assert warmth(1.25)>warmth(.55)+5
+
 coverage=[]
 for key in sorted(set(town['charging'])-set(mapped)):
     bay=bays[key]

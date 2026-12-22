@@ -205,9 +205,12 @@ def forecourt():
         strip = image[:,centre-44:centre+44]
         r,g,b = strip[530:570].transpose(2,0,1)
         leaves = ((g>1.08*r)&(g>1.3*b)).mean()
-        contrast = strip[610:650].mean(axis=2).std()
+        tarmac = strip[610:650].mean(axis=2)
+        # Separate the high-frequency aggregate from the larger edges of
+        # bodywork and wheels by averaging over small patches of the image.
+        contrast = tarmac.reshape(5,8,11,8).mean(axis=(1,3)).std()
         if x in (101.225,103.775):
-            assert leaves>.85 and contrast<6, (x,leaves,contrast)
+            assert leaves>.85 and contrast<6 and np.diff(tarmac,axis=1).std()>3, (x,leaves,contrast)
         else:
             assert leaves<.08 and contrast>15, (x,leaves,contrast)
     print('Verified three parked cars and two clear views of the hedge')

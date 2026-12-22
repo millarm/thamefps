@@ -2,6 +2,38 @@ import simd
 import SceneKit
 
 extension World {
+    // Index parking areas and narrow paths below road level. Raised footways
+    // and the bespoke market paving retain priority in the street grid.
+    private func groundFace(_ t:[P],_ rise:Double,overlay:Bool=false) {
+        let lo=PKey(floor(t.reduce(t[0],simd_min)/8)),hi=PKey(floor(t.reduce(t[0],simd_max)/8))
+        for x in lo.x...hi.x {for y in lo.y...hi.y {
+            let key=PKey(x,y)
+            if overlay && groundLayers[key]==nil {continue}
+            groundLayers[key,default:[]].append((t,rise,.asphalt))
+        }}
+    }
+    func indexGroundLayers(_ network:Streets) {
+        for faces in [network.road,network.drives] {
+            for t in faces {groundFace(t,0.05,overlay:true)}
+        }
+        for faces in [network.paths.bed,network.paths.edge,network.paths.joint] {
+            for t in faces {groundFace(t,0.04,overlay:true)}
+        }
+        for (key,layers) in groundLayers {
+            streetGrid[key,default:[]].append(contentsOf:layers.sorted{$0.1>$1.1})
+        }
+        groundLayers.removeAll()
+    }
+    func groundPolygon(_ polygon:[P],_ rise:Double,_ tint:Int) {
+        // Convex, clockwise in east/south coordinates. Reverse the triangles
+        // for the point-in-triangle test used by streetLayer.
+        for i in 2..<polygon.count {groundFace([polygon[0],polygon[i],polygon[i-1]],rise)}
+        surface(polygon,rise,tint)
+    }
+    func groundStrip(_ a:P,_ b:P,_ width:Double,_ rise:Double,_ tint:Int) {
+        let u=normalize(b-a), side=P(-u.y,u.x)*width*0.5
+        groundPolygon([a-side,a+side,b+side,b-side],rise,tint)
+    }
     func parking(){
         // Ear clipping keeps concave edges intact before projecting to terrain.
         func area(_ a:P,_ b:P,_ c:P)->Double {
@@ -18,7 +50,7 @@ extension World {
                     guard area(a,b,c)>0 else {continue}
                     if poly.contains(where:{p in p != a && p != b && p != c &&
                         area(a,b,p)>=0 && area(b,c,p)>=0 && area(c,a,p)>=0}) {continue}
-                    surface([a,c,b],ParkingArea.level,paint)
+                    groundPolygon([a,c,b],ParkingArea.level,paint)
                     poly.remove(at:i);found=true;break
                 }
                 if !found {break}
@@ -28,7 +60,11 @@ extension World {
         for (id,bay) in zip(town.bayIDs,town.bays) {
             for (a,b) in edges(bay) {
                 guard !lines.contains([b,a]),lines.insert([a,b]).inserted else {continue}
-                ribbon(a,b,0.087,0.054,0xe4ddca)
+                if town.charging.contains(id) {
+                    groundStrip(a,b,0.10,0.054,0xece7d7)
+                } else {
+                    groundStrip(a,b,0.087,0.054,0xe4ddca)
+                }
             }
             if town.charging.contains(id) {chargeMark(bay)}
         }
@@ -56,6 +92,13 @@ extension Town {
 }
 
 enum ParkingArea {
+    // OSM 40521403 joins two aisles through the northernmost pair of
+    // charging bays. Keep the junctions and pass outside their edge.
+    static let crossing:[P] = {
+        let a=P(-70.09,61.23), b=P(-83.96,55.31)
+        let u=normalize(b-a), n=P(-u.y,u.x)
+        return [a,a+u*1.1+n*2.0,b-u*1.1+n*2.0,b]
+    }()
     static let level=0.034
     static let west=[1038782282,1038782283,1038782285,1038782286,1038782287,1038782289]
     static let occupied:Set<Int>=[1559129773,1559129776,1559129777,1559129780,1559129781,1559129783]
@@ -128,14 +171,14 @@ extension World {
         let lane=town.roads.first{$0.points.first==P(122.62,81.98)}!.points
         for (a,b) in zip(lane,lane.dropFirst()) {
             let d=normalize(b-a), inset=P(-d.y,d.x)*2.65
-            ribbon(a+inset-d*0.19,b+inset+d*0.19,5.3,0.029,0x505054)
+            groundStrip(a+inset-d*0.19,b+inset+d*0.19,5.3,0.029,0x505054)
         }
         var colours=RandomStream(state:37992314)
         for row in UpperParking.rows {
             let end=row.at(0,row.count)
-            ribbon(row.at(0,0),end,0.085,0.055,0xe1dfd3)
+            groundStrip(row.at(0,0),end,0.085,0.055,0xe1dfd3)
             for i in 0...row.count {
-                ribbon(row.at(-4.83,i),row.at(4.83,i),0.084,0.054,0xe1dfd3)
+                groundStrip(row.at(-4.83,i),row.at(4.83,i),0.084,0.054,0xe1dfd3)
             }
             for (p,heading) in row.cars {
                 let colour=Int(colours.next()*Double(paints.count))
@@ -150,9 +193,9 @@ extension World {
         func pt(_ x:Double,_ z:Double)->P {c+u*x+n*z}
         let white=0xefe9ce
         // Painted plug with two pins and a short tail. Follow the terrain.
-        surface([pt(-0.79,-0.65),pt(-0.79,0.65),pt(0.79,0.65),pt(0.79,-0.65)],0.044,0x397564)
+        groundPolygon([pt(-0.79,-0.65),pt(-0.79,0.65),pt(0.79,0.65),pt(0.79,-0.65)],0.044,0x397564)
         func line(_ a:Double,_ b:Double,_ x:Double,_ z:Double){
-            ribbon(pt(a,b),pt(x,z),0.066,0.051,white)
+            groundStrip(pt(a,b),pt(x,z),0.066,0.051,white)
         }
         line(-0.19,-0.29,0.25,-0.29);line(-0.19,0.29,0.25,0.29)
         line(0.23,-0.36,0.23,0.36)
@@ -280,6 +323,31 @@ private func checkUpperParking() {
 
 func checkParking() {
     checkUpperParking()
+    let route=ParkingArea.crossing
+    precondition(world.town.roads.contains {r in
+        zip(r.points,r.points.dropFirst()).contains{$0==route[0] && $1==route[3]}
+    })
+    for (a,b) in zip(route,route.dropFirst()) {
+        let u=normalize(b-a), crosswise=P(-u.y,u.x)
+        let steps=Int(ceil(distance(a,b)/0.08))
+        for i in 0...steps {
+            let p=a+(b-a)*Double(i)/Double(steps)
+            for x in [-0.5,0,0.5] {
+                let q=p+crosswise*x
+                precondition(world.clear(q) && world.streetRise(q)>=0.04,"Charging path blocked at \(q)")
+            }
+        }
+    }
+    print("Verified Southern Road crossing between both parking aisles")
+    let patches:[(P,Double)]=[(P(102,-169),0.04),(P(100,-171),ParkingArea.level),(P(-33,87),ParkingArea.level),
+                             (P(74.23,-131.66),0.05),(Bertie.at(103.775,4.6),0.014),
+                             (Bertie.at(102.5,4.6),0.049),(Bertie.at(85,8.5),0.014)]
+    for (p,rise) in patches {
+        let q=world.survey.point(p,rise)
+        let hit=world.contact(q+V(0,0.3,0),q-V(0,0.1,0))!
+        print("Parking impact",p,rise,hit.point.y-q.y,hit.material)
+        precondition(hit.material == .asphalt && distance(hit.point,q)<0.00026)
+    }
     let town=world.town
     precondition(town.bays.count==27 && Set(town.bayIDs).count==27)
     precondition(Set(town.charging)==Set(ParkingArea.groups.flatMap{$0}))

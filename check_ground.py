@@ -1,4 +1,4 @@
-"""Check the native renderer's overhead road, flagstone and sett camera translations."""
+"""Check the native renderer's overhead road, car park, flagstone and sett camera translations."""
 from pathlib import Path
 import warnings
 
@@ -16,7 +16,7 @@ def view(material, index):
             return src.read([1, 2, 3]).mean(axis=0)
 
 
-for material in ('road', 'stone', 'setts'):
+for material in ('road', 'lot', 'path', 'yard', 'stone', 'setts'):
     a, b = [view(material, i) for i in range(2)]
     # Compare local contrast so slab colours and broad lighting gradients
     # cannot mask sliding or missing high-frequency detail.

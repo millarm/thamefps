@@ -340,7 +340,7 @@ extension World {
         let origin=P(608.03,786.99)
         func pt(_ x:Double,_ z:Double)->P {origin+u*x+n*z}
         func yard(_ x:Double,_ z:Double,_ width:Double,_ depth:Double){
-            surface([pt(x,z),pt(x,z+depth),pt(x+width,z+depth),pt(x+width,z)],0.014,0x747676)
+            groundPolygon([pt(x,z),pt(x,z+depth),pt(x+width,z+depth),pt(x+width,z)],0.014,0x747676)
         }
         yard(-5,-3.6,152,48.1)
         // Individual stems come from the canopy survey. Keep the low
@@ -381,9 +381,9 @@ extension World {
                 let next=x+2.55
                 if islands.contains(where:{distance($0,simd_clamp($0,P(min(x,next),2.1),P(max(x,next),7.1)))<1.38}) {continue}
                 for line in [x,next] {
-                    ribbon(Bertie.at(line,2.1),Bertie.at(line,7.1),0.084,0.049,0xddd8c9)
+                    groundStrip(Bertie.at(line,2.1),Bertie.at(line,7.1),0.084,0.049,0xddd8c9)
                 }
-                ribbon(Bertie.at(x,2.1),Bertie.at(next,2.1),0.084,0.049,0xddd8c9)
+                groundStrip(Bertie.at(x,2.1),Bertie.at(next,2.1),0.084,0.049,0xddd8c9)
             }
         }
         yard(84,42,63,119)
@@ -395,7 +395,7 @@ extension World {
             }
             let axis=turn ? u:n
             for j in 0...count {
-                ribbon(bay(Double(j),0),bay(Double(j),4.95),0.09,0.047,0xe4ddca)
+                groundStrip(bay(Double(j),0),bay(Double(j),4.95),0.09,0.047,0xe4ddca)
                 if j==count || (j+seed)%4>1 {continue}
                 let p=bay(Double(j)+0.5,2.45)
                 // Do not block a mapped access lane or place a car in a wall.
@@ -408,7 +408,7 @@ extension World {
                 }) {continue}
                 parkedCar(p,(j+seed)%3==0 ? axis:-axis,[0x48586b,0x963c37,0x474849,0xd9d8d1,0x25364b][(j+seed)%5])
             }
-            ribbon(bay(0,0),bay(Double(count),0),0.085,0.047,0xe4ddca)
+            groundStrip(bay(0,0),bay(Double(count),0),0.085,0.047,0xe4ddca)
         }
         for (i,x) in [2.4,16.3,21.3,30.9,35.9,50.4,55.4,70.7,75.7,88.4].enumerated() {
             row(x,19.5,8,i,true)
@@ -564,8 +564,8 @@ extension World {
         ribbon(at(0.25,1.04),at(44.34,1.04),1.81,0.053,0x645239)
         ribbon(at(0.25,1.96),at(44.34,1.96),0.13,0.074,0xbcb4a2)
         barrier(at(0.54,0.98),at(44.15,0.98),0.74)
-        for j in 0...16 {ribbon(bay(Double(j),2.08),bay(Double(j),7.04),0.082,0.047,0xe4ddca)}
-        ribbon(bay(0,2.08),bay(16,2.08),0.082,0.047,0xe4ddca)
+        for j in 0...16 {groundStrip(bay(Double(j),2.08),bay(Double(j),7.04),0.082,0.047,0xe4ddca)}
+        groundStrip(bay(0,2.08),bay(16,2.08),0.082,0.047,0xe4ddca)
         let paint=[0x243241,0xadb2af,0x983f37,0x50545c,0x253849,0xd3d6d3]
         for (j,slot) in b.occupied.enumerated() {
             parkedCar(bay(Double(slot)+0.5,4.56),j%2==0 ? b.n:-b.n,paint[j])

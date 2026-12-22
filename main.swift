@@ -702,7 +702,7 @@ if CommandLine.arguments.contains("--test") {
         }
         // The 1.6 m overhead view spans 800 pixels vertically. Translate
         // exactly 32 pixels at the nominal surface for registration checks.
-        for (label,origin) in [("road",spawn),("stone",P(-18,-5)),("setts",Bazaar.at(9.4,6.7))] {
+        for (label,origin) in [("road",spawn),("yard",Bertie.at(103.775,4.6)),("lot",P(100,-171)),("path",P(102,-169)),("stone",P(-18,-5)),("setts",Bazaar.at(9.4,6.7))] {
             for i in 0...1 {
                 let step=3.2*tan(57*Double.pi/360)*32/800
                 camera.position=sc(world.survey.point(origin+P(Double(i)*step,0),world.streetRise(origin)+1.6))
