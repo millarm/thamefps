@@ -163,6 +163,7 @@ if CommandLine.arguments.contains("--test") {
     checkFrontages(world)
     checkKerbCars(world)
     checkAnnexes(world)
+    checkNelsonStreet(world)
     checkMarston()
     Cromwell.check(world)
     Weldon.check(world)
