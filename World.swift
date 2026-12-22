@@ -988,6 +988,7 @@ final class World {
     var bakeryParts=[CornerPart]()
     var birdShell=[(V,V,V,SurfaceKind)]()
     var horseShell=[(V,V,V,SurfaceKind)]()
+    var charityShell=[(V,V,V,SurfaceKind)]()
     var mendShell=[(V,V,V,SurfaceKind)]()
     var petShell=[CornerPart]()
     var shotBounds=[Int:ShotBounds]()
@@ -1046,6 +1047,7 @@ final class World {
         Barns.fit(&mapped,&fitted,survey)
         ChurchCorner.fit(&fitted,survey)
         SixBells.fit(mapped,&fitted,survey)
+        Nightingale.fit(mapped,&fitted,survey)
         Bakery.fit(mapped,&fitted,survey)
         Birdcage.fit(mapped,&fitted,survey)
         BlackHorse.fit(mapped,&fitted,survey)
@@ -1292,7 +1294,7 @@ final class World {
         if GrainStore.plans.indices.contains(b.id-GrainStore.first) {return b.height}
         if Wellington.rows.indices.contains(b.id-Wellington.first) {return b.height}
         if Corbetts.rows.indices.contains(b.id-Corbetts.first) {return b.height}
-        if b.id==Bakery.id || b.id==Barns.id || ChurchCorner.houses.contains(b.id) || b.id==Birdcage.id || b.id==SixBells.id || b.id==BellsRow.id {return roofs[b.id]!.base}
+        if b.id==Nightingale.id || b.id==Bakery.id || b.id==Barns.id || ChurchCorner.houses.contains(b.id) || b.id==Birdcage.id || b.id==SixBells.id || b.id==BellsRow.id {return roofs[b.id]!.base}
         if Bazaar.contains(b.id) {return roofs[b.id]!.base}
         if b.id==EastRow.optician || SwanRow.shops[b.id] != nil {return roofs[b.id]!.base}
         if Cooperative.contains(b.id) {return b.id==Cooperative.store ? 5.85:b.height}
@@ -1394,6 +1396,8 @@ final class World {
             let model=roofs[b.id]!
             model.draw(m,h,roof,brick,customEaves:true)
             model.trim(Front(m,pts[1],pts[2]-pts[1]),h,roof,true)
+        } else if b.id==Nightingale.id {
+            roofs[b.id]!.draw(m,h,0x854d3d,0x9e503d)
         } else if b.id==Mend.id {
             roofs[b.id]!.draw(m,h,0x854d3d,0x9e503d)
         } else if Bazaar.contains(b.id) {
@@ -1451,6 +1455,10 @@ final class World {
             if b.id==98168987 && (a==pts[1] || a==pts[5]) && n.y < -0.98 {
                 m.wall(a,c,-0.5,h,brick)
                 clinicFront(Front(m,(a+c)/2,u),len)
+                continue
+            }
+            if b.id==Nightingale.id && a==Nightingale.left && c==Nightingale.right {
+                charityFront(m)
                 continue
             }
             if b.id==Mend.id && a==Mend.left && c==Mend.right {

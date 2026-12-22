@@ -150,6 +150,7 @@ if CommandLine.arguments.contains("--test") {
     checkFittedFootways()
     checkGarages()
     world.turf.check(world)
+    try Nightingale.check(world)
     checkContacts()
     try checkSurfaces()
     checkMarks()
@@ -239,6 +240,30 @@ if CommandLine.arguments.contains("--test") {
         try Soundscape.outdoorDemo()
         let renderer=SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil)
         renderer.scene=world.scene; renderer.pointOfView=camera
+        let rotation=camera.eulerAngles, place=camera.position, originalFov=camera.camera!.fieldOfView
+        let equipmentHidden=gun.isHidden, targetHidden=drone.isHidden
+        gun.isHidden=true
+        drone.isHidden=true
+        for (name,x,z,target,pitch,fov) in [
+            ("nightingale",3.55,11.8,3.55,0.215,43.0),
+            ("nightingale-shop",3.45,5.5,3.45,0.025,50.0),
+            ("nightingale-row",-3.01,11.216,3.162,0.16984,41.396)] {
+            let photo=name=="nightingale-row"
+            let p=Nightingale.at(x,z), d=Nightingale.at(target,0)-p
+            precondition(world.clear(p))
+            let base=world.survey.height(Nightingale.at(Nightingale.w/2,0))
+            camera.position=sc(photo ? v(p,base+1.50):world.survey.point(p,1.67+world.streetRise(p)))
+            camera.eulerAngles=sc(V(pitch,atan2(-d.x,-d.y),0))
+            camera.camera!.fieldOfView=fov
+            let shot=renderer.daylightShot(atTime:0,with:photo ? CGSize(width:1700,height:1204):CGSize(width:1200,height:800),antialiasingMode:.multisampling4X)
+            let data=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
+            try data.write(to:URL(fileURLWithPath:"build/"+name+".png"))
+        }
+        camera.eulerAngles=rotation
+        camera.position=place
+        camera.camera!.fieldOfView=originalFov
+        gun.isHidden=equipmentHidden
+        drone.isHidden=targetHidden
         let image=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:576),antialiasingMode:.multisampling2X)
         let png=NSBitmapImageRep(data:image.tiffRepresentation!)!.representation(using:.png,properties:[:])!
         try png.write(to:URL(fileURLWithPath:"build/street.png"))
