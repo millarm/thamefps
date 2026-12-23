@@ -110,6 +110,5 @@
 "9000000678": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "inferred"},
 "9000000675": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "inferred"},
 "804890548": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "basis": "inferred"},
-"804889533": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "basis": "inferred"},
-  "9000000545": {"ridge": "along", "storeys": 2, "basis": "viewed"}
+"804889533": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "basis": "inferred"}
 }

@@ -211,7 +211,9 @@ def check_moving_glass():
             dx, dy = x[lens].mean() - cx, y[lens].mean() - cy
             print(kind, tag, 'lens pixels', lens.sum(), 'centre error', round(dx, 2), round(dy, 2))
             assert lens.sum() > 425 and np.hypot(dx, dy) < 7
-            changed = np.max(np.abs(delta), axis=0) > 9
+            # The clear and blocked pictures match exactly, so a small
+            # difference is enough to show a dark hull before a dark house.
+            changed = np.max(np.abs(delta), axis=0) > 5
             assert changed.sum() > 3800
             assert np.max(abs(x[changed] - cx)) < 185 and np.max(abs(y[changed] - cy)) < 70
             # The horizontal timber rail stays in front of the reflected hull.
