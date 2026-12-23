@@ -116,6 +116,11 @@ for key,t,raw in ways:
         if key=='40405024':
             assert pts==[(991.78,783.52),(1005.32,790.84),(1008.02,805.19)]
             pts[1]=(1003.7,794.0)
+        # Mapped before the Stock Road houses, which now stand across it. The
+        # line to their west clears the surveyed trees. The real diversion has not been seen.
+        if key=='159821808':
+            assert pts[1:4]==[(1160.64,789.88),(1191.09,796.57),(1190.39,834.51)]
+            pts[2:3]=[(1180.5,794.25),(1181.8,799.5),(1181.7,809.0),(1186.3,820.2),(1190.47,830.0)]
         changes=footways.get(int(key))
         if changes:
             assert kind=='footway' and max(changes)<len(pts)

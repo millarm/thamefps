@@ -55,6 +55,15 @@ for k,r in paved.items():
     missing+=inside.difference(continuous).length
     for j in [0,-1]:
         assert junctions.setdefault(refs[j],r['points'][j])==r['points'][j]
+    if k==159821808:
+        # Moved around the Stock Road houses, which are newer than the map.
+        bend=sh.LineString(r['points'][1:8])
+        assert r['points'][:2]==source[:2].tolist() and r['points'][7:]==source[3:].tolist()
+        gap=bend.buffer(.75).difference(layers[0]).area
+        clearance=bend.distance(blocks.geometries[blocks.nearest(bend)])
+        print(k,'moved, min wall gap / missing area',round(clearance,3),round(gap,3))
+        assert clearance>2 and gap<.005
+        continue
     if k not in adjusted:
         if k not in (99843701,40413708):
             assert source.tolist()==r['points'],k
@@ -73,7 +82,7 @@ for k,r in paved.items():
     print(k,'length / max shift / min wall gap / missing area',np.round([line.length,shift,clearance,gap],3))
     assert shift<2.2 and clearance>.95 and gap<.005
     length+=line.length
-assert missing<.001 and 13953<total<13954
+assert missing<.001 and 13946<total<13947
 print('In boundary',total,'missing',missing,'overlap',rounding)
 print(len(paved),'ways,',round(surface.area),'m² of joined paving,',round(length,1),'m of adjusted routes')
 
