@@ -1,7 +1,7 @@
 {
   "9321913586": {"wall": "#c39d69", "roof": "#554847", "shapes": ["gable 0 7.4 render", "gable 13.2 19.6 render", "bay 3 1 brick"], "basis": "viewed"},
   "9000000523": {"wall": "#c18961", "roof": "#554847", "upper": "brick", "shapes": ["panel 21.6 27.8", "gable 21.6 27.8 white"], "basis": "viewed"},
-  "804675359": {"wall": "#928678", "roof": "#854d3d", "upper": "brick", "shapes": ["oriel 1", "oriel 2", "oriel 3", "oriel 4", "oriel 5", "oriel 6", "front 0.15 5.30 2.5 #928678", "front 5.63 10.78 2.5 #928678", "front 11.10 16.25 2.5 #928678", "front 16.58 21.73 2.5 #928678", "front 22.05 27.20 2.5 #928678", "front 27.53 32.68 2.5 #928678"], "basis": "viewed"},
+  "804675359": {"ridge": "along", "wall": "#928678", "roof": "#854d3d", "upper": "brick", "shapes": ["oriel 1", "oriel 2", "oriel 3", "oriel 4", "oriel 5", "oriel 6", "front 0.15 5.30 2.5 #928678", "front 5.63 10.78 2.5 #928678", "front 11.10 16.25 2.5 #928678", "front 16.58 21.73 2.5 #928678", "front 22.05 27.20 2.5 #928678", "front 27.53 32.68 2.5 #928678"], "basis": "viewed"},
   "804675358": {"wall": "#928678", "roof": "#854d3d", "shapes": ["bay 1 2 white"], "basis": "viewed"},
   "804675357": {"wall": "#a65a3f", "roof": "#494850", "upper": "brick", "shapes": ["face 0 4.52 #928678", "face 4.52 13.56 #d5a679", "bay 1 1 white", "bay 2 1 brick", "bay 3 1 brick", "bay 4 1 white", "bay 5 1 white", "bay 6 1 white"], "basis": "viewed"},
   "766732760": {"wall": "#a65a3f", "shapes": ["bay 1 1 white", "bay 2 1 white"], "basis": "viewed"},
@@ -35,7 +35,7 @@
   "766651749": {"shapes": ["upper 0.00 8.80 #e8e5da"], "basis": "viewed"},
   "766651859": {"shapes": ["porch 1"], "basis": "viewed"},
   "766651860": {"shapes": ["upper 6.52 12.15 #e8e5da", "porch 2"], "basis": "viewed"},
-  "766651900": {"shapes": ["upper 8.27 16.37 #e8e5da"], "basis": "viewed"},
+  "766651900": {"storeys": 2, "shapes": ["upper 8.27 16.37 #e8e5da"], "basis": "viewed"},
   "766651901": {"shapes": ["upper 0.00 6.23 #e8e5da"], "basis": "viewed"},
   "766651957": {"shapes": ["upper 0.00 11.78 #e8e5da"], "basis": "viewed"},
   "766734017": {"shapes": ["upper 0.00 10.23 #e8e5da"], "basis": "viewed"},
@@ -58,12 +58,12 @@
   "766734838": {"wall": "#a65a3f", "roof": "#554847", "shapes": ["gable 0 5.6 brick", "gable 9.35 14.95 brick", "hood 1", "hood 2"], "basis": "viewed"},
   "766734889": {"wall": "#a65a3f", "roof": "#854d3d", "upper": "render", "upperColour": "#c0ad90", "shapes": ["front 0 4.6 1.9 #a98b65", "front 10.85 15.45 1.9 #a98b65"], "basis": "viewed"},
   "766734890": {"wall": "#9f5340", "roof": "#494850", "upper": "render", "upperColour": "#e8e5da", "basis": "viewed"},
-  "766732239": {"wall": "#e8e5da", "roof": "#554847", "shapes": ["hood 2"], "basis": "viewed"},
+  "766732239": {"ridge": "along", "wall": "#e8e5da", "roof": "#554847", "shapes": ["hood 2"], "basis": "viewed"},
   "766731148": {"wall": "#e1c296", "roof": "#554847", "shapes": ["bay 1 1 white", "hood 1"], "basis": "viewed"},
   "766731147": {"wall": "#e1c296", "roof": "#554847", "shapes": ["bay 1 1 white", "bay 2 1 white"], "basis": "viewed"},
   "766731146": {"wall": "#e1c296", "roof": "#554847", "shapes": ["gable 1.7 5 render", "gable 6 9.3 render", "bay 1 1 white", "bay 2 1 white"], "basis": "viewed"},
   "766652263": {"wall": "#a65a3f", "roof": "#554847", "basis": "viewed"},
-  "9000000981": {"wall": "#e8e5da", "roof": "#554847", "shapes": ["face 4.6 7.6 #a65a3f"], "basis": "viewed"},
+  "9000000981": {"ridge": "along", "wall": "#e8e5da", "roof": "#554847", "shapes": ["face 4.6 7.6 #a65a3f"], "basis": "viewed"},
   "766734803": {"wall": "#b97450", "roof": "#554847", "basis": "viewed"},
   "766734802": {"wall": "#b97450", "roof": "#554847", "basis": "viewed"},
   "766733135": {"wall": "#e3dac4", "roof": "#554847", "shapes": ["front 0 6 2.6 #e3dac4"], "basis": "viewed"},
@@ -78,5 +78,6 @@
   "804723183": {"wall": "#e3dac4", "roof": "#554847", "basis": "viewed"},
   "804725394": {"wall": "#9f5340", "roof": "#554847", "shapes": ["gable 0 5 brick 1.4"], "basis": "viewed"},
   "804725393": {"wall": "#9f5340", "roof": "#554847", "shapes": ["bay 1 2 brick", "bay 2 2 brick"], "basis": "viewed"},
-  "804725303": {"wall": "#a65a3f", "roof": "#554847", "shapes": ["face 0 4.6 #e3dac4", "gable 4.6 9 brick"], "basis": "viewed"}
+  "804725303": {"wall": "#a65a3f", "roof": "#554847", "shapes": ["face 0 4.6 #e3dac4", "gable 4.6 9 brick"], "basis": "viewed"},
+  "766732853": {"storeys": 2, "basis": "viewed"}
 }
