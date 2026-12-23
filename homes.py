@@ -40,7 +40,7 @@ for k,group in homes.items():
     b=buildings[k]
     key=b['id']
     tag=tags.get(key,{})
-    if (key==9000000824 or old_rows.garage(key) or key in town['industrial'] or b['name'] or tag.get('building','yes') not in
+    if (key==9000000824 or old_rows.garage(key) or b.get('low') or key in town['industrial'] or b['name'] or tag.get('building','yes') not in
         ('yes','house','residential','terrace','detached','semidetached_house') or
         {'shop','amenity','office','tourism','industrial','healthcare'}.intersection(tag)):continue
     if str(key) not in survey['roofs']:continue
@@ -145,7 +145,7 @@ for k,group in loose.items():
     b=buildings[k]
     key=b['id']
     tag=tags.get(key,{})
-    if (key in plans or key in custom or old_rows.garage(key) or key==9000000824 or key in town['industrial'] or b['name'] or tag.get('building','yes') not in
+    if (key in plans or key in custom or old_rows.garage(key) or b.get('low') or key==9000000824 or key in town['industrial'] or b['name'] or tag.get('building','yes') not in
         ('yes','house','residential','terrace','detached','semidetached_house') or
         {'shop','amenity','office','tourism','industrial','healthcare'}.intersection(tag)):continue
     if str(key) not in survey['roofs']:continue

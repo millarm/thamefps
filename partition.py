@@ -86,3 +86,54 @@ def parts(poly, xy, z, train, price=16):
         inside = (local[:, 0] >= b[0]) & (local[:, 0] < b[1]) & (local[:, 1] >= b[2]) & (local[:, 1] < b[3])
         out.append((shape, kind, float(np.median(z[inside & train])), inside))
     return out
+
+
+FIRST = 9630000000
+
+
+def owns(key):
+    return FIRST <= int(key) < FIRST+100000
+
+
+def tidy(shape):
+    """Drop slivers and leave a thin gap to the next part."""
+    shape = shape.buffer(-1.05, join_style='mitre').buffer(1.02, join_style='mitre')
+    pieces = [p for p in sh.get_parts(shape) if p.geom_type == 'Polygon' and p.area > 12 and not p.interiors]
+    return max(pieces, key=lambda p: p.area).simplify(.1) if pieces else None
+
+
+def rebuild(extra, heights, roof, sample):
+    """Divide the blocks listed in merged.json, found by their centres."""
+    import json
+    centres = sh.points(json.load(open('merged.json')))
+    made = blocks = 0
+    for b in list(extra):
+        poly = sh.Polygon(b['points'])
+        if not sh.dwithin(poly.representative_point(), centres, .3).any():
+            continue
+        data = sample(poly)
+        if data is None:
+            continue
+        out = []
+        for shape, _, median, _ in parts(poly, *data):
+            cut = tidy(shape.intersection(poly)) if median > 2.1 else None
+            if cut is not None:
+                out.append((cut, roof(cut) or [round(min(median, 9.), 2), round(min(median, 9.)+.4, 2)], median))
+        if len(out) < 2:
+            continue
+        blocks += 1
+        tall = max(q[2] for q in out) > 4.6
+        extra.remove(b)
+        heights.pop(b['id'])
+        # Materials follow the id modulo 3 to 6. A step of 6,000 shares them.
+        for i, (cut, h, median) in enumerate(out):
+            made += 1
+            ring = np.array(cut.exterior.coords)[:-1]
+            if cut.exterior.is_ccw:
+                ring = ring[::-1]
+            entry = dict(id=FIRST+blocks+6000*i, name='', height=h[0], points=ring.round(2).tolist())
+            if tall and median < 4:
+                entry['low'] = True
+            heights[entry['id']] = h
+            extra.append(entry)
+    print('Merged outlines divided', blocks, 'into', made, 'parts')
