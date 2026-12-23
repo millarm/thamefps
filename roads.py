@@ -38,9 +38,10 @@ for r in town['roads']:
     ring=t.get('junction')=='roundabout'
     one=t.get('oneway')=='yes'
     w=r['width']
-    # Churchill Crescent is a one-way loop, but has a full-width carriageway
-    # and a pavement on each side.
-    if one and not ring and t.get('lanes')!='2' and r['name']!='Churchill Crescent':w=min(w,4.2)
+    # These one-way residential streets have a full-width carriageway and a
+    # pavement on each side.
+    full=r['name'] in ('Churchill Crescent','Hampden Avenue','Broadwaters Avenue')
+    if one and not ring and t.get('lanes')!='2' and not full:w=min(w,4.2)
     if ring:circles.append(line)
     motor.append((line,w,t))
     surfaces.append(line.buffer(w/2,quad_segs=4))

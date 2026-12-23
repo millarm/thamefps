@@ -285,7 +285,9 @@ extension World {
                 let low=max(head+0.13,base+storey-0.33), top=max(low+0.42,min(height-1.9,base+storey+0.30))
                 strip=(min(strip?.0 ?? low,low),max(strip?.1 ?? top,top))
             }
-            let boarding = !tiled && !abingdon && !StockRoad.contains(id) && home.garageRun==nil && upper && (lea || (home.style=="south" && id%3==0))
+            let rendered=Frontages.local.rendered.contains(id), brickwork=rendered || Frontages.local.plain.contains(id)
+            if rendered && upper {front.panel(0,0.021,width-0.02,base+storey,height-0.15,[0xe3dac4,0xe8e5da,0xd8d2c4][id/3%3])}
+            let boarding = !brickwork && !tiled && !abingdon && !StockRoad.contains(id) && home.garageRun==nil && upper && (lea || (home.style=="south" && id%3==0))
             if boarding {
                 let w=lea ? min(width*0.36,2.18):width-0.07
                 let offset=lea ? main:0

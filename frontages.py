@@ -182,6 +182,31 @@ def boundaries():
             yield dict(a=p.round(2).tolist(), b=q.round(2).tolist(), height=round(float(top), 2), hedge=bool(hedge), home=int(key))
 
 
+def finishes():
+    """Upper floors in render, and plain brick, on three streets I could view.
+
+    Broadwaters Avenue and the south-east end of Chinnor Road have pale render
+    over brick on most blocks. Hampden Avenue is brick. Which houses have the
+    render is a guess that leaves out about a third of them.
+    """
+    roads = [(r['name'], sh.LineString(r['points'])) for r in town['roads'] if r['name'] and r['width'] >= 3.5]
+    rendered, plain = [], []
+    for key, h in homes.items():
+        if h['style'] != 'south' or roofs[key]['base'] < 4:
+            continue
+        a, b = np.array(h['a']), np.array(h['b'])
+        middle = (a + b) / 2
+        out = np.array([a[1] - b[1], b[0] - a[0]]) / np.linalg.norm(b - a)
+        name, line = min(roads, key=lambda r: r[1].distance(sh.Point(middle + out * 6)))
+        if line.distance(sh.Point(middle)) > 22:
+            continue
+        if name == 'Broadwaters Avenue' or name == 'Chinnor Road' and middle[1] > 560:
+            (plain if int(key) % 3 == 1 else rendered).append(int(key))
+        elif name == 'Hampden Avenue':
+            plain.append(int(key))
+    return rendered, plain
+
+
 def tiled_fronts():
     """Two-storey houses on Cotmore Gardens, which share one local design.
 
@@ -199,6 +224,8 @@ def tiled_fronts():
 
 if __name__ == '__main__':
     result = dict(chimneys=list(chimneys()), boundaries=list(boundaries()), tiled=list(tiled_fronts()))
+    result['rendered'], result['plain'] = finishes()
+    print(len(result['rendered']), 'rendered upper floors,', len(result['plain']), 'plain brick')
     print(len(result['tiled']), 'tiled fronts')
     result['boundaries'] += old_rows.walls()
     b = result['boundaries']
