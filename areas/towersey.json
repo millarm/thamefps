@@ -5,7 +5,7 @@
   "766734522": {"wall": "#b97450", "roof": "#554847", "shapes": ["panel 0 7.2"], "basis": "viewed"},
   "766734523": {"wall": "#b97450", "roof": "#554847", "upper": "boarding", "upperColour": "#e7e4d9", "shapes": ["chimney 1", "piers"], "basis": "viewed"},
   "766734891": {"shapes": ["gable 0 6.5 tiled", "gable 6.6 13.1 tiled", "porch 1"], "basis": "viewed"},
-  "766735007": {"wall": "#a65a3f", "shapes": ["brick 1", "bay 1 1 brick"], "basis": "viewed"},
+  "766735007": {"ridge": "pitched", "wall": "#a65a3f", "shapes": ["brick 1", "bay 1 1 brick"], "basis": "viewed"},
   "766735008": {"upper": "render", "upperColour": "#a2937a", "shapes": ["gable 0 6.4 slats", "gable 6.5 13 slats"], "basis": "viewed"},
   "766735009": {"wall": "#e8e5da", "shapes": ["bay 1 1 white"], "basis": "viewed"},
   "766735266": {"shapes": ["timber 0 6.1", "timber 10.5 16.6", "gable 0 6.1 timber", "gable 10.5 16.6 timber"], "basis": "viewed"},

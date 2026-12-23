@@ -47,6 +47,10 @@ BASELINE = {
     (75.27, -395.99),
 }
 
+# Arrays that later roof surveys leave without a slope. The hip end fitted near
+# this one covers about 8 square metres, and eight modules need 14.
+LATER = {(528.04, 258.12)}
+
 
 def audit(log):
     town = json.loads(Path('town.json').read_text())
@@ -58,15 +62,15 @@ def audit(log):
         if tags.get('generator:source') == 'solar' and tags.get('location') == 'roof':
             p = (round((float(node.get('lon'))-lon)*69060,2),
                  round((lat-float(node.get('lat')))*111260,2))
-            if p in BASELINE:
+            if p in BASELINE | LATER:
                 source[p] = (node.get('id'),int(tags['generator:solar:modules']))
-    assert len(source) == len(BASELINE) == 28
+    assert source.keys() == BASELINE | LATER and len(BASELINE) == 28
     unplaced = {(float(x),float(y)): reason for x,y,reason in re.findall(
         r'Unresolved solar SIMD2<Double>\(([-.\d]+), ([-.\d]+)\) (.+)',log)}
     placed,total,modules,mapped = map(int,re.search(
         r'Placed (\d+) of (\d+) mapped solar arrays with (\d+) of (\d+) modules',log).groups())
     assert total == len(outer['solar']) == placed+len(unplaced)
-    assert unplaced.keys() <= BASELINE and (560.32,294.98) in unplaced
+    assert unplaced.keys() <= BASELINE | LATER and (560.32,294.98) in unplaced
     assert mapped + sum(source[p][1] for p in unplaced) == sum(r[3] for r in outer['solar'])
     sites = {s['building']['id']: sh.Polygon(s['building']['points']) for s in outer['sites']}
     recovered = {}
