@@ -15,6 +15,7 @@ import stock
 import clipped
 import lea_dormers
 import partition
+import positions
 
 town=json.load(open('town.json'))
 lon,lat=town['origin']
@@ -22,8 +23,9 @@ to_grid=registration(legacy=True)
 def local(x,y):
     a,b=to_grid.transform(x,y,direction='INVERSE')
     return (a-lon)*69060,(lat-b)*111260
-def pixel(x,y):
-    a,b=to_grid.transform(lon+x/69060,lat-y/111260)
+true_grid=registration()
+def pixel(x,y,grid=to_grid):
+    a,b=grid.transform(lon+x/69060,lat-y/111260)
     return a-469000,207100-b
 
 with rasterio.open('build/ground.tif') as dtm, rasterio.open('build/surface.tif') as dsm:
@@ -38,12 +40,17 @@ smooth=gaussian_filter(ground,4)
 elev=smooth[py.astype(int),px.astype(int)]
 print('Terrain range and origin (m ODN)',elev.min(),elev.max(),elev[110,155])
 boundary=sh.Polygon(town['boundary']).buffer(0)
+placed=[sh.Polygon(b['points']).buffer(0) for b in town['buildings']]
+# Choose the extra outlines with the mapped positions, so that their ids stay
+# the same whatever positions.py moves.
+town['buildings']=positions.mapped(town)
+moved=positions.shifts()
 original=[sh.Polygon(b['points']).buffer(0) for b in town['buildings']]
 index=sh.STRtree(original)
 roads=sh.STRtree([sh.LineString(r['points']).buffer(r['width']/2) for r in town['roads'] if r['width']>=3.5])
-def roof(poly):
+def roof(poly,grid=to_grid):
     # Reject street pixels along the boundary and use robust roof quantiles.
-    x,y=pixel(*np.array(poly.exterior.coords).T)
+    x,y=pixel(*np.array(poly.exterior.coords).T,grid)
     outline=sh.Polygon(np.stack([x,y],axis=1)).buffer(-0.65)
     if outline.is_empty:return None
     l,t,r,b=map(int,outline.bounds)
@@ -57,9 +64,11 @@ def roof(poly):
     return [round(float(eave),2),round(float(min(high,eave+4.5)),2)]
 
 heights={}
-for b,p in zip(town['buildings'],original):
+for b,p in zip(town['buildings'],placed):
     if p.geom_type=='Polygon' and not p.is_empty:
-        h=roof(p)
+        # Outlines that positions.py moved are true to the ground, so they need
+        # the accurate conversion. The rest keep the one they were fitted with.
+        h=roof(p,true_grid if b['id'] in moved else to_grid)
         if h:heights[b['id']]=h
 print('OSM roof matches',len(heights),'hall',heights.get(220669954))
 extra=[]
@@ -186,7 +195,7 @@ penetration=uniform_filter((top-height>1.0).astype(np.float32),5)
 canopy=gaussian_filter(top,0.82)
 yy,xx=np.where((canopy>2.25) & (penetration>0.17) & (canopy==maximum_filter(canopy,3)))
 tx,ty=local(xx+469000.5,207099.5-yy)
-mask=sh.STRtree([p.buffer(1.35) for p in original]+[sh.Polygon(b['points']).buffer(1.35) for b in extra]
+mask=sh.STRtree([p.buffer(1.35) for p in placed]+[sh.Polygon(b['points']).buffer(1.35) for b in extra]
     +[sh.LineString(r['points']).buffer(r['width']/2+0.65) for r in town['roads']]
     +[sh.LineString(s).buffer(1.95) for s in town['streams']]
     +[sh.Point(a).buffer(3.0) for a in town['trees']])

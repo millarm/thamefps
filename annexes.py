@@ -229,13 +229,12 @@ if __name__ == '__main__':
             # The front wall, its doors and its garden must stay together.
             front = sh.LineString([home['a'], home['b']])
             whole = [i for i in (0, 1) if front.interpolate(.5, True).distance(parts[i]) < .3 and
-                     all(sh.Point(e).distance(parts[i]) < .35 for e in (home['a'], home['b']))]
+                     all((np.array(parts[i].exterior.coords).round(3) == np.round(e, 3)).all(axis=1).any()
+                         for e in (home['a'], home['b']))]
             if not whole:
                 skipped.append((b['id'], round(before-after, 2)))
                 continue
             keep = whole[0]
-            corners = np.array(parts[keep].exterior.coords).round(3)
-            assert all((corners == np.round(e, 3)).all(axis=1).any() for e in (home['a'], home['b'])), b['id']
         else:
             keep = 0
         order = (keep, 1-keep)

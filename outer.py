@@ -6,6 +6,7 @@ import json, math
 import xml.etree.ElementTree as E
 import numpy as np, rasterio, shapely as sh
 from national_grid import registration
+import positions
 from solar_sites import recover
 
 town=json.load(open('town.json'));survey=json.load(open('survey.json'));roofs=json.load(open('roofs.json'))
@@ -28,6 +29,15 @@ for n in root.findall('node'):
     if not count.isdigit():unknown+=1
     # Ten is the usual domestic array where the count is not mapped.
     solar.append([*at[n.get('id')],float(t.get('direction','180')),int(count) if count.isdigit() else 10])
+
+# Arrays were mapped on the same images as the roofs. Where positions.py moved
+# the building, add its offset so that the array stays on the roof.
+moves=positions.shifts()
+outlines=[(b['id'],sh.Polygon(b['points']).buffer(0)) for b in positions.mapped(town)]
+houses=sh.STRtree([p for _,p in outlines])
+for row in solar:
+    k=houses.query_nearest(sh.Point(row[:2]),max_distance=3.5,all_matches=False)
+    if len(k) and outlines[k[0]][0] in moves:row.extend(moves[outlines[k[0]][0]])
 
 near=bound.buffer(180);field=bound.buffer(40)
 lines=[]

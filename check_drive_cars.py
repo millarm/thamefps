@@ -19,6 +19,8 @@ def check(renders):
     public = sh.STRtree(sh.polygons(np.array(streets['road']+streets['walk'])))
     walks, bodies, gaps, feet, residuals = [], [], [], [], []
     plates = 0
+    trees = sh.MultiPoint([q[:2] for q in load('survey')['trees']+load('town')['trees']]+
+                         [(q['x'],q['z']) for q in load('gardens') if q['height'] > .8])
     for i, site in enumerate(sites,160):
         plan = home[str(site['home'])]
         j = site['bay']
@@ -55,9 +57,11 @@ def check(renders):
         # So can a car parked at the kerb.
         others = np.delete(probes[:,[0,2]], i, axis=0)
         parked = min(view.distance(sh.Point(q)) for q in others) < 1.6
-        if renders and (hidden or parked):
-            print(i, 'plate behind', 'a garden hedge,' if hidden else 'a parked car,', 'not checked')
-        if renders and not hidden and not parked:
+        # Or a surveyed tree or garden shrub.
+        planted = view.distance(trees) < .9
+        if renders and (hidden or parked or planted):
+            print(i, 'plate behind', 'a garden hedge,' if hidden else 'a parked car,' if parked else 'a tree or shrub,', 'not checked')
+        if renders and not hidden and not parked and not planted:
             plates += 1
             image = read(f'build/drive-car-{i}.png')
             assert image.shape==(3,768,1024)

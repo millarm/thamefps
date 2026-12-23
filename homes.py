@@ -152,7 +152,9 @@ for k,group in loose.items():
     if str(key) not in survey['roofs']:continue
     h,peak=survey['roofs'][str(key)]
     poly=polys[k]
-    if not 2.19<h<8.5 or not 3.65<peak<11 or not 36<poly.area<520:continue
+    # Terraces of tall houses can pass 11 m to the ridge.
+    tall=12 if len(np.unique(np.round(group,1),axis=0))>=4 else 11
+    if not 2.19<h<8.5 or not 3.65<peak<tall or not 36<poly.area<520:continue
     if not boundary.contains(poly) or poly.distance(sh.Point(0,0))<218:continue
     if len(works.query(poly.buffer(45),predicate='intersects')):continue
     corners=np.array(b['points'])
