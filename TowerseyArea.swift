@@ -12,7 +12,8 @@ import simd
 ///     porch 1            gabled porch on two posts
 ///     bay 1 2 dark       bay with 1 or 2 floors. "white" and "brick" name the walls, "mixed" is brick
 ///                        under a white gable, "timbered" is white under a dark timbered gable,
-///                        and "dark" adds crossed timbers between the floors
+///                        and "dark" adds crossed timbers between the floors. "flat" is white with a
+///                        level top, to stand below an attic
 ///     gable 0 6.5 tiled  gable rising from the eaves: "brick", "tiled", "render", "timber" (cream and
 ///                        dark), "slats" (dark strips on the upper wall colour) or "coping" (plain brick).
 ///                        A third number limits its height
@@ -190,7 +191,8 @@ extension World {
                             nelsonSash(g,0,d-0.14,sill,top,0.012,probe,id+number*7+seed+Int(s),lights:1)
                         }
                     }
-                    let end=floors==2 ? height-0.02:h.head+0.18
+                    let flat=shape.style=="flat", end=flat ? (h.upper?.upperBound ?? h.head)+0.2:floors==2 ? height-0.02:h.head+0.18
+                    if flat {f.box(0,d/2,2*w+0.2,d+0.2,end,end+0.1,white)}
                     f.box(0,d/2,2*w,d,h.base-0.4,end,wall)
                     light(h.base+0.72,h.head,1)
                     if floors==2, let upper=h.upper {
@@ -213,7 +215,7 @@ extension World {
                         f.box(0,z/2,2*e,z,end-0.07,end,white)
                     }
                 }
-                if floors==2 {gable(h.main-w-0.05,h.main+w+0.05,d+0.01,shape.style,(w+0.05)*1.05)}
+                if floors==2 && shape.style != "flat" {gable(h.main-w-0.05,h.main+w+0.05,d+0.01,shape.style,(w+0.05)*1.05)}
                 let c=[P(-w,0),P(-w,d),P(w,d),P(w,0)].map{home.point(h.main+$0.x,$0.y)}
                 for (a,b) in zip(c,c.dropFirst()) {barrier(a,b,0.02)}
                 Areas.cover(c)

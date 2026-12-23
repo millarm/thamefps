@@ -1,7 +1,7 @@
 {
   "9321913586": {"wall": "#c39d69", "roof": "#554847", "shapes": ["gable 0 7.4 render", "gable 13.2 19.6 render", "bay 3 1 brick"], "basis": "viewed"},
   "9000000523": {"wall": "#c18961", "roof": "#554847", "upper": "brick", "shapes": ["panel 21.6 27.8", "gable 21.6 27.8 white"], "basis": "viewed"},
-  "804675359": {"ridge": "along", "wall": "#928678", "roof": "#854d3d", "upper": "brick", "shapes": ["oriel 1", "oriel 2", "oriel 3", "oriel 4", "oriel 5", "oriel 6", "front 0.15 5.30 2.5 #928678", "front 5.63 10.78 2.5 #928678", "front 11.10 16.25 2.5 #928678", "front 16.58 21.73 2.5 #928678", "front 22.05 27.20 2.5 #928678", "front 27.53 32.68 2.5 #928678"], "basis": "viewed"},
+  "804675359": {"ridge": "along", "wall": "#928678", "roof": "#854d3d", "upper": "brick", "shapes": ["rubble 1", "rubble 2", "rubble 3", "rubble 4", "attic 1", "attic 2", "attic 3", "attic 4", "bay 1 2 flat", "bay 2 2 flat", "bay 3 2 flat", "bay 4 2 flat"], "basis": "viewed", "at": 21.9, "cut": 4, "doors": "right", "second": ["paint 1", "paint 2", "bay 1 2 white", "bay 2 2 white"], "eaves": 6.9},
   "804675358": {"wall": "#928678", "roof": "#854d3d", "shapes": ["bay 1 2 white"], "basis": "viewed"},
   "804675357": {"wall": "#a65a3f", "roof": "#494850", "upper": "brick", "shapes": ["face 0 4.52 #928678", "face 4.52 13.56 #d5a679", "bay 1 1 white", "bay 2 1 brick", "bay 3 1 brick", "bay 4 1 white", "bay 5 1 white", "bay 6 1 white"], "basis": "viewed"},
   "766732760": {"wall": "#a65a3f", "shapes": ["bay 1 1 white", "bay 2 1 white"], "basis": "viewed"},

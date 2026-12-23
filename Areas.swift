@@ -25,6 +25,9 @@ struct LocalHouse:Decodable {
     var second:[String]?=nil
     /// Read by front_cuts.py: 2 keeps room for upstairs windows after a cut.
     var floors:Int?=nil
+    /// A garage door in the low part beside a divided house: its two ends in
+    /// metres from the left end of the remaining front.
+    var beside:[Double]?=nil, besideColour:String?=nil
     func has(_ shape:String)->Bool {shapes?.contains(shape) == true}
     /// "paint 2" and "brick 2" set the finish of one house in a row, counted
     /// from 1. A pale wall colour means that every house is painted. The
@@ -87,7 +90,18 @@ extension World {
     /// Called once for each listed house, after its shared front is drawn.
     /// Heights are above `ground`. Set the batch offset inside parkMesh.
     func localDetails(_ home:Home,_ id:Int,_ ground:Double,_ height:Double,_ tile:Int,_ probe:Int) {
-        guard let house=Areas.houses[id], house.shapes?.isEmpty == false else {return}
+        guard let house=Areas.houses[id] else {return}
+        if let ends=house.beside {
+            let p=home.point((ends[0]+ends[1])/2,0), w=ends[1]-ends[0], base=survey.height(p)-ground, tint=Areas.colour(house.besideColour) ?? 0xe9e6dc
+            parkMesh(p,home.u) { f in
+                f.m.offset=ground
+                f.box(0,0.02,w+0.16,0.06,base-0.05,base+2.18,0xe9e6dc)
+                f.panel(0,0.055,w,base+0.02,base+2.1,tint)
+                for i in 1...6 {f.panel(0,0.06,w,base+Double(i)*0.3,base+Double(i)*0.3+0.02,0x2a2a2a)}
+            }
+            self.tile(p).offset=0
+        }
+        guard house.shapes?.isEmpty == false else {return}
         switch Areas.kit(id) {
         case "lea-park":leaParkDetails(home,id,house,ground,height,tile,probe)
         case "hampden":hampdenDetails(home,id,house,ground,height,tile,probe)
