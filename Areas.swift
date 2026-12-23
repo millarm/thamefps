@@ -16,7 +16,7 @@ struct LocalHouse:Decodable {
     /// The neighbourhood whose shapes this house uses, if not its own.
     let kit:String?
     /// False where the real houses have no chimney.
-    let chimneys:Bool?
+    var chimneys:Bool?=nil
     /// "viewed" where a real view supports the entry, otherwise "inferred".
     let basis:String
     func has(_ shape:String)->Bool {shapes?.contains(shape) == true}
