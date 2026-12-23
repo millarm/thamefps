@@ -846,8 +846,8 @@ extension World {
             for j in home.runs.indices where home.runs[j]>3.6 {
                 let seed=id+j*37
                 if seed%5==1 {continue}
-                let width=limits[j+1]-limits[j], side=seed%2==0 ? 1.0:-1.0
-                let x=(limits[j]+limits[j+1])/2-side*min(0.224*width,2.52)
+                let width=limits[j+1]-limits[j]
+                let x=(limits[j]+limits[j+1])/2+home.places(id,j).main
                 let size=min(1.46,0.16*width), height=0.36+gardens.next()*0.57
                 let free = !Areas.covered(home.point(x,0.95),0)
                 for d in stride(from:-size,to:size,by:0.27) {

@@ -69,7 +69,7 @@
 "804889598": {"wall": "#98533d", "roof": "#554847", "upper": "boarding", "upperColour": "#e7e4d9", "doors": ["right", "left"], "shapes": ["cromwell flat:1", "cromwell room:1", "towersey canopy 1", "towersey piers"], "basis": "viewed"},
 "804889827": {"wall": "#98533d", "roof": "#554847", "upper": "boarding", "upperColour": "#e7e4d9", "doors": ["left", "right"], "shapes": ["towersey canopy 1", "towersey canopy 2", "towersey piers"], "basis": "viewed"},
 "804722639": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "doors": ["left", "right"], "shapes": ["cromwell flat", "cromwell ends"], "basis": "viewed"},
-"804722640": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "doors": ["left", "right"], "shapes": ["cromwell flat", "cromwell ends"], "basis": "viewed"},
+"804722640": {"ridge": "pitched", "wall": "#98533d", "roof": "#554847", "upper": "brick", "doors": ["left", "right"], "shapes": ["cromwell flat", "cromwell ends"], "basis": "viewed"},
 "804890527": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "doors": ["left", "right"], "shapes": ["cromwell flat:0", "lea garage:1", "cromwell ends"], "basis": "viewed"},
 "804890528": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "doors": ["left", "right"], "shapes": ["cromwell flat:0", "lea garage:1", "cromwell ends"], "basis": "viewed"},
 "804890529": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "doors": ["left", "right"], "shapes": ["cromwell flat:0", "lea garage:1", "cromwell ends"], "basis": "viewed"},
@@ -110,5 +110,6 @@
 "9000000678": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "inferred"},
 "9000000675": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "inferred"},
 "804890548": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "basis": "inferred"},
-"804889533": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "basis": "inferred"}
+"804889533": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "basis": "inferred"},
+  "9000000545": {"ridge": "along", "storeys": 2, "basis": "viewed"}
 }
