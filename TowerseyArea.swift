@@ -159,6 +159,7 @@ extension World {
                     f.box(0,d/2,2*w,d,low-0.08,low,white)
                     f.m.tri(f.pos(-w,d,low),f.pos(w,d,low),f.pos(0,d,peak-0.05),white)
                 }
+                Areas.cover([P(-w,0),P(-w,d),P(w,d),P(w,0)].map{home.point(h.door+$0.x,$0.y)})
                 for s in [-1.0,1.0] {let p=home.point(h.door+s*(w-0.06),d-0.06);barrier(p,p+home.u*0.001,0.06)}
             case "bay":
                 let h=unit(), floors=Int(shape.values[1]), d=TowerseyShape.bay, w=max(1.0,h.window/2+0.22)
@@ -198,6 +199,7 @@ extension World {
                 if floors==2 {gable(h.main-w-0.05,h.main+w+0.05,d+0.01,shape.style,(w+0.05)*1.05)}
                 let c=[P(-w,0),P(-w,d),P(w,d),P(w,0)].map{home.point(h.main+$0.x,$0.y)}
                 for (a,b) in zip(c,c.dropFirst()) {barrier(a,b,0.02)}
+                Areas.cover(c)
             case "gable":
                 gable(shape.values[0],shape.values[1],0.4,shape.style,shape.values.count>2 ? shape.values[2]:(shape.values[1]-shape.values[0])*0.5)
             case "timber","panel":

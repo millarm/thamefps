@@ -106,6 +106,7 @@ extension World {
             }
             if has("porch") {
                 HampdenArea.porches.append((id,p.middle+p.door))
+                Areas.cover([P(-1.15,0),P(-1.15,1.25),P(1.15,1.25),P(1.15,0)].map{home.point(p.middle+p.door+$0.x,$0.y)})
                 for s in [-1.0,1.0] {
                     let q=home.point(p.middle+p.door+s*1.02,1.13)
                     barrier(q,q+home.n*0.02,0.06)

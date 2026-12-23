@@ -29,9 +29,23 @@ struct LocalHouse:Decodable {
 enum Areas {
     static let names=["lea-park","hampden","towersey"]
     static var houses=[Int:LocalHouse](), area=[Int:String]()
+    /// Ground that local garages, bays, porches and drives cover, as corners
+    /// in metres. Garden plants keep clear of it.
+    private static var pads=[PKey:[[P]]]()
+    static func cover(_ corners:[P]) {
+        for key in Set(corners.map{PKey(floor($0/16))}) {pads[key,default:[]].append(corners)}
+    }
+    static func covered(_ p:P,_ radius:Double)->Bool {
+        guard !pads.isEmpty else {return false}
+        let around=[P(0,0),P(radius,0),P(-radius,0),P(0,radius),P(0,-radius)].map{p+$0}
+        return around.contains{q in
+            let k=floor(q/16)
+            return [-1.0,0,1].contains{x in [-1.0,0,1].contains{y in pads[PKey(k+P(x,y))]?.contains{inside(q,$0)} == true}}
+        }
+    }
     static func colour(_ text:String?)->Int? {text.flatMap{$0.count==7 && $0.hasPrefix("#") ? Int($0.dropFirst(),radix:16):nil}}
     static func load(_ folder:URL) throws {
-        houses=[:];area=[:]
+        houses=[:];area=[:];pads=[:]
         for name in names {
             let rows=try JSONDecoder().decode([String:LocalHouse].self,from:Data(contentsOf:folder.appendingPathComponent("area-\(name).json")))
             for (key,house) in rows {

@@ -76,6 +76,7 @@ private struct LeaPlot {
     func solid(_ cx:Double,_ half:Double,_ depth:Double,_ top:Double) {
         let c=[P(-half,0),P(-half,depth),P(half,depth),P(half,0)].map{home.point(x+cx+$0.x,$0.y)}
         for (a,b) in zip(c,c.dropFirst()) {world.barrier(a,b,0.02)}
+        Areas.cover(c)
         LeaPark.blocks.append(.init(id:id,x:x+cx,half:half,depth:depth,top:top))
     }
     /// A gabled roof whose ridge runs towards the street.
@@ -116,6 +117,7 @@ private struct LeaPlot {
         func end(_ u:Double)->Double {min(home.runs[j]+1.5,mid+max(-0.35,min(0.35,lean))*(u-door))-0.05}
         let l=cx-half, r=cx+half, steps=max(1,Int(ceil((max(end(l),end(r))-depth)/1.5)))
         guard min(end(l),end(r))>depth+1 else {return}
+        Areas.cover([home.point(x+l,0),home.point(x+l,end(l)),home.point(x+r,end(r)),home.point(x+r,0)])
         for i in 0..<steps {
             let s=Double(i)/Double(steps), t=Double(i+1)/Double(steps)
             func at(_ u:Double,_ k:Double)->P {home.point(x+u,depth+(end(u)-depth)*k)}
