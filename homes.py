@@ -7,10 +7,12 @@ from collections import Counter, defaultdict
 import glob
 import json
 import re
+from pathlib import Path
 import marston
 import area_doors
 import lea_dormers
 import old_rows
+import lost_houses
 import weldon
 import arnold
 import blake
@@ -24,12 +26,17 @@ lon,lat=town['origin']
 pts=(np.loadtxt('build/thame-points.csv',delimiter=',')[:,::-1]-[lon,lat])*[69060,-111260]
 buildings=town['buildings']+survey['buildings']
 polys=[sh.Polygon(b['points']).buffer(0) for b in buildings]
+yards={int(k) for k in json.loads(Path('yard_garages.json').read_text())}
 bt=sh.STRtree(polys)
 ids,indices=bt.query(sh.points(pts),predicate='within')
 homes=defaultdict(list)
 unique=Counter(ids)
 for i,k in zip(ids,indices):
     if unique[i]==1:homes[k].append(pts[i])
+# The map gives the addresses of these houses to the garages beside them.
+for k,b in enumerate(buildings):
+    if lost_houses.FIRST<=b['id']<lost_houses.FIRST+1000 and not homes.get(k):
+        homes[k]=[np.array(polys[k].centroid.coords[0])]
 data=ET.parse('thame.osm')
 tags={int(w.get('id')):{t.get('k'):t.get('v') for t in w.findall('tag')} for w in data.findall('way') if w.find("tag[@k='building']") is not None}
 roads=[r for r in town['roads'] if r['width']>=3.5]
@@ -42,7 +49,7 @@ for k,group in homes.items():
     b=buildings[k]
     key=b['id']
     tag=tags.get(key,{})
-    if (key==9000000824 or old_rows.garage(key) or b.get('low') or key in town['industrial'] or b['name'] or tag.get('building','yes') not in
+    if (key in yards or key==9000000824 or old_rows.garage(key) or b.get('low') or key in town['industrial'] or b['name'] or tag.get('building','yes') not in
         ('yes','house','residential','terrace','detached','semidetached_house') or
         {'shop','amenity','office','tourism','industrial','healthcare'}.intersection(tag)):continue
     if str(key) not in survey['roofs']:continue
@@ -147,7 +154,7 @@ for k,group in loose.items():
     b=buildings[k]
     key=b['id']
     tag=tags.get(key,{})
-    if (key in plans or key in custom or old_rows.garage(key) or b.get('low') or key==9000000824 or key in town['industrial'] or b['name'] or tag.get('building','yes') not in
+    if (key in yards or key in plans or key in custom or old_rows.garage(key) or b.get('low') or key==9000000824 or key in town['industrial'] or b['name'] or tag.get('building','yes') not in
         ('yes','house','residential','terrace','detached','semidetached_house') or
         {'shop','amenity','office','tourism','industrial','healthcare'}.intersection(tag)):continue
     if str(key) not in survey['roofs']:continue
