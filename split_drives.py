@@ -5,6 +5,9 @@ only if it is deep and wide enough for a car, its door would face a road, and
 a straight strip from the door to the public road or pavement is clear. Other
 low walls that face a road get a window. Doors, windows and paving are
 estimates. The part's position and height come from the survey.
+
+"beside" in an areas entry places a garage door in the low part of a house that
+front_cuts.py divides. That door gets paving too, where the way is clear.
 """
 import json
 from pathlib import Path
@@ -29,6 +32,19 @@ def pads(margin=.15):
     # Imported here because lea_dormers.py runs later than this file.
     import lea_dormers
     return out+lea_dormers.pads(margin)
+
+
+def beside(homes):
+    """Garage doors that a street view shows beside a house, on its front line."""
+    cut = {row['id']: row['parts'][0].get('home') for row in load('annexes')}
+    for path in sorted(Path('areas').glob('*.json')):
+        for key, entry in json.loads(path.read_text()).items():
+            if 'beside' in entry:
+                h = cut.get(int(key)) or homes[key]
+                a, b = np.array(h['a']), np.array(h['b'])
+                u = (b-a)/np.linalg.norm(b-a)
+                lo, hi = entry['beside']
+                yield int(key), a+u*(lo+hi)/2, np.array([-u[1], u[0]]), hi-lo
 
 
 def main():
@@ -110,6 +126,17 @@ def main():
             length, i = max(windows)
             out.append(dict(id=b['id'], wall=i, doors=0, width=0, run=0,
                             p=((ring[i]+ring[(i+1) % len(ring)])/2).round(2).tolist(), n=[0, 0]))
+    for key, p, n, wide in beside(homes):
+        reach = sh.LineString([p+n*.2, p+n*22]).intersection(public)
+        if reach.is_empty:
+            raise ValueError(f'no road in front of the garage beside {key}')
+        run = reach.distance(sh.Point(p))
+        strip = sh.LineString([p+n*.1, p+n*(run+.1)]).buffer(wide/2, cap_style='flat')
+        if solid.query(strip.buffer(-.05), predicate='intersects').size or taken.query(strip, predicate='intersects').size or any(strip.intersects(q) for q in used):
+            print('no clear way to the garage beside', key)
+            continue
+        used.append(strip)
+        out.append(dict(id=key, wall=-1, doors=1, width=round(wide, 2), run=round(run, 2), p=p.round(2).tolist(), n=n.round(4).tolist()))
     low = sum(bool(b.get('low')) for b in survey['buildings'])
     print(low, 'low parts,', sum(o['doors'] > 0 for o in out), 'garages with a drive,', sum(o['doors'] == 0 for o in out), 'other walls facing a road')
     Path('split_drives.json').write_text('[\n'+',\n'.join(json.dumps(o) for o in out)+'\n]\n')

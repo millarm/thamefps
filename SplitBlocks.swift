@@ -7,7 +7,8 @@ import simd
 /// estimates.
 enum SplitBlocks {
     static let first=9_630_000_000
-    struct Opening:Decodable {let id,doors:Int, width,run:Double, p,n:P, ends:[Double]?}
+    /// "wall" is -1 for a garage door that Areas.swift draws beside a house.
+    struct Opening:Decodable {let id,doors,wall:Int, width,run:Double, p,n:P, ends:[Double]?}
     static var openings=[Int:Opening](), used=Set<Int>()
     static func load(_ folder:URL) throws {
         let rows=try JSONDecoder().decode([Opening].self,from:Data(contentsOf:folder.appendingPathComponent("split_drives.json")))
@@ -75,10 +76,10 @@ func checkSplitBlocks(_ world:World) {
     precondition(all.count>180 && all.allSatisfy{world.roofs[$0.id] != nil})
     let fronts=all.filter{world.homes[$0.id] != nil}
     precondition(fronts.count>70)
-    precondition(SplitBlocks.used.count==SplitBlocks.openings.count,"Some garage doors or windows found no wall")
+    precondition(SplitBlocks.used.count==SplitBlocks.openings.values.filter{$0.wall>=0}.count,"Some garage doors or windows found no wall")
     let garages=SplitBlocks.openings.values.filter{$0.doors>0}
     for o in garages {
-        precondition(world.survey.buildings.first{$0.id==o.id}?.low==true)
+        precondition(o.wall<0 || world.survey.buildings.first{$0.id==o.id}?.low==true)
         for s in stride(from:0.8,through:o.run,by:0.4) {
             for x in [-0.8,0,0.8] {precondition(world.clear(o.p+o.n*s+P(o.n.y,-o.n.x)*x),"Blocked drive at \(o.p)")}
         }
