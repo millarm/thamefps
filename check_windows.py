@@ -403,9 +403,9 @@ def check():
     # The office on St Andrews Court has one view for each wall, named by length.
     office={f'court/{i}' for i in [43, 48, 118, 138, 209, 214, 229, 486]}
     assert {k for k in atlas if k.startswith('court/')}==office and not any('/1273590942/' in k for k in streets)
-    upper_row={f'upper-row/{k}' for k in ('office','nags','wide','smarts','blue','cottages')}
+    upper_row={f'upper-row/{k}' for k in ('office','nags','wide','smarts','blue','cottages','bay','corner')}
     assert {k for k in atlas if k.startswith('upper-row/')}==upper_row
-    upper_north={f'upper-north/{k}' for k in ('cream','long','doors','tall','cafe','flintLeft','flintRight','white','tan','pilasters','tower','gabled')}
+    upper_north={f'upper-north/{k}' for k in ('cream','long','doors','tall','cafe','flintLeft','flintRight','white','tan','pilasters','tower','gabled','bakery','arches','dormers','turn')}
     assert {k for k in atlas if k.startswith('upper-north/')}==upper_north
     # The narrow brick house on Wellington Street has its own front.
     assert {k for k in atlas if k.startswith('rows/')}=={'rows/12'}
