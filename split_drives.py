@@ -55,7 +55,10 @@ def main():
     lanes = sh.STRtree([sh.LineString(r['points']) for r in town['roads'] if r['width'] >= 3.5])
     # Front paths and drives that are already there, and tree trunks.
     taken = [sh.Point(t[:2]).buffer(.35) for t in survey['trees']+town['trees']]
+    # front_cuts.py moves the doors of the houses it divides.
+    cut = {str(row['id']): row['parts'][0].get('home') for row in load('annexes')}
     for key, h in homes.items():
+        h = cut.get(key) or h
         a, b = np.array(h['a']), np.array(h['b'])
         length = np.linalg.norm(b-a)
         u = (b-a)/length
