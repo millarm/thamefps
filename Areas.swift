@@ -65,6 +65,18 @@ enum Areas {
     }
 }
 
+extension Areas {
+    /// The second part of a block divided by front_cuts.py keeps its finishes.
+    static func extend(_ rows:[Annexes]) {
+        for row in rows where row.parts[1].home != nil {
+            guard let house=houses[row.id], houses[row.annex]==nil else {continue}
+            houses[row.annex]=LocalHouse(wall:house.wall,roof:house.roof,upperColour:house.upperColour,upper:house.upper,
+                                         shapes:nil,kit:house.kit,chimneys:house.chimneys,basis:house.basis)
+            area[row.annex]=area[row.id]
+        }
+    }
+}
+
 extension World {
     /// Called once for each listed house, after its shared front is drawn.
     /// Heights are above `ground`. Set the batch offset inside parkMesh.

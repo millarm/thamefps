@@ -94,5 +94,8 @@
 "9000000650": {"wall": "#a65a3f", "roof": "#554339", "upper": "brick", "shapes": ["lea leanto"], "basis": "viewed"},
 "9000000645": {"wall": "#a65a3f", "roof": "#554339", "upper": "brick", "shapes": ["lea leanto"], "basis": "inferred"},
 "9323182166": {"wall": "#a65a3f", "roof": "#554339", "upper": "brick", "shapes": ["lea leanto", "lea no-drive"], "basis": "inferred"},
-  "9321686963": {"ridge": "pitched", "basis": "viewed"}
+  "9321686963": {"ridge": "pitched", "basis": "viewed"},
+ "9321837050": {"ridge": "along", "basis": "inferred"},
+ "9630012042": {"ridge": "along", "basis": "inferred"},
+ "9321037245": {"ridge": "along", "basis": "inferred"}
 }

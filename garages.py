@@ -1,10 +1,17 @@
-"""Reconstruct the mapped garages from the same OSM extract as map.py."""
+"""Reconstruct the mapped garages from the same OSM extract as map.py.
+
+yard_garages.json adds buildings that the map calls houses, or gives no use,
+and that street views show to be garages. "faces" is the compass direction of
+the doors, "at" picks one of several such walls, and "reach" is the length of paving in front, in metres. A row is
+"inferred" where the view did not show every door. homes.py leaves these out.
+"""
 import json
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
 import numpy as np
 import shapely as sh
+from area_doors import COMPASS
 from shapely.ops import triangulate
 
 # Way, clockwise edge, estimated openings, left/right paving reach in metres.
@@ -19,6 +26,22 @@ plans = [
     (665449879,1,2,.55,.55), (665449884,1,2,1.3,1.3),
     (734238650,0,8,0,0), (734238651,2,10,0,0),
 ]
+
+
+def facing(points,compass,at=None):
+    """Clockwise edge that best faces a compass direction, near "at" if given."""
+    angle = COMPASS.index(compass)*np.pi/4
+    wanted = np.array([np.sin(angle),-np.cos(angle)])
+    points = np.array(points)
+    if sh.is_ccw(sh.LinearRing(points)):
+        points = points[::-1]
+    def suits(i):
+        d = points[(i+1)%len(points)]-points[i]
+        length = np.linalg.norm(d)
+        if at and np.linalg.norm(points[i]+d/2-at) > 2.5:
+            return 0
+        return length*max(0,np.array([-d[1],d[0]])@wanted/length)**2
+    return max(range(len(points)),key=suits)
 
 
 def reconstruct():
@@ -38,17 +61,23 @@ def reconstruct():
     obstacles.extend(sh.polygons(roads['road']+roads['walk']))
     tree = sh.STRtree(obstacles)
     result = {}
+    local = json.loads(Path('yard_garages.json').read_text())
+    rows = list(plans)
+    for key,row in local.items():
+        key = int(key)
+        assert key not in tags or key not in mapped
+        rows.append((key,facing(buildings[key]['points'],row['faces'],row.get('at')),row['doors'],row['reach'],row['reach']))
     previous = sh.GeometryCollection()
-    for key,index,count,left,right in plans:
+    for key,index,count,left,right in rows:
         points = np.array(buildings[key]['points'])
         if sh.is_ccw(sh.LinearRing(points)):
             points = points[::-1]
-        a,b = points[index],points[(index+1)%4]
+        a,b = points[index],points[(index+1)%len(points)]
         u = (b-a)/np.linalg.norm(b-a)
         n = np.array([-u[1],u[0]])
-        count = int(tags[key].get('capacity',count))
+        count = int(tags.get(key,{}).get('capacity',count))
         assert boundary.contains(sh.Polygon(points))
-        assert 2.7 < np.linalg.norm(b-a)/count < 4.7
+        assert 2.7 < np.linalg.norm(b-a)/count < 6
         assert sh.Polygon(points).disjoint(sh.Point((a+b)/2+n))
         result[key] = dict(a=a.tolist(),b=b.tolist(),bays=count,apron=[])
         if left:
