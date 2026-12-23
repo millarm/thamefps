@@ -1723,6 +1723,14 @@ After rendering, run `build/geo/bin/python check_offices.py` with the survey ras
 
 A 1080p M4 test after the office rebuild presented all 2,032 frames of the 16-stop tour at 52.70 fps, with no displayed intervals above 25 ms. A simulated controller completed Business Park with 20 shots, nine drones cleared and 60 shield left. That run presented 1,481 frames at 52.67 fps with a single 37.95 ms interval. Median input sampling to presentation was 50.81 ms, compared with 36.68 ms on the tour. This measure includes the display queue and excludes physical controller latency. Timing varies between runs.
 
+### Upper High Street opposite the Swan
+
+In Explore, choose **18 Upper High Street** and look southwest across the road. [UpperRow.swift](UpperRow.swift) gives seven buildings their own fronts in place of generated ones. From the corner of Rooks Lane they are a double-gabled office on brick piers, a stone Gothic church, the Old Nags Head, a wide white building, Smarts, a brick shop with a blue shopfront and a row of brick cottages. The grass between the mapped footway and these fronts is now pavement.
+
+- **Measured:** the front lines come from OpenStreetMap. The eaves and ridges follow the Environment Agency lidar, taken in one-metre steps behind each front.
+- **Estimated:** openings, colours, signs, chimneys, the church's windows, porch and pinnacles, and the wall and railings in front of it. I judged them by eye from Google Street View, partly from 2022 images. No image was copied, measured or stored.
+- **Not checked:** the rear walls, and the two buildings beyond the cottages, which keep generated fronts. The office may have a different occupier now, so it has no sign.
+
 ### Upper High Street car park
 
 In Explore, open the map with **M** and choose **18 Upper High Street**. Look across the first rows towards the entrance to Swan Walk. The eight aisles connect to the service lane in front of the shops. The game shows an ordinary parking day. The [Tuesday charter market](https://www.thametowncouncil.gov.uk/events/locations/upper-high-street-car-park/) would change this space considerably.

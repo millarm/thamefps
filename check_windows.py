@@ -298,7 +298,7 @@ def check():
             sides = [np.subtract(q, p) for q in (plan[i-1], plan[(i+1) % len(plan)])]
             assert any(abs(np.dot(d, front)) >= .5*np.linalg.norm(d) for d in sides if np.any(d)), (name, i)
     assert not any(k.startswith('street/97010000') for k in streets)
-    assert len(set(streets)) == 510 and not any(k.split('/')[1] in garages for k in streets)
+    assert len(set(streets)) == 503 and not any(k.split('/')[1] in garages for k in streets)
     assert {key for key in atlas if key.startswith('east/')} == {'east/107', 'east/108', 'east/109'}
     assert {key for key in atlas if key.startswith('greyhound/')} == {'greyhound/upper', 'greyhound/court'}
     assert {key for key in atlas if key.startswith('bazaar/')} == {'bazaar/1038739039', 'bazaar/1038739040'}
@@ -403,9 +403,11 @@ def check():
     # The office on St Andrews Court has one view for each wall, named by length.
     office={f'court/{i}' for i in [43, 48, 118, 138, 209, 214, 229, 486]}
     assert {k for k in atlas if k.startswith('court/')}==office and not any('/1273590942/' in k for k in streets)
+    upper_row={f'upper-row/{k}' for k in ('office','nags','wide','smarts','blue','cottages')}
+    assert {k for k in atlas if k.startswith('upper-row/')}==upper_row
     # The narrow brick house on Wellington Street has its own front.
     assert {k for k in atlas if k.startswith('rows/')}=={'rows/12'}
-    assert len(atlas) == 1+len(office)+len(leisure)+len(swan_lane)+len(sharman)+len(lea)+len(mercian)+len(burgage)+len(moats)+len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+75+24+len(backs)+len(hall)+len(bertie)+len(end)
+    assert len(atlas) == 1+len(upper_row)+len(office)+len(leisure)+len(swan_lane)+len(sharman)+len(lea)+len(mercian)+len(burgage)+len(moats)+len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+75+24+len(backs)+len(hall)+len(bertie)+len(end)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():

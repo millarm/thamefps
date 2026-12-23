@@ -220,6 +220,7 @@ if CommandLine.arguments.contains("--test") {
     Swan.check(world)
     EastRow.check(world)
     SwanRow.check(world)
+    UpperRow.check(world)
     Bazaar.check(world)
     SettLane.check(world)
     MarketSeats.check(world)
