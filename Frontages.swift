@@ -5,7 +5,7 @@ import simd
 /// and the plainer end walls of ordinary houses.
 struct Frontages:Decodable {
     struct Stack:Decodable {let home:Int, x,z,low,high:Double}
-    struct Boundary:Decodable {let a,b:P, height:Double, hedge:Bool, home:Int}
+    struct Boundary:Decodable {let a,b:P, height:Double, hedge:Bool, home:Int; var stone:Bool?=nil}
     let chimneys:[Stack], boundaries:[Boundary]
     /// Houses with a strip of roof between the floors and a boarded upper storey.
     let tiled:Set<Int>
@@ -133,8 +133,11 @@ extension World {
             let length=distance(b.a,b.b), u=(b.b-b.a)/length
             // Follow the ground in short level steps.
             let steps=max(1,Int(ceil(length/1.8))), run=length/Double(steps)
+            var open=[Bool](repeating:false,count:steps)
             for i in 0..<steps {
                 let p=b.a+u*(run*(Double(i)+0.5))
+                // Leave the way to a local garage open.
+                if !b.hedge && Areas.covered(p,run*0.4) {open[i]=true;continue}
                 let ends=[-0.5,0.5].map{survey.height(p+u*run*$0)-survey.height(p)}
                 let low=ends.min()!-0.2, top=b.height+(ends[0]+ends[1])/2
                 if b.hedge {
@@ -142,12 +145,18 @@ extension World {
                     parkMesh(p,u,material:.grass) {$0.box(0,0,run+0.02,0.40,low,top-0.13,0x2c3a20)}
                 } else {
                     parkMesh(p,u) { f in
-                        f.box(0,0,run,0.215,low,top-0.06,homes[b.home]!.brick(b.home))
-                        f.box(0,0,run+0.02,0.27,top-0.06,top,[0x8b5a44,0xb0a897][b.home%2])
+                        // A painted house still has a brick wall.
+                        let wall=b.stone==true ? 0xb3a88f:Areas.houses[b.home]?.painted(0)==true ? 0xa05039:homes[b.home]!.brick(b.home)
+                        f.box(0,0,run,b.stone==true ? 0.3:0.215,low,top-0.06,wall)
+                        f.box(0,0,run+0.02,b.stone==true ? 0.33:0.27,top-0.06,top,b.stone==true ? 0xc0b69f:[0x8b5a44,0xb0a897][b.home%2])
                     }
                 }
             }
-            if !b.hedge {walls+=1;barrier(b.a,b.b,0.13)}
+            if !b.hedge {
+                walls+=1
+                if !open.contains(true) {barrier(b.a,b.b,0.13)}
+                else {for i in 0..<steps where !open[i] {barrier(b.a+u*(run*Double(i)),b.a+u*(run*Double(i+1)),0.13)}}
+            }
         }
         print("Measured frontages: \(stacks) chimney stacks, \(walls) garden walls, \(Frontages.local.boundaries.filter(\.hedge).count) hedges")
     }
@@ -165,7 +174,7 @@ func checkFrontages(_ world:World) {
     precondition(f.chimneys.count>250 && f.boundaries.count>100)
     for c in f.chimneys {precondition(c.high-c.low>1.2 && c.high-c.low<2.6 && c.high<18)}
     for b in f.boundaries where !b.hedge && world.homeFaces[b.home] != nil {
-        precondition(!world.clear((b.a+b.b)/2),"Garden wall does not block walking")
+        precondition(!world.clear((b.a+b.b)/2) || Areas.covered((b.a+b.b)/2,1),"Garden wall does not block walking")
     }
     print("Validated \(f.chimneys.count) chimney stacks and \(f.boundaries.count) front boundaries")
 }

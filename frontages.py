@@ -111,6 +111,8 @@ def chimneys():
 
 
 def boundaries():
+    # "front" in the neighbourhood files: stone, brick, hedge or none.
+    local = {key: row['front'] for f in sorted(Path('areas').glob('*.json')) for key, row in json.loads(f.read_text()).items() if row.get('front')}
     paved = sh.STRtree([sh.Polygon(q) for q in streets['road'] + streets['walk']])
     solid = sh.STRtree([sh.Polygon(q) for q in streets['road'] + streets['walk']]
                        + [sh.Polygon(q).buffer(.3) for q in footprints.values()]
@@ -153,6 +155,18 @@ def boundaries():
             continue
         for start, end in ((lo, door - gap), (door + gap, hi)):
             if end - start < 1.6:
+                continue
+            known = local.get(key)
+            if known == 'none':
+                continue
+            if known:
+                # Seen from the street, so no lidar evidence is needed.
+                # The height is a plain estimate.
+                p, q = (a + u * x + n * (edge(x) - .3) for x in (start, end))
+                strip = sh.LineString([p, q])
+                if not solid.query(strip.buffer(.12), predicate='intersects').size and not paths.query(strip.buffer(.04), predicate='intersects').size:
+                    yield dict(a=p.round(2).tolist(), b=q.round(2).tolist(), height=dict(stone=.5, brick=.65, hedge=1.1)[known],
+                               hedge=known == 'hedge', home=int(key), **(dict(stone=True) if known == 'stone' else {}))
                 continue
             x = np.arange(start + .25, end, .5)[:, None]
             row = lambda d, layer='first': rise(a + u * x + n * (edge(x) + d), layer)
