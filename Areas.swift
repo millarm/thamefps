@@ -15,6 +15,8 @@ struct LocalHouse:Decodable {
     let shapes:[String]?
     /// The neighbourhood whose shapes this house uses, if not its own.
     let kit:String?
+    /// False where the real houses have no chimney.
+    var chimneys:Bool?=nil
     /// "viewed" where a real view supports the entry, otherwise "inferred".
     let basis:String
     func has(_ shape:String)->Bool {shapes?.contains(shape) == true}
@@ -99,8 +101,7 @@ func checkAreas(_ world:World) {
         // Every front door stays reachable past any added shape.
         let home=world.homes[id]!, limits=home.limits
         for j in home.runs.indices where home.runs[j]>1.3 {
-            let width=limits[j+1]-limits[j], side=home.doors.map{$0[j]<0 ? -1.0:1.0} ?? ((id+j*37)%2==0 ? 1.0:-1.0)
-            let x=(limits[j]+limits[j+1])/2+(home.doors?[j] ?? home.door ?? side*min(width*0.263,2.4))
+            let x=(limits[j]+limits[j+1])/2+home.places(id,j).door
             precondition(world.clear(home.point(x,1.1)),"Door \(j) of \(id) is blocked")
         }
     }

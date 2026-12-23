@@ -66,24 +66,25 @@ def shape(xy,parts):
     return np.maximum.reduce([np.einsum('ij,kj->ik',pts,planes).min(axis=1) for planes in parts]).clip(0,1)
 
 
-def fit(poly,b,data):
-    options=list(candidates(poly))
+def fit(poly,b,data,options=None):
+    limited=options is not None
+    options=options or list(candidates(poly))
     if old_rows.owns(b['id']):
         # Ridges in a row run along the street.
         options=[o for o in options if old_rows.suits(b['id'],o[0],o[1][0][0][:2])]
     # With insufficient coverage, retain the mapped height and use an
     # estimated ridge parallel to the longest side.
-    fallback=options[1]
+    fallback=options[0 if limited else 1]
     default=('estimated',fallback[1],b['height'],min(2.4,fallback[2]*0.55,b['height']*0.3))
     if data is None:return default
     pts,observed,train=data
     pts=pts[train]
     z=observed[train].astype(float)
     usable=(z>1.55)&(z<26)
-    if usable.sum()<max(8,0.65*len(z)):return default
+    if usable.sum()<max(8,(.4 if limited else .65)*len(z)):return default
     pts,z=pts[usable],z[usable]
     q10,median,q90=np.percentile(z,[10,50,90])
-    if not 2.15<median<22 or q10<1.4 or q90-median>5.5:return default
+    if not limited and (not 2.15<median<22 or q10<1.4 or q90-median>5.5):return default
     designs=np.stack([shape(pts,parts) for _,parts,_ in options])
     # Huber reweighting limits the influence of chimneys and nearby trees.
     weights=np.ones_like(designs)
@@ -98,15 +99,16 @@ def fit(poly,b,data):
         residual=abs(z-base[:,None]-rise[:,None]*designs)
         weights=0.36/np.maximum(residual,0.36)
     cost=np.minimum(residual,2.2).mean(axis=1)
-    cost[1:]+=0.055
-    cost[1:]+=(rise[1:]<0.44)*2
+    first=0 if limited else 1
+    cost[first:]+=0.055
+    cost[first:]+=(rise[first:]<0.44)*2
     best=int(np.argmin(cost))
     # The Wenman Road aerial photograph resolves these silhouettes better
     # than the one-metre grid. Heights still come from the fitted planes.
     if b['id'] in [220455260,220455261,220455262]:
         best=next(i for i,option in enumerate(options) if option[0]=='hip')
     if b['id'] in [220455263,729714144,729714172]:best=0
-    if cost[best]>1.38:return default
+    if cost[best]>1.38 and not limited:return default
     return options[best][0],options[best][1],round(float(base[best]),3),round(float(rise[best]),3)
 
 
