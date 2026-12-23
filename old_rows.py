@@ -1,4 +1,4 @@
-"""Old rows of cottages that one generalised OS outline covers.
+"""Rows of separate houses that one generalised OS outline covers.
 
 The EA surface shows separate roofs inside each outline. Their extents were
 read from cross-sections of the surface, to the nearest metre or so, and their
@@ -21,7 +21,13 @@ ROWS = {
     10: ((625.8, 222.9), (662.21, 233.67), (646, 224),
          [(-10, 15.5, 0, 5.8), (15.56, 19.6, 0, 6.6), (19.66, 26.3, 0, 4.9), (19.66, 26.3, 4.96, 8.6),
           (26.36, 35, .7, 8.4), (35.06, 40.6, .7, 8.2)]),
+    # Montrose Way: four staggered houses or pairs with low garages between.
+    20: ((661.6, 37.09), (634.58, 81.35), (665, 39),
+         [(1.6, 10.8, -1.3, 5.6), (10.86, 15.6, 4.6, 10.4), (15.66, 26.4, 2.8, 11.2),
+          (26.46, 31, 2.8, 7.9), (31.06, 42.2, -3.4, 4.9), (42.26, 46.8, 1, 10.6), (46.86, 53.6, -.6, 7.8)]),
 }
+# Garages, wings and back ranges may have any kind of roof.
+FREE = {4, 5, 6, 14, 22, 24, 26}
 
 
 # Too small for the usual height test. Eaves and ridge read from a section.
@@ -30,6 +36,15 @@ READ = {14: (4.4, 5.4)}
 
 def owns(key):
     return FIRST <= int(key) < FIRST+100
+
+
+def garage(key):
+    return int(key)-FIRST in (22, 24, 26)
+
+
+def cottage(key):
+    """The rows that predate the modern estates."""
+    return FIRST <= int(key) < FIRST+20
 
 
 def frame(row):
@@ -48,11 +63,11 @@ def point(row, along, back):
 def suits(key, kind, slope):
     """Rows have pitched roofs with a ridge along the street."""
     part = int(key)-FIRST
-    if part in (4, 5, 6, 14):
+    if part in FREE:
         return True
     if kind == 'flat':
         return False
-    return kind != 'gable' or abs(np.array(slope)@frame(10 if part > 10 else 0)[2]) > .7*np.hypot(*slope)
+    return kind != 'gable' or abs(np.array(slope)@frame((part-1)//10*10)[2]) > .7*np.hypot(*slope)
 
 
 def divide(extra, heights, roof):

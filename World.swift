@@ -1323,6 +1323,7 @@ final class World {
         allotments()
         outbuildings()
         stAndrewsCourt()
+        rowDrives()
         overheadLines()
         vegetation()
         parking()
@@ -1674,6 +1675,11 @@ final class World {
             if StockRoad.contains(b.id) && home==nil {stockWall(b,Front(m,(a+c)/2,u),len,h,ground)}
             if b.id==OldRows.first+12 && len<4.5 && dot(n,P(-0.284,0.959))>0.9 {
                 oldHouseFront(Front(m,(a+c)/2,u),h,ground)
+                continue
+            }
+            if [22,24,26].contains(b.id-OldRows.first) {
+                rowGarage(b,Front(m,(a+c)/2,u),len,ground)
+                m.wall(a+n*0.09,c+n*0.09,h-0.19,h+0.05,0x423833)
                 continue
             }
             if b.id==StAndrewsCourt.id {stAndrewsWall(b,Front(m,(a+c)/2,u),len,h,ground);continue}

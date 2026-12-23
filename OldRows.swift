@@ -1,3 +1,5 @@
+import simd
+
 /// Rows of old cottages divided by old_rows.py. Their walls follow street
 /// views by eye, and the colours are estimates.
 enum OldRows {
@@ -6,16 +8,17 @@ enum OldRows {
     static let first=9_620_000_000
     static let white=0xe8e5da, stone=0xc39d69
     /// Tiles on Wellington Street and slate on Nelson Street.
-    static func roof(_ id:Int)->Int {id>first+10 ? 0x854d3d:0x4e5056}
+    static func roof(_ id:Int)->Int {id>first+20 ? 0x5f5048:id>first+10 ? 0x854d3d:0x4e5056}
     /// Low cottages have small bedroom windows tucked under the eaves.
     static func attic(_ id:Int,_ base:Double,_ eave:Double)->ClosedRange<Double>? {
-        guard contains(id), eave-base>3.45 else {return nil}
+        guard contains(id), id<first+20, eave-base>3.45 else {return nil}
         return max(base+2.45,eave-1.22)...eave-0.24
     }
     static func contains(_ id:Int)->Bool {id>first && id<first+100}
     static func wall(_ id:Int)->Int {
         switch id-first {
         case 11:return white
+        case 21...27:return 0x985a43
         case 13,14:return stone
         default:return [0x9f4f37,0xa05039,0xad5941][id%3]
         }
@@ -23,6 +26,24 @@ enum OldRows {
 }
 
 extension World {
+    /// Drives from the Montrose Way garages to the road.
+    func rowDrives() {
+        let a=P(661.6,37.09), u=normalize(P(634.58,81.35)-a), v=P(u.y,-u.x)
+        for (x,back,end) in [(13.2,4.55,P(15.2,-9.2)),(28.7,2.75,P(25.2,-5.4)),(44.5,0.95,P(44.5,-8.4))] {
+            ribbon(a+u*x+v*back,a+u*end.x+v*end.y,4.4,0.05,0x5d5b5b)
+        }
+    }
+    /// Two up-and-over doors on the street side of each garage.
+    func rowGarage(_ b:Building,_ f:Front,_ length:Double,_ ground:Double) {
+        guard length>4, dot(f.n,normalize(P(661.6,37.09)-P(670.65,39.99)))>0.8 else {return}
+        let w=(length-0.5)/2, base=survey.height(f.point(0,0.2))-ground
+        for s in [-1.0,1.0] {
+            let x=s*(w/2+0.06), paint=(b.id+Int(s))%4==0 ? 0x35496b:0xd8d5ca
+            f.box(x,0.03,w,0.06,base,base+2.16,0xe6e1d3)
+            f.box(x,0.05,w-0.14,0.05,base+0.04,base+2.08,paint)
+            for i in 1..<6 {f.box(x,0.08,w-0.2,0.012,base+0.35*Double(i)-0.008,base+0.35*Double(i)+0.008,paint==0xd8d5ca ? 0xb5b2a8:0x2a3a57)}
+        }
+    }
     /// The narrow brick house has no address point of its own in the outline,
     /// so the generated house fronts leave it out.
     func oldHouseFront(_ f:Front,_ h:Double,_ ground:Double) {
@@ -51,9 +72,11 @@ extension World {
 
 func checkOldRows(_ world:World) {
     let rows=world.survey.buildings.filter{OldRows.contains($0.id)}
-    precondition(rows.count==12)
+    precondition(rows.count==19)
     func ridge(_ k:Int)->Double {let r=world.roofs[OldRows.first+k]!; return r.base+r.vertices.map(\.z).max()!}
     // The survey steps up from the white row to the pair near the east end.
     precondition(ridge(11)<6.9 && ridge(15)>7.4 && ridge(15)-ridge(11)>1.2 && ridge(3)<ridge(2)-1)
-    print("Validated \(rows.count) parts of two old cottage rows")
+    // Low garages stand between the houses on Montrose Way.
+    for k in [22,24,26] {precondition(ridge(k)<4.6 && ridge(k-1)>6 && ridge(k+1)>6)}
+    print("Validated \(rows.count) parts of three divided rows")
 }
