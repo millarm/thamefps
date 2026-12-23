@@ -868,7 +868,7 @@ final class Vehicles {
     }
     float light=saturate(dot(L,N))*visibility;
     float3 rgb=_surface.diffuse.rgb;
-    float3 col=rgb*(float3(0.32,0.35,0.41)+N.y*0.17+light*float3(1.25,1.14,0.99));
+    float3 col=rgb*(\(Daylight.sky(0.32,0.35,0.41))+N.y*0.17+light*\(Daylight.sun(1.25,1.14,0.99)));
     if(kind==6.0 || kind==7.0) {
         float2 delta=_surface.diffuseTexcoord-station;
         float radius=length(delta);

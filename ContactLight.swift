@@ -6,8 +6,14 @@ import MetalKit
 final class ContactLight {
     static let capture=ContactLight(MTLCreateSystemDefaultDevice()!)
     private let pipeline, composite, markState, enlargeState:MTLRenderPipelineState
+    /// The same two steps for the live picture, which keeps its highlights.
+    private let wideComposite, wideMark:MTLRenderPipelineState
+    private lazy var finish=Finish(pipeline.device)
     private var scaled:MTLTexture?
     private let tileStorage:Bool
+    private var depthRead=false
+    /// Set for pictures of the finished image. Checks leave it off.
+    static var finishShots=false
     private let auditStorage=CommandLine.arguments.contains("--audit-msaa")
     private let enabled = !CommandLine.arguments.contains("--no-contact-light")
     private var shade:MTLTexture?, depth:MTLTexture?, resolved:MTLTexture?, multisample:MTLTexture?
@@ -36,12 +42,17 @@ final class ContactLight {
         rgb.sourceAlphaBlendFactor = .zero
         rgb.destinationAlphaBlendFactor = .one
         composite=try! device.makeRenderPipelineState(descriptor:d)
+        rgb.pixelFormat=Finish.format
+        wideComposite=try! device.makeRenderPipelineState(descriptor:d)
+        rgb.pixelFormat = .bgra8Unorm_srgb
         d.label="Pulse residue"
         d.vertexFunction=library.makeFunction(name:"markVertex")
         d.fragmentFunction=library.makeFunction(name:"markFragment")
         rgb.sourceRGBBlendFactor = .sourceAlpha
         rgb.destinationRGBBlendFactor = .oneMinusSourceAlpha
         markState=try! device.makeRenderPipelineState(descriptor:d)
+        rgb.pixelFormat=Finish.format
+        wideMark=try! device.makeRenderPipelineState(descriptor:d)
         let e=MTLRenderPipelineDescriptor(), enlarger=try! device.makeLibrary(source:Self.enlargeSource,options:nil)
         e.label="Enlarge scene"
         e.vertexFunction=enlarger.makeFunction(name:"enlargeVertex")
@@ -50,19 +61,24 @@ final class ContactLight {
         enlargeState=try! device.makeRenderPipelineState(descriptor:e)
     }
 
-    func render(_ renderer:SCNRenderer,_ time:Double,_ rect:CGRect,_ buffer:MTLCommandBuffer,_ output:MTLTexture,_ samples:Int,scale:Double=1) {
+    func render(_ renderer:SCNRenderer,_ time:Double,_ rect:CGRect,_ buffer:MTLCommandBuffer,_ output:MTLTexture,_ samples:Int,scale:Double=1,finished:Bool=false) {
         // At full scale the scene is drawn straight into the output.
-        let reduced=scale<0.999
-        if reduced && (scaled?.width != output.width || scaled?.height != output.height || scaled?.pixelFormat != output.pixelFormat) {
-            let d=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:output.pixelFormat,width:output.width,height:output.height,mipmapped:false)
+        let reduced=finished || scale<0.999, format=finished ? Finish.format:output.pixelFormat
+        if reduced && (scaled?.width != output.width || scaled?.height != output.height || scaled?.pixelFormat != format) {
+            let d=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:format,width:output.width,height:output.height,mipmapped:false)
             d.storageMode = .private;d.usage=[.renderTarget,.shaderRead]
             scaled=output.device.makeTexture(descriptor:d)!
         }
         let target=reduced ? scaled!:output
         let full=rect
         let rect=reduced ? CGRect(x:0,y:0,width:(full.width*scale).rounded(),height:(full.height*scale).rounded()):full
-        defer {if reduced {enlarge(target,rect,full,buffer,output)}}
-        if depth?.width != target.width || depth?.height != target.height || depth?.sampleCount != samples {
+        defer {
+            if finished,let eye=renderer.pointOfView {
+                finish.draw(target,(resolved ?? depth)!,rect,full,eye,renderer.usesReverseZ,buffer,output)
+            } else if reduced {enlarge(target,rect,full,buffer,output)}
+        }
+        if depth?.width != target.width || depth?.height != target.height || depth?.sampleCount != samples || depthRead != (enabled || finished) || multisample?.pixelFormat != (samples>1 ? target.pixelFormat:nil) {
+            depthRead=enabled || finished
             func attachment(_ format:MTLPixelFormat,_ count:Int,_ readable:Bool)->MTLTexture {
                 let d=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:format,width:target.width,height:target.height,mipmapped:false)
                 d.storageMode = .private
@@ -79,8 +95,8 @@ final class ContactLight {
                 return target.device.makeTexture(descriptor:d)!
             }
             shade=enabled ? attachment(.r8Unorm,1,true):nil
-            depth=attachment(.depth32Float,samples,enabled && samples==1)
-            resolved=enabled && samples>1 ? attachment(.depth32Float,1,true):nil
+            depth=attachment(.depth32Float,samples,depthRead && samples==1)
+            resolved=depthRead && samples>1 ? attachment(.depth32Float,1,true):nil
             multisample=samples>1 ? attachment(target.pixelFormat,samples,false):nil
             if auditStorage {
                 let active=[multisample,depth,resolved,shade].compactMap{$0}
@@ -99,7 +115,7 @@ final class ContactLight {
         let z=pass.depthAttachment!
         z.texture=depth
         z.loadAction = .clear
-        z.storeAction=enabled ? (samples>1 ? .multisampleResolve:.store):.dontCare
+        z.storeAction=depthRead ? (samples>1 ? .multisampleResolve:.store):.dontCare
         z.clearDepth=renderer.usesReverseZ ? 0:1
         if let resolved {z.resolveTexture=resolved;z.depthResolveFilter = .sample0}
         if let eye=renderer.pointOfView?.position {
@@ -129,7 +145,7 @@ final class ContactLight {
         overlay.colorAttachments[0].loadAction = .load
         let blend=buffer.makeRenderCommandEncoder(descriptor:overlay)!
         blend.label="Depth-aware contact filter"
-        blend.setRenderPipelineState(composite)
+        blend.setRenderPipelineState(finished ? wideComposite:composite)
         blend.setScissorRect(MTLScissorRect(x:x,y:y,width:w,height:h))
         blend.setFragmentBytes(&lensData,length:16,index:0)
         blend.setFragmentBytes(&bounds,length:16,index:1)
@@ -137,7 +153,7 @@ final class ContactLight {
         blend.setFragmentTexture(shade,index:1)
         blend.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
         if let eye=renderer.pointOfView {
-            equipment.marks.encode(blend,markState,eye,rect,focal)
+            equipment.marks.encode(blend,finished ? wideMark:markState,eye,rect,focal)
         }
         blend.endEncoding()
     }
@@ -191,7 +207,7 @@ final class ContactLight {
         let output=queue.device.makeTexture(descriptor:d)!
         let command=queue.makeCommandBuffer()!
         let samples=mode == .multisampling4X ? 4:(mode == .multisampling2X ? 2:1)
-        render(renderer,time,CGRect(origin:.zero,size:size),command,output,samples)
+        render(renderer,time,CGRect(origin:.zero,size:size),command,output,samples,finished:Self.finishShots)
         command.commit()
         command.waitUntilCompleted()
         precondition(command.status == .completed,"Contact capture failed: \(String(describing:command.error))")

@@ -479,7 +479,10 @@ extension World {
             float outer=smoothstep(0.36,1.1,sunFar.sample(leafSample,uv).r-p.y);
             shade=mix(shade,outer,smoothstep(36.0,46.0,dist))*(1.0-smoothstep(165.0,189.0,dist));
         }
-        _surface.diffuse.rgb*=mix(float3(1.28,1.21,1.05),float3(0.52,0.64,0.76),shade);
+        float3 leafEye=normalize(p-scn_frame.inverseViewTransform[3].xyz);
+        float through=\(Daylight.leafGlow)*pow(saturate(dot(leafEye,normalize(float3(-1.38,1.0,0.77)))),4.0)*(1.0-shade);
+        _surface.diffuse.rgb*=mix(\(Daylight.sun(1.28,1.21,1.05)),\(Daylight.sky(0.52,0.64,0.76)),shade)
+            +through*float3(1.5,1.05,0.28);
         """,.fragment:"""
         #pragma opaque
         #pragma body

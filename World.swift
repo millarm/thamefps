@@ -826,7 +826,7 @@ final class Batch {
             float ridges=sin(t)+0.68*sin(2.4*t+p.y*6.7)+0.4*sin(5.3*t+p.y*9.2);
             col*=1.0+fade*(0.14*ridges-0.31*smoothstep(0.92,1.65,ridges));
         }
-        float3 skyLight=mix(float3(0.218,0.191,0.173),float3(0.465,0.538,0.657),0.5+0.5*N.y);
+        float3 skyLight=mix(\(Daylight.sky(0.218,0.191,0.173)),\(Daylight.sky(0.465,0.538,0.657)),0.5+0.5*N.y);
         // The nearest metre of roof is often our own overhang. Sample
         // just outside the face, looking into its outward hemisphere.
         if (abs(N.y)<0.42 && length(_surface.position)<120.0) {
@@ -842,7 +842,7 @@ final class Batch {
             float fadeSky=(1.0-smoothstep(5.0,10.0,height))*(1.0-smoothstep(78.0,120.0,length(_surface.position)));
             skyLight*=1.0-\(skyStrength)*loss*fadeSky;
         }
-        float3 direct=float3(1.48,1.306,1.073)*cosSun*(1.0-occlusion);
+        float3 direct=\(Daylight.sun(1.48,1.306,1.073))*cosSun*(1.0-occlusion);
         float3 daylight=(skyLight+direct)*(1.0-0.66*ambientBlock);
         if (all(paint==float3(197,150,88))) {
             // Lightly weathered roundwood. Grain follows each upright.
@@ -1222,17 +1222,17 @@ final class World {
         windows.mirror=sunlight.mirror
         precondition(survey.elevation.count==311*225)
         let root=scene.rootNode
-        scene.background.contents=NSImage(contentsOf:url.deletingLastPathComponent().appendingPathComponent("Daylight.png"))!
-        scene.fogColor=color(0xc8d7dc); scene.fogStartDistance=90; scene.fogEndDistance=Self.fogEnd
+        scene.background.contents=NSImage(contentsOf:url.deletingLastPathComponent().appendingPathComponent(Daylight.panorama))!
+        scene.fogColor=color(Daylight.late ? 0xb9c8d6:0xc8d7dc); scene.fogStartDistance=90; scene.fogEndDistance=Self.fogEnd
         scene.fogDensityExponent=2
         let sun=SCNNode(); sun.light=SCNLight(); sun.light!.type = .directional
         let ray=Sunlight.ray
         sun.eulerAngles=sc(V(-atan2(1,length(ray)),atan2(-ray.x,-ray.y),0))
-        sun.light!.intensity=1120
-        sun.light!.color=color(0xffebcc)
+        sun.light!.intensity=Daylight.late ? 1450:1120
+        sun.light!.color=color(Daylight.late ? 0xffd9a6:0xffebcc)
         root.addChildNode(sun)
         let sky=SCNNode(); sky.light=SCNLight(); sky.light!.type = .ambient
-        sky.light!.color=color(0xdce9ff); sky.light!.intensity=500; root.addChildNode(sky)
+        sky.light!.color=color(0xdce9ff); sky.light!.intensity=Daylight.late ? 410:500; root.addChildNode(sky)
         let buildings=town.buildings+survey.buildings+highStreetInfill()
         turf.begin(town,canopySamples+woodland+Fringe.scrub+verges.map(\.shade),buildings)
         terrain()

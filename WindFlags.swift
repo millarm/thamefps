@@ -178,7 +178,7 @@ final class WindFlags {
     float3 facing=dot(n,view)<0.0 ? n:-n;
     float rim=pow(1.0-saturate(-dot(facing,view)),3.0);
     float3 sky=mix(float3(0.164,0.153,0.137),float3(0.56,0.65,0.82),0.5+0.5*facing.y);
-    float3 direct=(1.0-shade)*float3(1.19,1.08,0.92)*(max(0.0,cosine)+0.44*max(0.0,-cosine));
+    float3 direct=(1.0-shade)*\(Daylight.sun(1.19,1.08,0.92))*(max(0.0,cosine)+0.44*max(0.0,-cosine));
     _surface.diffuse.rgb=base*(sky+direct)+0.053*rim;
     """
 }
