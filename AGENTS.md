@@ -16,6 +16,16 @@ Several agents and people may work here at once. GitHub issues say who is doing 
 - Record sources in the README, and say what is measured and what is estimated. Keep the attribution that OpenStreetMap and other sources require.
 - The repo is public. Leave out private details, and check that photographs and data can be reused.
 
+## Work on one neighbourhood
+
+Several agents can improve ordinary streets at once. Each neighbourhood has a data file, `areas/<name>.json`, and a Swift file, `<Name>Area.swift`. Change only your own pair where you can.
+
+- `build/geo/bin/python -B area_homes.py "Street name"` lists the houses with their ids and a camera for each.
+- The data file sets `wall`, `roof`, `upper` (`render`, `boarding` or `brick`), `upperColour` and `shapes` for a house id. `basis` is `viewed` or `inferred`.
+- The Swift file draws each named shape and checks it. `Areas.swift` calls it after the shared house front.
+- These need no baking. Do not commit baked files, or data that the map scripts generate. If a street needs new positions, roofs, hedges or drives, say so in the pull request and the coordinator will make that change.
+- A pull request reports the streets compared, what was viewed and what was inferred. The coordinator combines a batch, bakes, runs every check and merges it.
+
 ## Baked files
 
 `Walk.lzfse`, `Vehicles.jpg`, `Water.jpg`, `Reflections.jpg` and `Streetscape.jpg` are generated and cannot be merged.

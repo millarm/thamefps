@@ -1,0 +1,67 @@
+import Foundation
+import simd
+
+/// Local details of ordinary houses, kept in one data file and one Swift file
+/// for each neighbourhood so that several people can work at once.
+/// areas/<name>.json lists houses by id. <Name>Area.swift draws any shapes
+/// that the shared house fronts lack.
+struct LocalHouse:Decodable {
+    enum Upper:String,Decodable {case render, boarding, brick}
+    /// Colours as "#rrggbb".
+    let wall,roof,upperColour:String?
+    /// The finish above the ground floor.
+    let upper:Upper?
+    /// Names of shapes that the neighbourhood's Swift file draws.
+    let shapes:[String]?
+    /// "viewed" where a real view supports the entry, otherwise "inferred".
+    let basis:String
+    func has(_ shape:String)->Bool {shapes?.contains(shape) == true}
+}
+
+enum Areas {
+    static let names=["lea-park","hampden","towersey"]
+    static var houses=[Int:LocalHouse](), area=[Int:String]()
+    static func colour(_ text:String?)->Int? {text.flatMap{$0.count==7 && $0.hasPrefix("#") ? Int($0.dropFirst(),radix:16):nil}}
+    static func load(_ folder:URL) throws {
+        houses=[:];area=[:]
+        for name in names {
+            let rows=try JSONDecoder().decode([String:LocalHouse].self,from:Data(contentsOf:folder.appendingPathComponent("area-\(name).json")))
+            for (key,house) in rows {
+                let id=Int(key)!
+                precondition(houses[id]==nil,"House \(id) is in two neighbourhoods")
+                houses[id]=house;area[id]=name
+            }
+        }
+    }
+}
+
+extension World {
+    /// Called once for each listed house, after its shared front is drawn.
+    /// Heights are above `ground`. Set the batch offset inside parkMesh.
+    func localDetails(_ home:Home,_ id:Int,_ ground:Double,_ height:Double,_ tile:Int,_ probe:Int) {
+        guard let house=Areas.houses[id], house.shapes?.isEmpty == false else {return}
+        switch Areas.area[id] {
+        case "lea-park":leaParkDetails(home,id,house,ground,height,tile,probe)
+        case "hampden":hampdenDetails(home,id,house,ground,height,tile,probe)
+        case "towersey":towerseyDetails(home,id,house,ground,height,tile,probe)
+        default:preconditionFailure("No neighbourhood for \(id)")
+        }
+    }
+}
+
+func checkAreas(_ world:World) {
+    for (id,house) in Areas.houses {
+        precondition(world.homes[id] != nil,"Local details for a missing house \(id)")
+        precondition(["viewed","inferred"].contains(house.basis),"House \(id) needs a basis")
+        for text in [house.wall,house.roof,house.upperColour] where text != nil {precondition(Areas.colour(text) != nil,"Bad colour \(text!)")}
+        // Every front door stays reachable past any added shape.
+        let home=world.homes[id]!, limits=home.limits
+        for j in home.runs.indices where home.runs[j]>1.3 {
+            let width=limits[j+1]-limits[j], side=home.doors.map{$0[j]<0 ? -1.0:1.0} ?? ((id+j*37)%2==0 ? 1.0:-1.0)
+            let x=(limits[j]+limits[j+1])/2+(home.doors?[j] ?? home.door ?? side*min(width*0.263,2.4))
+            precondition(world.clear(home.point(x,1.1)),"Door \(j) of \(id) is blocked")
+        }
+    }
+    checkLeaParkArea(world);checkHampdenArea(world);checkTowerseyArea(world)
+    print("Validated local details of \(Areas.houses.count) houses in \(Areas.names.count) neighbourhoods")
+}
