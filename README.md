@@ -1133,7 +1133,7 @@ Run `build/geo/bin/python -B check_blake.py` with the original survey rasters an
 
 Choose **10 Chinnor Road** or **11 Lea Park** in Explore to visit the new residential streets.
 
-[homes.py](homes.py) estimates 3,600 house bays on 2,066 straight frontages. For the automatic fits it uses only address points inside a single building polygon, merges coincident locations and rejects clusters inconsistent with a row of houses. It selects a wall with a clear line to a nearby road, then adjusts even bay divisions towards the projected address positions. Some homes share points, some buildings have multiple addresses and some unclassified buildings may have other uses. The points do not identify doorways. Roof shape, relative height and street position inform the rendering. Storey count, window arrangement, entrance positions, joinery, chimney spacing and garden layouts are estimates.
+[homes.py](homes.py) estimates 3,621 house bays on 2,080 straight frontages. For the automatic fits it uses only address points inside a single building polygon, merges coincident locations and rejects clusters inconsistent with a row of houses. It selects a wall with a clear line to a nearby road, then adjusts even bay divisions towards the projected address positions. Some homes share points, some buildings have multiple addresses and some unclassified buildings may have other uses. The points do not identify doorways. Roof shape, relative height and street position inform the rendering. Storey count, window arrangement, entrance positions, joinery, chimney spacing and garden layouts are estimates.
 
 Run `build/geo/bin/python check_homes.py` to validate all 1,887 approaches longer than 1.8 m against the packaged geometry. Each lies inside the playable boundary and ends half a nominal road or footpath width from a centreline along its approach direction. Of these, 402 are wider paved drives on selected deep plots. The paving strips avoid mapped buildings but do not establish the presence of a driveway or check every tree, hedge or prop. Doors are closed scenery. The collision tests check the wall and a chimney on Chinnor Road. Low garden planting and window trim are decorative. The recessed entrances described below have walkable floors and solid sides.
 
@@ -1211,27 +1211,29 @@ Run `build/geo/bin/python -B survey.py`, then `roofs.py`, `annexes.py`, `wings.p
 
 The importer dropped any Ordnance Survey outline that lapped over a road or another building, even by a square metre. That lost whole blocks, such as two at St Andrews Court. It also lost one house of many pairs, where OpenStreetMap has only the other. [clipped.py](clipped.py) cuts the overlap away and keeps a piece if it holds an address no building has yet, is at least 3.8 m wide and 34 m² in area, and has a roof in the 2022 surface. This adds 26 buildings. The cut edges follow the neighbouring outline, so a shared wall can be up to about a metre out. Within 150 m of the Town Hall nothing is added, because that area was matched to photographs building by building.
 
-Of 5,409 distinct address points more than 218 m from the Town Hall, 539 now have no building within a metre, down from 1,129. At least 90 of these stand in open fields beside the Western Bypass and Weavers Branch, where neither OpenStreetMap nor OS OpenMap Local shows a road or a building. They look like numbers reserved for homes not yet built or mapped, so nothing is drawn there. The 539 divide roughly like this:
+Other outlines take in a yard or garden, which hid the roof from the height test. For those, the script fits a rectangle to the raised part alone. This adds 15 more buildings, including a row at Pearce Court with five addresses. Their sides follow the one-metre survey, so they can be up to about a metre out.
+
+Of 5,409 distinct address points more than 218 m from the Town Hall, 514 now have no building within a metre, down from 1,129. At least 90 of these stand in open fields beside the Western Bypass and Weavers Branch, where neither OpenStreetMap nor OS OpenMap Local shows a road or a building. They look like numbers reserved for homes not yet built or mapped, so nothing is drawn there. The 514 divide roughly like this:
 
 | Where the address point is | Count |
 | --- | --- |
 | Within 5 m of the centre line of a road, so probably a street record or a plot entrance | 180 |
 | Open ground in the 2022 survey, and on no current Ordnance Survey outline | 123 |
 | The two fields | 98 |
-| On a current Ordnance Survey outline that is not drawn | 61 |
+| On a current Ordnance Survey outline that is not drawn | 37 |
 | 1 to 5 m from a drawn building | 55 |
-| In or beside a garage, store or shed added below | 7 |
+| In or beside a garage, store or shed added below | 6 |
 | On a solid raised surface with no outline | 6 |
 | On low or leafy ground | 9 |
 
-So 67 are likely to be buildings that the model should have. The 123 on open ground may be homes built since the survey, such as those by Mays Field, but no source used here shows their shape.
+So 43 are likely to be buildings that the model should have. The 123 on open ground may be homes built since the survey, such as those by Mays Field, but no source used here shows their shape.
 
 ### Garages, stores and sheds
 
-The maps leave out most small outbuildings. [outbuildings.py](outbuildings.py) looks for compact, solid blocks between 1.75 and 4.6 m high in the 2022 Environment Agency surface that nothing else in the model explains. It fits a rectangle to each, one height level at a time, so that a garage is parted from the hedge or roof it touches. A block is kept if the rectangle matches its outline and a flat or evenly pitched roof fits its top within 22 cm. That gives 808 outbuildings.
+The maps leave out most small outbuildings. [outbuildings.py](outbuildings.py) looks for compact, solid blocks between 1.75 and 4.6 m high in the 2022 Environment Agency surface that nothing else in the model explains. It fits a rectangle to each, one height level at a time, so that a garage is parted from the hedge or roof it touches. A block is kept if the rectangle matches its outline and a flat or evenly pitched roof fits its top within 22 cm. That gives 806 outbuildings.
 
 - **Surveyed:** position, size, height and roof shape, limited by the one-metre grid. Sides can be up to about a metre out, and some irregular garages are narrower than in life.
-- **Estimated:** what each one is. The 321 with room for a car and an open way to a road are drawn as garages, with a door for about every 2.9 m of width. The rest are 290 brick stores and 197 timber sheds, divided by floor area. Doors, materials, colours and the paving before the garages are estimates.
+- **Estimated:** what each one is. The 319 with room for a car and an open way to a road are drawn as garages, with a door for about every 2.9 m of width. The rest are 289 brick stores and 198 timber sheds, divided by floor area. Doors, materials, colours and the paving before the garages are estimates.
 - **Left out:** anything within 150 m of the Town Hall, more than 38 m from a house front, on a road or parking space, or shaped like a parked van. Some real sheds are lost this way, and a few caravans or dense hedges may have been drawn as buildings.
 
 Run `outbuildings.py` last, after `kerb_cars.py`, because blocks must stay clear of parked cars and planting. [Outbuildings.swift](Outbuildings.swift) draws them and checks that each one blocks walking and shots.
@@ -1268,7 +1270,7 @@ Run `build/geo/bin/python -B annexes.py`, then `frontages.py`, `bash build.sh --
 
 Visit Explore stop 11, turn towards the white weatherboarding and follow a garden path up to a recessed front door. Compare `build/lea-park.png`, `build/lea-entry.png` and `build/lea-door.png` with [figure 58 in the council design code](https://www.thametowncouncil.gov.uk/wp-content/uploads/2024/05/8c.-Thame-Detailed-Design-Codes-LR-Publication-06032023.pdf#page=63). At stop 10 look for paired doors along Chinnor Road. Compare `build/chinnor-detail.png`, `build/chinnor-door.png` and `build/chinnor-step.png` with [figure 78](https://www.thametowncouncil.gov.uk/wp-content/uploads/2024/05/8c.-Thame-Detailed-Design-Codes-LR-Publication-06032023.pdf#page=73). The photographs show a deep opening with a glazed door at Lea Park and a mix of diamond, rectangular and plain panels on brick terraces. They establish local design examples. The specific doors, fittings, recesses and dimensions are estimates.
 
-[Homes.swift](Homes.swift) builds 3,600 entrance assemblies. The 225 recesses on 58 Lea Park frontages use two-storey terrace bays at least 4.18 m wide, with over 2 m of approach and space behind the original wall. Each recess is 1.496 m wide and 0.74 m deep. The player can step under its lintel. The closed door and jambs stop movement. The ground index supplies the landing level and stone footing. The model samples terrain and pavement across each threshold before placing the sill. At the two corners and midpoint of the front edge, the steps outside flush doors stand 6.5 to 26.7 cm above the local surface. The largest differences arise on sloping plots or where the pavement edge intersects a step. Interior access and door operation are outside the current model.
+[Homes.swift](Homes.swift) builds 3,621 entrance assemblies. The 225 recesses on 58 Lea Park frontages use two-storey terrace bays at least 4.18 m wide, with over 2 m of approach and space behind the original wall. Each recess is 1.496 m wide and 0.74 m deep. The player can step under its lintel. The closed door and jambs stop movement. The ground index supplies the landing level and stone footing. The model samples terrain and pavement across each threshold before placing the sill. At the two corners and midpoint of the front edge, the steps outside flush doors stand 6.5 to 26.7 cm above the local surface. The largest differences arise on sloping plots or where the pavement edge intersects a step. Interior access and door operation are outside the current model.
 
 The 3,059 rectangular glazed door panels use a softened street reflection and ribbed privacy glass. Diamond lights use a simpler fixed finish. Shots resolve the door surface, panes, letter flap, porch walls, floor and soffit. Small hardware, trim and the exact contours of the raised panels are simplified in collision. Run `--test --render` and then `build/geo/bin/python check_entrances.py` to check the fluting, shaded return and step in the saved views. The Swift tests check recessed outlines and floor heights, walk a character into a porch and test stone, metal, glass and wood impacts.
 
