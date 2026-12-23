@@ -99,7 +99,8 @@ extension World {
         m.offset=survey.height(mid)
         let rise=ground-m.offset
         let w=distance(row.a,row.b), white=0xe9e6dc, ink=0x26262a, trim=0x9f5a42
-        let e=Elevation(f:f,world:self,probe:residential.register(f,row.style == .church ? 2.1:4.4,"upper-row/\(row.style.rawValue)"))
+        // The church has no reflecting panes, so it needs no view of its own.
+        let e=Elevation(f:f,world:self,probe:row.style == .church ? 0:residential.register(f,4.4,"upper-row/\(row.style.rawValue)"))
         func both(_ a:V,_ b:V,_ c:V,_ d:V,_ tint:Int) {m.quad(a,b,c,d,tint);m.quad(d,c,b,a,tint)}
         /// A small gable whose ridge runs back into the main roof.
         func gable(_ x:Double,_ half:Double,_ face:Double,_ low:Double,_ peak:Double,_ wall:Int,_ back:Double) {
