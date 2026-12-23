@@ -19,18 +19,18 @@ struct UpperRow {
     /// Swift file. Only Smarts needs that: annexes.py cut its front lengthwise.
     static let block=1035876000
     static let rows:[Int:UpperRow]=[
-        block+431:UpperRow(style:.office,front:[P(93.01,120.73),P(91.35,119.64),P(88.03,117.46),P(86.38,116.37)],paint:0x96533d,tile:0x854d3d,
+        block+431:UpperRow(style:.office,front:[P(93.01,120.73),P(91.35,119.64),P(88.03,117.46),P(86.38,116.37)],paint:0x9e503d,tile:0x854d3d,
             profile:[P(0,5.9),P(2.6,8.15),P(4.6,6.6),P(7,0)]),
-        block+419:UpperRow(style:.church,front:[P(97.38,130.36),P(93.63,127.9),P(89.9,125.44)],paint:0xb5a88d,tile:0x7b4b3d,profile:[]),
-        block+427:UpperRow(style:.nags,front:[P(108.89,134.91),P(101.09,128.6),P(99.66,127.43)],paint:0xe6e2d6,tile:0x854d3d,
+        block+419:UpperRow(style:.church,front:[P(97.38,130.36),P(93.63,127.9),P(89.9,125.44)],paint:0xb6a993,tile:0x7b4b3d,profile:[]),
+        block+427:UpperRow(style:.nags,front:[P(108.89,134.91),P(101.09,128.6),P(99.66,127.43)],paint:0xe9e5d9,tile:0x854d3d,
             profile:[P(0,5.6),P(3.6,7.85),P(5.6,6.3),P(8,0)]),
-        block+430:UpperRow(style:.wide,front:[P(118.97,143.07),P(108.89,134.91)],paint:0xe3e1da,tile:0x6d5a4d,
+        block+430:UpperRow(style:.wide,front:[P(118.97,143.07),P(108.89,134.91)],paint:0xe8e5da,tile:0x6d5a4d,
             profile:[P(0,7.1),P(2.9,8.65),P(5.3,6.8),P(7,0)]),
-        1035876423:UpperRow(style:.smarts,front:[P(124.39,148.08),P(121.68,145.58),P(118.97,143.07)],paint:0xe8e6df,tile:0x6d5a4d,
+        1035876423:UpperRow(style:.smarts,front:[P(124.39,148.08),P(121.68,145.58),P(118.97,143.07)],paint:0xe9e5d9,tile:0x6d5a4d,
             profile:[P(0,7.05),P(2.6,8.4),P(4.8,6.9),P(6.6,0)]),
-        block+418:UpperRow(style:.blue,front:[P(129.25,152.57),P(124.39,148.08)],paint:0x9c5239,tile:0x6d5a4d,
+        block+418:UpperRow(style:.blue,front:[P(129.25,152.57),P(124.39,148.08)],paint:0x9b5137,tile:0x6d5a4d,
             profile:[P(0,8.45),P(2.7,9.1),P(4.8,8.2),P(5.4,6.2),P(8,0)]),
-        block+413:UpperRow(style:.cottages,front:[P(139.86,160.74),P(129.25,152.57)],paint:0x99553e,tile:0x74503f,
+        block+413:UpperRow(style:.cottages,front:[P(139.86,160.74),P(129.25,152.57)],paint:0x964f3a,tile:0x74503f,
             profile:[P(0,5.35),P(2.7,6.8),P(5.6,4.3),P(7,0)])
     ]
     /// Metres along the street and away from it.
@@ -98,7 +98,7 @@ extension World {
         let mid=(row.a+row.b)/2, f=Front(m,mid,row.b-row.a)
         m.offset=survey.height(mid)
         let rise=ground-m.offset
-        let w=distance(row.a,row.b), white=0xe9e6dc, ink=0x26262a, trim=0x9f5a42
+        let w=distance(row.a,row.b), white=0xe9e6dc, ink=0x26262a, trim=0xa45b41
         // The church has no reflecting panes, so it needs no view of its own.
         let e=Elevation(f:f,world:self,probe:row.style == .church ? 0:residential.register(f,4.4,"upper-row/\(row.style.rawValue)"))
         func both(_ a:V,_ b:V,_ c:V,_ d:V,_ tint:Int) {m.quad(a,b,c,d,tint);m.quad(d,c,b,a,tint)}
@@ -146,7 +146,7 @@ extension World {
                 e.window(x,0.335,1.14,3.68,5.12,2,2,white,white)
             }
             for x in [-w/2+0.24,-0.16,0.56,w/2-0.24] {
-                f.box(x,0.16,0.46,0.32,-0.3,2.75,0x96533d)
+                f.box(x,0.16,0.46,0.32,-0.3,2.75,0x9e503d)
             }
             f.panel(-2,0.02,2.9,0.1,2.75,white)
             e.window(-1.98,0.04,2.3,0.75,2.45,2,1,white,white,display:.reception)
