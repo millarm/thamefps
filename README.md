@@ -3269,6 +3269,20 @@ The black path averaged 57.2, 56.6 and 57.8 at the near, middle and farther samp
 
 The 1080p M4 Lea Park controller replay presented 1,790 frames at 52.56 fps. Five intervals exceeded 25 ms. Median GPU time was 8.39 ms, compared with 7.86 ms in the preceding build. These separate runs also include differences in system load. The map tour presented all 960 frames at 52.16 fps with ten intervals above 25 ms.
 
+### The live picture
+
+The game you play has a late, warm sun and a finished image. Tests, bakes and `--look` keep the plain light and sky that the model's colours were matched in, so every comparison with a photograph still measures the model itself. Nothing in the town moves or changes colour in the data. Start the game with `--plain-picture` to play with the plain image.
+
+- **Light.** `Daylight` in [Finish.swift](Finish.swift) makes the sun stronger and warmer and the shade cooler in every surface shader. The sun's direction is unchanged, so the shadows are too. Leaves glow when the sun is behind them.
+- **Sky.** [afternoon.py](afternoon.py) paints `Afternoon.jpg`: cumulus lit from the sun's real position, high cirrus and a warmer horizon near the sun. The clouds are invented.
+- **Finish.** The scene is drawn into an `rg11b10Float` texture, which is as large per pixel as before but keeps highlights above 1. The last pass adds glow, light shafts, haze that turns gold towards the sun, a filmic curve, a colour grade, a slight vignette and dithering. It also applies the contact shade, which the live game now samples at half resolution and blends along depth edges.
+
+All of this is an artistic choice, not a measurement. The baked reflections in windows still show the plain sky and light.
+
+`--look --finish name:x,z,...` draws a view with the finished image. `--cost-study --totals --finish` times it at four fixed views, and without `--finish` it times the plain one. [check_finish.py](check_finish.py) compares both kinds of picture.
+
+I compared this with `main` at `373bfe2` in four alternating 1080p town tours on the M4. The new picture presented 49.85 and 49.67 fps, with 441 and 467 intervals above 25 ms. `main` presented 49.83 and 50.06 fps, with 447 and 414. Median GPU time was 9.15 and 9.02 ms against 9.24 and 9.33 ms, and 75% and 58% of frames were drawn at full internal resolution against 59% and 70%. The half-resolution contact shade pays for the finish. An earlier version without it lost about 0.5 fps.
+
 ### Haze and distant foliage
 
 The game camera and reflection cameras share a 400 m far plane. The daytime atmosphere fades from 90 m to full haze at 370 m on a quadratic curve. The generated panorama uses the same pale blue as the fog below the horizon, with a gradual transition to cloud and sky above it. These settings are an artistic choice for visibility. They do not model local weather. The foliage shader applies its 0.43 coverage cutoff before fog and makes surviving samples opaque. This prevents translucent texture edges from leaving dark outlines around distant trees. Regenerate all four reflection atlases after changing the sky or atmospheric settings.

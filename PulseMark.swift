@@ -45,6 +45,7 @@ extension Run {
 final class MarkDisplay {
     private var active=[PulseMark]()
     private var clock=0.0
+    var isEmpty:Bool {active.isEmpty}
     private var packed=[SIMD4<Float>]()
     func display(_ run:Run) {
         active=run.exploring ? []:run.marks

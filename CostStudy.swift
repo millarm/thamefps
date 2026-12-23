@@ -7,6 +7,8 @@ import simd
 func costStudy() {
     let device=MTLCreateSystemDefaultDevice()!, queue=device.makeCommandQueue()!, lighting=ContactLight(device)
     let renderer=SCNRenderer(device:device,options:nil)
+    // --finish times the live picture, --late its light without the last step.
+    let finished=CommandLine.arguments.contains("--finish")
     renderer.scene=world.scene;renderer.pointOfView=camera
     let d=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.bgra8Unorm_srgb,width:1920,height:1080,mipmapped:false)
     d.storageMode = .private;d.usage=[.renderTarget,.shaderRead]
@@ -16,7 +18,7 @@ func costStudy() {
         var all=[Double]()
         for i in 0..<26 {autoreleasepool {
             let b=queue.makeCommandBuffer()!
-            lighting.render(renderer,0,CGRect(x:0,y:0,width:1920,height:1080),b,target,samples,scale:scale)
+            lighting.render(renderer,0,CGRect(x:0,y:0,width:1920,height:1080),b,target,samples,scale:scale,finished:finished)
             b.commit();b.waitUntilCompleted()
             if i>=6 {all.append((b.gpuEndTime-b.gpuStartTime)*1000)}
         }}

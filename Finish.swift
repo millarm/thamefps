@@ -1,0 +1,279 @@
+import SceneKit
+import MetalKit
+
+/// Sun and sky strengths written into the surface shaders. The live game has a
+/// lower, warmer sun against cooler shade. Tests, bakes and plain pictures keep
+/// the even light that was matched to photographs.
+enum Daylight {
+    static let late:Bool={
+        let args=CommandLine.arguments
+        if args.contains("--finish") || args.contains("--late") {return true}
+        let offline=["--test","--render","--look","--walk-test","--export-outlines","--compare-motion","--cost-study","--plain-picture"]
+        return !args.contains{offline.contains($0) || $0.hasPrefix("--bake")}
+    }()
+    private static func text(_ c:SIMD3<Double>)->String {"float3(\(c.x),\(c.y),\(c.z))"}
+    static func sun(_ r:Double,_ g:Double,_ b:Double)->String {text(SIMD3(r,g,b)*(late ? SIMD3(1.46,1.20,0.90):SIMD3(repeating:1)))}
+    static func sky(_ r:Double,_ g:Double,_ b:Double)->String {text(SIMD3(r,g,b)*(late ? SIMD3(0.70,0.79,0.98):SIMD3(repeating:1)))}
+    /// Light passing through a leaf towards the camera.
+    static let leafGlow=late ? "1.0":"0.0"
+    static let panorama=late ? "Afternoon.jpg":"Daylight.png"
+}
+
+/// The last step of the live picture. The scene arrives in linear light with
+/// highlights above 1. This adds glow from bright surfaces, light shafts and a
+/// warm haze towards the sun, then a filmic tone curve, a colour grade, a
+/// slight vignette and dithering. All of it is an artistic choice.
+///
+/// Captures that are compared with photographs leave it out, so they still
+/// show the colours of the model itself.
+final class Finish {
+    static let format=MTLPixelFormat.rg11b10Float
+    /// Turned off by --plain-picture.
+    static let live = !CommandLine.arguments.contains("--plain-picture")
+    /// Direction towards the sun, matching the shadows.
+    static let sun=normalize(SIMD3<Float>(Float(-Sunlight.ray.x),1,Float(-Sunlight.ray.y)))
+    private struct View {
+        var map:SIMD4<Float>       // output origin, and scene pixels per output pixel
+        var size:SIMD2<Float>      // scene pixels in use
+        var texel:SIMD2<Float>     // one over the scene texture size
+        var lens:SIMD4<Float>      // near, far, focal length in scene pixels, reverse depth
+        var sun:SIMD4<Float>       // direction in eye space, and strength of the shafts
+        var up:SIMD4<Float>        // world up in eye space, eye height above sea level
+        var resample:Float, seed:Float
+    }
+    private let bright,shafts,down,up,final,bare:MTLRenderPipelineState
+    private var glow=[MTLTexture](), rays:MTLTexture?
+    private var frame:UInt32=0
+
+    init(_ device:MTLDevice) {
+        let library=try! device.makeLibrary(source:Self.source,options:nil)
+        func state(_ name:String,_ format:MTLPixelFormat,add:Bool=false,shaded:Bool=false)->MTLRenderPipelineState {
+            let d=MTLRenderPipelineDescriptor()
+            d.label="Finish "+name
+            d.vertexFunction=library.makeFunction(name:"finishVertex")
+            let choice=MTLFunctionConstantValues()
+            var shaded=shaded
+            choice.setConstantValue(&shaded,type:.bool,index:0)
+            d.fragmentFunction=try! library.makeFunction(name:name,constantValues:choice)
+            let c=d.colorAttachments[0]!
+            c.pixelFormat=format
+            if add {
+                c.isBlendingEnabled=true
+                c.sourceRGBBlendFactor = .one;c.destinationRGBBlendFactor = .one
+            }
+            return try! device.makeRenderPipelineState(descriptor:d)
+        }
+        bright=state("glowSource",Self.format)
+        shafts=state("sunShafts",.r8Unorm)
+        down=state("glowDown",Self.format)
+        up=state("glowUp",Self.format,add:true)
+        final=state("finishPicture",.bgra8Unorm_srgb,shaded:true)
+        bare=state("finishPicture",.bgra8Unorm_srgb)
+    }
+
+    private func allocate(_ scene:MTLTexture) {
+        let w=max(1,scene.width/4), h=max(1,scene.height/4)
+        if glow.first?.width==w && glow.first?.height==h {return}
+        func texture(_ format:MTLPixelFormat,_ w:Int,_ h:Int)->MTLTexture {
+            let d=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:format,width:max(1,w),height:max(1,h),mipmapped:false)
+            d.storageMode = .private;d.usage=[.renderTarget,.shaderRead]
+            return scene.device.makeTexture(descriptor:d)!
+        }
+        glow=(0..<4).map{texture(Self.format,w>>$0,h>>$0)}
+        rays=texture(.r8Unorm,w/2,h/2)
+    }
+
+    func draw(_ scene:MTLTexture,_ depth:MTLTexture,_ contact:MTLTexture?,_ part:CGRect,_ full:CGRect,_ eye:SCNNode,_ reverse:Bool,
+              _ buffer:MTLCommandBuffer,_ output:MTLTexture) {
+        allocate(scene)
+        let lens=eye.camera!, w=Float(part.width), h=Float(part.height)
+        let focal=0.5*h/tan(Float(lens.fieldOfView) * .pi/360)
+        let turn=eye.simdWorldTransform.inverse
+        let s=turn*SIMD4<Float>(Self.sun,0), u=turn*SIMD4<Float>(0,1,0,0)
+        // Fade the shafts out as the sun passes well outside the picture.
+        let ahead = -s.z, at=SIMD2(s.x,s.y)/max(0.05,ahead)*focal/h
+        let strength=ahead>0.08 ? max(0,min(1,(1.5-length(at))/0.8)):0
+        frame &+= 1
+        var view=View(map:SIMD4(Float(full.minX),Float(full.minY),w/Float(full.width),h/Float(full.height)),
+                      size:SIMD2(w,h),texel:SIMD2(1/Float(scene.width),1/Float(scene.height)),
+                      lens:SIMD4(Float(lens.zNear),Float(lens.zFar),focal,reverse ? 1:0),
+                      sun:SIMD4(s.x,s.y,s.z,strength),up:SIMD4(u.x,u.y,u.z,eye.simdWorldPosition.y),
+                      resample:part.width<full.width-0.5 ? 1:0,seed:0)
+        func pass(_ name:String,_ state:MTLRenderPipelineState,_ target:MTLTexture,_ inputs:[MTLTexture],_ load:MTLLoadAction,_ box:CGRect?=nil) {
+            let p=MTLRenderPassDescriptor()
+            p.colorAttachments[0].texture=target
+            p.colorAttachments[0].loadAction=load
+            p.colorAttachments[0].storeAction = .store
+            let e=buffer.makeRenderCommandEncoder(descriptor:p)!
+            e.label=name
+            e.setRenderPipelineState(state)
+            if let box {e.setScissorRect(MTLScissorRect(x:Int(box.minX),y:Int(box.minY),width:Int(box.width),height:Int(box.height)))}
+            e.setFragmentBytes(&view,length:MemoryLayout<View>.stride,index:0)
+            for (i,t) in inputs.enumerated() {e.setFragmentTexture(t,index:i)}
+            e.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
+            e.endEncoding()
+        }
+        pass("Glow source",bright,glow[0],[scene,depth],.dontCare)
+        if strength>0 {pass("Sun shafts",shafts,rays!,[depth],.dontCare)}
+        for i in 1..<4 {pass("Glow down",down,glow[i],[glow[i-1]],.dontCare)}
+        for i in (0..<3).reversed() {pass("Glow up",up,glow[i],[glow[i+1]],.load)}
+        pass("Finish picture",contact==nil ? bare:final,output,[scene,depth,glow[0],rays!]+(contact.map{[$0]} ?? []),.clear,full)
+    }
+
+    private static let source="""
+    #include <metal_stdlib>
+    using namespace metal;
+    struct View {float4 map; float2 size,texel; float4 lens,sun,up; float resample,seed;};
+    vertex float4 finishVertex(uint i [[vertex_id]]) {return float4(i==1 ? 3:-1,i==2 ? 3:-1,0,1);}
+    constexpr sampler pixels(coord::pixel,filter::linear,address::clamp_to_edge);
+    constexpr sampler unit(filter::linear,address::clamp_to_edge);
+
+    inline float distanceAt(depth2d<float> z,float2 p,constant View &v) {
+        float d=z.read(uint2(clamp(p,float2(0),v.size-1)));
+        float a=v.lens.w>0.5 ? d:1.0-d;
+        return v.lens.x/(a+(1.0-a)*v.lens.x/v.lens.y);
+    }
+    inline float luma(float3 c) {return dot(c,float3(0.2126,0.7152,0.0722));}
+
+    // Four samples average a 4 x 4 block. Weighting by brightness keeps a
+    // single hot pixel from flickering as it moves.
+    fragment float4 glowSource(float4 at [[position]],constant View &v [[buffer(0)]],
+                               texture2d<float> scene [[texture(0)]],depth2d<float> z [[texture(1)]]) {
+        float2 p=at.xy*4, limit=v.size-1;
+        float3 sum=0;float weight=0;
+        for (int i=0;i<4;i++) {
+            float2 q=min(p+float2(i&1 ? 1:-1,i&2 ? 1:-1),limit);
+            float3 c=min(scene.sample(pixels,q).rgb,float3(8));
+            float w=1/(1+luma(c));
+            sum+=c*w;weight+=w;
+        }
+        float3 c=sum/weight;
+        float l=luma(c), knee=smoothstep(0.62,1.25,l);
+        // Clouds glow less than sunlit walls and lamps.
+        float sky=step(v.lens.y*0.96,distanceAt(z,p,v));
+        return float4(c*knee*(1-0.72*sky),1);
+    }
+    fragment float4 glowDown(float4 at [[position]],texture2d<float> t [[texture(0)]]) {
+        float2 p=at.xy*2;
+        float3 c=t.sample(pixels,p).rgb*4;
+        for (int i=0;i<4;i++) c+=t.sample(pixels,p+float2(i&1 ? 1.5:-1.5,i&2 ? 1.5:-1.5)).rgb;
+        return float4(c/8,1);
+    }
+    fragment float4 glowUp(float4 at [[position]],texture2d<float> t [[texture(0)]]) {
+        float2 p=at.xy*0.5;
+        float3 c=0;
+        for (int i=0;i<4;i++) c+=t.sample(pixels,p+float2(i&1 ? 0.75:-0.75,i&2 ? 0.75:-0.75)).rgb;
+        return float4(c*0.25*0.82,1);
+    }
+    // March towards the sun and measure how much open sky lies on the way.
+    fragment float sunShafts(float4 at [[position]],constant View &v [[buffer(0)]],depth2d<float> z [[texture(0)]]) {
+        float2 p=at.xy*8;
+        float2 sun=0.5*v.size+float2(v.sun.x,-v.sun.y)/max(0.05,-v.sun.z)*v.lens.z;
+        float2 way=sun-p;
+        float reach=min(length(way),0.62*v.size.y);
+        float2 step=normalize(way+1e-4)*reach/14;
+        float jitter=fract(52.982*fract(dot(at.xy,float2(.06711056,.00583715))));
+        float sum=0,weight=0;
+        for (int i=0;i<14;i++) {
+            float2 q=p+step*(float(i)+jitter);
+            float w=1-float(i)/18;
+            if (all(q>=0) && all(q<v.size)) sum+=w*smoothstep(0.80*v.lens.y,0.97*v.lens.y,distanceAt(z,q,v));
+            // Beyond the picture the sky above roofs counts as open.
+            else sum+=w*(q.y<0 ? 0.7:0.0);
+            weight+=w;
+        }
+        return sum/weight;
+    }
+
+    constant bool shaded [[function_constant(0)]];
+    // The contact shade of the scene pixel, without spreading it over an edge.
+    inline float contactAt(depth2d<float> z,texture2d<float> shade,int2 p,float centre,constant View &v) {
+        if (centre<.72 || centre>37.0) return 1;
+        // The shade has one sample per 2 x 2 pixels, taken at the first.
+        float tolerance=1/(.012+centre*4.6/v.lens.z), sum=0, weights=1e-4;
+        int2 middle=(p+1)/2, last=int2(v.size-1)/2;
+        for (int j=-1;j<=1;j++) for (int i=-1;i<=1;i++) {
+            int2 q=clamp(middle+int2(i,j),int2(0),last);
+            float2 away=float2(q*2-p)*0.34;
+            float dz=(distanceAt(z,float2(q*2),v)-centre)*tolerance;
+            float w=max(0.0,1-0.25*dot(away,away))/(1+dz*dz);
+            weights+=w;sum+=w*shade.read(uint2(q)).r;
+        }
+        return (sum+1e-4)/weights;
+    }
+    inline float3 enlarged(texture2d<float> scene,float2 p,float2 size) {
+        float2 c=floor(p-0.5)+0.5, f=p-c;
+        float2 w0=f*(-0.5+f*(1-0.5*f)), w1=1+f*f*(-2.5+1.5*f), w2=f*(0.5+f*(2-1.5*f)), w3=f*f*(-0.5+0.5*f);
+        float2 w12=w1+w2, limit=size-0.5;
+        float2 a=clamp(c-1,0.5,limit), b=clamp(c+w2/w12,0.5,limit), d=clamp(c+2,0.5,limit);
+        float3 mid=scene.sample(pixels,b).rgb;
+        float3 sum=scene.sample(pixels,float2(b.x,a.y)).rgb*(w12.x*w0.y)+scene.sample(pixels,float2(a.x,b.y)).rgb*(w0.x*w12.y)
+            +mid*(w12.x*w12.y)+scene.sample(pixels,float2(d.x,b.y)).rgb*(w3.x*w12.y)
+            +scene.sample(pixels,float2(b.x,d.y)).rgb*(w12.x*w3.y);
+        float weight=w12.x*w0.y+w0.x*w12.y+w12.x*w12.y+w3.x*w12.y+w12.x*w3.y;
+        // Highlights above 1 would ring, so stay near the middle sample.
+        return clamp(sum/weight,mid*0.5,mid*1.5+0.02);
+    }
+    // Filmic curve: a soft toe, a nearly straight middle and a long shoulder.
+    inline float3 film(float3 x) {
+        x=max(x,0);
+        return x*(2.51*x+0.03)/(x*(2.43*x+0.59)+0.14);
+    }
+    fragment float4 finishPicture(float4 at [[position]],constant View &v [[buffer(0)]],
+                                  texture2d<float> scene [[texture(0)]],depth2d<float> z [[texture(1)]],
+                                  texture2d<float> glow [[texture(2)]],texture2d<float> rays [[texture(3)]],
+                                  texture2d<float> shade [[texture(4),function_constant(shaded)]]) {
+        float2 p=(at.xy-v.map.xy)*v.map.zw;
+        float3 c=v.resample>0.5 ? enlarged(scene,p,v.size):scene.read(uint2(p)).rgb;
+        float far=distanceAt(z,p,v);
+        if (shaded) c*=contactAt(z,shade,int2(p),far,v);
+        float2 offset=p-0.5*v.size;
+        float3 view=normalize(float3(offset.x,-offset.y,-v.lens.z));
+        float toward=dot(view,v.sun.xyz), sky=smoothstep(0.93*v.lens.y,0.985*v.lens.y,far);
+        float rise=dot(view,v.up.xyz);
+
+        // Air between the eye and the scene: blue away from the sun, gold
+        // towards it, thicker near the ground.
+        float near=saturate(0.5+0.5*toward), near3=near*near*near, glare=near3*near3*near;
+        float air=(1-exp(-far*0.0042))*(1-sky)*saturate(1.15-1.6*max(0.0,rise));
+        float3 haze=mix(float3(0.50,0.62,0.76),float3(1.08,0.80,0.50),glare);
+        c=mix(c,haze*(0.72+0.5*glare),air*(0.20+0.36*glare));
+
+        // The sun itself, its halo and a warm horizon, behind thin cloud.
+        if (sky>0) {
+            float disc=smoothstep(0.99955,0.99985,toward), t2=saturate(toward), t4=t2*t2;
+            t4*=t4;
+            float t12=t4*t4*t4, t60=t12*t12;t60*=t60*t12;
+            float t420=t60*t60*t60;t420*=t420*t60;
+            float halo=1.5*t420+0.55*t60+0.16*t12;
+            c+=sky*(float3(1.0,0.78,0.46)*halo+float3(14,12,9)*disc);
+            c=mix(c,c*float3(1.10,0.99,0.86)+float3(0.05,0.025,0),sky*exp(-7*max(0.0,rise))*(0.35+0.65*glare));
+        }
+
+        float2 uv=p*0.25/float2(glow.get_width(),glow.get_height());
+        c+=glow.sample(unit,uv).rgb*float3(0.34,0.31,0.27);
+        if (v.sun.w>0) {
+            float shaft=rays.sample(unit,uv).r;
+            c+=float3(1.0,0.80,0.52)*(shaft*shaft*0.20*v.sun.w*near3*near3);
+        }
+
+        // Leaves and grass lean from lime towards olive.
+        float green=saturate((c.g-max(c.r,c.b))/max(c.g,1e-3)*2.4)*(1-sky);
+        float leaf=luma(c);
+        c=mix(c,mix(float3(leaf),c,0.66)*float3(1.06,0.92,0.92),green);
+
+        float3 t=film(c*0.80);
+        float l=luma(t);
+        // Cool shade, warm light, and a little more colour in the middle.
+        t*=mix(float3(0.93,0.985,1.10),float3(1.045,1.0,0.925),smoothstep(0.04,0.62,l));
+        t=mix(float3(l),t,1.10);
+        float2 edge=(offset/v.size)*float2(1.0,0.92);
+        t*=1-(0.34-0.20*sky)*smoothstep(0.18,0.62,dot(edge,edge)*1.55);
+        // Break up banding in the sky. The pattern stays still.
+        float noise=fract(52.982*fract(dot(at.xy,float2(.06711056,.00583715))))-0.5;
+        t=saturate(t);
+        t+=noise/255*max(sqrt(t),0.08)*2.0;
+        return float4(saturate(t),1);
+    }
+    """
+}

@@ -189,7 +189,7 @@ final class Turf {
         green=mix(green,float3(0.43,0.322,0.103),tall*smoothstep(0.79,1.05,seed.z+patch*0.18));
         green=mix(green,green*float3(0.68,0.43,0.65),woodland);
         green*=mix(0.54,1.63,tip)*(0.82+0.38*seed.z);
-        green*=mix(float3(1.15,1.12,0.96),float3(0.36,0.46,0.52),inShade);
+        green*=mix(\(Daylight.sun(1.15,1.12,0.96)),\(Daylight.sky(0.36,0.46,0.52)),inShade);
         _geometry.color=float4(green,1.0);
     }
     """

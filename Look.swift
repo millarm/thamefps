@@ -8,7 +8,8 @@ func lookAround(_ args:[String]) throws {
     let renderer=SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil)
     renderer.scene=world.scene; renderer.pointOfView=camera
     gun.isHidden=true;drone.isHidden=true
-    for arg in args {
+    ContactLight.finishShots=CommandLine.arguments.contains("--finish")
+    for arg in args where arg != "--finish" {
         let part=arg.split(separator:":")
         let n=part.count==2 ? part[1].split(separator:",").compactMap{Double($0)}:[]
         guard n.count==7 else {throw CocoaError(.keyValueValidation)}
