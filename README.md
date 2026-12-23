@@ -3275,6 +3275,7 @@ The game you play has a late, warm sun and a finished image. Tests, bakes and `-
 
 - **Light.** `Daylight` in [Finish.swift](Finish.swift) makes the sun stronger and warmer and the shade cooler in every surface shader. The sun's direction is unchanged, so the shadows are too. Leaves glow when the sun is behind them.
 - **Surfaces.** Roads, paving, roofs, road paint, car paint and windows reflect the sun when you look towards it, and only where it reaches them. A window shows a glint where its baked view has open sky. How glossy each material is was judged by eye.
+- **Movement.** [Life.swift](Life.swift) sways leaves by up to about 12 cm, sends cloud shadow across the town, drops leaves under trees and adds red kites and swifts. The graphics processor works it all out from the scene clock. Trunks, tree shadows and collision stay still, and the painted clouds do not follow their shadows. Flight paths and numbers are invented. `--look --finish at:12 name:x,z,...` draws a view 12 seconds in.
 - **Sky.** [afternoon.py](afternoon.py) paints `Afternoon.jpg`: cumulus lit from the sun's real position, high cirrus and a warmer horizon near the sun. The clouds are invented.
 - **Finish.** The scene is drawn into an `rg11b10Float` texture, which is as large per pixel as before but keeps highlights above 1. The last pass adds glow, light shafts, haze that turns gold towards the sun, a filmic curve, a colour grade, a slight vignette and dithering. It also applies the contact shade, which the live game now samples at half resolution and blends along depth edges.
 

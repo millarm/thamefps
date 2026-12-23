@@ -90,7 +90,7 @@ final class Turf {
     func bind(_ m:SCNMaterial) {
         m.setValue(SCNMaterialProperty(contents:cover!),forKey:"turfMap")
     }
-    private func elevations(_ survey:Survey,_ start:P,_ step:Double,_ w:Int,_ h:Int)->MTLTexture {
+    func elevations(_ survey:Survey,_ start:P,_ step:Double,_ w:Int,_ h:Int)->MTLTexture {
         var grid=[Float]()
         for j in 0..<h {for i in 0..<w {
             grid.append(Float(survey.height(start+P(Double(i),Double(j))*step)))
@@ -189,7 +189,7 @@ final class Turf {
         green=mix(green,float3(0.43,0.322,0.103),tall*smoothstep(0.79,1.05,seed.z+patch*0.18));
         green=mix(green,green*float3(0.68,0.43,0.65),woodland);
         green*=mix(0.54,1.63,tip)*(0.82+0.38*seed.z);
-        green*=mix(\(Daylight.sun(1.15,1.12,0.96)),\(Daylight.sky(0.36,0.46,0.52)),inShade);
+        green*=mix(\(Daylight.sun(1.15,1.12,0.96)),\(Daylight.sky(0.36,0.46,0.52)),max(inShade,\(Life.cover("root"))));
         _geometry.color=float4(green,1.0);
     }
     """

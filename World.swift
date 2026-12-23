@@ -843,7 +843,7 @@ final class Batch {
             float fadeSky=(1.0-smoothstep(5.0,10.0,height))*(1.0-smoothstep(78.0,120.0,length(_surface.position)));
             skyLight*=1.0-\(skyStrength)*loss*fadeSky;
         }
-        float3 direct=\(Daylight.sun(1.48,1.306,1.073))*cosSun*(1.0-occlusion);
+        float3 direct=\(Daylight.sun(1.48,1.306,1.073))*cosSun*(1.0-occlusion)*\(Life.cloud("p.xz"));
         float3 daylight=(skyLight+direct)*(1.0-0.66*ambientBlock);
         if (all(paint==float3(197,150,88))) {
             // Lightly weathered roundwood. Grain follows each upright.
@@ -1363,7 +1363,7 @@ final class World {
         let light=Batch.Finish(contactMap(),sunlight,turf), shade=Batch.Finish(woodlandLight(),sunlight,turf)
         let whole=CommandLine.arguments.contains("--one-shader")
         if !CommandLine.arguments.contains("--bake-glass") && !CommandLine.arguments.contains("--bake-homes") {
-            triangles+=turf.install(scene,survey,sunlight)
+            triangles+=turf.install(scene,survey,sunlight)+Life.install(scene,self)
         }
         for (key,m) in tiles where !m.vert.isEmpty {
             triangles+=m.vert.count/3
