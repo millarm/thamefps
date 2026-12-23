@@ -61,7 +61,7 @@
   "9630054046": {"doors": "left", "wall": "#e3dac4", "roof": "#4e5056", "shapes": ["bay 1 2 white"], "basis": "viewed"},
   "9630060046": {"chimneys": false, "doors": ["right", null, null, null], "wall": "#a65a3f", "roof": "#4e5056", "shapes": ["paint 1", "paint 2", "porch 1", "chimney 2"], "basis": "viewed"},
   "9000000745": {"doors": "centre", "wall": "#a65a3f", "roof": "#4e5056", "shapes": ["roof 1.8 8.5", "peak 0.6 4.6 1.7 #a65a3f", "peak 10.9 14.9 1.7 #a65a3f"], "basis": "viewed", "homes": 1},
-  "9000000822": {"wall": "#d5a679", "roof": "#854d3d", "shapes": ["west dormer 2", "west dormer 3", "west dormer 4", "west dormer 5", "west dormer 6", "hood 2", "hood 3", "hood 4", "hood 5", "hood 6"], "basis": "viewed"},
+  "9000000822": {"wall": "#d5a679", "roof": "#854d3d", "shapes": ["paint 1"], "basis": "viewed", "cut": 1, "second": ["west dormer 1", "west dormer 2", "west dormer 3", "west dormer 4", "west dormer 5", "hood 1", "hood 2", "hood 3", "hood 4", "hood 5"]},
   "9321353552": {"doors": ["right", "left"], "wall": "#e3dac4", "roof": "#554847", "shapes": ["bay 1 1 white", "bay 2 1 white"], "basis": "viewed"},
   "9000001144": {"chimneys": false, "doors": "centre", "wall": "#a65a3f", "roof": "#554847", "shapes": ["double 1", "double 2", "youens lean 0.3 8.299999999999999", "youens lean 8.9 17.0", "chimney 0", "chimney 1", "chimney 2"], "basis": "viewed"},
   "9000001141": {"chimneys": false, "doors": "centre", "wall": "#a65a3f", "roof": "#554847", "shapes": ["double 1", "double 2", "youens lean 0.3 7.5", "youens lean 8.1 15.9", "roof 1.6 8.4", "stack 0", "stack 1", "stack 2"], "basis": "viewed"},

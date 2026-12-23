@@ -14,6 +14,12 @@ number of houses left of the cut, seen from the street. They are then spaced
 evenly on each side. Number and measure its shapes from the cut front, and
 list those of the second part, if it has houses too, in "second". "floors": 2
 keeps the eaves of the tall part high enough for upstairs windows.
+
+The search can miss a cut that a street view shows, for example where a tree
+hides part of a roof. "at" then gives its distance in metres from the left
+end, and must still improve the fit on the reserved pixels. "eaves" sets
+the eaves of the tall part and keeps its ridge, where gables along the front
+hide them from the survey.
 """
 import json
 import re
@@ -33,6 +39,30 @@ from national_grid import registration
 
 FIRST = X.FIRST+11000
 load = X.load
+
+
+def placed(b, home, transform, current, at):
+    """The same parts and errors as annexes.search, for a cut at a known place."""
+    poly = sh.Polygon(b['points'])
+    p, z, train = R.samples(poly, transform)
+    a, c = np.array(home['a']), np.array(home['b'])
+    parts = X.pieces(poly, a, (c-a)/np.linalg.norm(c-a), at)
+    if not parts:
+        raise ValueError(f'no cut at {at} m of {b["id"]}')
+    held = R.mesh_height(p[~train], current)
+    before = np.nanmean(np.minimum(abs(held-z[~train]), 3))
+    fitted, after = [], []
+    for part in parts:
+        model = R.fit(part, dict(id=-1, height=b['height']), R.samples(part, transform))
+        if model[0] == 'estimated':
+            raise ValueError(f'no roof beside the cut at {at} m of {b["id"]}')
+        inside = sh.contains_xy(part, *p.T) & ~train
+        fitted.append(model)
+        after.append(X.errors(model, p[inside], z[inside]))
+    after = np.concatenate(after).mean()
+    if after > before-.1:
+        raise ValueError(f'the cut at {at} m of {b["id"]} does not help: {before:.2f} to {after:.2f}')
+    return before, after, (~train).sum(), parts, fitted
 
 
 def even(count, total, at, length):
@@ -128,7 +158,8 @@ if __name__ == '__main__':
                 or any(q in home for q in ('wing', 'garageRun', 'marston'))):
             continue
         entry = local.get(key, {})
-        found = X.search(b, home, original if b['id'] in mapped else derived, models[key])
+        transform = original if b['id'] in mapped else derived
+        found = placed(b, home, transform, models[key], entry['at']) if 'at' in entry else X.search(b, home, transform, models[key])
         if not found:
             continue
         before, after, count, parts, fitted = found
@@ -151,9 +182,14 @@ if __name__ == '__main__':
         cut = spans[0][1]
         # A porch in front can pull the eaves of a two-storey part too low.
         if entry.get('floors') == 2:
-            tall = max(0, 1, key=lambda i: fitted[i][2])
+            tall = max(0, 1, key=lambda i: fitted[i][2]+fitted[i][3])
             data = R.samples(parts[tall], original if b['id'] in mapped else derived)
             fitted[tall] = two_floors(fitted[tall], data)
+        # Gables along a front lift the fitted eaves. A street view can place them.
+        if 'eaves' in entry:
+            tall = max(0, 1, key=lambda i: fitted[i][2]+fitted[i][3])
+            kind, shape, base, rise = fitted[tall]
+            fitted[tall] = kind, shape, entry['eaves'], round(base+rise-entry['eaves'], 3)
         eaves = [m[2] for m in fitted]
         # A tree over the outline can pass for a tall part.
         if max(eaves) > 8:

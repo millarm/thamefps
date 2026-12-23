@@ -63,7 +63,7 @@
 "9318116777": {"wall": "#a65a3f", "roof": "#554847", "upper": "boarding", "upperColour": "#e8e5da", "basis": "inferred"},
 "9000000036": {"wall": "#c18961", "roof": "#554847", "upper": "brick", "doors": ["left", "right"], "shapes": ["skirt 1", "skirt 2", "chinnor chimney 1"], "basis": "viewed"},
 "9000000037": {"wall": "#c18961", "roof": "#554847", "upper": "brick", "shapes": ["skirt 1", "skirt 2", "chinnor chimney 1"], "basis": "viewed"},
-"9000000183": {"wall": "#c18961", "roof": "#554847", "upper": "brick", "doors": ["left", "right"], "storeys": 2, "shapes": ["skirt 1", "skirt 2", "chinnor chimney 1"], "basis": "viewed"},
+"9000000183": {"wall": "#c18961", "roof": "#554847", "upper": "brick", "doors": ["left", "right"], "storeys": 2, "shapes": ["skirt 1", "skirt 2", "chinnor chimney 1"], "basis": "viewed", "at": 2.9, "cut": 0, "beside": [-2.6, -0.4], "besideColour": "#9a5a33", "floors": 2},
 "9630012004": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "doors": ["left", "right"], "shapes": ["skirt 1", "skirt 2", "chinnor chimney 1"], "basis": "viewed"},
 "9000000189": {"wall": "#ab7456", "roof": "#554847", "upper": "boarding", "upperColour": "#7a766d", "doors": ["centre", "right"], "shapes": ["youens garage 1.5"], "basis": "viewed"},
 "9000000039": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "viewed"},
