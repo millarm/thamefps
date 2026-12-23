@@ -21,16 +21,24 @@ enum Daylight {
     /// of each material is a judgement by eye.
     static let sheen=late ? """
         if (cosSun>0.0 && occlusion<1.0) {
-            float2 polish=road || channel ? float2(16.0,1.15):(stripe ? float2(18.0,0.70):
-                (flags || setts || kerb ? float2(15.0,0.62):(slate ? float2(26.0,1.0):
-                (clay ? float2(12.0,0.55):(bitumen ? float2(12.0,0.36):float2(0.0))))));
-            if (polish.y>0.0) {
-                float3 between=normalize(L-viewRay);
-                float bend=saturate(dot(L,between));
-                float fresnel=0.04+0.96*pow(1.0-bend,5.0);
-                float lobe=pow(saturate(dot(normalize(lightingNormal),between)),polish.x);
-                lit+=direct*(polish.y*(polish.x+8.0)*0.125*fresnel*lobe/max(0.45,bend)
-                    *clamp(dot(col,float3(0.3,0.6,0.1))/max(0.02,dot(_surface.diffuse.rgb,float3(0.3,0.6,0.1))),0.25,1.6));
+            // Most sunlit pixels do not face halfway between the sun and the
+            // eye, so leave before working out their material.
+            float3 between=L-viewRay;
+            float along=dot(sunNormal,between), size2=dot(between,between);
+            if (along>0.0 && along*along>0.60*size2) {
+                half2 polish=road || channel ? half2(16.0,1.15):(stripe ? half2(18.0,0.70):
+                    (flags || setts || kerb ? half2(15.0,0.62):(slate ? half2(26.0,1.0):
+                    (clay ? half2(12.0,0.55):(bitumen ? half2(12.0,0.36):half2(0.0))))));
+                if (polish.y>0.0h) {
+                    float scale=rsqrt(size2);
+                    // Half the squared length is one plus the cosine of the turn.
+                    half bend=half(0.5*size2*scale), away=1.0h-saturate(bend), away2=away*away;
+                    half fresnel=0.04h+0.96h*away2*away2*away;
+                    half lobe=exp2(polish.x*1.4427h*half(along*scale-1.0));
+                    half3 tone=half3(0.3h,0.6h,0.1h);
+                    half grain=clamp(dot(half3(col),tone)/max(0.02h,dot(half3(_surface.diffuse.rgb),tone)),0.25h,1.6h);
+                    lit+=direct*float(polish.y*(polish.x+8.0h)*0.125h*fresnel*lobe*grain/max(0.45h,bend));
+                }
             }
         }
         """:""

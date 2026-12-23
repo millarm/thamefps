@@ -3274,6 +3274,7 @@ The 1080p M4 Lea Park controller replay presented 1,790 frames at 52.56 fps. Fiv
 The game you play has a late, warm sun and a finished image. Tests, bakes and `--look` keep the plain light and sky that the model's colours were matched in, so every comparison with a photograph still measures the model itself. Nothing in the town moves or changes colour in the data. Start the game with `--plain-picture` to play with the plain image.
 
 - **Light.** `Daylight` in [Finish.swift](Finish.swift) makes the sun stronger and warmer and the shade cooler in every surface shader. The sun's direction is unchanged, so the shadows are too. Leaves glow when the sun is behind them.
+- **Surfaces.** Roads, paving, roofs, road paint, car paint and windows reflect the sun when you look towards it, and only where it reaches them. A window shows a glint where its baked view has open sky. How glossy each material is was judged by eye.
 - **Sky.** [afternoon.py](afternoon.py) paints `Afternoon.jpg`: cumulus lit from the sun's real position, high cirrus and a warmer horizon near the sun. The clouds are invented.
 - **Finish.** The scene is drawn into an `rg11b10Float` texture, which is as large per pixel as before but keeps highlights above 1. The last pass adds glow, light shafts, haze that turns gold towards the sun, a filmic curve, a colour grade, a slight vignette and dithering. It also applies the contact shade, which the live game now samples at half resolution and blends along depth edges.
 

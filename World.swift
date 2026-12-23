@@ -787,7 +787,8 @@ final class Batch {
             lightingNormal+=fade*(grain-N*dot(grain,N))*0.85;
             col=mix(col,scan*float3(0.68,0.71,0.63),fade);
         }
-        float cosSun=saturate(dot(normalize(lightingNormal),L));
+        float3 sunNormal=normalize(lightingNormal);
+        float cosSun=saturate(dot(sunNormal,L));
         float2 cameraXZ=scn_frame.inverseViewTransform[3].xz;
         float2 sunRay=float2(1.38,-0.77);
         float2 projected=p.xz+sunRay*p.y;
