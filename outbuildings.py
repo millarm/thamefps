@@ -17,6 +17,7 @@ import rasterio
 import shapely as sh
 from scipy.ndimage import binary_opening, find_objects, label
 
+import split_drives
 import stock
 from national_grid import registration
 from terraces import coverage, fit, rect
@@ -128,6 +129,7 @@ def obstacles():
     for name in ('woodland', 'scrub', 'verges', 'park_hedges'):
         keep += [sh.Point(t[0], t[1]).buffer(.4) for t in load(name)]
     keep += [sh.Point(g['x'], g['z']).buffer(.25) for g in load('gardens')]
+    keep += split_drives.pads()
     for car in load('kerb_cars'):
         p, u = np.array(car['p']), np.array(car['u'])
         keep.append(sh.LineString([p-u*2, p+u*2]).buffer(1.2))

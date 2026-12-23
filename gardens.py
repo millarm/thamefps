@@ -9,6 +9,7 @@ import rasterio
 from scipy.ndimage import uniform_filter
 from scipy.spatial import cKDTree
 import shapely as sh
+import split_drives
 import stock
 
 
@@ -59,6 +60,7 @@ def geometry():
     obstacles.extend(sh.Polygon(row).buffer(0) for row in town['lots']+town['bays'])
     obstacles.extend(sh.LineString(r['points']).buffer(r['width']/2) for r in town['roads'] if r['width']<3.5)
     obstacles.extend(sh.Point(t[:2]).buffer(.3) for t in survey['trees']+town['trees'])
+    obstacles.extend(split_drives.pads())
     obstacles.append(boundary.boundary)
     return town['origin'],boundary,sh.STRtree(plots),sh.STRtree(obstacles)
 

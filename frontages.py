@@ -16,6 +16,7 @@ import shapely as sh
 
 from annexes import divide
 import old_rows
+import split_drives
 import stock
 
 
@@ -114,7 +115,8 @@ def boundaries():
     solid = sh.STRtree([sh.Polygon(q) for q in streets['road'] + streets['walk']]
                        + [sh.Polygon(q).buffer(.3) for q in footprints.values()]
                        + [sh.Polygon(q).buffer(0) for q in town['lots'] + town['bays']]
-                       + [sh.LineString(q['points']).buffer(q['width'] / 2 + .2) for q in town['roads']])
+                       + [sh.LineString(q['points']).buffer(q['width'] / 2 + .2) for q in town['roads']]
+                       + split_drives.pads())
     planted = np.array([(g['x'], g['z']) for g in load('gardens')])
     plots = []
     for key, h in homes.items():

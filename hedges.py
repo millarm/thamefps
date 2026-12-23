@@ -13,6 +13,7 @@ import numpy as np
 import shapely as sh
 
 from outbuildings import first, height, load, pixel, streets, survey, town
+import split_drives
 import stock
 
 OFFSETS = np.arange(0, 9.51, .5)
@@ -46,6 +47,7 @@ def known():
         solid += [sh.Point(t[0], t[1]).buffer(t[3]*.6+.3) for t in load(name)]
     solid += [sh.Point(g['x'], g['z']).buffer(.35) for g in load('gardens')]
     solid += [sh.LineString([b['a'], b['b']]).buffer(.8) for b in load('frontages')['boundaries']]
+    solid += split_drives.pads(.5)
     for e in load('outbuildings'):
         p, u = np.array(e['p']), np.array(e['u'])
         n = np.array([-u[1], u[0]])

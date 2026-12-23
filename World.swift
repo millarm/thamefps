@@ -1160,6 +1160,7 @@ final class World {
         let parkHedges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("park_hedges.json"))).map(Verge.init)
         try Frontages.load(url.deletingLastPathComponent(),mapped.roads)
         try Outbuilding.load(url.deletingLastPathComponent())
+        try SplitBlocks.load(url.deletingLastPathComponent())
         verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+parkHedges+Outer.local.hedge.map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds+GasAlley.shrubs+ParkCourt.beds+Westgate.beds+Corbetts.beds+GrainStore.beds+Michaelis.beds+Moats.beds+Burgage.beds+Mercian.beds+SwanLane.beds+Sharman.beds+LeaTerrace.beds+JohnHampden.beds+StJosephs.beds+Allotments.local.hedge.map(Verge.init)+Frontages.local.planting+Bertie.planting(localSurvey)
         ChurchMeadow.clear(&localSurvey)
         survey=localSurvey
@@ -1322,6 +1323,7 @@ final class World {
         barleyHillYards()
         allotments()
         outbuildings()
+        splitDrives()
         stAndrewsCourt()
         rowDrives()
         overheadLines()
@@ -1677,7 +1679,7 @@ final class World {
                 oldHouseFront(Front(m,(a+c)/2,u),h,ground)
                 continue
             }
-            if splitWall(b,Front(m,(a+c)/2,u),len,h,ground,streetFacing((a+c)/2,n)) {continue}
+            if splitWall(b,Front(m,(a+c)/2,u),len,h,ground) {continue}
             if [22,24,26].contains(b.id-OldRows.first) {
                 rowGarage(b,Front(m,(a+c)/2,u),len,ground)
                 m.wall(a+n*0.09,c+n*0.09,h-0.19,h+0.05,0x423833)
