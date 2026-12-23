@@ -500,8 +500,9 @@ final class DoorAudit {
         // Extensions divided from their outlines have none on the sides that
         // used to carry a generated door, a further 150. Splitting merged
         // outlines added houses, and 717 more walls now have a proper
-        // front instead of generated doors.
-        precondition(count>=3100 && raised>=245 && buried>=245)
+        // front instead of generated doors. Dividing 61 merged blocks replaced
+        // a few more, including some on sloping ground that had been raised.
+        precondition(count>=3100 && raised>=235 && buried>=245)
         precondition((0.105...0.115).contains(northRise ?? -1))
     }
 }

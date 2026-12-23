@@ -13,6 +13,7 @@ import blake
 import terraces
 import stock
 import clipped
+import partition
 
 town=json.load(open('town.json'))
 lon,lat=town['origin']
@@ -156,6 +157,20 @@ first[outdated]=0
 terraces.rebuild(extra,heights,town,height,first,pixel,local,roof,addresses,boundary,refined)
 clipped.rebuild(extra,heights,dropped,town,roof,addresses)
 clipped.raised(extra,heights,dropped+blank,town,height,pixel,local,roof,addresses)
+
+
+def sample(poly):
+    # Cells clear of the outline's edge, with one in five held back.
+    ring=sh.Polygon(np.column_stack(pixel(*np.array(poly.exterior.coords).T))).buffer(-.74)
+    if ring.is_empty:return None
+    l,t,r,b=map(int,ring.bounds)
+    yy,xx=np.mgrid[t:b+1,l:r+1]
+    keep=sh.contains_xy(ring,xx+.5,yy+.5)
+    xx,yy=xx[keep],yy[keep]
+    return np.column_stack(local(xx+.5+469000,207100-yy-.5)),height[yy,xx],(xx+2*yy)%5!=0
+
+
+partition.rebuild(extra,heights,roof,sample)
 print('Additional OS footprints',len(extra))
 # First returns see more of the crown than the last returns used for roofs.
 # Require penetration nearby to suppress roofs, then sample in descending
