@@ -147,14 +147,14 @@ extension World {
                     f.m.quad(p-drop,q-drop,q,p,white);f.m.quad(p,q,q-drop,p-drop,white)
                 }
                 // The dormer stands on the slope and carries on above low eaves.
-                let w=half-0.35, z=0.05
+                let w=half-0.35, z=0.16
                 if height>high {f.panel(0,0.021,2*half,high-0.02,height-0.1,tile)}
                 f.box(0,(z-back)/2,2*w,z+back,high-0.05,top-0.02,0xe7e4d9)
                 for y in stride(from:high+0.14,to:top-0.1,by:0.159) {f.panel(0,z+0.004,2*w,y-0.012,y,0xaba99f)}
-                f.box(0,(0.26-back)/2,2*w+0.12,0.26+back,top-0.02,top+0.1,dark)
+                f.box(0,(0.34-back)/2,2*w+0.12,0.34+back,top-0.02,top+0.1,dark)
             }
             for s in [-1.0,1.0] {
-                sash(mid+s*half*0.48,min(1.7,half-0.9),high+0.42,top-0.14,0.05,Int(s)+5)
+                sash(mid+s*half*0.48,min(1.7,half-0.9),high+0.42,top-0.14,0.16,Int(s)+5)
                 let j=s<0 ? 0:1, x=mid+s*half/2, w=min(2.3,half-0.3)
                 if has("room",j) {sash(x,min(1.9,w),base+0.9,base+2.02,d,j*7+3)}
                 else {

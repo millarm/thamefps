@@ -14,7 +14,7 @@
 "734237392": {"wall": "#b06548", "roof": "#554847", "upper": "brick", "shapes": ["pair"], "doors": "left", "chimneys": false, "basis": "viewed"},
 "9610000003": {"wall": "#b06548", "roof": "#554847", "upper": "brick", "shapes": ["pair"], "doors": "left", "chimneys": false, "basis": "viewed", "front": "none"},
 "9610000002": {"wall": "#b06548", "roof": "#554847", "upper": "brick", "shapes": ["pair", "room:1"], "doors": "left", "chimneys": false, "basis": "viewed"},
-"9610000013": {"wall": "#b06548", "roof": "#554847", "upper": "brick", "shapes": ["pair", "room"], "doors": "left", "chimneys": false, "basis": "viewed"},
+"9610000013": {"wall": "#b06548", "roof": "#554847", "upper": "brick", "doors": "left", "chimneys": false, "basis": "viewed"},
 "9610000000": {"wall": "#b06548", "roof": "#554847", "upper": "brick", "shapes": ["pair", "room"], "doors": "left", "chimneys": false, "basis": "inferred"},
 "734238058": {"wall": "#b06548", "roof": "#554847", "upper": "brick", "shapes": ["pair", "room"], "doors": ["left", "right"], "chimneys": false, "basis": "viewed"},
 "734238143": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "shapes": ["garage"], "doors": ["left", "right"], "chimneys": false, "basis": "viewed"},
