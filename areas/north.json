@@ -22,7 +22,7 @@
 "734238193": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "shapes": ["garage"], "doors": ["left", "right"], "chimneys": false, "basis": "viewed", "front": "none"},
 "734238129": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "shapes": ["garage"], "doors": ["left", "right"], "chimneys": false, "basis": "viewed"},
 "734238128": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "shapes": ["garage"], "doors": ["left", "right"], "chimneys": false, "basis": "viewed"},
-"734238142": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "shapes": ["garage"], "doors": "right", "chimneys": false, "basis": "inferred"},
+"734238142": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "shapes": ["garage"], "doors": ["left", "right"], "chimneys": false, "basis": "inferred", "homes": 2},
 "734238582": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "shapes": ["cromwell box"], "doors": ["right", "left", "right", "left"], "chimneys": false, "basis": "viewed"},
 "734238478": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "shapes": ["cromwell box"], "doors": "left", "chimneys": false, "basis": "viewed"},
 "734238477": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "shapes": ["cromwell box"], "doors": "left", "chimneys": false, "basis": "viewed"},
