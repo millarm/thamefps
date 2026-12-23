@@ -259,7 +259,7 @@ extension World {
 }
 
 func checkLeaParkArea(_ world:World) {
-    for (id,house) in Areas.houses where Areas.area[id]=="lea-park" {
+    for (id,house) in Areas.houses where Areas.kit(id)=="lea-park" {
         for text in house.shapes ?? [] {
             precondition(LeaPark.drawn.contains("\(id) \(text.split(separator:":")[0])"),"Shape \(text) of \(id) was not drawn")
         }

@@ -191,7 +191,7 @@ extension World {
 }
 
 func checkHampdenArea(_ world:World) {
-    for (id,house) in Areas.houses where Areas.area[id]=="hampden" {
+    for (id,house) in Areas.houses where Areas.kit(id)=="hampden" {
         let count=world.homes[id]!.runs.count
         for shape in house.shapes ?? [] {
             let parts=shape.split(separator:" ").map(String.init)

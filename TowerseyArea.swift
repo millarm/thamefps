@@ -257,7 +257,7 @@ extension World {
 
 func checkTowerseyArea(_ world:World) {
     var bays=0, canopies=0
-    for (id,house) in Areas.houses where Areas.area[id]=="towersey" {
+    for (id,house) in Areas.houses where Areas.kit(id)=="towersey" {
         let home=world.homes[id]!
         for shape in (house.shapes ?? []).map(TowerseyShape.init) {
             precondition(TowerseyShape.kinds.contains(shape.kind),"Unknown shape \(shape.kind) on \(id)")
