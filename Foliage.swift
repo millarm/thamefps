@@ -849,11 +849,12 @@ extension World {
                 let width=limits[j+1]-limits[j], side=seed%2==0 ? 1.0:-1.0
                 let x=(limits[j]+limits[j+1])/2-side*min(0.224*width,2.52)
                 let size=min(1.46,0.16*width), height=0.36+gardens.next()*0.57
+                let free = !Areas.covered(home.point(x,0.95),0)
                 for d in stride(from:-size,to:size,by:0.27) {
                     let p=home.point(x+d,0.62+gardens.next()*0.36)
                     let h=height*(0.66+gardens.next()*0.5)
                     let colour=SIMD3<Float>(0.62,0.76,0.49)*Float(0.78+gardens.next()*0.36)
-                    for axis in [home.u,home.n] {
+                    for axis in [home.u,home.n] where free {
                         cover[PKey(floor(p/42)),default:Sprays()].add(survey.point(p,h*0.42),v(axis*0.47,0),v(axis*0.09,h*0.66),colour)
                     }
                 }
@@ -870,7 +871,7 @@ extension World {
         }
         for (i,t) in gardenReturns.enumerated() {
             let p=P(t.x,t.z), base=survey.point(p,0)
-            if LeaTerrace.onDrive(p) {
+            if LeaTerrace.onDrive(p) || Areas.covered(p,t.radius*0.6) {
                 // Keep the random sequence stable for all later gardens.
                 for _ in 0..<7 {_=plants.next()}
                 continue
@@ -915,6 +916,7 @@ extension World {
             // Continue a level clipped hedge across adjacent return cells.
             for j in t.joins {
                 let other=gardenReturns[j]
+                if Areas.covered(P(other.x,other.z),other.radius*0.6) {continue}
                 let end=survey.point(P(other.x,other.z),0)
                 let mid=(base+end)*0.5, axis=(end-base)*0.81
                 let side=normalize(V(axis.z,0,-axis.x))
