@@ -7,8 +7,8 @@ import MetalKit
 enum Daylight {
     static let late:Bool={
         let args=CommandLine.arguments
-        if args.contains("--finish") {return true}
-        let offline=["--test","--render","--look","--walk-test","--export-outlines","--compare-motion","--plain-picture"]
+        if args.contains("--finish") || args.contains("--late") {return true}
+        let offline=["--test","--render","--look","--walk-test","--export-outlines","--compare-motion","--cost-study","--plain-picture"]
         return !args.contains{offline.contains($0) || $0.hasPrefix("--bake")}
     }()
     private static func text(_ c:SIMD3<Double>)->String {"float3(\(c.x),\(c.y),\(c.z))"}
@@ -41,17 +41,20 @@ final class Finish {
         var up:SIMD4<Float>        // world up in eye space, eye height above sea level
         var resample:Float, seed:Float
     }
-    private let bright,shafts,down,up,final:MTLRenderPipelineState
+    private let bright,shafts,down,up,final,bare:MTLRenderPipelineState
     private var glow=[MTLTexture](), rays:MTLTexture?
     private var frame:UInt32=0
 
     init(_ device:MTLDevice) {
         let library=try! device.makeLibrary(source:Self.source,options:nil)
-        func state(_ name:String,_ format:MTLPixelFormat,add:Bool=false)->MTLRenderPipelineState {
+        func state(_ name:String,_ format:MTLPixelFormat,add:Bool=false,shaded:Bool=false)->MTLRenderPipelineState {
             let d=MTLRenderPipelineDescriptor()
             d.label="Finish "+name
             d.vertexFunction=library.makeFunction(name:"finishVertex")
-            d.fragmentFunction=library.makeFunction(name:name)
+            let choice=MTLFunctionConstantValues()
+            var shaded=shaded
+            choice.setConstantValue(&shaded,type:.bool,index:0)
+            d.fragmentFunction=try! library.makeFunction(name:name,constantValues:choice)
             let c=d.colorAttachments[0]!
             c.pixelFormat=format
             if add {
@@ -64,7 +67,8 @@ final class Finish {
         shafts=state("sunShafts",.r8Unorm)
         down=state("glowDown",Self.format)
         up=state("glowUp",Self.format,add:true)
-        final=state("finishPicture",.bgra8Unorm_srgb)
+        final=state("finishPicture",.bgra8Unorm_srgb,shaded:true)
+        bare=state("finishPicture",.bgra8Unorm_srgb)
     }
 
     private func allocate(_ scene:MTLTexture) {
@@ -76,10 +80,10 @@ final class Finish {
             return scene.device.makeTexture(descriptor:d)!
         }
         glow=(0..<4).map{texture(Self.format,w>>$0,h>>$0)}
-        rays=texture(.r8Unorm,w,h)
+        rays=texture(.r8Unorm,w/2,h/2)
     }
 
-    func draw(_ scene:MTLTexture,_ depth:MTLTexture,_ part:CGRect,_ full:CGRect,_ eye:SCNNode,_ reverse:Bool,
+    func draw(_ scene:MTLTexture,_ depth:MTLTexture,_ contact:MTLTexture?,_ part:CGRect,_ full:CGRect,_ eye:SCNNode,_ reverse:Bool,
               _ buffer:MTLCommandBuffer,_ output:MTLTexture) {
         allocate(scene)
         let lens=eye.camera!, w=Float(part.width), h=Float(part.height)
@@ -113,7 +117,7 @@ final class Finish {
         if strength>0 {pass("Sun shafts",shafts,rays!,[depth],.dontCare)}
         for i in 1..<4 {pass("Glow down",down,glow[i],[glow[i-1]],.dontCare)}
         for i in (0..<3).reversed() {pass("Glow up",up,glow[i],[glow[i+1]],.load)}
-        pass("Finish picture",final,output,[scene,depth,glow[0],rays!],.clear,full)
+        pass("Finish picture",contact==nil ? bare:final,output,[scene,depth,glow[0],rays!]+(contact.map{[$0]} ?? []),.clear,full)
     }
 
     private static let source="""
@@ -163,16 +167,16 @@ final class Finish {
     }
     // March towards the sun and measure how much open sky lies on the way.
     fragment float sunShafts(float4 at [[position]],constant View &v [[buffer(0)]],depth2d<float> z [[texture(0)]]) {
-        float2 p=at.xy*4;
+        float2 p=at.xy*8;
         float2 sun=0.5*v.size+float2(v.sun.x,-v.sun.y)/max(0.05,-v.sun.z)*v.lens.z;
         float2 way=sun-p;
         float reach=min(length(way),0.62*v.size.y);
-        float2 step=normalize(way+1e-4)*reach/20;
+        float2 step=normalize(way+1e-4)*reach/14;
         float jitter=fract(52.982*fract(dot(at.xy,float2(.06711056,.00583715))));
         float sum=0,weight=0;
-        for (int i=0;i<20;i++) {
+        for (int i=0;i<14;i++) {
             float2 q=p+step*(float(i)+jitter);
-            float w=1-float(i)/26;
+            float w=1-float(i)/18;
             if (all(q>=0) && all(q<v.size)) sum+=w*smoothstep(0.80*v.lens.y,0.97*v.lens.y,distanceAt(z,q,v));
             // Beyond the picture the sky above roofs counts as open.
             else sum+=w*(q.y<0 ? 0.7:0.0);
@@ -181,6 +185,22 @@ final class Finish {
         return sum/weight;
     }
 
+    constant bool shaded [[function_constant(0)]];
+    // The contact shade of the scene pixel, without spreading it over an edge.
+    inline float contactAt(depth2d<float> z,texture2d<float> shade,int2 p,float centre,constant View &v) {
+        if (centre<.72 || centre>37.0) return 1;
+        // The shade has one sample per 2 x 2 pixels, taken at the first.
+        float tolerance=1/(.012+centre*4.6/v.lens.z), sum=0, weights=1e-4;
+        int2 middle=(p+1)/2, last=int2(v.size-1)/2;
+        for (int j=-1;j<=1;j++) for (int i=-1;i<=1;i++) {
+            int2 q=clamp(middle+int2(i,j),int2(0),last);
+            float2 away=float2(q*2-p)*0.34;
+            float dz=(distanceAt(z,float2(q*2),v)-centre)*tolerance;
+            float w=max(0.0,1-0.25*dot(away,away))/(1+dz*dz);
+            weights+=w;sum+=w*shade.read(uint2(q)).r;
+        }
+        return (sum+1e-4)/weights;
+    }
     inline float3 enlarged(texture2d<float> scene,float2 p,float2 size) {
         float2 c=floor(p-0.5)+0.5, f=p-c;
         float2 w0=f*(-0.5+f*(1-0.5*f)), w1=1+f*f*(-2.5+1.5*f), w2=f*(0.5+f*(2-1.5*f)), w3=f*f*(-0.5+0.5*f);
@@ -201,10 +221,12 @@ final class Finish {
     }
     fragment float4 finishPicture(float4 at [[position]],constant View &v [[buffer(0)]],
                                   texture2d<float> scene [[texture(0)]],depth2d<float> z [[texture(1)]],
-                                  texture2d<float> glow [[texture(2)]],texture2d<float> rays [[texture(3)]]) {
+                                  texture2d<float> glow [[texture(2)]],texture2d<float> rays [[texture(3)]],
+                                  texture2d<float> shade [[texture(4),function_constant(shaded)]]) {
         float2 p=(at.xy-v.map.xy)*v.map.zw;
         float3 c=v.resample>0.5 ? enlarged(scene,p,v.size):scene.read(uint2(p)).rgb;
         float far=distanceAt(z,p,v);
+        if (shaded) c*=contactAt(z,shade,int2(p),far,v);
         float2 offset=p-0.5*v.size;
         float3 view=normalize(float3(offset.x,-offset.y,-v.lens.z));
         float toward=dot(view,v.sun.xyz), sky=smoothstep(0.93*v.lens.y,0.985*v.lens.y,far);
@@ -212,22 +234,27 @@ final class Finish {
 
         // Air between the eye and the scene: blue away from the sun, gold
         // towards it, thicker near the ground.
-        float glare=pow(saturate(0.5+0.5*toward),7.0);
+        float near=saturate(0.5+0.5*toward), near3=near*near*near, glare=near3*near3*near;
         float air=(1-exp(-far*0.0042))*(1-sky)*saturate(1.15-1.6*max(0.0,rise));
         float3 haze=mix(float3(0.50,0.62,0.76),float3(1.08,0.80,0.50),glare);
         c=mix(c,haze*(0.72+0.5*glare),air*(0.20+0.36*glare));
 
         // The sun itself, its halo and a warm horizon, behind thin cloud.
-        float disc=smoothstep(0.99955,0.99985,toward);
-        float halo=1.5*pow(saturate(toward),420.0)+0.55*pow(saturate(toward),60.0)+0.16*pow(saturate(toward),12.0);
-        c+=sky*(float3(1.0,0.78,0.46)*halo+float3(14,12,9)*disc);
-        c=mix(c,c*float3(1.10,0.99,0.86)+float3(0.05,0.025,0),sky*exp(-7*max(0.0,rise))*(0.35+0.65*glare));
+        if (sky>0) {
+            float disc=smoothstep(0.99955,0.99985,toward), t2=saturate(toward), t4=t2*t2;
+            t4*=t4;
+            float t12=t4*t4*t4, t60=t12*t12;t60*=t60*t12;
+            float t420=t60*t60*t60;t420*=t420*t60;
+            float halo=1.5*t420+0.55*t60+0.16*t12;
+            c+=sky*(float3(1.0,0.78,0.46)*halo+float3(14,12,9)*disc);
+            c=mix(c,c*float3(1.10,0.99,0.86)+float3(0.05,0.025,0),sky*exp(-7*max(0.0,rise))*(0.35+0.65*glare));
+        }
 
         float2 uv=p*0.25/float2(glow.get_width(),glow.get_height());
         c+=glow.sample(unit,uv).rgb*float3(0.34,0.31,0.27);
         if (v.sun.w>0) {
             float shaft=rays.sample(unit,uv).r;
-            c+=float3(1.0,0.80,0.52)*(shaft*shaft*0.20*v.sun.w*pow(saturate(0.5+0.5*toward),6.0));
+            c+=float3(1.0,0.80,0.52)*(shaft*shaft*0.20*v.sun.w*near3*near3);
         }
 
         // Leaves and grass lean from lime towards olive.
