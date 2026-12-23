@@ -2,16 +2,16 @@ import Foundation
 import simd
 
 /// The southwest side of Upper High Street, from the corner of Rooks Lane to
-/// the brick cottages. Roof heights and front lines are measured. Openings,
+/// the bay-windowed corner of Nelson Street. Roof heights and front lines are measured. Openings,
 /// colours and trim are estimated from street views.
 struct UpperRow {
-    enum Style:String,CaseIterable {case office, church, nags, wide, smarts, blue, cottages}
+    enum Style:String,CaseIterable {case office, church, nags, wide, smarts, blue, cottages, bay, corner}
     let style:Style
     /// The front wall from left to right, as seen from the street.
     let front:[P]
     let paint,tile:Int
-    /// Depth behind the front and height above the pavement. The church keeps
-    /// its fitted gable.
+    /// Depth behind the front and height above the pavement. The church and
+    /// the last two buildings keep their fitted gables.
     let profile:[P]
     var a:P {front.first!}
     var b:P {front.last!}
@@ -31,7 +31,9 @@ struct UpperRow {
         block+418:UpperRow(style:.blue,front:[P(129.25,152.57),P(124.39,148.08)],paint:0x9b5137,tile:0x6d5a4d,
             profile:[P(0,8.45),P(2.7,9.1),P(4.8,8.2),P(5.4,6.2),P(8,0)]),
         block+413:UpperRow(style:.cottages,front:[P(139.86,160.74),P(129.25,152.57)],paint:0x964f3a,tile:0x74503f,
-            profile:[P(0,5.35),P(2.7,6.8),P(5.6,4.3),P(7,0)])
+            profile:[P(0,5.35),P(2.7,6.8),P(5.6,4.3),P(7,0)]),
+        block+415:UpperRow(style:.bay,front:[P(144.05,163.57),P(139.86,160.74)],paint:0x9e503d,tile:0x6d5a4d,profile:[]),
+        block+420:UpperRow(style:.corner,front:[P(148.7,166.7),P(144.05,163.57)],paint:0x9e503d,tile:0x6d5a4d,profile:[])
     ]
     /// Metres along the street and away from it.
     static func at(_ s:Double,_ d:Double)->P {
@@ -133,8 +135,55 @@ extension World {
             e.window(x,0.035,width,low,high,2,4,white,white)
         }
         func plinth(_ height:Double,_ tint:Int) {f.box(0,0.035,w,0.07,-0.3,height,tint)}
-        if row.style != .church {f.rod(f.pos(-w/2+0.12,0.1,-0.1),f.pos(-w/2+0.12,0.1,(row.profile.first?.y ?? 3)-0.1),0.045,ink)}
+        if !row.profile.isEmpty {f.rod(f.pos(-w/2+0.12,0.1,-0.1),f.pos(-w/2+0.12,0.1,(row.profile.first?.y ?? 3)-0.1),0.045,ink)}
+        /// Two sashes in a stone frame, standing just proud of the wall.
+        func stoneBay(_ x:Double,_ z:Double,_ low:Double,_ high:Double) {
+            let stone=0xcabd9f
+            f.box(x,z/2,2.35,z,low-0.12,high+0.3,stone)
+            f.box(x,z/2+0.03,2.5,z+0.06,high+0.3,high+0.44,stone)
+            f.box(x,z/2+0.03,2.5,z+0.06,low-0.24,low-0.1,stone)
+            for s in [-1.0,1.0] {
+                e.window(x+s*0.56,z+0.015,0.9,low,high,2,2,white,white)
+                f.box(x+s*1.1,z+0.03,0.14,0.1,low-0.1,high+0.3,stone)
+            }
+            f.box(x,z+0.03,0.16,0.1,low-0.1,high+0.3,stone)
+        }
         switch row.style {
+        case .bay:
+            plinth(0.3,ink)
+            f.box(0,0.12,w,0.24,roofs[UpperRow.block+415]!.base+rise-0.16,roofs[UpperRow.block+415]!.base+rise,ink)
+            // A tiled canopy runs over the door and the ground-floor bay.
+            stoneBay(0.85,0.45,0.75,2.45)
+            e.door(-1.6,0.04,0.95,2.3,white)
+            for s in [-1.0,1.0] {f.box(-1.6+s*0.68,0.08,0.18,0.16,-0.1,2.5,0xcabd9f)}
+            f.box(-1.6,0.08,1.54,0.16,2.5,2.72,0xcabd9f)
+            both(f.pos(-w/2+0.1,0.75,2.95),f.pos(w/2-0.5,0.75,2.95),f.pos(w/2-0.5,0,3.4),f.pos(-w/2+0.1,0,3.4),row.tile)
+            f.box(-0.2,0.72,w-0.6,0.07,2.86,2.97,ink)
+            let eave=roofs[UpperRow.block+415]!.base+rise
+            f.panel(0.7,0.02,1.9,3.75,3.9,0xcabd9f)
+            e.window(0.7,0.04,1.55,3.95,5.55,3,2,white,white)
+            gable(0.7,1.05,0.12,eave,eave+1.15,white,1.6)
+            e.chimney(w/2-0.35,-3.6,eave+1.9,eave+4.1,3)
+        case .corner:
+            plinth(0.3,ink)
+            stoneBay(0.15,0.22,0.75,2.55)
+            stoneBay(0.15,0.22,3.95,5.6)
+            let model=roofs[UpperRow.block+420]!, eave=model.base+rise, peak=eave+2.296, half=w/2, pale=0xcfc9b8
+            // Pale timbering in the gable, under wide white bargeboards.
+            m.tri(f.pos(-half,0.12,eave),f.pos(half,0.12,eave),f.pos(0,0.12,peak),0xe9e5d9)
+            f.box(0,0.1,w,0.2,eave-0.18,eave+0.02,white)
+            for i in -4...4 where abs(i)>1 {
+                let x=Double(i)*half/5, top=eave+(1-abs(x)/half)*2.296-0.1
+                f.box(x,0.14,0.09,0.05,eave,top,pale)
+            }
+            f.box(0,0.14,w*0.56,0.05,eave+0.95,eave+1.05,pale)
+            e.window(0,0.17,0.85,eave+0.2,eave+1.35,2,2,white,white)
+            for s in [-1.0,1.0] {
+                let l=f.pos(s*(half+0.22),0.4,eave-0.17), t=f.pos(0,0.4,peak+0.06)
+                both(l-V(0,0.24,0),t-V(0,0.24,0),t,l,white)
+                both(l,t,f.pos(0,-0.1,peak+0.06),f.pos(s*(half+0.22),-0.1,eave-0.17),row.tile)
+            }
+            f.rod(f.pos(0,0.38,peak),f.pos(0,0.38,peak+0.5),0.04,ink)
         case .office:
             // White upper floor under two gables, carried on brick piers.
             f.box(0,0.16,w,0.32,2.75,5.9,white)

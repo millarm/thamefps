@@ -1725,20 +1725,20 @@ A 1080p M4 test after the office rebuild presented all 2,032 frames of the 16-st
 
 ### Upper High Street opposite the Swan
 
-In Explore, choose **18 Upper High Street** and look southwest across the road. [UpperRow.swift](UpperRow.swift) gives seven buildings their own fronts in place of generated ones. From the corner of Rooks Lane they are a double-gabled office on brick piers, a stone Gothic church, the Old Nags Head, a wide white building, Smarts, a brick shop with a blue shopfront and a row of brick cottages. The grass between the mapped footway and these fronts is now pavement.
+In Explore, choose **18 Upper High Street** and look southwest across the road. [UpperRow.swift](UpperRow.swift) gives nine mapped buildings their own fronts in place of generated ones. From the corner of Rooks Lane they are a double-gabled office on brick piers, a stone Gothic church, the Old Nags Head, a wide white building, Smarts, a brick shop with a blue shopfront, a row of brick cottages, and a house with stone bays and a timbered gable at the corner of Nelson Street. The map divides that last house in two. The grass between the mapped footway and these fronts is now pavement.
 
 - **Measured:** the front lines come from OpenStreetMap. The eaves and ridges follow the Environment Agency lidar, taken in one-metre steps behind each front.
 - **Estimated:** openings, colours, signs, chimneys, the church's windows, porch and pinnacles, and the wall and railings in front of it. I judged them by eye from Google Street View, partly from 2022 images. No image was copied, measured or stored.
-- **Not checked:** the rear walls, and the two buildings beyond the cottages, which keep generated fronts. The office may have a different occupier now, so it has no sign.
+- **Not checked:** the rear walls, and the side of the corner house along Nelson Street, which keeps generated windows. The office may have a different occupier now, so it has no sign.
 
 ### Northeast side of Upper High Street
 
-In Explore, choose **18 Upper High Street** and look northeast. [UpperNorth.swift](UpperNorth.swift) gives ten mapped buildings their own fronts in place of generated houses. From left to right they are a cream house, a long brick house with wide blue doors, a tall narrow house with a stone bay, a low tiled row with a café, a flint and brick pair, a white house, a brick house with a white shopfront, a flint house with a pillared door, and a three-storey building beside a gabled flint house. The strip between the mapped footway and these fronts is now pavement.
+In Explore, choose **18 Upper High Street** and look northeast. [UpperNorth.swift](UpperNorth.swift) gives thirteen mapped buildings their own fronts in place of generated houses. From left to right they are a cream house, a long brick house with wide blue doors, a tall narrow house with a stone bay, a low tiled row with a café, a flint and brick pair, a white house, a brick house with a white shopfront, a flint house with a pillared door, a three-storey building beside a gabled flint house, a bakery with a second shop beside it, an office with white arched doors, and a newer brick block that turns the corner over a gated passage. The strip between the mapped footway and these fronts is now pavement.
 
-- **Measured:** the front lines come from OpenStreetMap and, for the last building, OS OpenMap Local. The eaves and ridges follow the Environment Agency lidar.
+- **Measured:** the front lines come from OpenStreetMap and, from the three-storey building onwards, OS OpenMap Local. The eaves and ridges follow the Environment Agency lidar.
 - **Estimated:** openings, colours, chimneys, dormers, the bay, the awning, the gable and the kerb along the service lane. I judged them by eye from Google Street View, mostly from 2023 images. No image was copied, measured or stored.
-- **Least certain:** scaffolding hid the right half of the brick house with the white shopfront, so its openings there are a guess. Vans hid parts of the last two buildings.
-- **Compromise:** flint walls use the game's limestone texture in a flint colour. The shop windows show generic displays, and there are no shop names.
+- **Least certain:** scaffolding hid the right half of the brick house with the white shopfront, so its openings there are a guess. Vans hid parts of the three-storey building and the gabled house. The views of the bakery, office and corner block were blurred, and scaffolding covered part of the office.
+- **Compromise:** flint walls use the game's limestone texture in a flint colour. The shop windows show generic displays, and there are no shop names. The roof of the corner block has a plain hip fitted to the mapped outline, which is only approximate at the passage.
 - **Not checked:** the rear walls.
 
 ### Upper High Street car park

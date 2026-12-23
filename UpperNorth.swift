@@ -2,10 +2,10 @@ import Foundation
 import simd
 
 /// The northeast side of Upper High Street, from the cream house beside the
-/// Swan row to the flint house with a gable. Front lines and roof heights are
+/// Swan row to the brick block at the bend. Front lines and roof heights are
 /// measured. Openings, colours and trim are estimated from street views.
 struct UpperNorth {
-    enum Style:String {case cream, long, doors, tall, cafe, flintLeft, flintRight, white, tan, pilasters, tower, gabled}
+    enum Style:String {case cream, long, doors, tall, cafe, flintLeft, flintRight, white, tan, pilasters, tower, gabled, bakery, arches, dormers, turn}
     struct Segment {let style:Style, a,b:P}
     /// Each stretch of front from left to right, as seen from the street.
     let front:[Segment]
@@ -14,8 +14,15 @@ struct UpperNorth {
     let profile:[P]
     /// A place along the front with no dormer, gable or chimney above it.
     let sample:Double
+    /// The last stretch turns the corner, so the roof follows the first.
+    var turns=false
     var a:P {front.first!.a}
-    var b:P {front.last!.b}
+    var b:P {turns ? front[0].b:front.last!.b}
+    /// Roof height behind the last stretch of front, at the main pitch.
+    func hip(_ p:P)->Double {
+        let s=front.last!, u=normalize(s.b-s.a)
+        return profile[0].y+max(0,dot(s.a-p,P(-u.y,u.x)))*(profile[1].y-profile[0].y)/profile[1].x
+    }
     static let flint=0x8b8579, brick=0x964f3a
     static let rows:[Int:UpperNorth]=[
         1035876466:UpperNorth(front:[Segment(style:.cream,a:P(196.02,143.21),b:P(203.4,149.73))],paint:0xe6dcc6,tile:0x7d4a3a,
@@ -37,7 +44,13 @@ struct UpperNorth {
         1035876507:UpperNorth(front:[Segment(style:.pilasters,a:P(252.01,202.85),b:P(257.49,209.84))],paint:flint,tile:0x66605a,
             profile:[P(0,7),P(4,8.75),P(7.4,7.4),P(9,0)],sample:0.4),
         9630012075:UpperNorth(front:[Segment(style:.tower,a:P(260.39,215.23),b:P(264.91,219.7)),Segment(style:.gabled,a:P(264.91,219.7),b:P(274.8,230.77))],
-            paint:flint,tile:0x66605a,profile:[P(0,6.6),P(3.7,9.15),P(6.6,7.4),P(7.4,0)],sample:-1.6)
+            paint:flint,tile:0x66605a,profile:[P(0,6.6),P(3.7,9.15),P(6.6,7.4),P(7.4,0)],sample:-1.6),
+        9630042043:UpperNorth(front:[Segment(style:.bakery,a:P(278.77,235.37),b:P(289.51,246.64))],paint:0xa56145,tile:0x66605a,
+            profile:[P(0,5.5),P(3.1,6.4),P(6,5.6),P(9,0)],sample:0),
+        9630048043:UpperNorth(front:[Segment(style:.arches,a:P(289.55,246.69),b:P(302.04,259.8))],paint:0x964f3a,tile:0x5d6670,
+            profile:[P(0,6.9),P(3.7,8.45),P(6.5,7.3),P(9,0)],sample:-3.5),
+        9630018044:UpperNorth(front:[Segment(style:.dormers,a:P(305.72,263.2),b:P(314.17,271.86)),Segment(style:.turn,a:P(318.44,272.47),b:P(321.5,272.9))],
+            paint:0xa65440,tile:0x7d4a3a,profile:[P(0,6.25),P(4.4,9),P(7,7.2),P(9,0)],sample:-4.9,turns:true)
     ]
     /// Metres along the street, and from the road centre towards this side.
     static func at(_ p:P)->P {
@@ -50,7 +63,11 @@ struct UpperNorth {
         [(P(139.9,26.3),P(140.2,30.8)),(P(146.4,25.25),P(146.4,29.5)),(P(157.4,23.55),P(157.4,27.2)),(P(162.6,21.6),P(162.6,26.1)),
          (P(165,19.7),P(166.3,25.4)),(P(169.5,21.85),P(170.9,24.5)),(P(179.4,20.05),P(179.4,22.9)),(P(188.9,18.3),P(188.9,21)),(P(193.2,17.55),P(197.5,18.8))],
         [(P(193.2,17.55),P(193.3,17.6)),(P(194.8,16.2),P(197.5,18.8))],
-        [(P(194.8,10.85),P(194.8,16.2)),(P(197.5,10.9),P(197.5,18.8)),(P(203.1,10.95),P(203.1,16.3)),(P(209.4,10.6),P(209.4,15.5)),(P(224.1,9.35),P(224.1,12.75))]
+        [(P(194.8,10.85),P(194.8,16.2)),(P(197.5,10.9),P(197.5,18.8)),(P(203.1,10.95),P(203.1,16.3)),(P(209.4,10.6),P(209.4,15.5)),(P(224.1,9.25),P(224.1,12.75)),(P(229.9,8.7),P(229.9,11.4)),
+         (P(240,7.8),P(240,9.85)),(P(245.4,7.25),P(245.4,8.95)),(P(256,6.3),P(256,7.25)),(P(263.2,5.65),P(263.2,6.12)),(P(268.2,5.2),P(268.2,5.6)),(P(272,4.8),P(272,5.05))],
+        [(P(280.35,4.3),P(281.2,10.75)),(P(284,5.85),P(281.25,10.75))],
+        [(P(280.3,4.25),P(280.35,4.35)),(P(284,4.5),P(284,5.9)),(P(286.7,4.65),P(286.7,7.5)),(P(289.6,4.85),P(288.1,12.95)),
+         (P(292.5,6.45),P(290.5,13.25)),(P(296.7,13.3),P(295.7,13.85))]
     ]
     static func segment(_ id:Int,_ a:P,_ c:P)->Segment? {
         rows[id]?.front.first{($0.a==a && $0.b==c) || ($0.a==c && $0.b==a)}
@@ -61,7 +78,15 @@ struct UpperNorth {
             for s in row.front {precondition(edges(plan).contains{($0==s.a && $1==s.b) || ($1==s.a && $0==s.b)},"Upper High Street outline \(id) \(s)")}
             let old=roofs[id]!, ground=survey.height(plan.reduce(P.zero,+)/Double(plan.count))
             let low=row.profile.dropLast().map(\.y).min()!+survey.height((row.a+row.b)/2)-ground
-            roofs[id]=old.fitting(plan,row.a,row.b,min(old.base,low-0.01),row.profile,survey)
+            var roof=old.fitting(plan,row.a,row.b,min(old.base,low-0.01),row.profile,survey)
+            if row.turns {
+                // Hip the end, so that the eaves run level around the corner.
+                let offset=survey.height((row.a+row.b)/2)-ground-roof.base
+                func over(_ p:V)->Double {p.z-row.hip(P(p.x,p.y))-offset}
+                let mesh=roof.sectioned([0],axis:over)
+                roof=Roof(kind:roof.kind,base:roof.base,vertices:mesh.vertices.map{V($0.x,$0.y,max(0,$0.z-max(0,over($0))))},faces:mesh.faces,edges:mesh.edges)
+            }
+            roofs[id]=roof
         }
     }
     static func check(_ world:World) {
@@ -74,7 +99,7 @@ struct UpperNorth {
             }
             for s in row.front {
                 for i in 1...5 {
-                    let p=s.a+(s.b-s.a)*Double(i)/6+P(-normalize(s.b-s.a).y,normalize(s.b-s.a).x)*1.75
+                    let p=s.a+(s.b-s.a)*Double(i)/6+P(-normalize(s.b-s.a).y,normalize(s.b-s.a).x)*(row.turns ? 1.15:1.75)
                     let rise=world.streetRise(p)
                     precondition(world.clear(p),"\(s.style) pavement at \(p)")
                     precondition(rise>0.13 && rise<0.15 && world.footing(p) != .grass,"\(s.style) paving at \(p): \(rise)")
@@ -155,6 +180,117 @@ extension World {
         }
         func gutter(_ tint:Int) {f.box(0,0.09,w,0.18,eave-0.2,eave-0.05,tint)}
         switch s.style {
+        case .bakery:
+            // Red shopfront and garage door, then a browner shop on the right.
+            let left = -w/2, red=0x8c2430, cream=0xe6dfc4
+            f.box(left+11.75,0.02,7.6,0.04,-0.3,eave,0x93553e)
+            gutter(ink)
+            f.box(left+2.6,0.06,5.0,0.12,-0.25,2.6,cream)
+            f.box(left+2.6,0.14,5.1,0.28,2.6,3.3,red)
+            for x in [0.25,4.95] {f.box(left+x,0.09,0.34,0.18,-0.2,2.6,red)}
+            e.window(left+1.5,0.13,1.95,0.75,2.45,2,1,cream,cream,display:.restaurant)
+            e.door(left+3.1,0.13,0.9,2.3,red)
+            e.window(left+4.15,0.13,0.95,0.75,2.45,1,1,cream,cream,display:.restaurant)
+            f.box(left+6.5,0.05,2.65,0.1,2.45,2.95,cream)
+            f.box(left+6.5,0.03,2.45,0.06,0,2.45,red)
+            for i in 1...7 {f.box(left+6.5,0.065,2.4,0.02,Double(i)*0.3,Double(i)*0.3+0.02,0x6f1b25)}
+            e.window(left+2.6,0.035,2.4,3.85,5.05,4,1,white,white)
+            e.window(left+5.9,0.035,1.1,3.85,5.05,2,1,white,white)
+            f.box(left+9.8,0.08,3.4,0.14,-0.25,2.45,white)
+            f.box(left+9.8,0.14,3.5,0.24,2.45,3.05,white)
+            e.window(left+9.1,0.16,1.7,0.7,2.3,1,1,white,white,display:.reception)
+            e.door(left+10.75,0.16,0.9,2.2,white)
+            e.window(left+13.75,0.055,1.9,0.7,2.35,4,2,white,white)
+            for x in [9.4,11.65,14.1] {e.window(left+x,0.055,0.95,3.85,5.05,2,2,white,white)}
+            e.chimney(w/2-0.5,-3.1,5.9,8.2,3)
+        case .arches:
+            // White lintels and fanlights. The right-hand part has its own gable.
+            func tall(_ x:Double,_ low:Double,_ high:Double) {
+                f.box(x,0.03,1.4,0.06,high,high+0.3,white)
+                f.box(x,0.05,1.35,0.12,low-0.14,low,white)
+                e.window(x,0.035,1.1,low,high,3,4,white,white)
+            }
+            func fanDoor(_ x:Double) {
+                f.panel(x,0.02,1.3,-0.1,2.3,white)
+                for i in 0..<12 {
+                    func p(_ j:Int,_ r:Double,_ z:Double)->V {let k=Double(j)*Double.pi/12;return f.pos(x+r*cos(k),z,2.3+r*sin(k))}
+                    m.tri(f.pos(x,0.02,2.3),p(i,0.65,0.02),p(i+1,0.65,0.02),white)
+                    m.tri(f.pos(x,0.03,2.36),p(i,0.44,0.03),p(i+1,0.44,0.03),0x343c42)
+                }
+                for k in [0.6,1.57,2.54] {
+                    f.rod(f.pos(x,0.04,2.36),f.pos(x+0.44*cos(k),0.04,2.36+0.44*sin(k)),0.018,white)
+                }
+                e.door(x,0.035,0.95,2.2,white)
+            }
+            f.box(-3,0.14,12.1,0.28,eave-0.14,eave,white)
+            for x in [-6.3,0.1] {tall(x,0.85,2.75);tall(x,4.15,6.05)}
+            tall(-2.95,4.15,6.05);fanDoor(-2.95)
+            f.rod(f.pos(3.06,0.09,-0.1),f.pos(3.06,0.09,eave),0.05,ink)
+            gable(6.05,2.98,0.05,eave,8.45,0x964f3a,3.7)
+            fanDoor(4.4);tall(7.5,0.85,2.75);tall(7.5,4.15,6.05)
+            e.chimney(-w/2+0.4,-3.7,8,10.2,3);e.chimney(2.4,-3.7,8,9.6,2)
+        case .dormers:
+            gutter(ink)
+            f.box(0,0.012,w,0.024,3.2,3.36,0x8a4335)
+            for x in [-4.85,-2.35,0,2.2,4.5] {
+                f.panel(x,0.018,1.15,5.3,5.52,0x9a4a38)
+                e.window(x,0.035,0.9,3.9,5.3,2,2,white,white)
+            }
+            for x in [-4.85,2.2,4.5] {
+                f.panel(x,0.018,1.15,2.35,2.57,0x9a4a38)
+                e.window(x,0.035,0.95,0.9,2.35,2,2,white,white)
+            }
+            for x in [-2.35,0] {
+                f.box(x,0.06,1.4,0.12,-0.1,2.65,white)
+                f.box(x,0.12,1.55,0.24,2.65,2.82,white)
+                e.door(x,0.13,0.92,2.1,ink)
+                e.window(x,0.135,0.9,2.2,2.5,2,1,white,white)
+            }
+            // Lead roof lights with flat tops.
+            for x in [-3.6,-0.1,3.3] {
+                let back=0.75, low=eave+slope*back, high=low+1.15
+                f.box(x,-back-0.95,1.5,1.9,low-0.3,high,0x8b9095)
+                f.box(x,-back-0.9,1.66,2.1,high,high+0.08,0x73787d)
+                e.window(x,-back+0.02,1.2,low+0.1,high-0.1,3,1,white,white)
+            }
+            e.chimney(-w/2+0.4,-4.4,8.6,10.2,2)
+            // The upper floor carries on over a gated passage at the corner.
+            let c=s.b, d=P(318.44,272.47), notch=P(319.18,266.96), bridge=Front(m,(c+d)/2,d-c), span=distance(c,d)/2
+            func rise(_ p:P)->Double {let k=dot(mid-p,f.n);return min(row.hip(p),k<4.4 ? eave+slope*max(0,k):9-(k-4.4)*1.8/2.6)}
+            func at(_ x:Double,_ z:Double,_ y:Double)->V {bridge.pos(x,z,y)}
+            let l=rise(c), r=rise(d), under=2.85
+            both(at(-span,0,under),at(span,0,under),at(span,0,r),at(-span,0,l),row.paint)
+            both(at(-span,0,under),at(span,0,under),at(span,-0.7,under),at(-span,-0.7,under),0xd8d4c8)
+            both(at(-span,-0.7,under),at(span,-0.7,under),at(span,-0.7,r),at(-span,-0.7,l),row.paint)
+            // Follow the ridge and hip of the fitted roof on either side.
+            let lip=0.14, count=24
+            func cover(_ i:Int,_ j:Int)->V {
+                let p=c+(d-c)*(Double(i)/Double(count))+(notch-c)*(Double(j)/Double(count))
+                return v(p,rise(p)+0.03)
+            }
+            for i in 0..<count {for j in 0..<(count-i) {
+                let t=[cover(i,j),cover(i+1,j),cover(i,j+1)]
+                m.tri(t[0],t[1],t[2],row.tile);m.tri(t[2],t[1],t[0],row.tile)
+                if i+j<count-1 {
+                    let q=cover(i+1,j+1)
+                    m.tri(t[1],q,t[2],row.tile);m.tri(t[2],q,t[1],row.tile)
+                }
+            }}
+            bridge.box(0,lip/2,span*2,lip,eave-0.2,eave-0.05,ink)
+            bridge.box(0,0.02,span*2,0.05,under-0.05,under+0.14,ink)
+            for k in [-1.0,1.0] {
+                bridge.box(k*(span-0.08),-0.3,0.16,0.5,-0.2,under,row.paint)
+                for i in 0...7 {bridge.rod(at(k*(0.06+Double(i)*(span-0.3)/7),-0.4,0.06),at(k*(0.06+Double(i)*(span-0.3)/7),-0.4,2.2),0.018,ink)}
+                for y in [0.12,1.2,2.15] {bridge.box(k*(span/2-0.05),-0.4,span-0.2,0.05,y,y+0.06,ink)}
+            }
+            barrier(bridge.point(-span,-0.4),bridge.point(span,-0.4),0.12)
+        case .turn:
+            gutter(ink)
+            f.box(0,0.012,w,0.024,3.2,3.36,0x8a4335)
+            for (low,high) in [(0.9,2.35),(3.9,5.3)] {
+                f.panel(0.1,0.018,1.15,high,high+0.22,0x9a4a38)
+                e.window(0.1,0.035,0.95,low,high,2,2,white,white)
+            }
         case .cream:
             gutter(white)
             f.box(0,0.03,w,0.06,-0.3,0.45,0x9d9684)
