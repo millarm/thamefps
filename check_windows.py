@@ -480,9 +480,15 @@ def check():
         py = 47.5 - 48*vertical/scale
         expected = map_coordinates(tiles[2]-tiles[0], [py, px], order=1)
         actual = data[2, y, x] - data[0, y, x]
-        correlation = np.corrcoef(expected.ravel(), actual.ravel())[0, 1]
+        # The lamp, its cord and the picture on the back wall are inside the
+        # room, so they are not part of the reflection.
+        cord_x = 531-shift*focal/4.062
+        inside = ((abs(x-cord_x) < 54) & (y > 244) & (y < 312)) | (abs(x-cord_x) < 6)
+        inside |= (y > 300) & (x > cord_x-100) & (x < cord_x+37)
+        assert inside.mean() < .45
+        correlation = np.corrcoef(expected[~inside], actual[~inside])[0, 1]
         print(name, 'reflected blue minus red correlation', round(correlation, 3))
-        assert correlation > 0.72
+        assert correlation > 0.80
     for label, coords, expected in [('frame', frame, 2.287), ('pendant', pendant, 4.062)]:
         measured = 1.30*focal/(coords[0]-coords[2])
         print(label, 'depth from disparity (m)', round(measured, 3))

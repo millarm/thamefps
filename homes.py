@@ -8,6 +8,7 @@ import glob
 import json
 import re
 import marston
+import lea_dormers
 import old_rows
 import weldon
 import arnold
@@ -236,4 +237,5 @@ print(Counter(p['style'] for p in plans.values()),Counter(len(p['splits'])+1 for
 for name in ['Chinnor Road',"Queen's Road",'Cromwell Avenue','Maple Road','Windmill Road']:
     rows=[(k,len(v['splits'])+1) for k,v in plans.items() if names[k]==name]
     print(name,len(rows),sorted(rows,key=lambda s:-s[1])[:6])
+lea_dormers.doors(plans,town['roads'])
 with open('homes.json','w') as f:json.dump(plans,f,separators=(',',':'),sort_keys=True)

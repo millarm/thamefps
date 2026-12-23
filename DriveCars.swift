@@ -18,7 +18,7 @@ struct DriveCar:Decodable {
 
     static func check(_ world:World) {
         let sites=world.driveCars
-        precondition(sites.count==22)
+        precondition(sites.count==25)
         for (site,car) in zip(sites,world.vehicles.cars.dropLast(Bertie.parked.count).suffix(sites.count)) {
             let h=world.homes[site.home]!, start=site.door(h)
             precondition(h.drives[site.bay] && distance(car.p,start+h.n*site.depth)<0.001)

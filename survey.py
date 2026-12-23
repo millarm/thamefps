@@ -13,6 +13,7 @@ import blake
 import terraces
 import stock
 import clipped
+import lea_dormers
 import partition
 
 town=json.load(open('town.json'))
@@ -224,6 +225,7 @@ print('Canopy candidates',len(trees),'inside',sum(boundary.contains(sh.Point(x,y
 for cx,cy in [(-483,380),(-649,504),(-262,-347),(0,0)]:
     group=[h for x,y,h in trees if (cx-x)**2+(cy-y)**2<50**2]
     print('Within 50 m of',cx,cy,len(group),'crowns, max',max(group,default=0))
+lea_dormers.trim(extra)
 with open('survey.json','w') as f:
     json.dump(dict(elevation=np.rint(elev*100).astype(int).flatten().tolist(),roofs=heights,buildings=extra,trees=trees,radii=radii,
         sources=['© Environment Agency copyright and/or database right 2022. All rights reserved.',

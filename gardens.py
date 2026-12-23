@@ -9,6 +9,7 @@ import rasterio
 from scipy.ndimage import uniform_filter
 from scipy.spatial import cKDTree
 import shapely as sh
+import split_drives
 import stock
 
 
@@ -49,7 +50,7 @@ def geometry():
             run=h['runs'][j]
             if run<=1.8:continue
             side=1 if (int(key)+j)%2==0 else -1
-            door=a+u*(0.5*(lo+hi)+h.get('door', side*min((hi-lo)*.263,2.4)))
+            door=a+u*(0.5*(lo+hi)+(h['doors'][j] if 'doors' in h else h.get('door', side*min((hi-lo)*.263,2.4))))
             radius=1.36 if h['drives'][j] else .485
             obstacles.append(sh.LineString([door,door+n*run]).buffer(radius,cap_style='flat'))
             if run>3.5:
@@ -59,6 +60,7 @@ def geometry():
     obstacles.extend(sh.Polygon(row).buffer(0) for row in town['lots']+town['bays'])
     obstacles.extend(sh.LineString(r['points']).buffer(r['width']/2) for r in town['roads'] if r['width']<3.5)
     obstacles.extend(sh.Point(t[:2]).buffer(.3) for t in survey['trees']+town['trees'])
+    obstacles.extend(split_drives.pads())
     obstacles.append(boundary.boundary)
     return town['origin'],boundary,sh.STRtree(plots),sh.STRtree(obstacles)
 

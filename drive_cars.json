@@ -20,5 +20,8 @@
 {"home": 9321292115, "bay": 0, "depth": 5.05, "side": 1, "outward": false},
 {"home": 9322012407, "bay": 0, "depth": 7.8, "side": 1, "outward": true},
 {"home": 9322153263, "bay": 1, "depth": 9.05, "side": 1, "outward": false},
-{"home": 9325832686, "bay": 1, "depth": 4.55, "side": -1, "outward": true}
+{"home": 9325832686, "bay": 1, "depth": 4.55, "side": -1, "outward": true},
+{"home": 9630006037, "bay": 0, "depth": 3.8, "side": -1, "outward": true},
+{"home": 9630006091, "bay": 1, "depth": 6.8, "side": 1, "outward": true},
+{"home": 9630012078, "bay": 1, "depth": 6.8, "side": -1, "outward": true}
 ]

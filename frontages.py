@@ -16,6 +16,7 @@ import shapely as sh
 
 from annexes import divide
 import old_rows
+import split_drives
 import stock
 
 
@@ -114,7 +115,8 @@ def boundaries():
     solid = sh.STRtree([sh.Polygon(q) for q in streets['road'] + streets['walk']]
                        + [sh.Polygon(q).buffer(.3) for q in footprints.values()]
                        + [sh.Polygon(q).buffer(0) for q in town['lots'] + town['bays']]
-                       + [sh.LineString(q['points']).buffer(q['width'] / 2 + .2) for q in town['roads']])
+                       + [sh.LineString(q['points']).buffer(q['width'] / 2 + .2) for q in town['roads']]
+                       + split_drives.pads())
     planted = np.array([(g['x'], g['z']) for g in load('gardens')])
     plots = []
     for key, h in homes.items():
@@ -129,7 +131,7 @@ def boundaries():
             if run >= 3.5:
                 lo, hi = limits[j:j+2]
                 side = 1 if (int(key) + j) % 2 == 0 else -1
-                door = .5 * (lo + hi) + h.get('door', side * min((hi - lo) * .263, 2.4))
+                door = .5 * (lo + hi) + (h['doors'][j] if 'doors' in h else h.get('door', side * min((hi - lo) * .263, 2.4)))
                 plots.append((key, j, a, u, n, lo, hi, run, door, 1.62 if h['drives'][j] else .62))
     paths = sh.STRtree([sh.LineString([a + u*d, a + u*d + n*run]).buffer(gap - .05, cap_style='flat')
                         for _, _, a, u, n, _, _, run, d, gap in plots])
