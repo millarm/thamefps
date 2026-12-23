@@ -1201,6 +1201,8 @@ On the M4 at 1920 × 1080, the town tour presented 52.67 frames per second with 
 
 A first batch covers 365 homes in 187 buildings on 15 streets in Lea Park, around Hampden Avenue and around Towersey Drive. 164 of the buildings were compared with a street view and 23 are inferred. It adds garages with drives, porches, door canopies, bay windows, front gables, chimneys and coloured upper floors. The sizes of these parts are estimates. Known faults in the outlines and roofs beneath them are listed in [issue 59](https://github.com/millarm/thamefps/issues/59).
 
+I compared this batch with `main` at `f345612` in four alternating 1080p town tours on the M4. The new build presented 50.92 and 50.96 fps, with 278 and 272 intervals above 25 ms. `main` presented 50.90 and 50.86 fps, with 280 and 286. macOS background services were busy during all four tours. Quieter tours earlier the same day ran at about 52.6 fps, so these figures show no added cost but not the best rate.
+
 ### Houses moved to their surveyed positions
 
 Some OpenStreetMap outlines sat beside the real building. Whole batches share an offset, so they were probably traced from aerial images that were slightly out of line. [positions.py](positions.py) slides each group of joined outlines over the Environment Agency surface and finds where walls and open ground separate best. The offset of nearby outlines in the same batch guides unclear groups. It moves 720 buildings by a median of 1.35 m and at most 2.83 m, and records the offsets in [positions.json](positions.json). It leaves alone 159 groups with hand-made models, names, archway roads or a place in the centre, and 36 that would then overlap a road, path or building.
