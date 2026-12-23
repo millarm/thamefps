@@ -9,16 +9,17 @@ struct Frontages:Decodable {
     let chimneys:[Stack], boundaries:[Boundary]
     /// Houses with a strip of roof between the floors and a boarded upper storey.
     let tiled:Set<Int>
-    static var roadside=0
+    static var roadside=0, fences=[(P,P,Double)]()
     static var local=Frontages(chimneys:[],boundaries:[],tiled:[])
     static func load(_ folder:URL,_ roads:[Road]) throws {
         let found=try JSONDecoder().decode(Frontages.self,from:Data(contentsOf:folder.appendingPathComponent("frontages.json")))
-        struct Hedge:Decodable {let a,b:P, height:Double}
+        struct Hedge:Decodable {let a,b:P, height:Double, fence:Bool?}
         // Longer hedges beside the streets, from hedges.py. They have no home.
         let beside=try JSONDecoder().decode([Hedge].self,from:Data(contentsOf:folder.appendingPathComponent("hedges.json")))
         roadside=beside.count
+        fences=beside.filter{$0.fence==true}.map{($0.a,$0.b,min($0.height,1.85))}
         local=Frontages(chimneys:found.chimneys,boundaries:found.boundaries+MapleRoad.hedge(roads)
-            + beside.map{Boundary(a:$0.a,b:$0.b,height:$0.height,hedge:true,home:0)},tiled:found.tiled)
+            + beside.filter{$0.fence != true}.map{Boundary(a:$0.a,b:$0.b,height:$0.height,hedge:true,home:0)},tiled:found.tiled)
     }
     var planting:[World.Verge] {
         boundaries.filter(\.hedge).flatMap { b -> [World.Verge] in
@@ -107,6 +108,19 @@ extension World {
                 }
             }
             tile(p).offset=0
+        }
+        for (a,b,height) in Frontages.fences {
+            let length=distance(a,b), u=(b-a)/length, steps=max(1,Int(ceil(length/1.83))), run=length/Double(steps)
+            for i in 0..<steps {
+                parkMesh(a+u*(run*(Double(i)+0.5)),u,material:.wood) { f in
+                    f.box(0,0,run,0.03,0.12,height,0x7b6a57)
+                    for k in 0..<Int(run/0.15) {f.box((Double(k)+0.5)*0.15-run/2,0.02,0.012,0.03,0.12,height,0x5d4f40)}
+                    f.box(0,0,run,0.05,0,0.14,0x8f8a80)
+                    f.box(-run/2,0,0.1,0.1,-0.2,height+0.05,0x6b5b4a)
+                }
+            }
+            barrier(a,b,0.05)
+            tile(a).offset=0
         }
         var walls=0
         for b in Frontages.local.boundaries where b.home==0 || homeFaces[b.home] != nil {

@@ -15,7 +15,7 @@ enum NelsonStreet {
 
 extension World {
     /// A vertical sash in a painted frame, on the plane at `z`.
-    private func nelsonSash(_ f:Front,_ x:Double,_ w:Double,_ low:Double,_ high:Double,_ z:Double,_ probe:Int,_ seed:Int,lights:Int) {
+    func nelsonSash(_ f:Front,_ x:Double,_ w:Double,_ low:Double,_ high:Double,_ z:Double,_ probe:Int,_ seed:Int,lights:Int) {
         let white=0xe9e6dc
         f.m.contactFinish(.glass)
         f.box(x,z-0.02,w,0.04,low,high,0x344451)

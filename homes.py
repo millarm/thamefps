@@ -8,6 +8,7 @@ import glob
 import json
 import re
 import marston
+import old_rows
 import weldon
 import arnold
 import blake
@@ -39,7 +40,7 @@ for k,group in homes.items():
     b=buildings[k]
     key=b['id']
     tag=tags.get(key,{})
-    if (key==9000000824 or key in town['industrial'] or b['name'] or tag.get('building','yes') not in
+    if (key==9000000824 or old_rows.garage(key) or key in town['industrial'] or b['name'] or tag.get('building','yes') not in
         ('yes','house','residential','terrace','detached','semidetached_house') or
         {'shop','amenity','office','tourism','industrial','healthcare'}.intersection(tag)):continue
     if str(key) not in survey['roofs']:continue
@@ -97,6 +98,7 @@ for k,group in homes.items():
     style='brick'
     if name in ['Chinnor Road',"Queen's Road","King's Road",'Wellington Street','Park Street','East Street'] and pitch<6.45:
         style='cottage'
+    elif old_rows.cottage(key):style='cottage'
     elif name=='Cromwell Avenue' or (np.mean(group[:,1]) < -200 and np.mean(group[:,0])>0):style='lea'
     elif np.mean(group[:,0]) < -630:style='vale'
     elif np.mean(group[:,1])>250:style='south'
@@ -143,7 +145,7 @@ for k,group in loose.items():
     b=buildings[k]
     key=b['id']
     tag=tags.get(key,{})
-    if (key in plans or key in custom or key==9000000824 or key in town['industrial'] or b['name'] or tag.get('building','yes') not in
+    if (key in plans or key in custom or old_rows.garage(key) or key==9000000824 or key in town['industrial'] or b['name'] or tag.get('building','yes') not in
         ('yes','house','residential','terrace','detached','semidetached_house') or
         {'shop','amenity','office','tourism','industrial','healthcare'}.intersection(tag)):continue
     if str(key) not in survey['roofs']:continue
@@ -183,7 +185,8 @@ for k,group in loose.items():
     splits=np.arange(1,bays)*length/bays
     centre=np.mean(group,axis=0)
     style='brick'
-    if centre[1]<-200 and centre[0]>0:style='lea'
+    if old_rows.cottage(key):style='cottage'
+    elif centre[1]<-200 and centre[0]>0:style='lea'
     elif centre[0]<-630:style='vale'
     elif centre[1]>250:style='south'
     runs=[]

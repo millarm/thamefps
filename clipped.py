@@ -11,6 +11,7 @@ import numpy as np
 import shapely as sh
 from scipy.ndimage import binary_opening, label
 
+import old_rows
 from terraces import apart, fit, rect
 
 FIRST = 9610000000
@@ -50,6 +51,7 @@ def rebuild(extra, heights, shapes, town, roof, points):
             added.append(part)
             heights[key] = h
             extra.append(dict(id=key, name='', height=h[0], points=np.round(part.exterior.coords[:-1], 2).tolist()))
+    old_rows.divide(extra, heights, roof)
     print('Outlines cut clear of roads and neighbours', len(added))
 
 

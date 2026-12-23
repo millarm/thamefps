@@ -4,6 +4,8 @@ import json
 import broadwaters
 import arnold
 import blake
+import old_rows
+import standrews
 import stock
 import mapbox_earcut as ear
 import numpy as np
@@ -66,6 +68,9 @@ def shape(xy,parts):
 
 def fit(poly,b,data):
     options=list(candidates(poly))
+    if old_rows.owns(b['id']):
+        # Ridges in a row run along the street.
+        options=[o for o in options if old_rows.suits(b['id'],o[0],o[1][0][0][:2])]
     # With insufficient coverage, retain the mapped height and use an
     # estimated ridge parallel to the longest side.
     fallback=options[1]
@@ -314,6 +319,9 @@ if __name__=='__main__':
             models[key]=stock.roof(key,poly,survey['roofs'][str(key)])
             continue
         data=samples(poly,osm if key in osm_ids else derived)
+        if key==standrews.ID:
+            models[key]=standrews.roof(b['points'],data)
+            continue
         model=fit(poly,b,data)
         # Small outbuildings and plots with a mixed skyline can fail the
         # minimum coverage test. Prefer a measured range from the previous
