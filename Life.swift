@@ -118,11 +118,11 @@ enum Life {
             float3 u=float3(cos(spin),sin(tilt),sin(spin)), w=float3(-sin(spin)*cos(tilt),0.6*sin(t*1.6)*loose,cos(spin)*cos(tilt));
             float size=0.095*(0.7+0.6*seed.z)*smoothstep(0.0,0.04,cycle)*(1.0-smoothstep(0.93,1.0,cycle));
             float away=distance(home,eye.xz);
-            size*=step(0.62,zone)*step(seed.y,0.7)*(1.0-smoothstep(11.0,14.5,away));
+            size*=step(0.62,zone)*step(seed.y,0.55)*(1.0-smoothstep(11.0,14.5,away));
             float3 centre=float3(home.x+drift.x,ground+0.03+(1.0-fall)*(3.6+1.8*seed.x),home.y+drift.y);
             _geometry.position.xyz=centre+(u*corner.x+w*corner.y*0.72)*size;
             float3 leaf=mix(float3(0.21,0.27,0.052),float3(0.47,0.315,0.066),seed.z);
-            _geometry.color=float4(leaf*\(Daylight.sun(0.80,0.78,0.72)),1.0);
+            _geometry.color=float4(leaf*\(Daylight.sun(0.52,0.52,0.50)),1.0);
             """]
         return add(scene,verts,m,P(0,20),1600,"Falling leaves")
     }
