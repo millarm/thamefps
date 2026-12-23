@@ -111,6 +111,7 @@ final class HouseWindows {
     float3 street=neighbourhood.sample(filtering,(cell+st)/tiles,level(lod)).rgb;
     street=mix(street,float3(0.30,0.49,0.73),smoothstep(0.88,1.28,screen.y));
     street=mix(street,float3(0.14,0.13,0.12),smoothstep(0.9,1.4,-screen.y));
+    \(Daylight.glint("reflected",1.0))
     uint mirrorBase=128;
     float3 mirrorRay=reflected;
     \(mirror == nil ? "" : DroneMirror.sample)

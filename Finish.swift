@@ -16,6 +16,37 @@ enum Daylight {
     static func sky(_ r:Double,_ g:Double,_ b:Double)->String {text(SIMD3(r,g,b)*(late ? SIMD3(0.70,0.79,0.98):SIMD3(repeating:1)))}
     /// Light passing through a leaf towards the camera.
     static let leafGlow=late ? "1.0":"0.0"
+    /// Sunlight reflected by the ground and by roofs. Uses the shadow and the
+    /// relief that World.swift has already worked out for the pixel. The gloss
+    /// of each material is a judgement by eye.
+    static let sheen=late ? """
+        if (cosSun>0.0 && occlusion<1.0) {
+            float2 polish=road || channel ? float2(16.0,1.15):(stripe ? float2(18.0,0.70):
+                (flags || setts || kerb ? float2(15.0,0.62):(slate ? float2(26.0,1.0):
+                (clay ? float2(12.0,0.55):(bitumen ? float2(12.0,0.36):float2(0.0))))));
+            if (polish.y>0.0) {
+                float3 between=normalize(L-viewRay);
+                float bend=saturate(dot(L,between));
+                float fresnel=0.04+0.96*pow(1.0-bend,5.0);
+                float lobe=pow(saturate(dot(normalize(lightingNormal),between)),polish.x);
+                lit+=direct*(polish.y*(polish.x+8.0)*0.125*fresnel*lobe/max(0.45,bend)
+                    *clamp(dot(col,float3(0.3,0.6,0.1))/max(0.02,dot(_surface.diffuse.rgb,float3(0.3,0.6,0.1))),0.25,1.6));
+            }
+        }
+        """:""
+    /// The sun in a window, only where the baked view shows open sky.
+    static func glint(_ ray:String,_ strength:Double)->String {late ? """
+        {
+            float towards=saturate(dot(\(ray),float3(-0.7380,0.5348,0.4118)));
+            float open=smoothstep(0.30,0.52,street.b)*smoothstep(-0.02,0.10,street.b-street.r);
+            float wide=towards*towards;wide*=wide;wide*=wide;
+            float tight=wide*wide;tight*=tight;tight*=tight;
+            float core=tight*tight;core*=core;core*=core;
+            street+=open*\(strength)*(float3(0.34,0.20,0.07)*wide+float3(1.5,1.02,0.55)*tight+float3(22.0,17.0,10.0)*core);
+        }
+        """:""}
+    /// Highlights on car paint and glass, above white in the live picture.
+    static let sparkle=late ? "float3(5.2,4.1,2.8)":"float3(1.6,1.39,1.15)"
     static let panorama=late ? "Afternoon.jpg":"Daylight.png"
 }
 

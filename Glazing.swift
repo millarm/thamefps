@@ -111,6 +111,7 @@ final class Glazing {
         float sky=smoothstep(0.88,1.3,screen.y);
         float3 tint=float3(0.76,0.9,0.97);
         street=mix(street,float3(0.35,0.53,0.71)/tint,sky);
+        \(Daylight.glint("R",1.0))
         uint mirrorBase=0;
         float3 mirrorRay=R;
         \(mirror == nil ? "" : DroneMirror.sample)

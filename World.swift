@@ -864,6 +864,7 @@ final class Batch {
             float spec=pow(saturate(dot(ray,L)),32.0)*(1.0-occlusion);
             lit=mix(lit,env,0.57)+float3(0.75,0.7,0.62)*spec;
         }
+        \(part == .wall ? "":Daylight.sheen)
         _surface.diffuse.rgb = lit;
         """
         func cut(_ from:String,_ to:String) {
