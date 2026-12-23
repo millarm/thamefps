@@ -1195,6 +1195,10 @@ Cars are left out near junctions, footpath ends, buildings, trees, lamps and bus
 
 On the M4 at 1920 × 1080, the town tour presented 52.67 frames per second with 5 intervals over 25 ms. The simulated gamepad run on Chinnor Road presented 52.40 with 3.
 
+### Local details by neighbourhood
+
+[Areas.swift](Areas.swift) applies colours, upper-floor finishes and extra shapes to named houses from the files in [areas](areas). Each entry says whether a street view supports it (`viewed`) or it follows from similar houses nearby (`inferred`). Street views are compared by eye only. Nothing is traced or measured from them, and no images are kept. [area_homes.py](area_homes.py) lists the houses on a street.
+
 ### Houses moved to their surveyed positions
 
 Some OpenStreetMap outlines sat beside the real building. Whole batches share an offset, so they were probably traced from aerial images that were slightly out of line. [positions.py](positions.py) slides each group of joined outlines over the Environment Agency surface and finds where walls and open ground separate best. The offset of nearby outlines in the same batch guides unclear groups. It moves 720 buildings by a median of 1.35 m and at most 2.83 m, and records the offsets in [positions.json](positions.json). It leaves alone 159 groups with hand-made models, names, archway roads or a place in the centre, and 36 that would then overlap a road, path or building.

@@ -42,6 +42,7 @@ struct Home:Decodable {
         return best
     }
     func brick(_ id:Int)->Int {
+        if let local=Areas.colour(Areas.houses[id]?.wall) {return local}
         if MapleRoad.ids.contains(id) {return id%2==0 ? 0xa65a3f:0x9f5340}
         if StockRoad.contains(id) {return StockRoad.brick(id,StockRoad.tall)}
         if OldRows.contains(id) {return OldRows.wall(id)}
@@ -290,17 +291,20 @@ extension World {
                 let low=max(head+0.13,base+storey-0.33), top=max(low+0.42,min(height-1.9,base+storey+0.30))
                 strip=(min(strip?.0 ?? low,low),max(strip?.1 ?? top,top))
             }
-            let rendered=Frontages.local.rendered.contains(id)
-            if rendered && upper {front.panel(0,0.021,width-0.02,base+storey,height-0.15,[0xe3dac4,0xe8e5da,0xd8d2c4][id/3%3])}
-            let boarding = !tiled && !covered && !StockRoad.contains(id) && home.garageRun==nil && upper && (lea || Frontages.local.clad.contains(id))
+            let own=Areas.houses[id], paintwork=Areas.colour(own?.upperColour)
+            let rendered=own?.upper.map{$0 == .render} ?? Frontages.local.rendered.contains(id)
+            if rendered && upper {front.panel(0,0.021,width-0.02,base+storey,height-0.15,paintwork ?? [0xe3dac4,0xe8e5da,0xd8d2c4][id/3%3])}
+            let boarding = !tiled && !covered && !StockRoad.contains(id) && home.garageRun==nil && upper && (own?.upper.map{$0 == .boarding} ?? (lea || Frontages.local.clad.contains(id)))
             if boarding {
-                let w=lea ? min(width*0.36,2.18):width-0.07
-                let offset=lea ? main:0
-                let top=height-0.15, bottom=lea ? base+0.31:base+storey
-                let plank=lea ? 0xe7e4d9:0x737a68
+                // Lea Park has boarded bays by default. A local entry boards the whole upper floor.
+                let bay=lea && own?.upper==nil
+                let w=bay ? min(width*0.36,2.18):width-0.07
+                let offset=bay ? main:0
+                let top=height-0.15, bottom=bay ? base+0.31:base+storey
+                let plank=paintwork ?? (lea ? 0xe7e4d9:0x737a68)
                 front.panel(offset,0.023,w,bottom,top,plank)
                 for y in stride(from:bottom+0.12,to:top,by:0.159) {
-                    f.panel(offset,0.027,w,y-0.014,y,lea ? 0xaba99f:0x565c4e)
+                    f.panel(offset,0.027,w,y-0.014,y,paintwork.map{($0>>1)&0x7f7f7f+0x202020} ?? (lea ? 0xaba99f:0x565c4e))
                 }
             }
             if tiled && upper {
@@ -471,6 +475,11 @@ extension World {
         if LeaDormers.all[id] != nil {
             m.offset=0
             leaWings(home,id,ground,height,tile,probe)
+            m.offset=ground
+        }
+        if Areas.houses[id] != nil {
+            m.offset=0
+            localDetails(home,id,ground,height,tile,probe)
             m.offset=ground
         }
         if let strip {
