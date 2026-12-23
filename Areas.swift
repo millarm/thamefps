@@ -16,6 +16,14 @@ struct LocalHouse:Decodable {
     /// "viewed" where a real view supports the entry, otherwise "inferred".
     let basis:String
     func has(_ shape:String)->Bool {shapes?.contains(shape) == true}
+    /// "paint 2" and "brick 2" set the finish of one house in a row, counted
+    /// from 1. A pale wall colour means that every house is painted. The
+    /// shared front then leaves out the contrasting brick trim.
+    func painted(_ index:Int)->Bool? {
+        if has("paint \(index+1)") {return true}
+        if has("brick \(index+1)") {return false}
+        return Areas.colour(wall).map{min($0>>16,$0>>8&255,$0&255)>0xa0}
+    }
 }
 
 enum Areas {
