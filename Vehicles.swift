@@ -920,7 +920,7 @@ final class Vehicles {
         else if(kind==8.0) col=env*float3(0.82,0.91,0.96);
         else if(kind==3.0) col=col*0.47+env*0.54;
         else col=col*(1.0-0.42*grazing)+env*(0.092+0.58*grazing);
-        col+=sparkle*float3(1.6,1.39,1.15);
+        col+=sparkle*\(Daylight.sparkle);
     }
     _surface.diffuse.rgb=col*(0.54+0.46*smoothstep(-1.24,-0.95,p.y-probe.y));
     """
