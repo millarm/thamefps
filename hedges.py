@@ -1,0 +1,145 @@
+"""Find long roadside hedges in the open lidar surface.
+
+frontages.py only looks in front of houses it can fit. Many roads also run
+beside a tall hedge that belongs to a side garden, a works or a field. Here
+each side of every street is sampled once a metre. A hedge is a continuous
+raised strip near the back of the pavement, with lower ground behind it and
+nothing in the model there yet. Species and trimming are estimates.
+"""
+import json
+from pathlib import Path
+
+import numpy as np
+import shapely as sh
+
+from outbuildings import first, height, load, pixel, streets, survey, town
+import stock
+
+OFFSETS = np.arange(0, 9.51, .5)
+LOW, HIGH = .95, 3.0
+
+# The Business Park combat course needs open sightlines (Courses.swift).
+COURSE = [(686.8, 924.8), (692.2, 902.2), (698.93, 876.96), (704.5, 851.8), (709.97, 826.46),
+          (697.42, 823.39), (675.4, 818.02), (651.0, 812.05), (627.7, 806.38), (604.0, 800.55)]
+
+
+def rise(p):
+    q = pixel(p)
+    c = np.clip(q[:, 0].astype(int), 0, first.shape[1]-1)
+    r = np.clip(q[:, 1].astype(int), 0, first.shape[0]-1)
+    return first[r, c]
+
+
+def known():
+    """Everything drawn already, which a new hedge may not touch."""
+    solid = [sh.Polygon(b['points']).buffer(.5) for b in town['buildings']+survey['buildings']]
+    solid += [sh.Polygon(q).buffer(.5) for q in load('modelled')]
+    solid += [sh.Polygon(q).buffer(.05) for q in streets['road']+streets['walk']+streets['drives']]
+    solid += [sh.LineString(r['points']).buffer(r['width']/2+.45) for r in town['roads']]
+    solid.append(sh.LineString(COURSE).buffer(18))
+    solid += [sh.Polygon(q).buffer(.3) for q in town['lots']+town['bays']]
+    solid += [sh.Point(t[0], t[1]).buffer(.7) for t in survey['trees']+town['trees']]
+    for name in ('verges', 'park_hedges', 'scrub', 'woodland'):
+        solid += [sh.Point(t[0], t[1]).buffer(t[3]*.6+.3) for t in load(name)]
+    solid += [sh.Point(g['x'], g['z']).buffer(.35) for g in load('gardens')]
+    solid += [sh.LineString([b['a'], b['b']]).buffer(.8) for b in load('frontages')['boundaries']]
+    for e in load('outbuildings'):
+        p, u = np.array(e['p']), np.array(e['u'])
+        n = np.array([-u[1], u[0]])
+        a, b = u*(e['l']/2+.5), n*(e['w']/2+.5)
+        solid.append(sh.Polygon([p-a-b, p+a-b, p+a+b, p-a+b]))
+        # Leave the way to the garage doors open.
+        if e['doors']:
+            d, r, s = [(u, e['l'], e['w']), (-u, e['l'], e['w']), (n, e['w'], e['l']), (-n, e['w'], e['l'])][e['side']]
+            t = np.array([-d[1], d[0]])*s/2
+            q = p+d*r/2
+            solid.append(sh.Polygon([q-t, q+t, q+t+d*14, q-t+d*14]))
+    for h in load('homes').values():
+        # Front doors keep a clear way to the street.
+        a, b = np.array(h['a']), np.array(h['b'])
+        n = np.array([a[1]-b[1], b[0]-a[0]])/np.linalg.norm(b-a)
+        reach = max([0]+[r for r in h['runs']])+3
+        if any(h['runs']):
+            solid.append(sh.Polygon([a, b, b+n*reach, a+n*reach]))
+    return sh.STRtree(solid)
+
+
+def find():
+    tree = known()
+    walks = sh.STRtree([sh.Polygon(q) for q in streets['walk']])
+    edge = sh.Polygon(town['boundary']).buffer(-2)
+    site = sh.Polygon(stock.SITE).buffer(5)
+    out, lines = [], []
+    for road in sorted(town['roads'], key=lambda r: -sh.LineString(r['points']).length):
+        if road['width'] < 4 or not road['name']:
+            continue
+        line = sh.LineString(road['points'])
+        s = np.arange(.5, line.length, 1.0)
+        if len(s) < 8:
+            continue
+        p = sh.get_coordinates(sh.line_interpolate_point(line, s))
+        ahead = sh.get_coordinates(sh.line_interpolate_point(line, np.minimum(s+.5, line.length)))
+        back = sh.get_coordinates(sh.line_interpolate_point(line, np.maximum(s-.5, 0)))
+        u = (ahead-back)/np.linalg.norm(ahead-back, axis=1)[:, None]
+        for side in (1, -1):
+            n = np.column_stack((-u[:, 1], u[:, 0]))*side
+            # Back of the pavement on this side, where there is one.
+            kerb = np.full(len(s), road['width']/2+.3)
+            for i in range(len(s)):
+                ray = sh.LineString([p[i], p[i]+n[i]*(road['width']/2+5)])
+                hits = [ray.intersection(walks.geometries[j]) for j in walks.query(ray, predicate='intersects')]
+                if hits:
+                    kerb[i] = max(kerb[i], max(sh.Point(p[i]).hausdorff_distance(g) for g in hits))
+            start = kerb-1.5
+            z = np.column_stack([rise(p+n*(start+d)[:, None]) for d in OFFSETS])
+            peak = z[:, :9].argmax(axis=1)
+            top = z[np.arange(len(s)), peak]
+            after = np.array([z[i, min(k+3, len(OFFSETS)-1):min(k+10, len(OFFSETS))].min() for i, k in enumerate(peak)])
+            good = (top > LOW) & (top < HIGH+.6) & (after < .5*top)
+            at = kerb+np.maximum(OFFSETS[peak]-1.5, .55)
+            # Steady the one-metre steps of the grid along the street.
+            wide = np.pad(at, 3, mode='edge')
+            at = np.median(np.lib.stride_tricks.sliding_window_view(wide, 7), axis=1)
+            wide = np.pad(at, 3, mode='edge')
+            at = np.maximum(np.lib.stride_tricks.sliding_window_view(wide, 7).mean(axis=1), kerb+.5)
+            q = p+n*at[:, None]
+            for i in range(len(s)):
+                spot = sh.Point(q[i])
+                if good[i] and (np.hypot(*q[i]) < 150 or not edge.contains(spot) or site.contains(spot)
+                                or tree.query(spot.buffer(.45), predicate='intersects').size):
+                    good[i] = False
+            # Split into runs with steady height and position.
+            i = 0
+            while i < len(s):
+                if not good[i]:
+                    i += 1
+                    continue
+                j = i
+                while j+1 < len(s) and good[j+1] and abs(top[j+1]-top[j]) < .9 and abs(at[j+1]-at[j]) < 1.1:
+                    j += 1
+                if j-i >= 5:
+                    trace = sh.LineString(q[i:j+1]).simplify(.45)
+                    h = float(np.clip(np.median(top[i:j+1]), 1, HIGH))
+                    if not any(trace.distance(o) < 1.2 for o in lines):
+                        pts = sh.get_coordinates(trace)
+                        keep = [(a, b) for a, b in zip(pts, pts[1:]) if np.linalg.norm(b-a) > .8
+                                and not tree.query(sh.LineString([a, b]).buffer(.35), predicate='intersects').size]
+                        if keep:
+                            lines.append(trace)
+                        for a, b in keep:
+                            out.append(dict(a=a.round(2).tolist(), b=b.round(2).tolist(), height=round(h, 2), road=road['name']))
+                i = j+1
+    return out
+
+
+if __name__ == '__main__':
+    out = find()
+    length = sum(np.hypot(*np.subtract(h['a'], h['b'])) for h in out)
+    print(len(out), 'roadside hedge sections', round(length), 'm')
+    from collections import Counter
+    c = Counter()
+    for h in out:
+        c[h['road']] += np.hypot(*np.subtract(h['a'], h['b']))
+    print([(k, round(v)) for k, v in c.most_common(25)])
+    print(np.percentile([h['height'] for h in out], [10, 50, 90]))
+    Path('hedges.json').write_text(json.dumps([{k: v for k, v in h.items() if k != 'road'} for h in out], separators=(',', ':'))+'\n')

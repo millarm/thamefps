@@ -9,10 +9,16 @@ struct Frontages:Decodable {
     let chimneys:[Stack], boundaries:[Boundary]
     /// Houses with a strip of roof between the floors and a boarded upper storey.
     let tiled:Set<Int>
+    static var roadside=0
     static var local=Frontages(chimneys:[],boundaries:[],tiled:[])
     static func load(_ folder:URL,_ roads:[Road]) throws {
         let found=try JSONDecoder().decode(Frontages.self,from:Data(contentsOf:folder.appendingPathComponent("frontages.json")))
-        local=Frontages(chimneys:found.chimneys,boundaries:found.boundaries+MapleRoad.hedge(roads),tiled:found.tiled)
+        struct Hedge:Decodable {let a,b:P, height:Double}
+        // Longer hedges beside the streets, from hedges.py. They have no home.
+        let beside=try JSONDecoder().decode([Hedge].self,from:Data(contentsOf:folder.appendingPathComponent("hedges.json")))
+        roadside=beside.count
+        local=Frontages(chimneys:found.chimneys,boundaries:found.boundaries+MapleRoad.hedge(roads)
+            + beside.map{Boundary(a:$0.a,b:$0.b,height:$0.height,hedge:true,home:0)},tiled:found.tiled)
     }
     var planting:[World.Verge] {
         boundaries.filter(\.hedge).flatMap { b -> [World.Verge] in
@@ -103,7 +109,7 @@ extension World {
             tile(p).offset=0
         }
         var walls=0
-        for b in Frontages.local.boundaries where homeFaces[b.home] != nil {
+        for b in Frontages.local.boundaries where b.home==0 || homeFaces[b.home] != nil {
             let length=distance(b.a,b.b), u=(b.b-b.a)/length
             // Follow the ground in short level steps.
             let steps=max(1,Int(ceil(length/1.8))), run=length/Double(steps)
