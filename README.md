@@ -1239,6 +1239,19 @@ A few surveyed plants on verges now stand inside a new house.
 
 Run `build/geo/bin/python -B positions.py`, `survey.py` and `outer.py`, then `roofs.py`, `annexes.py`, `wings.py`, `homes.py`, then `annexes.py`, `wings.py` and `homes.py` once more so that new houses keep their fronts whole. Roofs and houses depend on each other, so repeat `roofs.py`, `annexes.py`, `wings.py` and `homes.py` until none of their files change, which took two more rounds in December 2026. Then run `split_drives.py`, `approaches.py`, `lea_dormers.py`, `gardens.py`, `frontages.py`, `drive_cars.py`, `kerb_cars.py`, `outbuildings.py` and `hedges.py`, followed by `bash build.sh --bake-cars`, `--bake-homes` and `--bake-walk`.
 
+### Houses that no outline covers
+
+On the estate between Glenham Road and Vane Road, the map outlines the garages between two houses and leaves out the houses. The game drew those garage blocks as homes, with open ground where the houses stand. [lost_houses.py](lost_houses.py) adds nine houses, six on that estate, and trims five garage outlines that lapped over them. I searched the lidar for smooth raised patches the size of a house, away from every building in the game, and list the middle of each accepted one in `lost_houses.json`.
+
+- **Measured:** positions, sizes and roofs. The roof fits the lidar with a mean error of 0.06 to 0.22 m.
+- **Supported by a second source:** three garage outlines each held exactly two addresses, and the gap left between the two houses is about two garage doors wide. A street view of Glenham Road shows one of these pairs. The other three houses each have an address within 3 m that no building held.
+- **Estimated:** doors, windows and colours.
+- **Left out:** patches with a poor roof fit, too little room beside a neighbour, or the size of an outbuilding.
+
+[garages.py](garages.py) also reads `yard_garages.json`, which lists six buildings that are garages and not homes. Four were seen in street views and two follow the same pattern. The number of doors is judged from the views or the width.
+
+Run `build/geo/bin/python -B lost_houses.py` after `survey.py` and before `roofs.py`, and `garages.py` after `gardens.py`.
+
 ### Outlines that overlap a road or neighbour
 
 The importer dropped any Ordnance Survey outline that lapped over a road or another building, even by a square metre. That lost whole blocks, such as two at St Andrews Court. It also lost one house of many pairs, where OpenStreetMap has only the other. [clipped.py](clipped.py) cuts the overlap away and keeps a piece if it holds an address no building has yet, is at least 3.8 m wide and 34 m² in area, and has a roof in the 2022 surface. This adds 26 buildings. [AbingdonClose.swift](AbingdonClose.swift) gives the terrace on Abingdon Close its garages and small front gables, seen in a comparison by eye with street views. Their sizes and colours are estimates, and the real forecourts are deeper. [standrews.py](standrews.py) fits three joined hipped roofs to the office on St Andrews Court, which had an upright gable before. The median error on survey points kept out of the fit fell from 0.68 m to 0.38 m. [StAndrewsCourt.swift](StAndrewsCourt.swift) adds its bands of windows, corner entrance and forecourt. Those follow a street view from 2008 by eye, so their sizes and colours are estimates and the paving may have changed since. [old_rows.py](old_rows.py) divides three mapped blocks into the separate roofs that the height survey shows. By the car park on Nelson Street there is a row on the pavement, two cottages set back behind a garden wall, and wings behind. On Wellington Street there is a long low white row, a taller brick house, a stone cottage, a pair and an end house. On Montrose Way there are four staggered houses and pairs, joined by low garages. Their extents were read from survey cross-sections to about a metre. Wall colours follow street views by eye, and porches, dormers and rubble walling are not modelled. The cut edges follow the neighbouring outline, so a shared wall can be up to about a metre out. Within 150 m of the Town Hall nothing is added, because that area was matched to photographs building by building.
@@ -1313,6 +1326,8 @@ Limits:
 - Extensions have no generated doors, because nothing shows where they are. Their windows follow the generic pattern.
 - Another 35 homes would need a cut through the front wall, which would move their doors and gardens. They are unchanged.
 - Buildings within 150 m of the Town Hall and buildings with their own models are left alone.
+
+[front_cuts.py](front_cuts.py) makes the cuts that `annexes.py` cannot, where the tall and low parts both reach the street. It shares the houses between the two parts and may move a party wall by up to 1.6 m. Twelve blocks are divided this way. On lidar cells held back from the search, their mean roof error fell from 1.01 m to 0.50 m. The search tried 25 more and left them whole, because they carry local details, would leave a house too narrow, or the tall part may be a tree. Run it after `area_roofs.py`.
 
 Run `build/geo/bin/python -B annexes.py`, then `frontages.py`, `bash build.sh --bake-homes` and `bash build.sh --bake-walk` to rebuild.
 
