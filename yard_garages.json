@@ -1,0 +1,8 @@
+{
+"9329613386": {"faces": "sw", "doors": 4, "reach": 5, "basis": "viewed"},
+"806059565": {"faces": "w", "doors": 1, "reach": 7, "basis": "viewed"},
+"804893524": {"faces": "n", "doors": 2, "reach": 1.5, "basis": "viewed"},
+"9000000876": {"faces": "sw", "at": [1192.7, -76.2], "doors": 2, "reach": 12, "basis": "viewed"},
+"9000000853": {"faces": "sw", "at": [1105.7, -41.7], "doors": 2, "reach": 14, "basis": "inferred"},
+"9000000885": {"faces": "se", "at": [1248.8, -23.2], "doors": 2, "reach": 12, "basis": "inferred"}
+}

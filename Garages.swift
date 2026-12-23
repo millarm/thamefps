@@ -108,7 +108,7 @@ extension World {
 func checkGarages() {
     var count=0, area=0.0
     for (id,g) in world.garages {
-        let b=world.town.buildings.first{$0.id==id}!
+        let b=(world.town.buildings+world.survey.buildings).first{$0.id==id}!
         precondition(b.points.contains(g.a) && b.points.contains(g.b))
         for tri in g.apron {
             let a=tri[1]-tri[0],b=tri[2]-tri[0]
@@ -127,7 +127,7 @@ func checkGarages() {
             count+=1
         }
     }
-    precondition(world.garages.count==15 && count==42)
+    precondition(world.garages.count==21 && count==55)
     for i in 0...100 {
         let p=P(263.24,-459.34)+P(17.10,12.56)*(Double(i)/100)
         precondition(world.clear(p) && world.footing(p) == .asphalt)
