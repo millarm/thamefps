@@ -314,7 +314,7 @@ func checkRoofs() {
     }
     if export {try! seams.joined(separator:"\n").write(toFile:"build/roof-folds.csv",atomically:true,encoding:.utf8)}
     print("Additional pitched homes",extra,"ridge runs",ridges,"hip roofs",hips,hipMetres,"m, double roofs",valleys,valleyMetres,"m, joined",joined,joinedValleys)
-    precondition(extra==270 && hips==233 && valleys==36 && ridges==306 && abs(hipMetres-5845.848)<0.01 && abs(valleyMetres-421.805)<0.01)
+    precondition(extra==271 && hips==234 && valleys==36 && ridges==307 && abs(hipMetres-5874.156)<0.01 && abs(valleyMetres-421.805)<0.01)
     let restored=Outer.local.sites
     precondition(restored.count==18 && restored.allSatisfy {
         $0.roof.kind=="gable" && $0.roof.ridgeRuns().count==1 && world.homes[$0.building.id] != nil

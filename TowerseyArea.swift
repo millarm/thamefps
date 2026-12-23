@@ -21,6 +21,8 @@ import simd
 ///     piers              brick strips between boarded upper walls
 ///     oval 1             oval plaque above the door, on a brick pier
 ///     passage 27         arched way through a terrace
+///     rubble 1           pale stone wall with brick corners, bands and window surrounds
+///     attic 1            stone gable over the main windows, with a top-floor window in it
 struct TowerseyShape {
     let kind:String, values:[Double], style:String
     init(_ text:String) {
@@ -29,7 +31,7 @@ struct TowerseyShape {
         values=words.dropFirst().compactMap(Double.init)
         style=words.dropFirst().first{Double($0)==nil} ?? ""
     }
-    static let kinds:Set<String>=["chimney","paint","brick","garage","canopy","porch","bay","gable","timber","panel","piers","oval","passage"]
+    static let kinds:Set<String>=["chimney","paint","brick","garage","canopy","porch","bay","gable","timber","panel","piers","oval","passage","rubble","attic"]
     static let bay=0.55
 }
 
@@ -54,7 +56,7 @@ struct TowerseyHouse {
 
 extension World {
     func towerseyDetails(_ home:Home,_ id:Int,_ house:LocalHouse,_ ground:Double,_ height:Double,_ tile:Int,_ probe:Int) {
-        let white=0xe7e4d9, dark=0x39322d, brick=home.brick(id), length=distance(home.a,home.b)
+        let white=0xe7e4d9, dark=0x39322d, stone=0xb3a998, brick=home.brick(id), length=distance(home.a,home.b)
         func part(_ x:Double,_ material:SurfaceKind = .stone,_ draw:(Front)->Void) {
             parkMesh(home.point(x,0),home.u,material:material) {f in f.m.offset=ground;draw(f)}
         }
@@ -66,7 +68,7 @@ extension World {
             // The ridge runs back until it disappears under the main roof.
             let back=dot(p-home.a,home.n), peak=min(ridge-0.05,height+rise), slope=(peak-height)/w
             let wall=["brick":brick,"tiled":0x8d4636,"timber":0xd9cfb4,"white":white,"slats":Areas.colour(house.upperColour) ?? 0xa2937a,
-                      "dark":white,"timbered":white,"mixed":white,"render":brick,"coping":brick][style]!
+                      "dark":white,"timbered":white,"mixed":white,"render":brick,"coping":brick,"rubble":stone][style]!
             let verge=style=="coping" ? 0x8b5a44:["timber","dark","timbered"].contains(style) ? dark:white
             part(mid) { f in
                 f.box(0,face/2,2*w,face,height-0.24,height,style=="tiled" ? 0x8d4636:wall)
@@ -113,6 +115,24 @@ extension World {
                 part((h.left+h.right)/2) { f in
                     f.panel(0,0.021,h.width,h.base-0.3,height-0.12,shape.kind=="paint" ? 0xe8e5da:brick)
                     f.panel(0,0.026,h.width,h.base-0.3,h.base+0.2,shape.kind=="paint" ? 0x77736a:0x754632)
+                }
+            case "rubble":
+                let h=unit(), trim=0x9a4f38, foot=h.base-0.3
+                part((h.left+h.right)/2) { f in
+                    f.panel(0,0.018,h.width,foot,height-0.02,stone)
+                    for s in [-1.0,1.0] {f.panel(s*(h.width/2-0.13),0.021,0.26,foot,height-0.02,trim)}
+                    for y in [h.storey-0.12,height-0.45] {f.panel(0,0.021,h.width,y-0.13,y+0.13,trim)}
+                    let mid=(h.left+h.right)/2
+                    f.panel(h.door-mid,0.023,1.5,foot,h.head+0.3,trim)
+                    if let upper=h.upper {f.panel(h.main-mid,0.023,h.window+0.5,upper.lowerBound-0.1,upper.upperBound+0.28,trim)}
+                }
+            case "attic":
+                let h=unit(), w=1.55, low=max(height-1.35,(h.upper?.upperBound ?? h.storey)+0.5), top=height+0.05
+                gable(h.main-w,h.main+w,0.05,"rubble",1.75)
+                part(h.main) { f in
+                    f.panel(0,0.056,1.4,low-0.12,top+0.26,0x9a4f38)
+                    nelsonSash(f,0,0.95,low,top,0.075,probe,id+number*7+5,lights:1)
+                    f.box(0,0.1,1.1,0.12,low-0.09,low,white)
                 }
             case "garage":
                 let h=unit(), w=max(2.5,h.window+0.24)/2, top=h.head+0.02

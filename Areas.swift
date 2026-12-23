@@ -19,6 +19,12 @@ struct LocalHouse:Decodable {
     var chimneys:Bool?=nil
     /// "viewed" where a real view supports the entry, otherwise "inferred".
     let basis:String
+    /// For a block divided by front_cuts.py: the number of houses before the
+    /// cut, and the shapes of its second part.
+    var cut:Int?=nil
+    var second:[String]?=nil
+    /// Read by front_cuts.py: 2 keeps room for upstairs windows after a cut.
+    var floors:Int?=nil
     func has(_ shape:String)->Bool {shapes?.contains(shape) == true}
     /// "paint 2" and "brick 2" set the finish of one house in a row, counted
     /// from 1. A pale wall colour means that every house is painted. The
@@ -71,7 +77,7 @@ extension Areas {
         for row in rows where row.parts[1].home != nil {
             guard let house=houses[row.id], houses[row.annex]==nil else {continue}
             houses[row.annex]=LocalHouse(wall:house.wall,roof:house.roof,upperColour:house.upperColour,upper:house.upper,
-                                         shapes:nil,kit:house.kit,chimneys:house.chimneys,basis:house.basis)
+                                         shapes:house.second,kit:house.kit,chimneys:house.chimneys,basis:house.basis)
             area[row.annex]=area[row.id]
         }
     }
