@@ -9,6 +9,8 @@ struct Frontages:Decodable {
     let chimneys:[Stack], boundaries:[Boundary]
     /// Houses with a strip of roof between the floors and a boarded upper storey.
     let tiled:Set<Int>
+    /// Houses with pale render above brick, and others with grey-green cladding.
+    var rendered=Set<Int>(), clad=Set<Int>()
     static var roadside=0, fences=[(P,P,Double)]()
     static var local=Frontages(chimneys:[],boundaries:[],tiled:[])
     static func load(_ folder:URL,_ roads:[Road]) throws {
@@ -19,7 +21,8 @@ struct Frontages:Decodable {
         roadside=beside.count
         fences=beside.filter{$0.fence==true}.map{($0.a,$0.b,min($0.height,1.85))}
         local=Frontages(chimneys:found.chimneys,boundaries:found.boundaries+MapleRoad.hedge(roads)
-            + beside.filter{$0.fence != true}.map{Boundary(a:$0.a,b:$0.b,height:$0.height,hedge:true,home:0)},tiled:found.tiled)
+            + beside.filter{$0.fence != true}.map{Boundary(a:$0.a,b:$0.b,height:$0.height,hedge:true,home:0)},tiled:found.tiled,
+            rendered:found.rendered,clad:found.clad)
     }
     var planting:[World.Verge] {
         boundaries.filter(\.hedge).flatMap { b -> [World.Verge] in

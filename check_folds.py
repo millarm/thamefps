@@ -50,7 +50,7 @@ def check():
     # Joined roofs have their own test in the game.
     joined = json.loads(Path('wings.json').read_text())
     models.update(joined)
-    assert len(joined) == 65
+    assert len(joined) == 66
     roofs.lon, roofs.lat = town['origin']
     with rasterio.open('build/ground.tif') as ground, rasterio.open('build/surface.tif') as top:
         assert top.transform == ground.transform and top.crs.to_epsg() == 27700

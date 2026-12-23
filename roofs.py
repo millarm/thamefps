@@ -171,6 +171,29 @@ def street_gable(a,b,data,original):
     return 'gable',parts,round(float(base),3),round(float(rise),3)
 
 
+def storeys(model,data):
+    """Raise the eaves of a two-storey house that the grid cannot place exactly.
+
+    One-metre cells blur the edge of a roof, so a steeper pitch with lower
+    walls often fits about as well as the true one. Below 4.6 m the game has
+    no room for upstairs windows. Where the ridge is at least 6.9 m up, use
+    the best roof with eaves of 4.65 to 5.25 m if the fitting cells agree with
+    it to within 5 cm of the original. The reserved cells take no part.
+    """
+    kind,parts,base,rise=model
+    if data is None or kind not in ('gable','hip') or not 3.2<=base<4.62 or not 6.9<=base+rise<9.6:return model
+    xy,z,train=data
+    xy,z=xy[train],z[train]
+    s=shape(xy,parts)
+    def error(b,r):return np.minimum(abs(b+r*s-z),2.2).mean()
+    options=[(error(b,p-b),b,p-b) for b in np.arange(4.65,5.26,.1)
+             for p in np.arange(max(b+1,base+rise-1.2),base+rise+.35,.1)]
+    if not options:return model
+    cost,b,r=min(options)
+    if cost>error(base,rise)+.05:return model
+    return kind,parts,round(float(b),3),round(float(r),3)
+
+
 def clip(points,plane):
     if not points:return []
     out=[]
@@ -308,6 +331,7 @@ if __name__=='__main__':
     models={}
     homes=json.load(open("homes.json"))
     changed=[]
+    raised=[]
     results=[]
     retained=[]
     osm_ids={b['id'] for b in town['buildings']}
@@ -340,6 +364,13 @@ if __name__=='__main__':
                 def error(m):return abs(mesh_height(xy[~train],mesh(poly,m))-observed[~train])
                 changed.append(np.column_stack((error(model),error(updated))))
                 model=updated
+        if home:
+            higher=storeys(model,data)
+            if higher is not model:
+                xy,observed,train=data
+                def error(m):return abs(mesh_height(xy[~train],mesh(poly,m))-observed[~train])
+                raised.append(np.column_stack((error(model),error(higher))))
+                model=higher
         if key in broadwaters.HEIGHTS:model=broadwaters.roof(key,candidates(poly))
         if key in arnold.ranges:model=arnold.roof(key,poly)
         if key in blake.houses:model=arnold.street_roof(poly,*blake.houses[key][2:6])
@@ -364,6 +395,8 @@ if __name__=='__main__':
     if changed:
         e=np.concatenate(changed)
         print(len(changed),'street gables,',len(e),'reserved pixels, mean errors',e.mean(axis=0),'medians',np.median(e,axis=0))
+    e=np.concatenate(raised)
+    print(len(raised),'eaves raised for an upper storey, reserved pixel errors',e.mean(axis=0).round(3),'medians',np.median(e,axis=0).round(3))
     errors=np.concatenate(results)
     print(Counter(m['kind'] for m in models.values()))
     print(len(results),'compared roofs',len(errors),'held-out pixels')
