@@ -47,10 +47,8 @@ private struct LeaPlot {
         let l=home.limits
         width=l[j+1]-l[j];x=(l[j]+l[j+1])/2
         base=world.survey.height(home.point(x,0))-ground+0.065
-        side=home.doors.map{$0[j]<0 ? -1.0:1.0} ?? ((id+j*37)%2==0 ? 1.0:-1.0)
-        door=home.doors?[j] ?? home.door ?? side*min(width*0.263,2.4)
-        main = -side*min(0.224*width,2.52)
-        window=min(2.48,width*0.355)
+        let at=home.places(id,j)
+        side=at.side;door=at.door;main=at.main;window=at.window
         let room=height-base, peak=world.roofs[id]?.vertices.map(\.z).max() ?? 0
         sill=Home.upperWindow(base,height,peak)
         storey=sill==nil ? 2.58:min(3.12,max(2.29,room*0.5))

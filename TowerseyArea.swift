@@ -42,11 +42,8 @@ struct TowerseyHouse {
         let j=number-1, l=home.limits
         precondition(home.runs.indices.contains(j),"House \(number) of \(id)")
         left=l[j];right=l[j+1]
-        let width=right-left, mid=(left+right)/2, seed=id+j*37
-        let side=home.doors.map{$0[j]<0 ? -1.0:1.0} ?? (seed%2==0 ? 1.0:-1.0)
-        door=mid+(home.doors?[j] ?? home.door ?? side*min(width*0.263,2.4))
-        main=mid-side*min(0.224*width,2.52)
-        window=home.style=="cottage" ? min(1.29,width*0.316):min(2.48,width*0.355)
+        let mid=(left+right)/2, at=home.places(id,j)
+        door=mid+at.door;main=mid+at.main;window=at.window
         base=world.survey.height(home.point(mid,0))-ground+0.065
         let room=height-base
         upper=Home.upperWindow(base,height,world.roofs[id]?.vertices.map(\.z).max() ?? 0)

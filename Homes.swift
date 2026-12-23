@@ -25,6 +25,18 @@ struct Home:Decodable {
     var n:P {P(-u.y,u.x)}
     var limits:[Double] {[0]+splits+[distance(a,b)]}
     func point(_ x:Double,_ z:Double)->P {a+u*x+n*z}
+    /// Offsets of the door and main window from the middle of one house, and
+    /// the window's width. A central door has a window on each side.
+    struct Places {let side,door,main,window:Double, central:Bool}
+    func places(_ id:Int,_ j:Int)->Places {
+        let l=limits, width=l[j+1]-l[j]
+        let side=doors.map{$0[j]<0 ? -1.0:1.0} ?? ((id+j*37)%2==0 ? 1.0:-1.0)
+        let at=doors?[j] ?? door ?? side*min(width*0.263,2.4)
+        let central=doors != nil && abs(at)<0.3
+        let window=style=="cottage" ? min(1.29,width*0.316):min(2.48,width*0.355)
+        if central {return Places(side:side,door:at,main:-side*0.27*width,window:min(window,0.54*width-1.3),central:true)}
+        return Places(side:side,door:at,main:-side*min(0.224*width,2.52),window:window,central:false)
+    }
     // Find the crest on a vertical slice through the party wall. A piecewise
     // linear surface reaches its maximum on the edges of its triangles.
     func crest(_ roof:Roof,_ eave:Double,_ x:Double)->(P,Double)? {
@@ -237,9 +249,7 @@ extension World {
             let base=survey.height(pos)-ground+0.065
             let room=height-base
             let seed=id+j*37
-            let side=home.doors.map{$0[j]<0 ? -1.0:1.0} ?? (seed%2==0 ? 1.0:-1.0)
-            let door=home.doors?[j] ?? home.door ?? side*min(width*0.263,2.4)
-            let main = -side*min(0.224*width,2.52)
+            let places=home.places(id,j), side=places.side, door=places.door, main=places.main
             let upperRange=Home.upperWindow(base,height,peak) ?? OldRows.attic(id,base,height)
             let upper=upperRange != nil
             let town3=StockRoad.contains(id) && height>=StockRoad.tall
@@ -392,7 +402,7 @@ extension World {
                 }
                 f.box(cx,0.112,w+0.17,0.165,y-0.08,y-0.001,frame)
             }
-            let w=cottage ? min(1.29,width*0.316):tiled ? min(2.75,width*0.42):min(2.48,width*0.355)
+            let w=tiled && !cottage ? min(2.75,width*0.42):places.window
             if home.garageRun != nil {window(-0.81,0.71,base+1.05,head)}
             else if home.wing==nil && town3 {
                 // The pairs beside the green have a garage under the first floor.
@@ -423,7 +433,10 @@ extension World {
                     }
                 }
             }
-            if width>8.05 {
+            if places.central {
+                window(-main,w,base+(lea ? 0.59:0.82),head)
+                if let upperRange {window(-main,w,upperRange.lowerBound,upperRange.upperBound)}
+            } else if width>8.05 {
                 window(0,1.08,base+1.11,head)
                 if upper {window(0,1.08,base+storey+0.92,min(height-0.29,base+storey+2.13))}
             }

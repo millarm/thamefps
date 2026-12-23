@@ -36,12 +36,11 @@ enum HampdenArea {
     static func plan(_ world:World,_ home:Home,_ id:Int,_ j:Int,_ ground:Double,_ height:Double)->Plan {
         let l=home.limits, width=l[j+1]-l[j], middle=(l[j]+l[j+1])/2
         let base=world.survey.height(home.point(middle,0))-ground+0.065, room=height-base
-        let side=home.doors.map{$0[j]<0 ? -1.0:1.0} ?? ((id+j*37)%2==0 ? 1.0:-1.0)
+        let at=home.places(id,j)
         let peak=world.roofs[id]?.vertices.map(\.z).max() ?? 0
         return Plan(width:width,middle:middle,base:base,storey:min(3.12,max(2.29,room*0.5)),
                     head:base+min(2.2,max(1.82,room-0.24)),
-                    door:home.doors?[j] ?? home.door ?? side*min(width*0.263,2.4),
-                    main:-side*min(0.224*width,2.52),window:min(2.48,width*0.355),
+                    door:at.door,main:at.main,window:at.window,
                     upper:Home.upperWindow(base,height,peak))
     }
 }

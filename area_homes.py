@@ -23,13 +23,18 @@ def fronts():
     for r in L('annexes'):
         roofs.update({str(k): p['roof'] for k, p in zip((r['id'], r['annex']), r['parts'])})
     lon, lat = town['origin']
+    walls = sh.STRtree([sh.Polygon(b['points']).buffer(.4) for b in town['buildings']+L('survey')['buildings']])
     roads = [(r['name'], sh.LineString(r['points'])) for r in town['roads'] if r['name'] and r['width'] >= 3.5]
     for key, h in homes.items():
         a, b = np.array(h['a']), np.array(h['b'])
         u = (b-a)/np.linalg.norm(b-a)
         n, m = np.array([-u[1], u[0]]), (a+b)/2
         name, line = min(roads, key=lambda r: r[1].distance(sh.Point(m+n*6)))
-        eye = m+n*max(7, min(16, line.distance(sh.Point(m))))
+        # Step back towards the street, but not into another building.
+        far = max(7, min(16, line.distance(sh.Point(m))))
+        while far > 5 and len(walls.query(sh.LineString([m+n*1.2, m+n*(far+.8)]), predicate='intersects')):
+            far -= 1
+        eye = m+n*far
         heading = np.degrees(np.arctan2(-n[0], n[1])) % 360
         yield name, dict(id=key, houses=len(h['runs']), length=round(float(np.linalg.norm(b-a)), 1), eaves=roofs.get(key, {}).get('base'),
                          at=m.round().astype(int).tolist(), look=f'h{key}:{eye[0]:.1f},{eye[1]:.1f},{m[0]:.1f},{m[1]:.1f},2.4,0.02,90',

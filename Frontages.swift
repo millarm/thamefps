@@ -98,6 +98,7 @@ extension World {
             guard let b=plans[c.home], let home=homes[c.home], homeFaces[c.home] != nil else {continue}
             // On a single house or a pair, a stack that was seen replaces the lidar's.
             if home.runs.count<3, let own=Areas.houses[c.home], own.basis=="viewed", own.shapes?.contains(where:{$0.hasPrefix("chimney")}) == true {continue}
+            if Areas.houses[c.home]?.chimneys==false {continue}
             let p=P(c.x,c.z)
             if solarArrays.contains(where:{$0.building==b.id && distance(P($0.centre.x,$0.centre.z),p)<1.2 || $0.centres.contains{distance(P($0.x,$0.z),p)<1.45}}) {continue}
             let base=survey.height(b.points.reduce(P.zero,+)/Double(b.points.count))
