@@ -13,7 +13,7 @@
 "9000000157": {"wall": "#c18961", "roof": "#554847", "upper": "brick", "doors": ["left", "right", "left", "right", "left", "right"], "chimneys": false, "shapes": ["cromwell chalet"], "basis": "viewed"},
 "1120133308": {"wall": "#ab7456", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "viewed"},
 "9000000158": {"wall": "#ab7456", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "viewed"},
-"9000000750": {"wall": "#c18961", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "viewed"},
+"9000000750": {"wall": "#c18961", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "viewed", "faces": "e", "doors": ["left", "right"], "shapes": ["cromwell chalet"]},
 "9319622035": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "doors": ["left", "right"], "chimneys": false, "shapes": ["cromwell chalet"], "basis": "viewed"},
 "9000000751": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "doors": ["left", "right"], "chimneys": false, "shapes": ["cromwell chalet"], "basis": "viewed"},
 "9000000161": {"wall": "#c18961", "roof": "#554847", "upper": "brick", "doors": ["left", "right"], "chimneys": false, "shapes": ["cromwell chalet", "cromwell room"], "basis": "viewed"},
