@@ -47,6 +47,7 @@ final class Batch {
         case 0x9a583f,0xa76145,0xa96045,0x754632: return 2
         case 0x6b4c44: return 2 // John Hampden’s later ranges
         case 0xb6a993,0xc39d69,0xa98b65: return 4 // St Mary’s and Lightfoots
+        case 0x8b8579,0xb3a998: return 4 // Flint and rubble on Upper High Street and Queen’s Road
         // Painted render, including the jettied frontage at No. 24.
         case 0xf2e9d7,0xbe9f76,0xe9e5d9,0xe6dac4,0xd6b777,0xe6d9c0,0xe3dac4,0xe8e5da,0xc9c4b4,
              0xeedbc0,0xe0d5bc,0xc0ad90,0xeae3d5,0xeddcc0,0xe1c4a4,0xd4b68b: return 3
@@ -1174,6 +1175,7 @@ final class World {
         EastRow.fit(mapped,&fitted,survey)
         SwanRow.fit(mapped,&fitted,survey)
         UpperRow.fit(mapped,&fitted,survey)
+        UpperNorth.fit(mapped,&fitted,survey)
         Bazaar.fit(mapped,&fitted,survey)
         BellsRow.fit(&mapped,&fitted,survey)
         Barns.fit(&mapped,&fitted,survey)
@@ -1299,6 +1301,7 @@ final class World {
         mercianGround()
         burgageGround()
         upperRowPaving()
+        upperNorthPaving()
         moatsGarden()
         michaelisPath()
         grainYard()
@@ -1459,7 +1462,7 @@ final class World {
         if Corbetts.rows.indices.contains(b.id-Corbetts.first) {return b.height}
         if BookRow.ids.contains(b.id) || b.id==Deli.id || b.id==Nightingale.id || b.id==Bakery.id || b.id==Barns.id || ChurchCorner.houses.contains(b.id) || b.id==Birdcage.id || b.id==SixBells.id || b.id==BellsRow.id {return roofs[b.id]!.base}
         if Bazaar.contains(b.id) {return roofs[b.id]!.base}
-        if b.id==EastRow.optician || SwanRow.shops[b.id] != nil || UpperRow.rows[b.id] != nil {return roofs[b.id]!.base}
+        if b.id==EastRow.optician || SwanRow.shops[b.id] != nil || UpperRow.rows[b.id] != nil || UpperNorth.rows[b.id] != nil {return roofs[b.id]!.base}
         if Cooperative.contains(b.id) {return b.id==Cooperative.store ? 5.85:b.height}
         // The survey's single roof base cuts across the Swan's lower wings.
         if b.id==Swan.hotel {return Swan.eaves}
@@ -1557,10 +1560,10 @@ final class World {
         let home=homes[b.id]
         let peak=home==nil ? 0:roofs[b.id]?.vertices.map(\.z).max() ?? 0
         let pitchedHome=home != nil && roofs[b.id]?.pitchedHome==true
-        let rowShop=SwanRow.shops[b.id], upperRow=UpperRow.rows[b.id]
+        let rowShop=SwanRow.shops[b.id], upperRow=UpperRow.rows[b.id], upperNorth=UpperNorth.rows[b.id]
         // Extensions share the colours of the building they adjoin.
         let origin=Annexes.parent[b.id] ?? SplitBlocks.host(b.id,homes)
-        let brick=OldRows.contains(b.id) ? OldRows.wall(b.id):b.id==StAndrewsCourt.id ? StAndrewsCourt.brick:StockRoad.contains(b.id) ? StockRoad.brick(b.id,b.height):b.id==SwanLane.east ? 0x9d5740:MapleRoad.ids.contains(origin) && home==nil ? 0x9f5340:b.id==98168987 ? 0x9e503d:rowShop?.paint ?? upperRow?.paint ?? (home ?? homes[origin])?.brick(origin) ?? (office ? 0xe1c296:flats ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][origin%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][origin%6])
+        let brick=OldRows.contains(b.id) ? OldRows.wall(b.id):b.id==StAndrewsCourt.id ? StAndrewsCourt.brick:StockRoad.contains(b.id) ? StockRoad.brick(b.id,b.height):b.id==SwanLane.east ? 0x9d5740:MapleRoad.ids.contains(origin) && home==nil ? 0x9f5340:b.id==98168987 ? 0x9e503d:rowShop?.paint ?? upperRow?.paint ?? upperNorth?.paint ?? (home ?? homes[origin])?.brick(origin) ?? (office ? 0xe1c296:flats ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][origin%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][origin%6])
         let roof=Areas.colour(Areas.houses[origin]?.roof) ?? (OldRows.contains(b.id) ? OldRows.roof(b.id):b.id==StAndrewsCourt.id ? StAndrewsCourt.roof:StockRoad.contains(b.id) ? StockRoad.roof(b.id,b.height):Frontages.local.tiled.contains(origin) || MapleRoad.ids.contains(origin) ? 0x554847:b.id==SwanLane.east ? 0x514f50:(home ?? homes[origin])?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? (b.id==Bertie.north ? 0xb8bdbe:b.id==Bertie.south ? 0xb8bebe:0xb7bdbe):[0x554847,0x494850,0x854d3d][origin%3])
         if (Arnold.side...Arnold.green).contains(b.id) {arnoldReturn(b,m,h,roof);return}
         if b.id==Broadwaters.gable {
@@ -1575,7 +1578,7 @@ final class World {
             let jewels=b.id==Bazaar.jewels
             roofs[b.id]!.draw(m,h,jewels ? 0x854d3d:0x514f57,jewels ? 0xe9e5d9:0x928678)
             bazaar(b,m,h)
-        } else if let model=roofs[b.id] {model.draw(m,h,rowShop == nil ? upperRow?.tile ?? roof:0x854d3d,EastRow.ids.contains(b.id) ? EastRow.brick(b.id):brick,concealedFront:b.id==Bank.id,customEaves:pitchedHome)}
+        } else if let model=roofs[b.id] {model.draw(m,h,rowShop == nil ? upperRow?.tile ?? upperNorth?.tile ?? roof:0x854d3d,EastRow.ids.contains(b.id) ? EastRow.brick(b.id):brick,concealedFront:b.id==Bank.id,customEaves:pitchedHome)}
         else if HighStreet.shop(b.id) {streetRoof(b,h){a,c,d,t in m.tri(a,c,d,t)}}
         else if !Cooperative.contains(b.id) {infillRoof(pts,m,h,roof,brick)}
         if b.id==Wellington.neighbour {wellingtonWest(m)}
@@ -1592,6 +1595,12 @@ final class World {
             if let shop=rowShop, (a==shop.a && c==shop.b) || (a==shop.b && c==shop.a) {
                 m.wall(a,c,-0.65,h,brick)
                 swanFront(shop,m)
+                m.offset=ground
+                continue
+            }
+            if let upperNorth, let part=UpperNorth.segment(b.id,a,c) {
+                m.wall(a,c,-0.65,h,brick)
+                upperNorthFront(upperNorth,part,m,ground)
                 m.offset=ground
                 continue
             }

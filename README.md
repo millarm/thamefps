@@ -1731,6 +1731,16 @@ In Explore, choose **18 Upper High Street** and look southwest across the road. 
 - **Estimated:** openings, colours, signs, chimneys, the church's windows, porch and pinnacles, and the wall and railings in front of it. I judged them by eye from Google Street View, partly from 2022 images. No image was copied, measured or stored.
 - **Not checked:** the rear walls, and the two buildings beyond the cottages, which keep generated fronts. The office may have a different occupier now, so it has no sign.
 
+### Northeast side of Upper High Street
+
+In Explore, choose **18 Upper High Street** and look northeast. [UpperNorth.swift](UpperNorth.swift) gives ten mapped buildings their own fronts in place of generated houses. From left to right they are a cream house, a long brick house with wide blue doors, a tall narrow house with a stone bay, a low tiled row with a café, a flint and brick pair, a white house, a brick house with a white shopfront, a flint house with a pillared door, and a three-storey building beside a gabled flint house. The strip between the mapped footway and these fronts is now pavement.
+
+- **Measured:** the front lines come from OpenStreetMap and, for the last building, OS OpenMap Local. The eaves and ridges follow the Environment Agency lidar.
+- **Estimated:** openings, colours, chimneys, dormers, the bay, the awning, the gable and the kerb along the service lane. I judged them by eye from Google Street View, mostly from 2023 images. No image was copied, measured or stored.
+- **Least certain:** scaffolding hid the right half of the brick house with the white shopfront, so its openings there are a guess. Vans hid parts of the last two buildings.
+- **Compromise:** flint walls use the game's limestone texture in a flint colour. The shop windows show generic displays, and there are no shop names.
+- **Not checked:** the rear walls.
+
 ### Upper High Street car park
 
 In Explore, open the map with **M** and choose **18 Upper High Street**. Look across the first rows towards the entrance to Swan Walk. The eight aisles connect to the service lane in front of the shops. The game shows an ordinary parking day. The [Tuesday charter market](https://www.thametowncouncil.gov.uk/events/locations/upper-high-street-car-park/) would change this space considerably.

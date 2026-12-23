@@ -405,9 +405,11 @@ def check():
     assert {k for k in atlas if k.startswith('court/')}==office and not any('/1273590942/' in k for k in streets)
     upper_row={f'upper-row/{k}' for k in ('office','nags','wide','smarts','blue','cottages')}
     assert {k for k in atlas if k.startswith('upper-row/')}==upper_row
+    upper_north={f'upper-north/{k}' for k in ('cream','long','doors','tall','cafe','flintLeft','flintRight','white','tan','pilasters','tower','gabled')}
+    assert {k for k in atlas if k.startswith('upper-north/')}==upper_north
     # The narrow brick house on Wellington Street has its own front.
     assert {k for k in atlas if k.startswith('rows/')}=={'rows/12'}
-    assert len(atlas) == 1+len(upper_row)+len(office)+len(leisure)+len(swan_lane)+len(sharman)+len(lea)+len(mercian)+len(burgage)+len(moats)+len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+75+24+len(backs)+len(hall)+len(bertie)+len(end)
+    assert len(atlas) == 1+len(upper_row)+len(upper_north)+len(office)+len(leisure)+len(swan_lane)+len(sharman)+len(lea)+len(mercian)+len(burgage)+len(moats)+len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+75+24+len(backs)+len(hall)+len(bertie)+len(end)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():
