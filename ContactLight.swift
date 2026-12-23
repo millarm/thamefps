@@ -6,8 +6,14 @@ import MetalKit
 final class ContactLight {
     static let capture=ContactLight(MTLCreateSystemDefaultDevice()!)
     private let pipeline, composite, markState, enlargeState:MTLRenderPipelineState
+    /// Marks for the live picture, which keeps its highlights.
+    private let wideMark:MTLRenderPipelineState
+    private lazy var finish=Finish(pipeline.device)
     private var scaled:MTLTexture?
     private let tileStorage:Bool
+    private var depthRead=false, halved=false
+    /// Set for pictures of the finished image. Checks leave it off.
+    static var finishShots=false
     private let auditStorage=CommandLine.arguments.contains("--audit-msaa")
     private let enabled = !CommandLine.arguments.contains("--no-contact-light")
     private var shade:MTLTexture?, depth:MTLTexture?, resolved:MTLTexture?, multisample:MTLTexture?
@@ -42,6 +48,8 @@ final class ContactLight {
         rgb.sourceRGBBlendFactor = .sourceAlpha
         rgb.destinationRGBBlendFactor = .oneMinusSourceAlpha
         markState=try! device.makeRenderPipelineState(descriptor:d)
+        rgb.pixelFormat=Finish.format
+        wideMark=try! device.makeRenderPipelineState(descriptor:d)
         let e=MTLRenderPipelineDescriptor(), enlarger=try! device.makeLibrary(source:Self.enlargeSource,options:nil)
         e.label="Enlarge scene"
         e.vertexFunction=enlarger.makeFunction(name:"enlargeVertex")
@@ -50,21 +58,26 @@ final class ContactLight {
         enlargeState=try! device.makeRenderPipelineState(descriptor:e)
     }
 
-    func render(_ renderer:SCNRenderer,_ time:Double,_ rect:CGRect,_ buffer:MTLCommandBuffer,_ output:MTLTexture,_ samples:Int,scale:Double=1) {
+    func render(_ renderer:SCNRenderer,_ time:Double,_ rect:CGRect,_ buffer:MTLCommandBuffer,_ output:MTLTexture,_ samples:Int,scale:Double=1,finished:Bool=false) {
         // At full scale the scene is drawn straight into the output.
-        let reduced=scale<0.999
-        if reduced && (scaled?.width != output.width || scaled?.height != output.height || scaled?.pixelFormat != output.pixelFormat) {
-            let d=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:output.pixelFormat,width:output.width,height:output.height,mipmapped:false)
+        let reduced=finished || scale<0.999, format=finished ? Finish.format:output.pixelFormat
+        if reduced && (scaled?.width != output.width || scaled?.height != output.height || scaled?.pixelFormat != format) {
+            let d=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:format,width:output.width,height:output.height,mipmapped:false)
             d.storageMode = .private;d.usage=[.renderTarget,.shaderRead]
             scaled=output.device.makeTexture(descriptor:d)!
         }
         let target=reduced ? scaled!:output
         let full=rect
         let rect=reduced ? CGRect(x:0,y:0,width:(full.width*scale).rounded(),height:(full.height*scale).rounded()):full
-        defer {if reduced {enlarge(target,rect,full,buffer,output)}}
-        if depth?.width != target.width || depth?.height != target.height || depth?.sampleCount != samples {
-            func attachment(_ format:MTLPixelFormat,_ count:Int,_ readable:Bool)->MTLTexture {
-                let d=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:format,width:target.width,height:target.height,mipmapped:false)
+        defer {
+            if finished,let eye=renderer.pointOfView {
+                finish.draw(target,(resolved ?? depth)!,enabled ? shade:nil,rect,full,eye,renderer.usesReverseZ,buffer,output)
+            } else if reduced {enlarge(target,rect,full,buffer,output)}
+        }
+        if depth?.width != target.width || depth?.height != target.height || depth?.sampleCount != samples || depthRead != (enabled || finished) || halved != finished || multisample?.pixelFormat != (samples>1 ? target.pixelFormat:nil) {
+            depthRead=enabled || finished;halved=finished
+            func attachment(_ format:MTLPixelFormat,_ count:Int,_ readable:Bool,_ part:Int=1)->MTLTexture {
+                let d=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:format,width:(target.width+part-1)/part,height:(target.height+part-1)/part,mipmapped:false)
                 d.storageMode = .private
                 d.usage=readable ? [.renderTarget,.shaderRead]:.renderTarget
                 d.sampleCount=count
@@ -78,9 +91,9 @@ final class ContactLight {
                 }
                 return target.device.makeTexture(descriptor:d)!
             }
-            shade=enabled ? attachment(.r8Unorm,1,true):nil
-            depth=attachment(.depth32Float,samples,enabled && samples==1)
-            resolved=enabled && samples>1 ? attachment(.depth32Float,1,true):nil
+            shade=enabled ? attachment(.r8Unorm,1,true,finished ? 2:1):nil
+            depth=attachment(.depth32Float,samples,depthRead && samples==1)
+            resolved=depthRead && samples>1 ? attachment(.depth32Float,1,true):nil
             multisample=samples>1 ? attachment(target.pixelFormat,samples,false):nil
             if auditStorage {
                 let active=[multisample,depth,resolved,shade].compactMap{$0}
@@ -99,7 +112,7 @@ final class ContactLight {
         let z=pass.depthAttachment!
         z.texture=depth
         z.loadAction = .clear
-        z.storeAction=enabled ? (samples>1 ? .multisampleResolve:.store):.dontCare
+        z.storeAction=depthRead ? (samples>1 ? .multisampleResolve:.store):.dontCare
         z.clearDepth=renderer.usesReverseZ ? 0:1
         if let resolved {z.resolveTexture=resolved;z.depthResolveFilter = .sample0}
         if let eye=renderer.pointOfView?.position {
@@ -115,7 +128,12 @@ final class ContactLight {
         draw.label="Contact shading"
         draw.setRenderPipelineState(pipeline)
         let x=Int(rect.minX), y=Int(rect.minY), w=Int(rect.width), h=Int(rect.height)
-        draw.setScissorRect(MTLScissorRect(x:x,y:y,width:w,height:h))
+        // The live picture works at half size and the finish blends it back
+        // along edges, which costs a quarter as much.
+        var pitch:Int32=finished ? 2:1
+        if finished {draw.setScissorRect(MTLScissorRect(x:0,y:0,width:(w+1)/2,height:(h+1)/2))}
+        else {draw.setScissorRect(MTLScissorRect(x:x,y:y,width:w,height:h))}
+        draw.setFragmentBytes(&pitch,length:4,index:2)
         let focal=0.5*Double(h)/tan(Double(lens.fieldOfView)*Double.pi/360)
         var lensData=SIMD4<Float>(Float(lens.zNear),Float(lens.zFar),Float(focal),renderer.usesReverseZ ? 1:0)
         var bounds=SIMD4<Int32>(Int32(x),Int32(y),Int32(x+w-1),Int32(y+h-1))
@@ -125,19 +143,22 @@ final class ContactLight {
         draw.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
         draw.endEncoding()
 
+        // The finish applies the shade itself, so the live picture only needs
+        // this pass while pulse marks are showing.
+        if finished && equipment.marks.isEmpty {return}
         overlay.colorAttachments[0].texture=target
         overlay.colorAttachments[0].loadAction = .load
         let blend=buffer.makeRenderCommandEncoder(descriptor:overlay)!
         blend.label="Depth-aware contact filter"
-        blend.setRenderPipelineState(composite)
+        if !finished {blend.setRenderPipelineState(composite)}
         blend.setScissorRect(MTLScissorRect(x:x,y:y,width:w,height:h))
         blend.setFragmentBytes(&lensData,length:16,index:0)
         blend.setFragmentBytes(&bounds,length:16,index:1)
         blend.setFragmentTexture(resolved ?? depth,index:0)
         blend.setFragmentTexture(shade,index:1)
-        blend.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
+        if !finished {blend.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)}
         if let eye=renderer.pointOfView {
-            equipment.marks.encode(blend,markState,eye,rect,focal)
+            equipment.marks.encode(blend,finished ? wideMark:markState,eye,rect,focal)
         }
         blend.endEncoding()
     }
@@ -191,7 +212,7 @@ final class ContactLight {
         let output=queue.device.makeTexture(descriptor:d)!
         let command=queue.makeCommandBuffer()!
         let samples=mode == .multisampling4X ? 4:(mode == .multisampling2X ? 2:1)
-        render(renderer,time,CGRect(origin:.zero,size:size),command,output,samples)
+        render(renderer,time,CGRect(origin:.zero,size:size),command,output,samples,finished:Self.finishShots)
         command.commit()
         command.waitUntilCompleted()
         precondition(command.status == .completed,"Contact capture failed: \(String(describing:command.error))")
@@ -217,14 +238,16 @@ final class ContactLight {
         float a=lens.w>0.5 ? d:1.0-d;
         return lens.x/(a+(1.0-a)*lens.x/lens.y);
     }
-    fragment half4 contact(float4 position [[position]],depth2d<float,access::read> z [[texture(0)]],
-                           constant float4 &lens [[buffer(0)]],constant int4 &bounds [[buffer(1)]]) {
-        int2 p=int2(position.xy);
+    fragment half4 contact(float4 at [[position]],depth2d<float,access::read> z [[texture(0)]],
+                           constant float4 &lens [[buffer(0)]],constant int4 &bounds [[buffer(1)]],
+                           constant int &pitch [[buffer(2)]]) {
+        int2 p=min(int2(at.xy)*pitch,bounds.zw);
+        float2 position=float2(p)+0.5;
         float centre=depthAt(z,p,lens);
         if (centre<0.72 || centre>37.0) return half4(1);
         // Reconstruct a normal using the less discontinuous neighbour on
         // each axis. Reject samples across a silhouette or on the same plane.
-        float2 offset=position.xy-0.5*float2(bounds.xy+bounds.zw+1);
+        float2 offset=position-0.5*float2(bounds.xy+bounds.zw+1);
         float3 eye=float3(offset/lens.z,1);
         float scale=centre/lens.z;
         float3 tangent[2];
@@ -239,10 +262,10 @@ final class ContactLight {
         float sum=0;
         // Bound the footprint close to the camera. The staggered
         // sample directions stay fixed in screen space, including during pause.
-        float phase=fract(52.982*fract(dot(position.xy,float2(.06711056,.00583715))));
+        float phase=fract(52.982*fract(dot(at.xy,float2(.06711056,.00583715))));
         float angle=phase*.785398;
         float2 rotation=float2(cos(angle),sin(angle));
-        float radial=fract(dot(position.xy,float2(.75487767,.56984029)));
+        float radial=fract(dot(at.xy,float2(.75487767,.56984029)));
         float radius=clamp(0.59/scale,3.0,48.0);
         // A ray and its opposite share their rotation and sample radii.
         // Round before mirroring, then clip each direction independently.

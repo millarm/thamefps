@@ -417,7 +417,7 @@ final class Game: MTKView {
         work.label="Initial Town Hall preview"
         world.sunlight.prepare(camera.position,into:work)
         lighting.render(renderer,sceneClock.elapsed(CACurrentMediaTime()),
-                        CGRect(origin:.zero,size:size),work,target,sampleCount)
+                        CGRect(origin:.zero,size:size),work,target,sampleCount,finished:Finish.live)
         work.commit()
         // The first transparent, sunlit housing otherwise compiles a
         // SceneKit pipeline during combat. Draw the same pooled geometry,
@@ -442,7 +442,7 @@ final class Game: MTKView {
             pass.label="Prepare falling drone parts"
             world.sunlight.prepare(camera.position,into:pass)
             lighting.render(renderer,sceneClock.elapsed(CACurrentMediaTime()),
-                            CGRect(origin:.zero,size:size),pass,target,sampleCount)
+                            CGRect(origin:.zero,size:size),pass,target,sampleCount,finished:Finish.live)
             pass.commit()
         }
         display(run)
@@ -620,7 +620,7 @@ final class Game: MTKView {
         world.sunlight.prepare(camera.position,into:buffer,previewHint:previewHint,time:time)
         let viewport=hud.mapOpen ? hud.previewViewport(size):CGRect(origin:.zero,size:size)
         let scale=hud.mapOpen ? 1:budget.scale, period=clock.targetTimestamp-clock.timestamp
-        lighting.render(renderer,time,viewport,buffer,target,sampleCount,scale:scale)
+        lighting.render(renderer,time,viewport,buffer,target,sampleCount,scale:scale,finished:Finish.live)
         profile?.scales.append(scale)
         buffer.addCompletedHandler { [weak self] b in
             let cost=b.gpuEndTime-b.gpuStartTime
