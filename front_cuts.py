@@ -9,7 +9,11 @@ houses all stand on the other side.
 
 Run it after area_roofs.py. It replaces its own rows in annexes.json, which
 carry "cut". Blocks with local shapes are left out, because those shapes are
-placed along the whole front.
+placed along the whole front. To cut one, set "cut" in its areas entry to the
+number of houses left of the cut, seen from the street. They are then spaced
+evenly on each side. Number and measure its shapes from the cut front, and
+list those of the second part, if it has houses too, in "second". "floors": 2
+keeps the eaves of the tall part high enough for upstairs windows.
 """
 import json
 import re
@@ -24,10 +28,25 @@ import annexes as X
 import roofs as R
 import stock
 from area_doors import approach
+from area_roofs import two_floors
 from national_grid import registration
 
 FIRST = X.FIRST+11000
 load = X.load
+
+
+def even(count, total, at, length):
+    """Houses spaced evenly on each side of the cut, "count" of them before it."""
+    if not 0 <= count <= total:
+        raise ValueError('cut needs a number of houses')
+    limits = [at*i/count for i in range(count)]
+    after = total-count
+    limits += [at+(length-at)*i/after for i in range(after+1)] if after else [at]
+    if not count:
+        return [None, (0, total, at, length)], limits
+    if not after:
+        return [(0, total, 0, at), None], limits
+    return [(0, count, 0, at), (count, total, at, length)], limits
 
 
 def share(home, key, at, eaves):
@@ -47,7 +66,7 @@ def share(home, key, at, eaves):
     return None, limits
 
 
-def front(home, key, row, limits, ring, paths):
+def front(home, key, row, limits, ring, paths, moved=False):
     """The frontage of one part. Doors stay where they were if they can."""
     first, last, left, right = row
     a, b = np.array(home['a']), np.array(home['b'])
@@ -71,7 +90,7 @@ def front(home, key, row, limits, ring, paths):
         old += (limits[j]+limits[j+1])/2
         new = min(max(old, lo+.85), hi-.85)
         run, drive = home['runs'][j], home['drives'][j]
-        if abs(new-old) > .01:
+        if moved or abs(new-old) > .01:
             run, wide, _ = approach(a+u*new, n, key, *paths)
             drive = bool(drive and wide)
         runs.append(run)
@@ -114,7 +133,7 @@ if __name__ == '__main__':
             continue
         before, after, count, parts, fitted = found
         at = np.mean(b['points'], axis=0).round().astype(int).tolist()
-        if entry.get('shapes') or entry.get('ridge') or entry.get('storeys'):
+        if 'cut' not in entry and (entry.get('shapes') or entry.get('ridge') or entry.get('storeys')):
             left_out.append((key, at, 'local details'))
             continue
         a, c = np.array(home['a']), np.array(home['b'])
@@ -130,12 +149,20 @@ if __name__ == '__main__':
         if spans[0][0] > spans[1][0]:
             parts, fitted, spans = parts[::-1], fitted[::-1], spans[::-1]
         cut = spans[0][1]
+        # A porch in front can pull the eaves of a two-storey part too low.
+        if entry.get('floors') == 2:
+            tall = max(0, 1, key=lambda i: fitted[i][2])
+            data = R.samples(parts[tall], original if b['id'] in mapped else derived)
+            fitted[tall] = two_floors(fitted[tall], data)
         eaves = [m[2] for m in fitted]
         # A tree over the outline can pass for a tall part.
         if max(eaves) > 8:
             left_out.append((key, at, 'eaves too high'))
             continue
-        sides, limits = share(home, b['id'], cut, eaves)
+        if 'cut' in entry:
+            sides, limits = even(entry['cut'], len(home['runs']), cut, float(length))
+        else:
+            sides, limits = share(home, b['id'], cut, eaves)
         if not sides:
             left_out.append((key, at, f'cut at {cut:.1f} of {length:.1f} m, houses at {[round(x, 1) for x in limits]}, eaves {np.round(eaves, 1).tolist()}'))
             continue
@@ -146,7 +173,7 @@ if __name__ == '__main__':
                 ring = ring[::-1]
             piece = dict(points=ring.tolist(), roof=R.mesh(sh.Polygon(ring), model))
             if row:
-                piece['home'] = front(home, b['id'], row, limits, ring, paths)
+                piece['home'] = front(home, b['id'], row, limits, ring, paths, 'cut' in entry)
             made.append(piece)
         if any('home' in p and p['home'] is None for p in made):
             left_out.append((key, at, 'house too narrow'))

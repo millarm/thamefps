@@ -38,7 +38,7 @@
   "766651900": {"storeys": 2, "shapes": ["upper 8.27 16.37 #e8e5da"], "basis": "viewed"},
   "766651901": {"shapes": ["upper 0.00 6.23 #e8e5da"], "basis": "viewed"},
   "766651957": {"shapes": ["upper 0.00 11.78 #e8e5da"], "basis": "viewed"},
-  "766734017": {"shapes": ["upper 0.00 10.23 #e8e5da"], "basis": "viewed"},
+  "766734017": {"shapes": ["upper 0.00 8.25 #e8e5da"], "basis": "viewed", "cut": 2, "floors": 2},
   "766734253": {"shapes": ["upper 0.00 5.45 #e8e5da"], "basis": "viewed"},
   "766651713": {"wall": "#a65a3f", "roof": "#554847", "shapes": ["wing 1", "wing 2", "paint 1", "paint 2"], "basis": "viewed"},
   "766651712": {"wall": "#a65a3f", "roof": "#554847", "shapes": ["wing 1", "wing 2", "paint 1", "paint 2"], "basis": "viewed"},
