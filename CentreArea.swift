@@ -220,7 +220,8 @@ func checkCentreArea(_ world:World) {
         precondition(depth>0.3 && depth<CentreArea.box+0.2 && !world.clear(home.point(x,0.3)),"Box window on \(id) at \(depth)")
     }
     for (id,x,low) in CentreArea.slabs {
-        let home=world.homes[id]!, p=home.point(x,0.5), hit=world.contact(v(p,low+0.8),v(p,low-0.3))
+        // From above the slope of a pointed hood, beside its ridge.
+        let home=world.homes[id]!, p=home.point(x+0.2,0.5), hit=world.contact(v(p,low+1.3),v(p,low-0.3))
         precondition(hit != nil && low-world.survey.height(p)>1.95,"Canopy on \(id)")
     }
     for (id,x,y) in CentreArea.rails {
@@ -229,5 +230,5 @@ func checkCentreArea(_ world:World) {
     for (id,p,y) in CentreArea.tops {
         precondition(world.contact(v(p,y+2.5),v(p,y-0.3)) != nil,"Open roof on \(id)")
     }
-    print("Validated \(CentreArea.boxes.count) box windows, \(CentreArea.slabs.count) flat canopies, \(CentreArea.tops.count) added roofs and \(CentreArea.rails.count) balconies in the centre")
+    print("Validated \(CentreArea.boxes.count) box windows, \(CentreArea.slabs.count) canopies, \(CentreArea.tops.count) added roofs and \(CentreArea.rails.count) balconies in the centre")
 }
