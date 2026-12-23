@@ -26,7 +26,9 @@ def pads(margin=.15):
         if o['doors']:
             p, n = np.array(o['p']), np.array(o['n'])
             out.append(sh.LineString([p, p+n*(o['run']+.3)]).buffer(o['width']/2+margin, cap_style='flat'))
-    return out
+    # Imported here because lea_dormers.py runs later than this file.
+    import lea_dormers
+    return out+lea_dormers.pads(margin)
 
 
 def main():
@@ -47,7 +49,7 @@ def main():
             if h['runs'][j] <= 1.8:
                 continue
             side = 1 if (int(key)+j) % 2 == 0 else -1
-            door = a+u*((lo+hi)/2+h.get('door', side*min((hi-lo)*.263, 2.4)))
+            door = a+u*((lo+hi)/2+(h['doors'][j] if 'doors' in h else h.get('door', side*min((hi-lo)*.263, 2.4))))
             half = 1.36 if h['drives'][j] else .5
             taken.append(sh.LineString([door, door+n*h['runs'][j]]).buffer(half, cap_style='flat'))
     taken = sh.STRtree(taken)

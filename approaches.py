@@ -53,7 +53,7 @@ def main():
                 rows.append([0, 0])
                 continue
             side = 1 if (int(key)+j) % 2 == 0 else -1
-            door = a+u*((lo+hi)/2+h.get('door', side*min((hi-lo)*.263, 2.4)))
+            door = a+u*((lo+hi)/2+(h['doors'][j] if 'doors' in h else h.get('door', side*min((hi-lo)*.263, 2.4))))
             width = DRIVE if h['drives'][j] else PATH
             l, r = ends(road, door, u, n, run, width)
             rows.append([l, r])

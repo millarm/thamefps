@@ -1162,6 +1162,7 @@ final class World {
         try Frontages.load(url.deletingLastPathComponent(),mapped.roads)
         try Outbuilding.load(url.deletingLastPathComponent())
         try SplitBlocks.load(url.deletingLastPathComponent())
+        try LeaDormers.load(url.deletingLastPathComponent())
         verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+parkHedges+Outer.local.hedge.map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds+GasAlley.shrubs+ParkCourt.beds+Westgate.beds+Corbetts.beds+GrainStore.beds+Michaelis.beds+Moats.beds+Burgage.beds+Mercian.beds+SwanLane.beds+Sharman.beds+LeaTerrace.beds+JohnHampden.beds+StJosephs.beds+Allotments.local.hedge.map(Verge.init)+Frontages.local.planting+Bertie.planting(localSurvey)
         ChurchMeadow.clear(&localSurvey)
         survey=localSurvey

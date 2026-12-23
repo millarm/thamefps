@@ -173,6 +173,7 @@ if CommandLine.arguments.contains("--test") {
     checkAbingdonClose(world)
     checkOldRows(world)
     checkSplitBlocks(world)
+    checkLeaDormers(world)
     checkStAndrewsCourt(world)
     checkMarston()
     Cromwell.check(world)

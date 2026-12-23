@@ -10,6 +10,8 @@ struct Home:Decodable {
     let wing:WeldonWing?
     /// Offset of a door from the middle of its house, where it is known.
     let door:Double?
+    /// The same for each house, where they differ.
+    let doors:[Double]?
     /// Paved lengths at the left and right side of each approach.
     static var approaches=[Int:[[Double]]]()
     static func upperWindow(_ base:Double,_ eave:Double,_ peak:Double)->ClosedRange<Double>? {
@@ -187,6 +189,7 @@ extension World {
         var plan=[P]()
         let limits=home.limits, cottage=home.style=="cottage", lea=home.style=="lea", tiled=Frontages.local.tiled.contains(id)
         let maple=MapleRoad.ids.contains(id), blind=id==MapleRoad.end, abingdon=id==AbingdonClose.id
+        let covered=abingdon || LeaDormers.all[id] != nil
         let cream=0xe6e1d3, buff=0xccbb9a, iron=0x342f2b
         let peak=roofs[id]?.vertices.map(\.z).max() ?? 0
         let span=distance(home.a,home.b)
@@ -233,8 +236,8 @@ extension World {
             let base=survey.height(pos)-ground+0.065
             let room=height-base
             let seed=id+j*37
-            let side=seed%2==0 ? 1.0:-1.0
-            let door=home.door ?? side*min(width*0.263,2.4)
+            let side=home.doors.map{$0[j]<0 ? -1.0:1.0} ?? (seed%2==0 ? 1.0:-1.0)
+            let door=home.doors?[j] ?? home.door ?? side*min(width*0.263,2.4)
             let main = -side*min(0.224*width,2.52)
             let upperRange=Home.upperWindow(base,height,peak) ?? OldRows.attic(id,base,height)
             let upper=upperRange != nil
@@ -253,7 +256,7 @@ extension World {
             let render=tiled || OldRows.contains(id) && OldRows.wall(id)==OldRows.white || !OldRows.contains(id) && id != 331922862 && cottage && (home.splits.count<3 || id==804674813) && seed%4 != 0
             let finish=OldRows.contains(id) ? OldRows.wall(id):render ? [0xe3dac4,0xe8e5da,0xc9c4b4][seed%3]:home.brick(id)
             let centreX=x+door
-            let recess = !abingdon && lea && home.runs.count>=3 && width>=4.18 && upper && home.runs[j]>2 &&
+            let recess = !covered && lea && home.runs.count>=3 && width>=4.18 && upper && home.runs[j]>2 &&
                 [-0.79,0,0.79].allSatisfy{inside(home.point(centreX+$0,-0.83),building.points)}
             // The pavement often starts partway across a short doorstep.
             // Sample the toe and both corners as well as the centre line.
@@ -289,7 +292,7 @@ extension World {
             }
             let rendered=Frontages.local.rendered.contains(id)
             if rendered && upper {front.panel(0,0.021,width-0.02,base+storey,height-0.15,[0xe3dac4,0xe8e5da,0xd8d2c4][id/3%3])}
-            let boarding = !tiled && !abingdon && !StockRoad.contains(id) && home.garageRun==nil && upper && (lea || Frontages.local.clad.contains(id))
+            let boarding = !tiled && !covered && !StockRoad.contains(id) && home.garageRun==nil && upper && (lea || Frontages.local.clad.contains(id))
             if boarding {
                 let w=lea ? min(width*0.36,2.18):width-0.07
                 let offset=lea ? main:0
@@ -393,7 +396,7 @@ extension World {
                 f.box(main,0.07,2.2,0.06,base+0.03,base+2.1,0x2f3336)
                 for i in 1..<5 {f.box(main,0.103,2.16,0.012,base+0.42*Double(i)-0.008,base+0.42*Double(i)+0.008,0x202427)}
             }
-            else if home.wing==nil && !abingdon {window(main,w,base+(lea ? 0.59:0.82),head)}
+            else if home.wing==nil && !covered {window(main,w,base+(lea ? 0.59:0.82),head)}
             if let upperRange {
                 let top=upperRange.upperBound, low=upperRange.lowerBound
                 if let wing=home.wing {
@@ -408,7 +411,7 @@ extension World {
                     let overGarage=(id==9100008133 || id==9100008135) ? low:max(low,base+4.16)
                     window(width/2-2.04,1.34,overGarage,height-0.30)
                 } else {
-                    if !abingdon {window(main,w,low,top)}
+                    if !covered {window(main,w,low,top)}
                     if width>4.95 && !cottage {window(door,min(1.28,width*0.2),low+0.145,top)}
                     if town3 {
                         window(main,w,low+2.6,min(top+2.55,height-0.34))
@@ -463,6 +466,11 @@ extension World {
         if abingdon {
             m.offset=0
             abingdonFront(home,ground,height,probe)
+            m.offset=ground
+        }
+        if LeaDormers.all[id] != nil {
+            m.offset=0
+            leaWings(home,id,ground,height,tile,probe)
             m.offset=ground
         }
         if let strip {
@@ -535,7 +543,7 @@ func checkHomes() {
         let limits=h.limits
         precondition(h.runs.count==limits.count-1 && h.drives.count==h.runs.count)
         for j in h.runs.indices {
-            precondition(limits[j+1]-limits[j]>3.11 && h.runs[j]>=0 && h.runs[j]<=16)
+            precondition(limits[j+1]-limits[j]>3.11 && h.runs[j]>=0 && h.runs[j]<=16+(LeaDormers.all[b.id]==nil ? 0:LeaDormers.depth))
             count+=1
         }
     }

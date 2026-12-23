@@ -1,0 +1,12 @@
+[
+{"id": 9000000396, "wings": [{"x": 5.485, "half": 3.8, "ends": [9.07, 8.84], "garage": [true, true]}, {"x": 16.585, "half": 3.8, "ends": [8.53, 9.0], "garage": [false, true]}]},
+{"id": 9000000480, "wings": [{"x": 4.976, "half": 3.8, "ends": [12.67, 11.45], "garage": [true, true]}, {"x": 16.076, "half": 3.8, "ends": [10.88, 9.66], "garage": [false, true]}]},
+{"id": 9000000489, "wings": [{"x": 5.135, "half": 3.8, "ends": [9.74, 9.85], "garage": [true, false]}, {"x": 16.235, "half": 3.8, "ends": [9.47, 10.57], "garage": [true, true]}]},
+{"id": 9000000504, "wings": [{"x": 5.74, "half": 3.8, "ends": [7.17, 10.12], "garage": [true, false]}, {"x": 16.84, "half": 3.8, "ends": [10.05, 9.89], "garage": [false, false]}]},
+{"id": 9000000506, "wings": [{"x": 5.059, "half": 3.8, "ends": [13.4, 13.24], "garage": [true, true]}, {"x": 16.159, "half": 3.8, "ends": [13.17, 7.3], "garage": [false, true]}]},
+{"id": 9000000603, "wings": [{"x": 5.12, "half": 3.8, "ends": [14.08, 17.31], "garage": [true, false]}, {"x": 16.22, "half": 3.8, "ends": [15.13, 13.2], "garage": [true, true]}]},
+{"id": 9000000607, "wings": [{"x": 5.076, "half": 3.8, "ends": [9.1, 11.66], "garage": [false, false]}, {"x": 16.176, "half": 3.8, "ends": [12.76, 12.62], "garage": [false, true]}]},
+{"id": 9000000609, "wings": [{"x": 5.165, "half": 3.8, "ends": [7.44, 9.25], "garage": [false, false]}, {"x": 16.265, "half": 3.8, "ends": [9.34, 9.54], "garage": [false, true]}]},
+{"id": 9000000610, "wings": [{"x": 5.574, "half": 3.8, "ends": [12.12, 10.64], "garage": [false, false]}, {"x": 16.674, "half": 3.8, "ends": [9.99, 9.91], "garage": [false, true]}]},
+{"id": 9000000613, "wings": [{"x": 5.03, "half": 3.8, "ends": [16.15, 14.57], "garage": [true, false]}, {"x": 16.13, "half": 3.8, "ends": [14.04, 13.67], "garage": [false, false]}]}
+]
