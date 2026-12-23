@@ -5,6 +5,9 @@ the front) or "pitched" (either, but not flat). "storeys": 2 is for a
 house whose low garage or lean-to misled the lidar fit. Its eaves are then at
 least 4.65 m up, which leaves room for upstairs windows.
 
+"rise" is an estimated height in metres from eaves to ridge. It is only for
+houses built after the lidar was flown, where the grid shows bare ground.
+
 The direction and the number of floors come from a street view. Heights still
 come from the lidar. Run this after the last pass of roofs.py, annexes.py and
 wings.py. It replaces entries in roofs.json and removes them from wings.json.
@@ -73,10 +76,15 @@ if __name__ == '__main__':
             data = R.samples(poly, original if b['id'] in mapped else derived)
             options = [o for o in R.candidates(poly) if suits(o, row.get('ridge'), u)]
             assert options, key
-            model = R.fit(poly, b, data, options)
+            old = wings.pop(key, None) or models[key]
+            if row.get('rise'):
+                assert data is not None and np.median(data[1]) < 1, f'{key} has lidar for its roof'
+                kind, parts, _ = next((o for o in options if o[0] == 'gable'), options[0])
+                model = kind, parts, old['base'], float(row['rise'])
+            else:
+                model = R.fit(poly, b, data, options)
             if row.get('storeys') == 2:
                 model = two_floors(model, data)
-            old = wings.pop(key, None) or models[key]
             models[key] = R.mesh(poly, model)
             error = [np.nan]*2
             if data is not None:
