@@ -15,7 +15,7 @@ import rasterio
 import shapely as sh
 
 from annexes import divide
-import nelson
+import old_rows
 import stock
 
 
@@ -200,7 +200,7 @@ def tiled_fronts():
 if __name__ == '__main__':
     result = dict(chimneys=list(chimneys()), boundaries=list(boundaries()), tiled=list(tiled_fronts()))
     print(len(result['tiled']), 'tiled fronts')
-    result['boundaries'] += nelson.walls()
+    result['boundaries'] += old_rows.walls()
     b = result['boundaries']
     print(len(result['chimneys']), 'stacks on', len({c['home'] for c in result['chimneys']}), 'homes')
     for k in (False, True):

@@ -400,7 +400,9 @@ def check():
     # The office on St Andrews Court has one view for each wall, named by length.
     office={f'court/{i}' for i in [43, 48, 118, 138, 209, 214, 229, 486]}
     assert {k for k in atlas if k.startswith('court/')}==office and not any('/1273590942/' in k for k in streets)
-    assert len(atlas) == len(office)+len(leisure)+len(swan_lane)+len(sharman)+len(lea)+len(mercian)+len(burgage)+len(moats)+len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+75+24+len(backs)+len(hall)+len(bertie)+len(end)
+    # The narrow brick house on Wellington Street has its own front.
+    assert {k for k in atlas if k.startswith('rows/')}=={'rows/12'}
+    assert len(atlas) == 1+len(office)+len(leisure)+len(swan_lane)+len(sharman)+len(lea)+len(mercian)+len(burgage)+len(moats)+len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+75+24+len(backs)+len(hall)+len(bertie)+len(end)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
     with warnings.catch_warnings():

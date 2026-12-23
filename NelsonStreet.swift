@@ -6,8 +6,6 @@ import simd
 /// follow the general character of the street and their sizes are estimates.
 enum NelsonStreet {
     static let pair=9800010165
-    /// The old cottages divided by nelson.py. All of them are brick.
-    static let cottages=(9_620_000_000+1)...(9_620_000_000+6)
     static let wide=1.22, narrow=0.78, depth=0.56
     static func bays(_ home:Home)->[Double] {
         let span=distance(home.a,home.b)
