@@ -766,10 +766,12 @@ func checkFootpathLinks() {
 func checkFittedFootways() {
     var count=0
     for road in world.town.roads {
-        guard let id=road.fittedFootway else {continue}
+        // The moved path by Stock Road leaves the boundary farther on.
+        let part=road.pavedPath==159821808 ? Array(road.points[0..<9]):road.points
+        guard let id=road.fittedFootway ?? (part.count<road.points.count ? road.pavedPath:nil) else {continue}
         precondition(road.pavedPath==id)
         count+=1
-        for route in [road.points,Array(road.points.reversed())] {
+        for route in [part,Array(part.reversed())] {
             for shift in [-0.46,0,0.46] {
                 var walk=Run(exploring:true)
                 func offset(_ i:Int)->P {
@@ -792,8 +794,8 @@ func checkFittedFootways() {
             }
         }
     }
-    precondition(count==13)
-    print("Validated 78 bidirectional centre and offset walks on 13 fitted footways")
+    precondition(count==14)
+    print("Validated 84 bidirectional centre and offset walks on 14 fitted footways")
 }
 
 enum Broadwaters {
