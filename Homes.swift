@@ -10,6 +10,8 @@ struct Home:Decodable {
     let wing:WeldonWing?
     /// Offset of a door from the middle of its house, where it is known.
     let door:Double?
+    /// Paved lengths at the left and right side of each approach.
+    static var approaches=[Int:[[Double]]]()
     static func upperWindow(_ base:Double,_ eave:Double,_ peak:Double)->ClosedRange<Double>? {
         let room=eave-base
         guard room>4.37 && room+peak>5.04 else {return nil}
@@ -432,11 +434,18 @@ extension World {
                 // raised public footway. Restore the building batch datum.
                 m.offset=0
                 let end=home.point(x+door,home.runs[j])
+                // approaches.py ends each side where it meets the kerb.
+                let reach=Home.approaches[id].flatMap{$0.indices.contains(j) && $0[j][0]>0.1 ? $0[j]:nil}
+                func paving(_ width:Double,_ height:Double,_ tint:Int) {
+                    guard let reach else {ribbon(p,end,width,height,tint);return}
+                    let c=x+door, w=width/2, mid=(reach[0]+reach[1])/2, slope=(reach[1]-reach[0])/(home.drives[j] ? 2.72:0.97)
+                    surface([home.point(c+w,0.018),home.point(c-w,0.018),home.point(c-w,mid-slope*w),home.point(c+w,mid+slope*w)],height,tint)
+                }
                 if home.drives[j] {
-                    ribbon(p,end,2.72,0.043,0x645951)
-                    ribbon(p,end,2.49,0.053,seed%2==0 ? 0x89796a:0xb1a28e)
+                    paving(2.72,0.043,0x645951)
+                    paving(2.49,0.053,seed%2==0 ? 0x89796a:0xb1a28e)
                 } else {
-                    ribbon(p,end,0.97,0.043,0xa29785)
+                    paving(0.97,0.043,0xa29785)
                 }
                 m.offset=ground
             }

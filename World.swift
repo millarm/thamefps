@@ -1127,6 +1127,7 @@ final class World {
         }
         woodland=try JSONDecoder().decode([SIMD4<Double>].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("woodland.json")))
         var localSurvey=try JSONDecoder().decode(Survey.self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("survey.json")))
+        Home.approaches=try JSONDecoder().decode([Int:[[Double]]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("approaches.json")))
         var fronts=try JSONDecoder().decode([Int:Home].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("homes.json"))).filter{!LeaTerrace.replaced.contains($0.key) && !Sharman.replaced.contains($0.key)}
         for site in Outer.local.sites {fronts[site.building.id]=site.home}
         try Annexes.load(url.deletingLastPathComponent(),&fronts)

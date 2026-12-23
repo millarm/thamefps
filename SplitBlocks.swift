@@ -7,7 +7,7 @@ import simd
 /// estimates.
 enum SplitBlocks {
     static let first=9_630_000_000
-    struct Opening:Decodable {let id,doors:Int, width,run:Double, p,n:P}
+    struct Opening:Decodable {let id,doors:Int, width,run:Double, p,n:P, ends:[Double]?}
     static var openings=[Int:Opening](), used=Set<Int>()
     static func load(_ folder:URL) throws {
         let rows=try JSONDecoder().decode([Opening].self,from:Data(contentsOf:folder.appendingPathComponent("split_drives.json")))
@@ -57,13 +57,14 @@ extension World {
     /// Paving from each garage door to the public road or pavement.
     func splitDrives() {
         for o in SplitBlocks.openings.values.sorted(by:{$0.id<$1.id}) where o.doors>0 {
-            let half=P(o.n.y,-o.n.x)*(o.width/2), far=o.run+0.12
-            turf.exclude([o.p-half,o.p+half,o.p+half+o.n*far,o.p-half+o.n*far])
+            let half=P(o.n.y,-o.n.x)*(o.width/2), ends=o.ends ?? [o.run,o.run]
+            let l=o.n*ends[0], r=o.n*ends[1]
+            turf.exclude([o.p-half,o.p+half,o.p+half+r,o.p-half+l])
             // Short pieces keep the paving on the ground.
-            let steps=max(1,Int(ceil(far/1.5)))
+            let steps=max(1,Int(ceil(max(ends[0],ends[1])/1.5)))
             for k in 0..<steps {
-                let s=o.n*(far*Double(k)/Double(steps)), t=o.n*(far*Double(k+1)/Double(steps))
-                surface([o.p+s-half,o.p+s+half,o.p+t+half,o.p+t-half],0.045,[0x867c70,0x77736d,0x8f8474][o.id%3])
+                let s=Double(k)/Double(steps), t=Double(k+1)/Double(steps)
+                surface([o.p+l*s-half,o.p+r*s+half,o.p+r*t+half,o.p+l*t-half],0.045,[0x867c70,0x77736d,0x8f8474][o.id%3])
             }
         }
     }
