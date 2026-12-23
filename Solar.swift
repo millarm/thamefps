@@ -39,7 +39,9 @@ extension World {
         let long=1.70, wide=1.02, gap=0.02
         var occupied=[Int:[(V,V,V,Double,Double)]]()
         for row in Outer.local.solar {
-            let p=P(row[0],row[1]), bearing=row[2]*Double.pi/180, count=Int(row[3])
+            // The last two values follow a building that positions.py moved.
+            let source=P(row[0],row[1]), p=row.count>5 ? source+P(row[4],row[5]):source
+            let bearing=row[2]*Double.pi/180, count=Int(row[3])
             let facing=P(sin(bearing),-cos(bearing))
             func reach(_ b:Building)->Double {
                 inside(p,b.points) ? 0:edges(b.points).map { a,c in
@@ -49,10 +51,10 @@ extension World {
             }
             let near=buildings.filter{distance_squared($0.points[0],p)<14400 && roofs[$0.id] != nil}
                 .map{($0,reach($0))}.min{$0.1<$1.1}
-            guard let (b,off)=near, off<3.5, let roof=roofs[b.id] else {solarMissing.append((p,true));continue}
+            guard let (b,off)=near, off<3.5, let roof=roofs[b.id] else {solarMissing.append((source,true));continue}
             // Node 9767513565 lists 1,012 units on a small domestic roof.
             // Keep the roof, withhold the array pending a corrected count.
-            if p==P(560.32,294.98) && count==1012 {solarMissing.append((p,false));continue}
+            if source==P(560.32,294.98) && count==1012 {solarMissing.append((source,false));continue}
             let ground=survey.height(b.points.reduce(P.zero,+)/Double(b.points.count))
             let pts=roof.positions(wallHeight(b),ground+wallHeight(b))
             // Join the triangles of each plane.
@@ -181,7 +183,7 @@ extension World {
                 return best
             }
             let chosen=options.compactMap(fit).min{$0.score<$1.score}
-            guard let r=chosen else {solarMissing.append((p,false));continue}
+            guard let r=chosen else {solarMissing.append((source,false));continue}
             let m=tile(p)
             var middle=V.zero
             var centres=[V]()
@@ -222,7 +224,7 @@ extension World {
                     m.quad(at(a.x,a.y,0.02),at(b.x,b.y,0.02),at(b.x,b.y,top),at(a.x,a.y,top),0x383c40)
                 }
             }
-            solarArrays.append(SolarArray(centre:middle,normal:r.normal,modules:r.cells.count,mapped:count,building:b.id,source:p,centres:centres))
+            solarArrays.append(SolarArray(centre:middle,normal:r.normal,modules:r.cells.count,mapped:count,building:b.id,source:source,centres:centres))
         }
     }
 }
