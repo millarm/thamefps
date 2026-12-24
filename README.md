@@ -530,7 +530,21 @@ A frame reaches the next refresh only if everything finishes within about 19 ms 
 
 [TextureBinding.swift](TextureBinding.swift) removes a slow step. SceneKit asks each texture whether it conforms to `MTLTexture` whenever it attaches one, and the search took a fifth of the drawing time in a profile. The game adds an override to the driver's texture class that answers this directly. `--slow-binding` turns it off.
 
-COMBATTEXT
+One simulated controller run of each course on the M4 at 1080p, against `main` at `1ac2cbe`, on a 52.7 Hz display:
+
+| Course | Before, fps (late frames) | After, fps (late frames) |
+|---|---|---|
+| 1 | 47.06 (93) | 50.48 (34) |
+| 2 | 50.58 (58) | 52.52 (5) |
+| 3 | 48.22 (127) | 48.99 (107) |
+| 4 | 49.59 (106) | 51.68 (35) |
+| 5 | 47.16 (154) | 50.00 (76) |
+| 6 | 52.67 (1) | 52.55 (5) |
+| 7 | 50.24 (139) | 51.56 (64) |
+| 8 | 48.24 (63) | 50.44 (32) |
+| 9 | 41.66 (230) | 46.59 (125) |
+
+Most of these runs were drawn at 82%, and some frames at 76% where the GPU alone was too slow. Courses 3 and 9 still miss about one frame in eight or more. Median time from reading the controls to presentation stayed near 35.4 ms. Four alternating town tours averaged 50.22 fps against 50.06, with full resolution held for 73% of frames against 66%.
 
 ### Combat input timing
 
