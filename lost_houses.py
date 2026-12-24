@@ -132,7 +132,8 @@ def main():
             survey['roofs'][str(row['id'])] = [row['height']]*2
             print(row['id'], 'garage added', round(ring.area), 'm2')
         elif isinstance(row, dict) and 'drop' in row:
-            assert row['drop'] in shapes
+            if row['drop'] not in shapes:
+                continue  # an earlier run left it out
             survey['buildings'][:] = [b for b in survey['buildings'] if b['id'] != row['drop']]
             survey['roofs'].pop(str(row['drop']), None)
             del shapes[row['drop']]
