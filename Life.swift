@@ -21,8 +21,8 @@ enum Life {
     /// at 7 m/s. The painted sky does not move with them.
     static func cloud(_ p:String)->String {Daylight.late ? "(1.0-\(cover(p)))":"1.0"}
     static func cover(_ p:String)->String {Daylight.late ? """
-        (0.62*smoothstep(0.30,0.85,sin(\(p).x*0.0137-scn_frame.time*0.085+1.4*sin(\(p).y*0.0091+0.9))
-            +0.55*sin(\(p).y*0.0212-scn_frame.time*0.066+\(p).x*0.0062)))
+        (0.62*float(smoothstep(0.30h,0.85h,half(sin(\(p).x*0.0137+\(p).y*0.0088-scn_frame.time*0.085))
+            +0.62h*half(sin(\(p).y*0.0212-\(p).x*0.0062-scn_frame.time*0.066+0.9)))))
         """:"0.0"}
 
     /// Circling birds. Red kites are common over Thame.
@@ -130,6 +130,8 @@ enum Life {
         let g=StaticMesh.geometry(verts,preserveFaces:true)
         g.materials=[m]
         g.boundingBox=(sc(V(centre.x-reach,-60,centre.y-reach)),sc(V(centre.x+reach,140,centre.y+reach)))
+        // Birds this far away are smaller than a pixel.
+        if name=="Birds" {g.levelsOfDetail=[SCNLevelOfDetail(geometry:nil,worldSpaceDistance:420)]}
         let node=SCNNode(geometry:g)
         node.name=name;node.castsShadow=false
         scene.rootNode.addChildNode(node)
