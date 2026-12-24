@@ -68,3 +68,24 @@ func lookAtCombat() throws {
     try take(hit,"hurt")
     print("Rendered combat pictures")
 }
+
+/// Moments from the opening flight in the finished picture.
+func lookAtOpening() throws {
+    let renderer=SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil)
+    renderer.scene=world.scene;renderer.pointOfView=camera
+    ContactLight.finishShots=true
+    let size=CGSize(width:1200,height:675), hud=HUD(frame:NSRect(origin:.zero,size:size))
+    var flight=Opening(Run())
+    equipment.apply(Run(exploring:true))
+    for t in [0.0,2.5,5,8,10,12,13.5,15] {
+        flight.time=t
+        let pose=flight.pose(t)
+        camera.position=sc(pose.eye);camera.eulerAngles=sc(V(pose.pitch,pose.yaw,0));camera.camera!.fieldOfView=67
+        hud.opening=t<15 ? flight.title:nil
+        if t==15 {equipment.apply(Run())}
+        try autoreleasepool {
+            try hud.snapshot(renderer.daylightShot(atTime:t,with:size,antialiasingMode:.multisampling4X),"opening-\(Int(t*10))")
+        }
+    }
+    print("Rendered opening pictures")
+}

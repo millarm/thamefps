@@ -90,6 +90,7 @@ if CommandLine.arguments.contains("--grain-study") {
 }
 
 if let i=CommandLine.arguments.firstIndex(of:"--export-outlines") {try Outlines.export(world,CommandLine.arguments[i+1]);exit(0)}
+if CommandLine.arguments.contains("--look-opening") {try lookAtOpening();exit(0)}
 if CommandLine.arguments.contains("--look-combat") {try lookAtCombat();exit(0)}
 if let i=CommandLine.arguments.firstIndex(of:"--look") {try lookAround(Array(CommandLine.arguments.dropFirst(i+1)));exit(0)}
 if CommandLine.arguments.contains("--acoustics") {try Soundscape.checkAcoustics();exit(0)}
@@ -247,6 +248,8 @@ if CommandLine.arguments.contains("--test") {
     checkAimSettings()
     checkCourses()
     checkPadNavigation()
+    Opening.check()
+    PhotoCamera.check()
     try Rumble.check()
     precondition(heading(0)=="N" && heading(-Double.pi/2)=="E" && heading(0.78)=="NW")
     precondition(streetName(spawn)=="CORNMARKET" && streetName(route.last!)=="HIGH STREET")
@@ -1968,8 +1971,8 @@ if CommandLine.arguments.contains("--test") {
 }
 
 let app=NSApplication.shared
-let profiling=CommandLine.arguments.contains("--live-profile")
-app.setActivationPolicy(profiling ? .accessory:.regular)
+let profiling=CommandLine.arguments.contains("--live-profile"), quiet=profiling || CommandLine.arguments.contains("--time-opening")
+app.setActivationPolicy(quiet ? .accessory:.regular)
 let window=NSWindow(contentRect:NSRect(x:0,y:0,width:1200,height:720),styleMask:[.titled,.closable,.resizable,.miniaturizable],backing:.buffered,defer:false)
 window.title="Thame • High Street"
 window.contentMinSize=NSSize(width:800,height:540)
@@ -1978,5 +1981,5 @@ window.contentView=game; game.setup(profileMode:profiling); window.acceptsMouseM
 window.center(); window.makeFirstResponder(game)
 NotificationCenter.default.addObserver(forName:NSWindow.didResignKeyNotification,object:window,queue:.main){_ in game.lostFocus()}
 NotificationCenter.default.addObserver(forName:NSWindow.willCloseNotification,object:window,queue:.main){_ in game.shutdown();app.terminate(nil)}
-if profiling {window.orderFrontRegardless()} else {window.makeKeyAndOrderFront(nil);app.activate(ignoringOtherApps:true)}
+if quiet {window.orderFrontRegardless()} else {window.makeKeyAndOrderFront(nil);app.activate(ignoringOtherApps:true)}
 app.run()
