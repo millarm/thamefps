@@ -481,14 +481,20 @@ extension World {
         }
         half through=half(saturate(dot(p-scn_frame.inverseViewTransform[3].xyz,float3(-0.7380,0.5348,0.4118))*rsqrt(range2)));
         through*=through;through*=through*half(\(Daylight.leafGlow)*(1.0-shade));
-        _surface.diffuse.rgb*=mix(\(Daylight.sun(1.28,1.21,1.05)),\(Daylight.sky(0.52,0.64,0.76)),max(shade,\(Life.cover("p.xz"))))
+        _surface.diffuse.rgb*=mix(\(Daylight.sun(1.28,1.21,1.05)),\(Daylight.sky(0.52,0.64,0.76)),shade)
             +float3(through*half3(1.5,1.05,0.28));
         """,.fragment:"""
         #pragma opaque
         #pragma body
         _output.color.a = 1.0;
         """]
-        if let sway=Life.sway {leaves.shaderModifiers![.geometry]=sway}
+        // Only nearby trees move. Wind on every tree in view slowed fights.
+        var swaying:SCNMaterial?
+        if let sway=Life.sway {
+            swaying=(leaves.copy() as! SCNMaterial)
+            sunlight.bind(swaying!)
+            swaying!.shaderModifiers![.geometry]=sway
+        }
         undergrowth(leaves)
         let copse=Set(woodland)
         precondition(survey.crowns.count==survey.trees.count)
@@ -618,7 +624,15 @@ extension World {
             if near.vertices.isEmpty {continue}
             let origin=v(P(key)*54+27,0)
             let g=near.mesh(leaves,at:origin,sunlight:sunlight)
-            g.levelsOfDetail=[SCNLevelOfDetail(geometry:far.mesh(leaves,at:origin),worldSpaceDistance:97)]
+            var levels=[SCNLevelOfDetail(geometry:far.mesh(leaves,at:origin),worldSpaceDistance:97)]
+            if let swaying {
+                // The patches are 54 m wide, so one whose middle is 75 m away
+                // has nothing inside the distance where the wind fades out.
+                let still=g.copy() as! SCNGeometry
+                still.materials=[leaves];g.materials=[swaying]
+                levels.insert(SCNLevelOfDetail(geometry:still,worldSpaceDistance:75),at:0)
+            }
+            g.levelsOfDetail=levels
             let node=SCNNode(geometry:g)
             node.position=sc(origin)
             node.castsShadow=false
