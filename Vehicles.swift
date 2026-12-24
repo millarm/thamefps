@@ -866,7 +866,6 @@ final class Vehicles {
         float shade=carShade(sunFar,q/512.0+0.5,p.y,4.0);
         visibility=mix(visibility,1.0-shade*(1.0-smoothstep(165.0,189.0,dist)),smoothstep(36.0,46.0,dist));
     }
-    visibility*=\(Life.cloud("p.xz"));
     float light=saturate(dot(L,N))*visibility;
     float3 rgb=_surface.diffuse.rgb;
     float3 col=rgb*(\(Daylight.sky(0.32,0.35,0.41))+N.y*0.17+light*\(Daylight.sun(1.25,1.14,0.99)));
