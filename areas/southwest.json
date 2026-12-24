@@ -167,5 +167,6 @@
   "9100012752": {"wall": "#b06548", "roof": "#554847", "shapes": ["veranda 0 7", "gablet 2.1"], "basis": "viewed"},
   "9100012753": {"wall": "#b06548", "roof": "#554847", "shapes": ["veranda 0 6.9", "gablet 2.1"], "basis": "viewed"},
   "9000001116": {"wall": "#a9624b", "chimneys": false, "basis": "viewed"},
-  "9314187091": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred"}
+  "9314187091": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred"},
+  "9640000017": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred"}
 }

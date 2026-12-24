@@ -4,7 +4,7 @@ import simd
 
 typealias P = SIMD2<Double>
 typealias V = SIMD3<Double>
-struct Building: Decodable { let id: Int, name: String, points: [P], height: Double; var low:Bool? }
+struct Building: Decodable { let id: Int, name: String, points: [P], height: Double; var low:Bool?; var host:Int? }
 struct Road: Decodable { let name: String, points: [P], width: Double, grass: Bool?, fittedFootway,pavedPath:Int?, parkWalk:String? }
 struct Town: Decodable { let boundary: [P], rough:[Int], industrial:[Int], closure:[Int], greens:[[P]], churchyard:[P], streams:[[P]]; var buildings: [Building]; let roads: [Road], trees: [P], lots:[[P]], bays:[[P]]; let bayIDs,charging:[Int] }
 func v(_ p:P,_ h:Double)->V { V(p.x,h,p.y) }
@@ -1564,7 +1564,7 @@ final class World {
         let pitchedHome=home != nil && roofs[b.id]?.pitchedHome==true
         let rowShop=SwanRow.shops[b.id], upperRow=UpperRow.rows[b.id], upperNorth=UpperNorth.rows[b.id]
         // Extensions share the colours of the building they adjoin.
-        let origin=Annexes.parent[b.id] ?? SplitBlocks.host(b.id,homes)
+        let origin=Annexes.parent[b.id] ?? b.host ?? SplitBlocks.host(b.id,homes)
         let brick=OldRows.contains(b.id) ? OldRows.wall(b.id):b.id==StAndrewsCourt.id ? StAndrewsCourt.brick:StockRoad.contains(b.id) ? StockRoad.brick(b.id,b.height):b.id==SwanLane.east ? 0x9d5740:MapleRoad.ids.contains(origin) && home==nil ? 0x9f5340:b.id==98168987 ? 0x9e503d:rowShop?.paint ?? upperRow?.paint ?? upperNorth?.paint ?? (home ?? homes[origin])?.brick(origin) ?? (office ? 0xe1c296:flats ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][origin%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][origin%6])
         let roof=Areas.colour(Areas.houses[origin]?.roof) ?? (OldRows.contains(b.id) ? OldRows.roof(b.id):b.id==StAndrewsCourt.id ? StAndrewsCourt.roof:StockRoad.contains(b.id) ? StockRoad.roof(b.id,b.height):Frontages.local.tiled.contains(origin) || MapleRoad.ids.contains(origin) ? 0x554847:b.id==SwanLane.east ? 0x514f50:(home ?? homes[origin])?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? (b.id==Bertie.north ? 0xb8bdbe:b.id==Bertie.south ? 0xb8bebe:0xb7bdbe):[0x554847,0x494850,0x854d3d][origin%3])
         if (Arnold.side...Arnold.green).contains(b.id) {arnoldReturn(b,m,h,roof);return}

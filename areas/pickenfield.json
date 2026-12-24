@@ -153,6 +153,6 @@
 "772681444": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "basis": "viewed"},
 "772681683": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "front": "hedge", "shapes": ["west gable 9.4 13 brick"], "basis": "viewed"},
 "772681445": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "front": "hedge", "shapes": ["west gable 9.4 13 brick"], "basis": "viewed"},
-"9000000929": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "viewed"},
+  "9000000929": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "viewed", "faces": "nw", "ridge": "across", "storeys": 2, "homes": 1},
 "9000000958": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "doors": "right", "storeys": 2, "shapes": ["awning 1"], "at": 9.0, "cut": 1, "beside": [9.5, 13.9], "besideColour": "#4a3630", "floors": 2, "basis": "viewed"}
 }

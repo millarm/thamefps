@@ -164,12 +164,14 @@
 "9000000649": {"wall": "#ab7456", "roof": "#554339", "upper": "brick", "shapes": ["garage"], "basis": "viewed"},
 "9630000034": {"wall": "#c18961", "roof": "#554339", "upper": "brick", "homes": 1, "basis": "viewed"},
 "9322982230": {"wall": "#a65a3f", "roof": "#554339", "upper": "brick", "doors": "right", "shapes": ["lea garage"], "basis": "viewed"},
-"9000000647": {"wall": "#a65a3f", "roof": "#554339", "upper": "brick", "doors": "left", "shapes": ["garage"], "basis": "viewed"},
+  "9000000647": {"wall": "#a65a3f", "roof": "#554339", "upper": "brick", "doors": "left", "basis": "viewed", "ridge": "pitched", "storeys": 2, "faces": "nw", "homes": 1},
 "9322267344": {"wall": "#ab7456", "roof": "#554339", "upper": "brick", "doors": "right", "shapes": ["towersey canopy 1"], "basis": "viewed"},
 "9322332335": {"wall": "#ab7456", "roof": "#554339", "upper": "brick", "doors": "left", "shapes": ["lea leanto"], "basis": "viewed"},
 "9000000625": {"wall": "#ab7456", "roof": "#554339", "upper": "brick", "doors": ["left", "right"], "basis": "viewed"},
 "9322582459": {"wall": "#a65a3f", "roof": "#554339", "upper": "brick", "faces": "ne", "doors": "left", "shapes": ["towersey canopy 1"], "basis": "viewed"},
 "9322817480": {"wall": "#ab7456", "roof": "#554339", "upper": "brick", "doors": "left", "shapes": ["towersey canopy 1", "towersey canopy 2", "towersey canopy 3", "towersey canopy 4"], "basis": "viewed"},
 "9000000686": {"wall": "#98533d", "roof": "#554339", "upper": "brick", "faces": "w", "homes": 2, "doors": ["left", "right"], "shapes": ["garage", "ends"], "basis": "viewed"},
-"9000000697": {"wall": "#ab7456", "roof": "#554339", "upper": "brick", "faces": "s", "doors": ["left", "right"], "shapes": ["chalet", "room:1"], "basis": "viewed"}
+"9000000697": {"wall": "#ab7456", "roof": "#554339", "upper": "brick", "faces": "s", "doors": ["left", "right"], "shapes": ["chalet", "room:1"], "basis": "viewed"},
+  "9640000014": {"wall": "#ab7456", "roof": "#554339", "upper": "brick", "doors": "left", "homes": 1, "shapes": ["towersey canopy 1"], "basis": "inferred"},
+  "9640000015": {"wall": "#ab7456", "roof": "#554339", "upper": "brick", "doors": "left", "homes": 1, "shapes": ["towersey canopy 1"], "basis": "inferred"}
 }

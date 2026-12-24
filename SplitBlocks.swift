@@ -4,7 +4,7 @@ import simd
 /// Parts of merged outlines that partition.py divides. The low ones beside
 /// two-storey houses are garages and extensions. split_drives.py makes one a
 /// garage only where a car could reach it. The doors, paving and windows are
-/// estimates.
+/// estimates. lost_houses.py divides a few more, and names the house as "host".
 enum SplitBlocks {
     static let first=9_630_000_000
     /// "wall" is -1 for a garage door that Areas.swift draws beside a house.
@@ -26,7 +26,7 @@ enum SplitBlocks {
 extension World {
     /// True when the wall is finished here and needs no generated openings.
     func splitWall(_ b:Building,_ f:Front,_ length:Double,_ h:Double,_ ground:Double)->Bool {
-        guard SplitBlocks.contains(b.id), b.low==true, h<4.8 else {return false}
+        guard SplitBlocks.contains(b.id) || b.host != nil, b.low==true, h<4.8 else {return false}
         f.panel(0,0.09,length,h-0.19,h+0.05,0x423833)
         guard let o=SplitBlocks.openings[b.id], distance(f.point(0,0),o.p)<0.3 else {return true}
         SplitBlocks.used.insert(b.id)

@@ -298,7 +298,7 @@ def check():
             sides = [np.subtract(q, p) for q in (plan[i-1], plan[(i+1) % len(plan)])]
             assert any(abs(np.dot(d, front)) >= .5*np.linalg.norm(d) for d in sides if np.any(d)), (name, i)
     assert not any(k.startswith('street/97010000') for k in streets)
-    assert len(set(streets)) == 508 and not any(k.split('/')[1] in garages for k in streets)
+    assert len(set(streets)) == 510 and not any(k.split('/')[1] in garages for k in streets)
     assert {key for key in atlas if key.startswith('east/')} == {'east/107', 'east/108', 'east/109'}
     assert {key for key in atlas if key.startswith('greyhound/')} == {'greyhound/upper', 'greyhound/court'}
     assert {key for key in atlas if key.startswith('bazaar/')} == {'bazaar/1038739039', 'bazaar/1038739040'}

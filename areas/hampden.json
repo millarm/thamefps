@@ -69,7 +69,7 @@
   "860290011": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "shapes": ["panel"], "basis": "inferred"},
   "9000001290": {"wall": "#c18961", "roof": "#554847", "kit": "chinnor", "shapes": ["upper 0 21.1 #a65a3f"], "basis": "viewed"},
   "9000001297": {"wall": "#a65a3f", "roof": "#554847", "front": "brick", "basis": "viewed"},
-  "9000001300": {"wall": "#a65a3f", "roof": "#554847", "faces": "n", "ridge": "along", "doors": ["left", "left"], "kit": "southwest", "shapes": ["clad 1 #4b352f", "clad 2 #4b352f"], "basis": "viewed"},
+  "9000001300": {"wall": "#a65a3f", "roof": "#554847", "faces": "n", "ridge": "along", "homes": 1, "doors": "left", "kit": "southwest", "shapes": ["clad 1 #4b352f"], "basis": "viewed"},
   "9000001302": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "viewed"},
   "9312358265": {"wall": "#c18961", "roof": "#554847", "basis": "viewed"},
   "9000001304": {"wall": "#a65a3f", "roof": "#554847", "basis": "viewed"},
@@ -85,5 +85,10 @@
   "9000001326": {"wall": "#a65a3f", "roof": "#554847", "faces": "w", "storeys": 2, "ridge": "along", "upper": "render", "upperColour": "#a98c62", "shapes": ["bay", "hood"], "basis": "viewed"},
   "9000001333": {"wall": "#9f5340", "roof": "#554847", "homes": 2, "storeys": 2, "upper": "brick", "basis": "viewed"},
   "9000001334": {"wall": "#a65a3f", "roof": "#554847", "basis": "viewed"},
-  "503730831": {"wall": "#9f5340", "roof": "#554847", "basis": "inferred"}
+  "503730831": {"wall": "#9f5340", "roof": "#554847", "basis": "inferred"},
+  "9640000010": {"wall": "#a65a3f", "roof": "#554847", "faces": "n", "ridge": "along", "homes": 1, "doors": "left", "kit": "southwest", "shapes": ["clad 1 #4b352f"], "basis": "viewed"},
+  "9640000011": {"wall": "#a65a3f", "roof": "#554847", "faces": "n", "ridge": "along", "homes": 1, "doors": "left", "kit": "southwest", "shapes": ["clad 1 #4b352f"], "basis": "viewed"},
+  "9640000012": {"wall": "#a65a3f", "roof": "#554847", "faces": "n", "ridge": "along", "homes": 1, "doors": "left", "kit": "southwest", "shapes": ["clad 1 #4b352f"], "basis": "inferred"},
+  "9640000013": {"wall": "#a65a3f", "roof": "#554847", "faces": "n", "ridge": "along", "homes": 1, "doors": "left", "kit": "southwest", "shapes": ["clad 1 #4b352f"], "basis": "inferred"},
+  "9640000514": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred", "faces": "e", "homes": 1}
 }

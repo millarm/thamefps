@@ -1,6 +1,6 @@
 """Find which low parts of divided houses a car could reach, and pave to them.
 
-partition.py leaves low parts beside two-storey houses. One becomes a garage
+partition.py and lost_houses.py leave low parts beside two-storey houses. One becomes a garage
 only if it is deep and wide enough for a car, its door would face a road, and
 a straight strip from the door to the public road or pavement is clear. Other
 low walls that face a road get a window. Doors, windows and paving are
@@ -76,12 +76,15 @@ def main():
     again = {i for row in load('annexes') for i in (row['id'], row['annex'])}
     out, used = [], []
     for b in survey['buildings']:
-        if not FIRST < b['id'] < FIRST+100_000 or not b.get('low') or str(b['id']) in homes or b['id'] in again:
+        if not (FIRST < b['id'] < FIRST+100_000 or b.get('host')) or not b.get('low') or str(b['id']) in homes or b['id'] in again:
             continue
         poly = houses[b['id']]
         inside = poly.representative_point()
         ring = np.array(b['points'])
         eave = roofs[str(b['id'])]['base']
+        # A two-storey wing beside its house is no garage.
+        if b.get('host') and eave >= 4.6:
+            continue
         doors, windows = [], []
         for i, (a, c) in enumerate(zip(ring, np.roll(ring, -1, 0))):
             length = np.linalg.norm(c-a)

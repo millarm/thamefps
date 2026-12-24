@@ -1249,7 +1249,7 @@ I compared this round with `main` at `cdf7e14` in four alternating 1080p town to
 
 A fourth round fills gaps in the same neighbourhoods, for 329 homes in 248 buildings around Cromwell Avenue, Beech Road, Cedar Crescent, Queen's Road and Maple Road. 212 of the buildings were compared with a street view and 36 are inferred. Many views were blurred, and some showed only a side or back wall, so details of those fronts are inferred too. At four houses near Ludlow Drive and Cromwell Avenue a low garage stands against the front and can hide the door.
 
-A fifth round finishes the list, for 591 homes in 389 buildings across the rest of the town. 320 were compared with a street view and 69 are inferred. Hedges, lanes without imagery and blurred views hid most of the inferred ones. Eighteen buildings with a generated front still have no entry: hand-made models, industrial units, offices, a metal shed, one strip of ground and one front that the imagery blurs out. Four houses on Maple Road that are partly white-rendered are now drawn that way. A house whose front an entry moves to another wall no longer gets the finishes guessed for its street. Known faults that these files cannot correct are listed in [issue 59](https://github.com/millarm/thamefps/issues/59).
+A fifth round finishes the list, for 609 homes in 389 buildings across the rest of the town. 320 were compared with a street view and 69 are inferred. Hedges, lanes without imagery and blurred views hid most of the inferred ones. Eighteen buildings with a generated front still have no entry: hand-made models, industrial units, offices, a metal shed, one strip of ground and one front that the imagery blurs out. Four houses on Maple Road that are partly white-rendered are now drawn that way. A house whose front an entry moves to another wall no longer gets the finishes guessed for its street. Known faults that these files cannot correct are listed in [issue 59](https://github.com/millarm/thamefps/issues/59).
 
 ### Houses moved to their surveyed positions
 
@@ -1283,6 +1283,10 @@ On the estate between Glenham Road and Vane Road, the map outlines the garages b
 - **Supported by a second source:** three garage outlines each held exactly two addresses, and the gap left between the two houses is about two garage doors wide. A street view of Glenham Road shows one of these pairs. The other three houses each have an address within 3 m that no building held.
 - **Estimated:** doors, windows and colours.
 - **Left out:** patches with a poor roof fit, too little room beside a neighbour, or the size of an outbuilding.
+
+A second search in December 2026 adds ten more houses that street views had shown to be missing. They are four in the stepped row on Coombe Hill Crescent, one each on Park Street, Weldon Way and beside Southern Road, two at (667, 5) and (661, 11), and one at (740, 9). Seven have an OS Open UPRN point inside them. The other three have one within 1.4 m that no building held. Their roofs fit the lidar with a mean error of 0.07 to 0.37 m. Joined rows make one raised patch, so each of those entries gives a rough rectangle, and the position and size are fitted within a metre. Four of the ten were compared with a street view. The finishes of the other six are inferred from their neighbours.
+
+The same file corrects eleven outlines that merged separate buildings or missed part of one. Nine are divided or trimmed to the raised cells, which separates the house from its garage or wing, or two houses from each other. The low parts take the brick of their house, and get a garage door only where a car could reach it. A small porch in front of the pair at (403, 183) is left out, because as a block it would hide both doors.
 
 [garages.py](garages.py) also reads `yard_garages.json`, which lists six buildings that are garages and not homes. Four were seen in street views and two follow the same pattern. The number of doors is judged from the views or the width.
 

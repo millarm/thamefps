@@ -8,7 +8,8 @@ only mirrored. homes.py applies this at the end. To preview one area:
 An entry can also correct the frontage itself. "faces" is the compass direction
 ("n", "ne", "e" ...) of the real front, for a house whose doors were put on an
 end wall. "homes" is the real number of houses in the building. Both give an
-even split and no drives.
+even split and no drives. An entry with both can stand in for a front that
+homes.py did not find.
 
     build/geo/bin/python -B area_doors.py     (then rebuild)
     git checkout homes.json                   (before committing)
@@ -39,6 +40,11 @@ def refront(plans, buildings, roads, lines, near, walls, ids):
             if not row.get('faces') and not row.get('homes'):
                 continue
             key = int(key)
+            if key not in plans:
+                # No wall looks straight at a road, so the entry decides both.
+                assert row.get('faces') and row.get('homes'), f'{key} has no front'
+                corner = outlines[key][0]
+                plans[key] = dict(a=corner, b=corner, splits=[], runs=[], drives=[], style='south' if corner[1] > 250 else 'brick')
             h = plans[key]
             assert not any(q in h for q in ('wing', 'garageRun', 'marston')), f'{key} has a model of its own'
             a, b = np.array(h['a']), np.array(h['b'])
