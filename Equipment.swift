@@ -592,7 +592,10 @@ final class Equipment {
             spark.scale=sc(V(scale.x,scale.y*tail,scale.z))
         }
     }
+    /// The pose on display, for the light and sparks drawn after the scene.
+    private(set) var shown=Run()
     func apply(_ run:Run) {
+        shown=run
         crossingLights.display(run.crossing)
         breakup.display(run)
         marks.display(run)
