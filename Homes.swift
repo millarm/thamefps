@@ -358,7 +358,7 @@ extension World {
             func window(_ cx:Double,_ w:Double,_ y:Double,_ top:Double) {
                 if id==NelsonStreet.pair || blind {return}
                 guard top>y+0.52 else {return}
-                let frame=maple ? MapleRoad.timber:(!cottage && !lea && seed%6==0) ? 0x594338:cream
+                let frame=Areas.colour(Areas.houses[id]?.frames) ?? (maple ? MapleRoad.timber:(!cottage && !lea && seed%6==0) ? 0x594338:cream)
                 front.panel(cx,0.04,w+0.11,y-0.06,top+0.035,0x51463c)
                 front.panel(cx,0.049,w,y,top,frame)
                 front.panel(cx,0.054,w-0.133,y+0.068,top-0.068,0x344451)

@@ -1,7 +1,7 @@
 """Fit roofs again where the files in areas/ correct them.
 
 An entry's "ridge" is "along" (parallel to the front), "across" (a gable over
-the front) or "pitched" (either, but not flat). "storeys": 2 is for a
+the front), "pitched" (either, but not flat) or "joined" (see wings.py). "storeys": 2 is for a
 house whose low garage or lean-to misled the lidar fit. Its eaves are then at
 least 4.65 m up, which leaves room for upstairs windows.
 
@@ -87,7 +87,7 @@ if __name__ == '__main__':
     buildings = {str(b['id']): b for b in town['buildings']+survey['buildings']}
     for f in sorted(Path('areas').glob('*.json')):
         for key, row in json.loads(f.read_text()).items():
-            if not row.get('ridge') and not row.get('storeys'):
+            if row.get('ridge') == 'joined' or not row.get('ridge') and not row.get('storeys'):
                 continue
             b, h = buildings[key], homes[key]
             poly = sh.Polygon(b['points'])

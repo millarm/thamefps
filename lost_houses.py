@@ -22,6 +22,9 @@ each part is a box in that frame, read from the raised cells. The first keeps
 the id. The others give their own, from 9640000500,
 and are garages or wings in the same brick unless they are marked "home".
 
+An entry with "garage" adds a low garage or wing that no outline covers. Its
+rectangle was read from the raised cells.
+
 Run it after survey.py and positions.py and before roofs.py. It replaces its
 own buildings in survey.json. The outlines and heights are measured. Doors,
 windows and colours are estimates.
@@ -117,7 +120,14 @@ def main():
     shapes = {b['id']: sh.Polygon(b['points']).buffer(0) for b in buildings}
     remapped = False
     for row in load('lost_houses'):
-        if isinstance(row, dict):
+        if isinstance(row, dict) and 'garage' in row:
+            assert FIRST+500 <= row['id'] < FIRST+1000 and row['id'] not in shapes
+            ring = sh.Polygon(rect(row['garage'])).difference(sh.union_all([p for p in shapes.values() if p.distance(sh.Point(row['garage'][:2])) < 15]).buffer(.03))
+            shapes[row['id']] = ring = max(sh.get_parts(ring), key=lambda q: q.area).simplify(.1)
+            survey['buildings'].append(dict(id=row['id'], name='', height=row['height'], low=True, host=row['host'], points=corners(ring)))
+            survey['roofs'][str(row['id'])] = [row['height']]*2
+            print(row['id'], 'garage added', round(ring.area), 'm2')
+        elif isinstance(row, dict):
             b = next(b for b in buildings if b['id'] == row['id'])
             if 'rect' in row:
                 b['points'] = corners(sh.Polygon(rect(settle(row['rect'], grid)[0])))

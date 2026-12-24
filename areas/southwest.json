@@ -1,5 +1,5 @@
 {
-  "665449882": {"ridge": "along", "basis": "inferred"},
+  "665449882": {"basis": "viewed", "faces": "n", "homes": 1, "upper": "render", "upperColour": "#e8e5da", "ridge": "joined", "storeys": 2},
   "9000001286": {"wall": "#b06548", "roof": "#554847", "doors": "left", "shapes": ["clad 1 #e8e5da full", "clad 2 #e8e5da full", "clad 3 #e8e5da full", "clad 4 #4b352f full", "clad 5 #e8e5da full", "clad 6 #4b352f full", "clad 7 #e8e5da full"], "basis": "viewed"},
   "9000001296": {"wall": "#b06548", "roof": "#554847", "shapes": ["clad 1 #e8e5da full", "clad 2 #4b352f full", "clad 3 #e8e5da full", "clad 4 #e8e5da full", "clad 5 #4b352f full", "clad 6 #e8e5da full"], "basis": "viewed"},
   "9000001292": {"wall": "#b06548", "roof": "#554847", "doors": "left", "shapes": ["clad 1 #4b352f full", "clad 2 #e8e5da full", "clad 3 #4b352f full", "clad 4 #e8e5da full", "clad 5 #4b352f full", "clad 6 #e8e5da full", "clad 7 #e8e5da full"], "basis": "viewed"},
@@ -168,5 +168,6 @@
   "9100012753": {"wall": "#b06548", "roof": "#554847", "shapes": ["veranda 0 6.9", "gablet 2.1"], "basis": "viewed"},
   "9000001116": {"wall": "#a9624b", "chimneys": false, "basis": "viewed"},
   "9314187091": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred"},
-  "9640000017": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred"}
+  "9640000017": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred"},
+  "665449856": {"upper": "render", "upperColour": "#e8e5da", "faces": "e", "homes": 1, "basis": "viewed"}
 }
