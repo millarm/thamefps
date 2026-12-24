@@ -117,7 +117,7 @@
   "804676111": {"faces": "nw", "doors": ["right", "left"], "upper": "brick", "wall": "#a65a3f", "roof": "#554847", "shapes": ["chinnor bay 1 2 white", "chinnor bay 2 2 white"], "basis": "viewed"},
   "9000000508": {"front": "hedge", "upper": "brick", "wall": "#a65a3f", "roof": "#854d3d", "shapes": ["chinnor gable 3.9 10.5 tiled"], "basis": "viewed"},
   "804677016": {"doors": "left", "front": "brick", "upper": "brick", "wall": "#a9624b", "roof": "#554847", "shapes": ["chinnor upper 3 10.45 #8d4636"], "basis": "viewed"},
-  "804722638": {"faces": "ne", "homes": 1, "upper": "brick", "wall": "#a65a3f", "roof": "#554847", "shapes": ["chinnor gable 0.2 4.4 white 2"], "basis": "viewed"},
+  "804722638": {"faces": "ne", "homes": 1, "upper": "brick", "wall": "#a65a3f", "roof": "#554847", "shapes": ["chinnor bay 1 2 white", "chinnor gable 0.2 4.4 white 2"], "basis": "viewed"},
   "804722203": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred"},
   "860288555": {"chimneys": false, "upper": "brick", "wall": "#a65a3f", "roof": "#554847", "basis": "inferred"},
   "860288587": {"chimneys": false, "doors": "centre", "upper": "brick", "wall": "#a65a3f", "roof": "#554847", "shapes": ["west hood 1"], "basis": "viewed"},
