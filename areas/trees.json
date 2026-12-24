@@ -107,7 +107,7 @@
  "9000001064": {"front": "stone", "wall": "#c18961", "basis": "viewed"},
  "566358298": {"wall": "#b97450", "basis": "inferred"},
  "9630000067": {"front": "stone", "kit": "wentworth", "wall": "#b97450", "upperColour": "#7d4a3e", "shapes": ["apex 0.02 0.98"], "basis": "viewed"},
- "9630000066": {"front": "hedge", "kit": "wentworth", "wall": "#a65a3f", "upperColour": "#5a4336", "shapes": ["apex 0.01 0.57"], "basis": "viewed"},
+ "9630000066": {"front": "hedge", "kit": "wentworth", "wall": "#a65a3f", "upperColour": "#5a4336", "shapes": ["apex 0.01 0.57"], "basis": "viewed", "homes": 1},
  "9000001066": {"ridge": "along", "storeys": 2, "front": "stone", "wall": "#b97450", "upper": "boarding", "upperColour": "#453f3a", "basis": "viewed"},
  "9000001185": {"front": "stone", "wall": "#a65a3f", "upperColour": "#744038", "shapes": ["clad"], "basis": "viewed"},
  "9000001177": {"ridge": "pitched", "front": "stone", "wall": "#925339", "upperColour": "#925339", "shapes": ["clad", "full"], "basis": "viewed"},
