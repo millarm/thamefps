@@ -78,7 +78,7 @@ final class Finish {
         var lens:SIMD4<Float>      // near, far, focal length in scene pixels, reverse depth
         var sun:SIMD4<Float>       // direction in eye space, and strength of the shafts
         var up:SIMD4<Float>        // world up in eye space, eye height above sea level
-        var resample:Float, seed:Float
+        var resample:Float, hurt:Float
     }
     private let bright,shafts,down,up,final,bare:MTLRenderPipelineState
     private var glow=[MTLTexture](), rays:MTLTexture?
@@ -123,7 +123,7 @@ final class Finish {
     }
 
     func draw(_ scene:MTLTexture,_ depth:MTLTexture,_ contact:MTLTexture?,_ part:CGRect,_ full:CGRect,_ eye:SCNNode,_ reverse:Bool,
-              _ buffer:MTLCommandBuffer,_ output:MTLTexture) {
+              _ buffer:MTLCommandBuffer,_ output:MTLTexture,_ hurt:Float=0) {
         allocate(scene)
         let lens=eye.camera!, w=Float(part.width), h=Float(part.height)
         let focal=0.5*h/tan(Float(lens.fieldOfView) * .pi/360)
@@ -137,7 +137,7 @@ final class Finish {
                       size:SIMD2(w,h),texel:SIMD2(1/Float(scene.width),1/Float(scene.height)),
                       lens:SIMD4(Float(lens.zNear),Float(lens.zFar),focal,reverse ? 1:0),
                       sun:SIMD4(s.x,s.y,s.z,strength),up:SIMD4(u.x,u.y,u.z,eye.simdWorldPosition.y),
-                      resample:part.width<full.width-0.5 ? 1:0,seed:0)
+                      resample:part.width<full.width-0.5 ? 1:0,hurt:hurt)
         func pass(_ name:String,_ state:MTLRenderPipelineState,_ target:MTLTexture,_ inputs:[MTLTexture],_ load:MTLLoadAction,_ box:CGRect?=nil) {
             let p=MTLRenderPassDescriptor()
             p.colorAttachments[0].texture=target
@@ -162,7 +162,7 @@ final class Finish {
     private static let source="""
     #include <metal_stdlib>
     using namespace metal;
-    struct View {float4 map; float2 size,texel; float4 lens,sun,up; float resample,seed;};
+    struct View {float4 map; float2 size,texel; float4 lens,sun,up; float resample,hurt;};
     vertex float4 finishVertex(uint i [[vertex_id]]) {return float4(i==1 ? 3:-1,i==2 ? 3:-1,0,1);}
     constexpr sampler pixels(coord::pixel,filter::linear,address::clamp_to_edge);
     constexpr sampler unit(filter::linear,address::clamp_to_edge);
@@ -308,6 +308,12 @@ final class Finish {
         t=mix(float3(l),t,1.10);
         float2 edge=(offset/v.size)*float2(1.0,0.92);
         t*=1-(0.34-0.20*sky)*smoothstep(0.18,0.62,dot(edge,edge)*1.55);
+        // A hit drains the picture for a moment and warms its edges.
+        if (v.hurt>0) {
+            float rim=smoothstep(0.10,0.50,dot(edge,edge)*1.55);
+            t=mix(t,float3(luma(t)),0.45*v.hurt);
+            t=mix(t,float3(0.62,0.10,0.04),0.50*rim*v.hurt);
+        }
         // Break up banding in the sky. The pattern stays still.
         float noise=fract(52.982*fract(dot(at.xy,float2(.06711056,.00583715))))-0.5;
         t=saturate(t);

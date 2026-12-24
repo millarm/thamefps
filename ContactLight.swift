@@ -8,6 +8,7 @@ final class ContactLight {
     private let pipeline, composite, markState, enlargeState:MTLRenderPipelineState
     /// Marks for the live picture, which keeps its highlights.
     private let wideMark:MTLRenderPipelineState
+    let combat:CombatLight
     private lazy var finish=Finish(pipeline.device)
     private var scaled:MTLTexture?
     private let tileStorage:Bool
@@ -25,7 +26,7 @@ final class ContactLight {
         // colour are sampled, blended or presented after the pass ends.
         tileStorage=device.supportsFamily(.apple1) && !CommandLine.arguments.contains("--private-msaa")
         let offsets=CommandLine.arguments.contains("--wide-contact") ? "#define WIDE_OFFSETS 1\n":""
-        let library=try! device.makeLibrary(source:offsets+Self.source+"\n"+MarkDisplay.source,options:nil)
+        let library=try! device.makeLibrary(source:offsets+Self.source+"\n"+MarkDisplay.source+CombatLight.source,options:nil)
         let d=MTLRenderPipelineDescriptor()
         d.label="Short-range contact light"
         d.vertexFunction=library.makeFunction(name:"screen")
@@ -50,6 +51,7 @@ final class ContactLight {
         markState=try! device.makeRenderPipelineState(descriptor:d)
         rgb.pixelFormat=Finish.format
         wideMark=try! device.makeRenderPipelineState(descriptor:d)
+        combat=CombatLight(device,library)
         let e=MTLRenderPipelineDescriptor(), enlarger=try! device.makeLibrary(source:Self.enlargeSource,options:nil)
         e.label="Enlarge scene"
         e.vertexFunction=enlarger.makeFunction(name:"enlargeVertex")
@@ -71,7 +73,7 @@ final class ContactLight {
         let rect=reduced ? CGRect(x:0,y:0,width:(full.width*scale).rounded(),height:(full.height*scale).rounded()):full
         defer {
             if finished,let eye=renderer.pointOfView {
-                finish.draw(target,(resolved ?? depth)!,enabled ? shade:nil,rect,full,eye,renderer.usesReverseZ,buffer,output)
+                finish.draw(target,(resolved ?? depth)!,enabled ? shade:nil,rect,full,eye,renderer.usesReverseZ,buffer,output,combat.hurt)
             } else if reduced {enlarge(target,rect,full,buffer,output)}
         }
         if depth?.width != target.width || depth?.height != target.height || depth?.sampleCount != samples || depthRead != (enabled || finished) || halved != finished || multisample?.pixelFormat != (samples>1 ? target.pixelFormat:nil) {
@@ -119,6 +121,7 @@ final class ContactLight {
             world.vehicles.orderGlass(P(Double(eye.x),Double(eye.z)))
         }
         renderer.render(atTime:time,viewport:rect,commandBuffer:buffer,passDescriptor:pass)
+        if finished {combat.gather(equipment.shown)}
         guard enabled,let lens=renderer.pointOfView?.camera else {return}
         let overlay=MTLRenderPassDescriptor()
         overlay.colorAttachments[0].texture=shade
@@ -145,7 +148,7 @@ final class ContactLight {
 
         // The finish applies the shade itself, so the live picture only needs
         // this pass while pulse marks are showing.
-        if finished && equipment.marks.isEmpty {return}
+        if finished && equipment.marks.isEmpty && combat.isEmpty {return}
         overlay.colorAttachments[0].texture=target
         overlay.colorAttachments[0].loadAction = .load
         let blend=buffer.makeRenderCommandEncoder(descriptor:overlay)!
@@ -159,6 +162,7 @@ final class ContactLight {
         if !finished {blend.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)}
         if let eye=renderer.pointOfView {
             equipment.marks.encode(blend,finished ? wideMark:markState,eye,rect,focal)
+            if finished {combat.encode(blend,eye,rect,focal)}
         }
         blend.endEncoding()
     }

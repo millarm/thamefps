@@ -232,7 +232,7 @@ final class BreakupDisplay {
     var visible:Int {roots.filter{!$0.isHidden}.count}
 }
 
-private func sampleShot(_ armour:Bool)->Run {
+func sampleShot(_ armour:Bool)->Run {
     var run=Run.challenge(armour ? 1:0)
     if armour {
         run.index=2

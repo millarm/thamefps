@@ -28,3 +28,43 @@ func lookAround(_ args:[String]) throws {
         print("Rendered",part[0],"standing on clear ground:",world.clear(p))
     }
 }
+
+/// Moments from a fight in the finished picture, for judging the effects.
+func lookAtCombat() throws {
+    let renderer=SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil)
+    renderer.scene=world.scene;renderer.pointOfView=camera
+    ContactLight.finishShots=true
+    let size=CGSize(width:1200,height:675), hud=HUD(frame:NSRect(origin:.zero,size:size))
+    hud.running=true
+    func take(_ run:Run,_ name:String) throws {
+        try autoreleasepool {
+            camera.position=sc(run.eye)
+            camera.eulerAngles=sc(V(run.pitch,run.yaw,0))
+            camera.camera!.fieldOfView=67-24*run.zoom
+            equipment.apply(run)
+            hud.state=run;hud.street=streetName(run.position)
+            try hud.snapshot(renderer.daylightShot(atTime:run.elapsed,with:size,antialiasingMode:.multisampling4X),"combat-"+name)
+        }
+    }
+    for armour in [false,true] {
+        var run=sampleShot(armour)
+        for i in 0...48 {
+            _=run.advance(Run.step,Controls(fire:i==0))
+            if [0,6,18,42].contains(i) {try take(run,(armour ? "armour-":"hull-")+String(i))}
+        }
+    }
+    var wall=sampleShot(false)
+    wall.turn(P(0.35,-0.10))
+    for i in 0...12 {
+        _=wall.advance(Run.step,Controls(fire:i==0))
+        if i==0 || i==8 {try take(wall,"wall-"+String(i))}
+    }
+    var hit=chargedRun()
+    _=hit.advance(Run.step,Controls())
+    for i in 0..<120 where hit.shield==100 {
+        _=hit.advance(Run.step,Controls())
+        if i==12 {try take(hit,"bolt")}
+    }
+    try take(hit,"hurt")
+    print("Rendered combat pictures")
+}
