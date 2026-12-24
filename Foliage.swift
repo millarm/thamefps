@@ -488,6 +488,13 @@ extension World {
         #pragma body
         _output.color.a = 1.0;
         """]
+        // Only nearby trees move. Wind on every tree in view slowed fights.
+        var swaying:SCNMaterial?
+        if let sway=Life.sway {
+            swaying=(leaves.copy() as! SCNMaterial)
+            sunlight.bind(swaying!)
+            swaying!.shaderModifiers![.geometry]=sway
+        }
         undergrowth(leaves)
         let copse=Set(woodland)
         precondition(survey.crowns.count==survey.trees.count)
@@ -617,7 +624,15 @@ extension World {
             if near.vertices.isEmpty {continue}
             let origin=v(P(key)*54+27,0)
             let g=near.mesh(leaves,at:origin,sunlight:sunlight)
-            g.levelsOfDetail=[SCNLevelOfDetail(geometry:far.mesh(leaves,at:origin),worldSpaceDistance:97)]
+            var levels=[SCNLevelOfDetail(geometry:far.mesh(leaves,at:origin),worldSpaceDistance:97)]
+            if let swaying {
+                // The patches are 54 m wide, so one whose middle is 75 m away
+                // has nothing inside the distance where the wind fades out.
+                let still=g.copy() as! SCNGeometry
+                still.materials=[leaves];g.materials=[swaying]
+                levels.insert(SCNLevelOfDetail(geometry:still,worldSpaceDistance:75),at:0)
+            }
+            g.levelsOfDetail=levels
             let node=SCNNode(geometry:g)
             node.position=sc(origin)
             node.castsShadow=false

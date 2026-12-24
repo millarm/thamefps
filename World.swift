@@ -1363,7 +1363,7 @@ final class World {
         let light=Batch.Finish(contactMap(),sunlight,turf), shade=Batch.Finish(woodlandLight(),sunlight,turf)
         let whole=CommandLine.arguments.contains("--one-shader")
         if !CommandLine.arguments.contains("--bake-glass") && !CommandLine.arguments.contains("--bake-homes") {
-            triangles+=turf.install(scene,survey,sunlight)
+            triangles+=turf.install(scene,survey,sunlight)+Life.install(scene,self)
         }
         for (key,m) in tiles where !m.vert.isEmpty {
             triangles+=m.vert.count/3

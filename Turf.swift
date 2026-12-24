@@ -90,7 +90,7 @@ final class Turf {
     func bind(_ m:SCNMaterial) {
         m.setValue(SCNMaterialProperty(contents:cover!),forKey:"turfMap")
     }
-    private func elevations(_ survey:Survey,_ start:P,_ step:Double,_ w:Int,_ h:Int)->MTLTexture {
+    func elevations(_ survey:Survey,_ start:P,_ step:Double,_ w:Int,_ h:Int)->MTLTexture {
         var grid=[Float]()
         for j in 0..<h {for i in 0..<w {
             grid.append(Float(survey.height(start+P(Double(i),Double(j))*step)))
