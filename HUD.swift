@@ -94,6 +94,8 @@ final class HUD:NSView {
         return newBest
     }
     var browsing=false
+    /// Strength of the opening title, and the caption in photo mode.
+    var opening:Double?, photo:String?
     var mapOpen=false {
         didSet {mapBackdrop?.isHidden = !mapOpen}
     }
@@ -199,6 +201,8 @@ final class HUD:NSView {
         paints+=1
         if profilePaint {recordPaint()}
         if !running || state.exploring || state.result != .playing {sight=SightGuide()}
+        if let opening {drawOpening(opening);return}
+        if let photo {drawPhoto(photo);return}
         if let aimEditor {drawAim(aimEditor);return}
         if mapOpen {drawMap();return}
         let w=bounds.width, h=bounds.height, cx=w/2, cy=h/2
@@ -240,11 +244,16 @@ final class HUD:NSView {
                 label("V / RB   VIBRATION  "+(vibrationEnabled ? "ON":"OFF"),w-left,panel-33,12,accent,false,1)
             }
             label(title,left,panel-84,40,white,true)
+            if r.time==0 && !browsing && !r.exploring && r.result == .playing {
+                let size=min(104,w*0.085), wide=NSAttributedString(string:"THAME",attributes:[
+                    .font:NSFont.systemFont(ofSize:size,weight:.heavy),.kern:size*0.16]).size().width
+                spaced("THAME",size,.heavy,size*0.16,left+(wide-size*0.16)/2,panel+18,white)
+            }
             let detail:String
             if r.result != .playing {
                 detail=String(format:"%@     %d / %d drones     %.2f s     %d shots",course.name,r.index,course.anchors.count,r.time,r.shots)
                     + (r.result == .clear ? String(format:"     %.0f%% accuracy",100*Double(course.minimumShots)/Double(max(r.shots,1))):"")
-            } else if r.exploring {detail="Walk the town at your own pace. Press M for the town map."}
+            } else if r.exploring {detail="Walk the town at your own pace. Press M for the town map or P for photo mode."}
             else if r.time>0 {detail=String(format:"%@     %d / %d drones     %.1f s left",course.name,r.index,course.anchors.count,90-r.time)}
             else {detail=course.briefing}
             label(detail,left,panel-111,14,white,true)

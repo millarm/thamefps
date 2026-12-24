@@ -90,6 +90,7 @@ if CommandLine.arguments.contains("--grain-study") {
 }
 
 if let i=CommandLine.arguments.firstIndex(of:"--export-outlines") {try Outlines.export(world,CommandLine.arguments[i+1]);exit(0)}
+if CommandLine.arguments.contains("--look-opening") {try lookAtOpening();exit(0)}
 if CommandLine.arguments.contains("--look-combat") {try lookAtCombat();exit(0)}
 if let i=CommandLine.arguments.firstIndex(of:"--look") {try lookAround(Array(CommandLine.arguments.dropFirst(i+1)));exit(0)}
 if CommandLine.arguments.contains("--acoustics") {try Soundscape.checkAcoustics();exit(0)}
@@ -247,6 +248,8 @@ if CommandLine.arguments.contains("--test") {
     checkAimSettings()
     checkCourses()
     checkPadNavigation()
+    Opening.check()
+    PhotoCamera.check()
     try Rumble.check()
     precondition(heading(0)=="N" && heading(-Double.pi/2)=="E" && heading(0.78)=="NW")
     precondition(streetName(spawn)=="CORNMARKET" && streetName(route.last!)=="HIGH STREET")

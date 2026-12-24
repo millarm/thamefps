@@ -321,6 +321,9 @@ final class Game: MTKView {
     private var run=Run()
     private var picker=CoursePicker()
     private var captured=false, running=false
+    private var opening:Opening?, photo:PhotoCamera?, photoKeys=Set<UInt16>(), notice=0.0, shutter=false
+    private let openingTest=CommandLine.arguments.contains("--time-opening")
+    private var openingFrames=[Double]()
     private var buttons=DesktopButtons()
     private var navigation=PadNavigation()
     private let taps=CombatTaps()
@@ -399,6 +402,12 @@ final class Game: MTKView {
         clock=displayLink(target:self,selector:#selector(drawFrame))
         clock.preferredFrameRateRange=CAFrameRateRange(minimum:30,maximum:60,preferred:60)
         clock.add(to:.main,forMode:.common)
+        if !profileMode && Opening.wanted {
+            opening=Opening(run)
+            hud.opening=0
+            equipment.apply(Run(exploring:true))
+            look(opening!.pose(0),67)
+        }
     }
     // The map's first view looks back towards the Town Hall from the
     // opposite side of the market. Let SceneKit prepare those draws before
@@ -745,7 +754,7 @@ final class Game: MTKView {
         buttons=DesktopButtons()
     }
     func toggleMap(travel:Bool=false){
-        guard running && run.exploring else {return}
+        guard running && run.exploring && photo==nil else {return}
         if travel && hud.mapOpen {run.travel(to:hud.selection);streetUpdate=0}
         hoverStop=nil
         hud.pinCursor=nil;hud.pinError=false;hud.cursorReady=false
@@ -784,6 +793,7 @@ final class Game: MTKView {
         hud.needsDisplay=true
     }
     func pause(finish:Bool=false){
+        if photo != nil {photo=nil;hud.photo=nil;photoKeys=[];display(run)}
         rumble.bind(nil,finish:finish)
         sounds.ambience.listen(nil)
         taps.bind(nil)
@@ -806,8 +816,91 @@ final class Game: MTKView {
         last=CACurrentMediaTime()
         running=true; capture(true)
     }
+    private func look(_ pose:(eye:V,yaw:Double,pitch:Double),_ field:Double) {
+        SCNTransaction.begin();SCNTransaction.animationDuration=0
+        camera.position=sc(pose.eye)
+        camera.eulerAngles=sc(V(pose.pitch,pose.yaw,0))
+        camera.camera!.fieldOfView=field
+        SCNTransaction.commit()
+    }
+    private func endOpening() {
+        guard opening != nil else {return}
+        opening=nil
+        hud.opening=nil;hud.needsDisplay=true
+        display(run)
+    }
+    private func fly(_ dt:Double) {
+        // A slow first frame must not skip part of the flight.
+        opening!.time+=min(dt,0.05)
+        if openingTest {openingFrames.append(dt)}
+        if opening!.done {
+            endOpening()
+            if openingTest {
+                let sorted=openingFrames.dropFirst(5).sorted()
+                print(String(format:"Opening flight %d frames, %.2f fps, p95 %.1f ms, worst %.1f ms",sorted.count,
+                             Double(sorted.count)/sorted.reduce(0,+),sorted[sorted.count*95/100]*1000,sorted.last!*1000))
+                fflush(stdout)
+                NSApp.terminate(nil)
+            }
+            return
+        }
+        look(opening!.pose(opening!.time),67)
+        let strength=(opening!.title*20).rounded()/20
+        if hud.opening != strength {hud.opening=strength;hud.needsDisplay=true}
+    }
+    private static let photoHint="WASD  MOVE     SPACE / C  UP AND DOWN     SCROLL  ZOOM     RETURN / CLICK  SAVE     P  LEAVE"
+    private func togglePhoto() {
+        guard profile==nil && running && run.exploring && !hud.mapOpen else {return}
+        photoKeys=[]
+        clearInput();run.cancelTaps()
+        photo=photo==nil ? PhotoCamera(run):nil
+        hud.photo=photo==nil ? nil:Self.photoHint
+        notice=0
+        hud.needsDisplay=true
+        if photo==nil {last=CACurrentMediaTime();display(run)} else {taps.bind(nil)}
+    }
+    private func takePhoto() {
+        let shape=renderSize, scale=max(1,2560/max(1,shape.width))
+        let size=CGSize(width:(shape.width*scale).rounded(),height:(shape.height*scale).rounded())
+        ContactLight.finishShots=Finish.live
+        defer {ContactLight.finishShots=false}
+        do {
+            let url=try PhotoCamera.save(ContactLight.capture.shot(renderer,sceneClock.elapsed(CACurrentMediaTime()),size,.multisampling4X))
+            hud.photo="SAVED IN PICTURES / THAME AS  "+url.lastPathComponent
+        } catch {hud.photo="THE PICTURE COULD NOT BE SAVED"}
+        notice=2.5
+        hud.needsDisplay=true
+        last=CACurrentMediaTime()
+    }
+    private func frame(_ dt:Double,_ pad:GCExtendedGamepad?) {
+        let input=Controls.gamepad(pad,settings:aim)
+        func held(_ k:UInt16)->Double {photoKeys.contains(k) ? 1:0}
+        let up=held(49)-held(8)+(pad?.rightShoulder.isPressed==true ? 1:0)-(pad?.leftShoulder.isPressed==true ? 1:0)
+        photo!.turn(input.look*(2.2*min(dt,0.1)))
+        photo!.move(V(input.move.x+held(2)-held(0),up,input.move.y+held(13)-held(1)),dt,
+                    fast:NSEvent.modifierFlags.contains(.shift) || input.sprint)
+        photo!.zoom((Double(pad?.rightTrigger.value ?? 0)-Double(pad?.leftTrigger.value ?? 0))*min(dt,0.1))
+        look((photo!.eye,photo!.yaw,photo!.pitch),photo!.field)
+        if notice>0 {
+            notice-=dt
+            if notice<=0 {hud.photo=Self.photoHint;hud.needsDisplay=true}
+        }
+    }
+    override func scrollWheel(with e:NSEvent) {
+        if photo != nil {photo!.zoom(Double(e.scrollingDeltaY)*(e.hasPreciseScrollingDeltas ? 0.004:0.05))}
+    }
     override func keyDown(with e:NSEvent){
         if profile != nil {if e.keyCode==53 {NSApp.terminate(nil)};return}
+        if opening != nil {if !e.isARepeat {endOpening()};return}
+        if photo != nil {
+            if e.isARepeat {return}
+            switch e.keyCode {
+            case 35,53:togglePhoto()
+            case 36:takePhoto()
+            default:photoKeys.insert(e.keyCode)
+            }
+            return
+        }
         if hud.aimEditor != nil {
             if let action=AimEditor.key(e.keyCode), !e.isARepeat || (125...126).contains(e.keyCode)
                 || ((123...124).contains(e.keyCode) && !hud.aimEditor!.field.toggle) {
@@ -819,6 +912,7 @@ final class Game: MTKView {
         if e.keyCode==48 && !running && !e.isARepeat {editAim();return}
         if e.keyCode==9 && !running && !e.isARepeat {toggleVibration();return}
         if e.keyCode==46 && !e.isARepeat {toggleMap();return}
+        if e.keyCode==35 && !e.isARepeat && running && run.exploring && !hud.mapOpen {togglePhoto();return}
         if hud.mapOpen {
             switch e.keyCode {
             case 126: selectStop(-1)
@@ -844,6 +938,7 @@ final class Game: MTKView {
         }
     }
     override func keyUp(with e:NSEvent){
+        photoKeys.remove(e.keyCode)
         walking.receive(e)
         buttons.receive(e,&run)
     }
@@ -855,6 +950,7 @@ final class Game: MTKView {
             return
         }
         guard captured && !hud.mapOpen else {return}
+        if photo != nil {photo!.turn(aim.mouseDelta(P(e.deltaX,-e.deltaY),0));return}
         run.turn(aim.mouseDelta(P(e.deltaX,-e.deltaY),run.zoom))
     }
     override func mouseDragged(with e:NSEvent){
@@ -898,6 +994,8 @@ final class Game: MTKView {
     }
     override func mouseDown(with e:NSEvent){
         if profile != nil {return}
+        if opening != nil {endOpening();return}
+        if photo != nil {takePhoto();return}
         if hud.mapOpen {
             let point=hud.convert(e.locationInWindow,from:nil)
             if e.modifierFlags.contains(.control) {pinClick(point)} else {mapClick(point)}
@@ -917,7 +1015,7 @@ final class Game: MTKView {
     }
     override func mouseUp(with e:NSEvent){buttons.fireButton(false,&run);hud.aimEditor?.dragging=false}
     override func rightMouseDown(with e:NSEvent){
-        guard profile==nil else {return}
+        guard profile==nil && photo==nil else {return}
         if hud.mapOpen {pinClick(hud.convert(e.locationInWindow,from:nil))}
         else if captured {buttons.mouseAim=true}
     }
@@ -938,6 +1036,21 @@ final class Game: MTKView {
         }
         if hud.mapOpen {hud.movePinCursor(Controls.gamepad(pad).look,dt)}
         let action=navigation.poll(pad,running:running,mapOpen:hud.mapOpen,editing:hud.aimEditor != nil)
+        if opening != nil {
+            if action != nil {endOpening()} else {fly(dt)}
+            return
+        }
+        if photo != nil {
+            switch action {
+            case .photo:togglePhoto()
+            case .pause:pause()
+            default:
+                if pad?.buttonA.isPressed==true && !shutter {takePhoto()}
+                frame(dt,pad)
+            }
+            shutter=pad?.buttonA.isPressed==true
+            return
+        }
         if hud.aimEditor != nil {
             let raw=pad.map{P(Double($0.rightThumbstick.xAxis.value),Double($0.rightThumbstick.yAxis.value))}
             if raw != hud.aimEditor!.raw {hud.aimEditor!.raw=raw;hud.needsDisplay=true}
@@ -952,6 +1065,7 @@ final class Game: MTKView {
         case .start:start(explore:picker.preview==nil && run.exploring)
         case .switchMode:start(explore:picker.preview != nil || !run.exploring)
         case .openMap:toggleMap()
+        case .photo:togglePhoto()
         case .cancel:if hud.mapOpen {toggleMap()} else {pause()}
         case .courseLeft:browse(-1)
         case .courseRight:browse(1)

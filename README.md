@@ -75,6 +75,14 @@ The game uses the first connected controller with an extended gamepad profile. M
 
 During combat, a quick right-trigger or X press can start and finish between two input polls. The game listens for these presses and carries one tap per action to the next physics step. Holding the trigger still gives continuous fire. Press **R** or controller **X** once to recharge a partially spent cell. Holding reload through the swap lets you continue shooting when the fresh cell latches. It will only recharge again on a new press or when empty. Multiple taps of the same button within one poll interval merge. A fresh trigger press or click during the final five simulation ticks (up to 41.7 ms) before the next shot or the end of a recharge reserves one pulse. It fires as soon as the weapon is ready, even if you have already released the button. An earlier tap expires on the next step. Cover along the firing direction, starting a new recharge or pausing cancels the reservation. Holding the trigger keeps the usual rate of fire and cannot build up extra shots. Pausing discards pending combat actions and detaches the handlers. The map and menus retain their normal button polling.
 
+## Opening flight and photo mode
+
+The game opens with a 15-second flight over the town. Press any key, click or press a controller button to skip it. It does not run when macOS is set to reduce motion, or with `--no-opening`. The route is invented. The build tests check that it meets no building and ends exactly at the first view.
+
+In Explore, press P or D-pad down for photo mode. Move with WASD or the left stick, look with the mouse or right stick, and rise or drop with Space and C or the shoulder buttons. Scroll or use the triggers to zoom. Return, a click or A saves a picture at least 2,560 pixels wide in `Pictures/Thame`, with the OpenStreetMap credit. P or Esc leaves. The camera stays within 80 m of the player and 60 m above the ground, and walls stop it.
+
+`--look-opening` draws eight moments of the flight as `build/opening-*.png`. `--time-opening` plays the flight, prints its frame rate and exits.
+
 ## Aiming settings
 
 Press **Tab** or **X** at the start, pause or results screen. Use up and down to select a row, then left and right to adjust it. You can also drag a slider or click an inversion switch. **Return / A** saves the changes on this Mac and returns to the previous menu. **Escape / B** discards them. **R / Y** previews the defaults, which you can apply or cancel.
