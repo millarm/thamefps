@@ -92,5 +92,20 @@
 "9000000031": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "inferred"},
 "9630030003": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "inferred"},
 "9316276650": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "inferred"},
-"9316341693": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "inferred"}
+"9316341693": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "inferred"},
+  "9000000229": {"wall": "#ab7456", "roof": "#554847", "doors": "centre", "front": "brick", "shapes": ["chinnor face 0 7.3 #e8e5da"], "basis": "viewed"},
+  "9000000230": {"wall": "#a65a3f", "roof": "#554847", "upperColour": "#8a4a35", "chimneys": false, "shapes": ["peak"], "basis": "viewed"},
+  "9000000179": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred"},
+  "1038748877": {"wall": "#928678", "roof": "#554847", "upper": "brick", "shapes": ["chinnor rubble 1"], "basis": "viewed"},
+  "9000000185": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred"},
+  "9000000184": {"wall": "#c18961", "roof": "#554847", "upper": "brick", "storeys": 2, "chimneys": false, "doors": [null, "left", "left", "left"], "shapes": ["wash 1", "wash 2", "stone 3", "stone 4", "chinnor chimney 2", "chinnor chimney 3", "chinnor porch 3"], "basis": "viewed"},
+  "9000000143": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "faces": "w", "storeys": 2, "doors": "right", "shapes": ["youens lean 0.1 5.6"], "basis": "viewed"},
+  "9610000005": {"wall": "#a45a3d", "roof": "#554847", "chimneys": false, "basis": "viewed"},
+  "9318472092": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "homes": 4, "chimneys": false, "doors": ["right", "left", "right", "left"], "shapes": ["chinnor upper 11.05 22 #7d4638", "chinnor gable 11.1 14.9 tiled", "chinnor gable 18 21.9 tiled", "youens lean 0.1 10.9"], "basis": "viewed"},
+  "9000000142": {"wall": "#b17151", "roof": "#554847", "upper": "brick", "doors": ["left", "left"], "front": "brick", "shapes": ["chinnor porch 1", "chinnor porch 2"], "basis": "viewed"},
+  "9318091837": {"wall": "#ab7456", "roof": "#554847", "upper": "boarding", "upperColour": "#7a766d", "front": "brick", "basis": "viewed"},
+  "9000000147": {"wall": "#98533d", "roof": "#554847", "basis": "viewed"},
+  "9000000186": {"wall": "#e8e5da", "roof": "#554847", "basis": "viewed"},
+  "9000000224": {"wall": "#e8e5da", "roof": "#6b6053", "front": "stone", "ridge": "across", "basis": "viewed"},
+  "9316371931": {"wall": "#e8e5da", "roof": "#554847", "chimneys": false, "basis": "viewed"}
 }

@@ -19,6 +19,9 @@ import simd
 ///     gablet 2.4            small white gable at the eaves above a bedroom window
 ///     clad 1 #e8e5da        boarded upper floor between brick piers. "full" after
 ///                           the colour carries it down to the ground
+///     render 0 0 7.1 0      white render on a wall of a Maple Road house, from one end to the
+///                           other as distances along and out from the front. "upper" after
+///                           them leaves the ground floor in brick
 enum SouthwestArea {
     static let kits=["youens","wentworth"], white=0xe9e6dc, half=0.82, face=0.27
     /// Places for the checks, as distances along a front and heights.
@@ -98,6 +101,9 @@ extension World {
                     let line=tint-((tint>>3)&0x1f1f1f)
                     for y in stride(from:low+0.16,to:top-0.05,by:0.16) {f.panel(0,0.027,2*w,y-0.011,y,line)}
                 }
+            case "render":
+                precondition(MapleRoad.ids.contains(id) && values.count==4,"Bad shape \(text) on \(id)")
+                mapleRender(home,id,values,words.contains("upper"),ground,height)
             default:precondition(SouthwestArea.kits.contains(words[0]),"Unknown shape \(text) on \(id)")
             }
         }
