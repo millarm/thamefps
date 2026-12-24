@@ -29,7 +29,8 @@ def check(renders):
         limits = [0,*plan['splits'],wall.length]
         a,b = limits[j:j+2]
         side = 1 if (site['home']+j)%2==0 else -1
-        point = wall.interpolate((a+b)/2+side*min(.263*(b-a),2.4))
+        shift = plan['doors'][j] if 'doors' in plan else plan.get('door',side*min(.263*(b-a),2.4))
+        point = wall.interpolate((a+b)/2+shift)
         door = np.array(point.coords[0])
         u = np.subtract(plan['b'],plan['a'])/wall.length
         n = u[::-1]*[-1,1]

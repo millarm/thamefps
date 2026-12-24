@@ -14,6 +14,11 @@ import stock
 
 
 def drives(homes):
+    fronts = {}
+    for f in Path('areas').glob('*.json'):
+        for k, v in json.loads(f.read_text()).items():
+            words = ' '.join(v.get('shapes', [])).split()
+            fronts[k] = 'porch' if any('porch' in w for w in words) else 'garage' if {'leanto', 'garage'} & set(words) else None
     for key, home in sorted(homes.items(), key=lambda pair:int(pair[0])):
         a,b = np.array([home['a'],home['b']])
         u = (b-a)/np.linalg.norm(b-a)
@@ -23,8 +28,12 @@ def drives(homes):
             if not home['drives'][j]:
                 continue
             lo,hi = limits[j:j+2]
-            door = a+u*(.5*(lo+hi)+(-1)**(int(key)+j)*min((hi-lo)*.263,2.4))
-            yield int(key),j,run,door,n,u
+            # area_doors.py may have moved the door to the other side.
+            shift = home['doors'][j] if 'doors' in home else home.get('door',(-1)**(int(key)+j)*min((hi-lo)*.263,2.4))
+            door = a+u*(.5*(lo+hi)+shift)
+            # A projecting porch leaves no step to walk round, and a garage in
+            # front of the wall closes the way round on its side.
+            yield int(key),j,run,door,n,u,() if fronts.get(key) == 'porch' else tuple(s for s in (-1,1) if s*shift>.3) if fronts.get(key) else (-1,1)
 
 
 def fit():
@@ -73,7 +82,7 @@ def fit():
     boundary = sh.Polygon(town['boundary']).buffer(0)
     out,occupied = [],[]
     totals = Counter()
-    for key,j,run,door,n,u in drives(load('homes')):
+    for key,j,run,door,n,u,sides in drives(load('homes')):
         # Leave space for the entrance step, a person, the bumpers, and the kerb.
         best = None
         for distance in np.arange(3.8,run-2.42,.25):
@@ -94,7 +103,7 @@ def fit():
             # Preserve a 94 cm corridor along one side, all the way from
             # the door to just beyond the car.
             routes = []
-            for side in (-1,1):
+            for side in sides:
                 line = sh.LineString([door+n*1.04,door+n*1.04+u*side*1.72,p+n*2.17+u*side*1.72])
                 path = line.buffer(.47)
                 if boundary.covers(path) and not avoid.query(path,predicate='intersects').size and all(path.disjoint(q) for q in occupied):

@@ -20,7 +20,11 @@ rectangle of the one it should follow. "parts" divides an outline that joins a
 house to a garage, or two houses. Its "frame" is a corner and an angle, and
 each part is a box in that frame, read from the raised cells. The first keeps
 the id. The others give their own, from 9640000500,
-and are garages or wings in the same brick unless they are marked "home".
+and are garages or wings in the same brick unless they are marked "home". A
+"wing" is a second box joined to a part, for an L shaped house.
+
+An entry with "drop" leaves out a small outline that is really the lean-to or
+garage at the front of a house, which areas/ then draws.
 
 An entry with "garage" adds a low garage or wing that no outline covers. Its
 rectangle was read from the raised cells.
@@ -127,6 +131,12 @@ def main():
             survey['buildings'].append(dict(id=row['id'], name='', height=row['height'], low=True, host=row['host'], points=corners(ring)))
             survey['roofs'][str(row['id'])] = [row['height']]*2
             print(row['id'], 'garage added', round(ring.area), 'm2')
+        elif isinstance(row, dict) and 'drop' in row:
+            assert row['drop'] in shapes
+            survey['buildings'][:] = [b for b in survey['buildings'] if b['id'] != row['drop']]
+            survey['roofs'].pop(str(row['drop']), None)
+            del shapes[row['drop']]
+            print(row['drop'], 'left out, part of a house')
         elif isinstance(row, dict):
             b = next(b for b in buildings if b['id'] == row['id'])
             if 'rect' in row:
@@ -137,6 +147,10 @@ def main():
                 for n, part in enumerate(row['parts']):
                     lo, hi, near, far = part['box']
                     ring = np.array([(lo, near), (hi, near), (hi, far), (lo, far)])@turned+(x, y)
+                    ring = sh.Polygon(ring)
+                    if 'wing' in part:
+                        lo, hi, near, far = part['wing']
+                        ring = ring.union(sh.Polygon(np.array([(lo, near), (hi, near), (hi, far), (lo, far)])@turned+(x, y)).buffer(.01, join_style='mitre')).simplify(.05)
                     one = b
                     if n:
                         assert FIRST+500 <= part['id'] < FIRST+1000 and part['id'] not in shapes
@@ -145,8 +159,8 @@ def main():
                             one.update(low=True, host=row['id'])
                         survey['buildings'].append(one)
                         survey['roofs'][str(one['id'])] = [part['height']]*2
-                    one['points'] = corners(sh.Polygon(ring))
-                    shapes[one['id']] = sh.Polygon(ring)
+                    one['points'] = corners(ring)
+                    shapes[one['id']] = ring
             for p in row.get('front', []):
                 i = int(np.argmin([np.hypot(*np.subtract(q, p)) for q in b['points']]))
                 assert np.hypot(*np.subtract(b['points'][i], p)) < 4

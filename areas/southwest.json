@@ -114,7 +114,7 @@
   "665449875": {"wall": "#9f5340", "roof": "#554847", "basis": "viewed"},
   "9000001240": {"wall": "#c18961", "roof": "#554847", "ridge": "across", "front": "hedge", "shapes": ["youens chinnor panel 3.7 7.3"], "basis": "viewed"},
   "9000001241": {"wall": "#b06548", "roof": "#554847", "front": "hedge", "shapes": ["wentworth porch:0", "youens chinnor panel 11 13.6"], "basis": "viewed"},
-  "9000001256": {"wall": "#e8e5da", "roof": "#4e5056", "basis": "viewed"},
+  "9000001256": {"wall": "#e8e5da", "roof": "#3d4045", "basis": "viewed", "faces": "ne", "homes": 1, "ridge": "across", "shapes": ["clad 1 #b5a68c full"]},
   "152664707": {"wall": "#a65a3f", "roof": "#554847", "upper": "render", "upperColour": "#e8e5da", "front": "brick", "basis": "viewed"},
   "152404834": {"wall": "#b06548", "roof": "#554847", "basis": "viewed"},
   "152404446": {"wall": "#b06548", "roof": "#554847", "front": "brick", "basis": "viewed"},
@@ -163,11 +163,10 @@
   "9630000085": {"wall": "#9f5340", "roof": "#554847", "storeys": 2, "basis": "viewed"},
   "9000001131": {"wall": "#a9624b", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "viewed"},
   "9000001206": {"wall": "#e8e5da", "roof": "#554847", "front": "stone", "chimneys": false, "shapes": ["youens west dormers 1"], "basis": "viewed"},
-  "9610000022": {"wall": "#ab7456", "upper": "brick", "homes": 1, "doors": "left", "chimneys": false, "kit": "oldtown", "shapes": ["garages 6.4 9.8 1 0.1 grey no-drive"], "basis": "viewed"},
   "9100012752": {"wall": "#b06548", "roof": "#554847", "shapes": ["veranda 0 7", "gablet 2.1"], "basis": "viewed"},
   "9100012753": {"wall": "#b06548", "roof": "#554847", "shapes": ["veranda 0 6.9", "gablet 2.1"], "basis": "viewed"},
-  "9000001116": {"wall": "#a9624b", "chimneys": false, "basis": "viewed"},
   "9314187091": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred"},
   "9640000017": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred"},
-  "665449856": {"upper": "render", "upperColour": "#e8e5da", "faces": "e", "homes": 1, "basis": "viewed"}
+  "665449856": {"upper": "render", "upperColour": "#e8e5da", "faces": "e", "homes": 1, "basis": "viewed"},
+  "9640000526": {"faces": "w", "homes": 2, "wall": "#94523d", "roof": "#554847", "upper": "brick", "ridge": "along", "shapes": ["gablet 3.9", "gablet 11.9"], "basis": "viewed"}
 }

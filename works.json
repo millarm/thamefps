@@ -12,5 +12,7 @@
 "333054963": {"kind": "unit", "faces": "n", "wall": "#7f8b8d", "shutter": "#4d6f82", "basis": "inferred"},
 "9000000560": {"kind": "shed", "faces": "e", "shutter": "#8a9294", "doors": 3, "basis": "viewed"},
 "766642522": {"kind": "office", "faces": "w", "wall": "#a65a3f", "basis": "inferred"},
-"766642523": {"kind": "office", "faces": "n", "wall": "#a65a3f", "basis": "inferred"}
+"766642523": {"kind": "office", "faces": "n", "wall": "#a65a3f", "basis": "inferred"},
+"9610000022": {"kind": "brick", "faces": "w", "wall": "#947968", "shutter": "#5f7f9c", "doors": 1, "basis": "viewed"},
+"9000001116": {"kind": "brick", "faces": "w", "wall": "#a9624b", "doors": 0, "basis": "viewed"}
 }

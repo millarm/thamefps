@@ -1319,6 +1319,21 @@ These were compared by eye with street views, and heights were read from the 202
 - **One outline, several buildings.** At (1361, 326) a house shared one half-gabled roof with its garage. They are now separate, with two low side parts. The house could not be seen clearly past a tree, so its front is inferred.
 - **Finishes.** Twenty-one houses on Stock Road and Beatrice Gardens have black window frames, set by the new `frames` colour in `areas/`. The dormers at (932, -210) are dark and the house at (893, -118) is pale brick.
 
+### Outlines that joined separate buildings
+
+These were compared by eye with street views. The gaps and wall lines were read from the 2022 lidar, to about a metre.
+
+- **Strafford Way.** The straight terrace at (681, -11) is four detached houses, set forward and back by up to two metres.
+- **Charles Drive.** The pair at (641, -92) is two houses. The two sheds in front of them were the ends of their garages, now drawn as garages under a lean-to roof.
+- **Dunbar Drive.** The block at (684, -181) and its link building are two L-shaped houses facing south-west, each with a joined roof. Their south-west fronts were only seen at an angle.
+- **Rooks Lane.** The brick workshop at (56, 234) and the flats at (50, 246) shared an outline and a front. The stepped parapet is an estimate, and the doors on the flats are generated.
+- **Fothergill Place.** The building at (-53, 234) has a blank brick wall to the road and is no longer a home. Its use is not known.
+- **Cedar Crescent.** The house at (-797, 292) has been rebuilt with tan boarding and a dark roof. Its front was mostly hidden, so one boarded gable stands for the two that show above the parked vehicles. The heights are those of the bungalow in the lidar.
+- **Lea Park.** Sheds covered the front doors at (922, -4) and (914, -2). A gabled garage and a lean-to garage replace them. The first is a room with a window in the street view.
+- **Overton Drive.** The garage buildings at (968, -124) and (971, -111) have doors.
+
+`drive_cars.py` now looks beside the door that `areas/` gives a house, not the generated one, and leaves out houses with a projecting porch. That changes the cars on driveways from 22 to 21.
+
 ### Outlines that overlap a road or neighbour
 
 The importer dropped any Ordnance Survey outline that lapped over a road or another building, even by a square metre. That lost whole blocks, such as two at St Andrews Court. It also lost one house of many pairs, where OpenStreetMap has only the other. [clipped.py](clipped.py) cuts the overlap away and keeps a piece if it holds an address no building has yet, is at least 3.8 m wide and 34 m² in area, and has a roof in the 2022 surface. This adds 26 buildings. [AbingdonClose.swift](AbingdonClose.swift) gives the terrace on Abingdon Close its garages and small front gables, seen in a comparison by eye with street views. Their sizes and colours are estimates, and the real forecourts are deeper. [standrews.py](standrews.py) fits three joined hipped roofs to the office on St Andrews Court, which had an upright gable before. The median error on survey points kept out of the fit fell from 0.68 m to 0.38 m. [StAndrewsCourt.swift](StAndrewsCourt.swift) adds its bands of windows, corner entrance and forecourt. Those follow a street view from 2008 by eye, so their sizes and colours are estimates and the paving may have changed since. [old_rows.py](old_rows.py) divides three mapped blocks into the separate roofs that the height survey shows. By the car park on Nelson Street there is a row on the pavement, two cottages set back behind a garden wall, and wings behind. On Wellington Street there is a long low white row, a taller brick house, a stone cottage, a pair and an end house. On Montrose Way there are four staggered houses and pairs, joined by low garages. Their extents were read from survey cross-sections to about a metre. Wall colours follow street views by eye, and porches, dormers and rubble walling are not modelled. The cut edges follow the neighbouring outline, so a shared wall can be up to about a metre out. Within 150 m of the Town Hall nothing is added, because that area was matched to photographs building by building.
