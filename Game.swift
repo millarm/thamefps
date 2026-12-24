@@ -392,6 +392,7 @@ final class Game: MTKView {
         surface.presentsWithTransaction=true
         keepTransaction=profileMode && CommandLine.arguments.contains("--shared-transaction")
         surface.maximumDrawableCount=2
+        TextureBinding.install(device)
         let start=CACurrentMediaTime()
         prepareMap()
         if profileMode {print("Initial preview setup ms",(CACurrentMediaTime()-start)*1000)}
@@ -622,11 +623,13 @@ final class Game: MTKView {
         let scale=hud.mapOpen ? 1:budget.scale, period=clock.targetTimestamp-clock.timestamp
         lighting.render(renderer,time,viewport,buffer,target,sampleCount,scale:scale,finished:Finish.live)
         profile?.scales.append(scale)
+        let fighting=running && !run.exploring && run.result == .playing
         buffer.addCompletedHandler { [weak self] b in
-            let cost=b.gpuEndTime-b.gpuStartTime
+            // In a fight a late frame matters more than a few pixels.
+            let cost=b.gpuEndTime-b.gpuStartTime, other=fighting ? b.gpuEndTime-now-pollWait-cost:0
             DispatchQueue.main.async { [weak self] in
                 guard let self,!self.closed,!self.hud.mapOpen else {return}
-                self.budget.complete(cost,period,drawn:scale)
+                self.budget.complete(cost,period,drawn:scale,other:other)
             }
         }
         let generation=poolGeneration

@@ -524,6 +524,28 @@ On the M4, `--live-profile --full-hd --controller-replay --course 3 --event-prob
 
 The destruction frames took less CPU time in these trials. Display latency remained similar. Two additional experiments on the same course kept the original impact calculation. Limiting direct presentation to two outstanding submissions reduced throughput to 35.00–35.03 fps. Requesting the next drawable immediately after submission delivered 52.43–52.46 fps with seven or eight long frames, similar to the original 52.43 fps with eight long frames. Both experiments were removed.
 
+### Late frames in combat
+
+A frame reaches the next refresh only if everything finishes within about 19 ms on this display. In December 2026 missed combat frames took a median of 20.7 ms from the start of drawing to the end of the GPU's work, and frames shown on time took 17.6 ms. The resolution control watched the GPU part alone, so it did not react. During a challenge it now counts the whole frame, and this reason can lower the 3D resolution to 82% at most. Exploring keeps the old rule. The HUD always keeps its own pixels.
+
+[TextureBinding.swift](TextureBinding.swift) removes a slow step. SceneKit asks each texture whether it conforms to `MTLTexture` whenever it attaches one, and the search took a fifth of the drawing time in a profile. The game adds an override to the driver's texture class that answers this directly. `--slow-binding` turns it off.
+
+One simulated controller run of each course on the M4 at 1080p, against `main` at `1ac2cbe`, on a 52.7 Hz display:
+
+| Course | Before, fps (late frames) | After, fps (late frames) |
+|---|---|---|
+| 1 | 47.06 (93) | 50.48 (34) |
+| 2 | 50.58 (58) | 52.52 (5) |
+| 3 | 48.22 (127) | 48.99 (107) |
+| 4 | 49.59 (106) | 51.68 (35) |
+| 5 | 47.16 (154) | 50.00 (76) |
+| 6 | 52.67 (1) | 52.55 (5) |
+| 7 | 50.24 (139) | 51.56 (64) |
+| 8 | 48.24 (63) | 50.44 (32) |
+| 9 | 41.66 (230) | 46.59 (125) |
+
+Most of these runs were drawn at 82%, and some frames at 76% where the GPU alone was too slow. Courses 3 and 9 still miss about one frame in eight or more. Median time from reading the controls to presentation stayed near 35.4 ms. Four alternating town tours averaged 50.22 fps against 50.06, with full resolution held for 73% of frames against 66%.
+
 ### Combat input timing
 
 In active combat [Game.swift](Game.swift) can sample controls later in the same display interval. It uses the slowest of the last 16 measurements from sampling through GPU completion. It reserves 3 ms for timing variation and gradually increases the requested delay by at most 0.25 ms per frame, up to 2.5 ms. A long render reduces the budget immediately on completion. Irregular ticks or intervals outside 15–21 ms restart the measurement. A slow drawable acquisition also cancels the delay. Menus, Explore and the map keep their existing timing.
