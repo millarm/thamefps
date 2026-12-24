@@ -8,14 +8,18 @@ import simd
 /// flight paths and the number of birds are artistic choices.
 enum Life {
     /// Moves leaves around their modelled place. Trunks, collision and the
-    /// saved shadows stay still, so the movement stays below about 12 cm.
+    /// saved shadows stay still, so the movement stays below about 12 cm. It
+    /// fades out between 24 and 36 m from the camera.
     static let sway=Daylight.late ? """
         #pragma body
         float3 rooted=(scn_node.modelTransform*float4(_geometry.position.xyz,1.0)).xyz;
         float front=dot(rooted.xz,float2(0.88,0.47));
+        float near=1.0-smoothstep(24.0,36.0,distance(rooted,scn_frame.inverseViewTransform[3].xyz));
+        if (near>0.0) {
         float gust=sin(front*0.13-scn_frame.time*1.05);
         float flutter=sin(dot(rooted,float3(3.1,2.3,2.7))-scn_frame.time*5.3)*(0.6+0.4*gust);
-        _geometry.position.xyz+=float3(0.88,-0.05,0.47)*(0.055*gust)+float3(-0.30,0.55,0.62)*(0.021*flutter);
+        _geometry.position.xyz+=near*(float3(0.88,-0.05,0.47)*(0.055*gust)+float3(-0.30,0.55,0.62)*(0.021*flutter));
+        }
         """:nil
     /// Share of the sun left by passing cloud. Broad patches cross the town
     /// at 7 m/s. The painted sky does not move with them.
