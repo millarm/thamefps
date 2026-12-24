@@ -12,10 +12,12 @@ import simd
 ///     surround 1   white Georgian door case with a small pediment
 ///     attic 3      that many flat-topped white dormers, evenly spaced
 ///     store 1      brick store beside the front door under its own lean-to roof
+///     ledge        thin flat canopy over every front door, as on the tall pairs of
+///                  Beatrice Gardens. It takes no number
 ///
 /// Positions follow the game's own doors, windows and roofs. Sizes are estimates.
 enum PickenfieldArea {
-    static let kits=["lea","chinnor","west","youens","wentworth"], own:Set<String>=["awning","surround","attic","store"]
+    static let kits=["lea","chinnor","west","youens","wentworth"], own:Set<String>=["awning","surround","attic","store","ledge"]
     static let white=0xe9e6dc, dark=0x40352f, lead=0x85898c, awning=0.95, bay=0.55, store=1.35
     /// Places for the checks: roofs as (house, x, height) and solid parts as (house, x, depth).
     static var roofs=[(Int,Double,Double)](), solids=[(Int,Double,Double)](), dormers=0
@@ -62,6 +64,17 @@ extension World {
         }
         for text in house.shapes ?? [] {
             let words=text.split(separator:" ").map(String.init)
+            if words[0]=="ledge" {
+                for j in 1...home.runs.count {
+                    let h=TowerseyHouse(self,home,id,j,ground,height), low=h.head+0.16, w=min(1.7,2*min(h.door-h.left,h.right-h.door)-0.05)
+                    part(h.door) { f in
+                        f.box(0,0.36,w,0.72,low,low+0.12,PickenfieldArea.lead)
+                        f.box(0,0.725,w,0.03,low-0.02,low+0.13,white)
+                    }
+                    PickenfieldArea.roofs.append((id,h.door,ground+low))
+                }
+                continue
+            }
             guard PickenfieldArea.own.contains(words[0]), let number=Int(words[1]) else {continue}
             if words[0]=="attic" {
                 guard let roof=roofs[id] else {preconditionFailure("No roof for the dormers on \(id)")}
@@ -128,6 +141,7 @@ func checkPickenfieldArea(_ world:World) {
         let count=world.homes[id]!.runs.count
         for text in house.shapes ?? [] where !PickenfieldArea.kits.contains(where:{text.hasPrefix($0+" ")}) {
             let words=text.split(separator:" ").map(String.init), number=words.count==2 ? Int(words[1]) ?? 0:0
+            if text=="ledge" {continue}
             precondition(PickenfieldArea.own.contains(words[0]) && number>0 && (words[0]=="attic" || number<=count),"Bad shape \(text) on \(id)")
         }
     }

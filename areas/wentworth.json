@@ -110,5 +110,6 @@
 "9000000678": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "inferred"},
 "9000000675": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "inferred"},
 "804890548": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "basis": "inferred"},
-"804889533": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "basis": "inferred"}
+"804889533": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "basis": "inferred"},
+"9000000539": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "faces": "w", "homes": 8, "shapes": ["porch"], "chimneys": false, "basis": "viewed"}
 }
