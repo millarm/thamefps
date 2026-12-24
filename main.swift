@@ -123,6 +123,7 @@ if CommandLine.arguments.contains("--test") {
     checkSouthernWorks()
     checkPearce()
     checkPlayground()
+    checkPlaySpots()
     Crescent.check(world)
     try ParkStreet.check(world)
     try College.check(world)

@@ -359,7 +359,7 @@ private extension Front {
     }
 }
 
-private extension Front {
+extension Front {
     func pyramid() {
         let post=pos(0,0,4.87)
         rod(pos(0,0,-0.16),post,0.101,PlayArea.steel)

@@ -1508,6 +1508,19 @@ The built-in tests walk both entrances in both directions with simulated analogu
 
 On the M4 at 1920 × 1080 the map replay presented all 816 frames at 52.51 fps. All 16 travel confirmations took 18.97 ms each. The 21-location rotation test presented 2,650 frames at 52.39 fps. Southern Road Rec took 37.95 ms to enter, followed by 126 frames at 52.70 fps. Ten intervals across the tour exceeded 25 ms, with a 132.82 ms hitch on arrival at the Elms Park footway. The simulated controller replay cleared Business Park in 20 shots with 80 shield remaining. It presented 1,478 frames at 52.53 fps with five intervals over 25 ms. These are individual runs on the attached display.
 
+### Smaller play areas
+
+[PlaySpots.swift](PlaySpots.swift) draws six public play areas besides Elms Park, and the ground where a seventh stood. Outlines, gates, benches and the 11 pieces and zip wire at Queen Elizabeth Circle are © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Street views were compared by eye.
+
+- **Queen Elizabeth Circle (297, -597).** Orange swing hoops and a timber frame show over the Tythrop Way hedge. Every piece stands where it is mapped, but its size, colours and direction are otherwise estimates, as is the style of the low fence.
+- **Saxon Square (-965, -259).** The timber climber, pale bed with a raised edge, boulders and roadside hedge were seen. The beam and springer are approximate.
+- **Pickenfield (1331, 558) and Pearce Way (1286, 914).** Pale ground with dark mats and red-topped units, and dark ground with a green and blue unit, were seen from the road. The views were not sharp enough to identify the equipment.
+- **Churchill Crescent (1062, 47).** Not seen. The council's [play area strategy](https://thametowncouncil.gov.uk/wp-content/uploads/2021/04/11a.-Play-Area-Strategy.pdf) classes it as a local equipped area, so the climber and swings are a guess.
+- **Michaelis Road (-523, -270).** Not seen, and only its outline is drawn.
+- **Southern Road (-266, 72).** The council's [May 2026 answers](https://www.thametowncouncil.gov.uk/wp-content/uploads/2026/05/FAQs-Project-Link-May-2026.pdf) say the youth centre car park replaces this play area. The [December 2026 aerial](https://www.thametowncouncil.gov.uk/wp-content/uploads/2026/12/8eeb43ed-bf39-d394-ab5d-4ae226cd5415.jpg) shows stripped soil and broken surfacing. Projected through the camera in `check_works.py`, that ground falls on the mapped play area. The edges, heaps and track marks are approximate.
+
+The skate park lies north of Tythrop Way, outside the ring road, and is not drawn.
+
 ### Southern Road construction site
 
 From Explore stop 16, head northwest across the recreation ground to the fenced site at its northern edge. **Works** on the map marks the closed area. Follow Southern Road to the Scout Hall access lane for the roadside view. The in-game banner reflects the advertised opening date in the [November site photograph](https://www.thametowncouncil.gov.uk/wp-content/uploads/2026/11/470a72c4-cb7e-bdc7-00be-fa22060a752f.jpg).

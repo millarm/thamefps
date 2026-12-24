@@ -20,7 +20,7 @@ struct Frontages:Decodable {
         let beside=try JSONDecoder().decode([Hedge].self,from:Data(contentsOf:folder.appendingPathComponent("hedges.json")))
         roadside=beside.count
         fences=beside.filter{$0.fence==true}.map{($0.a,$0.b,min($0.height,1.85))}
-        local=Frontages(chimneys:found.chimneys,boundaries:found.boundaries+MapleRoad.hedge(roads)
+        local=Frontages(chimneys:found.chimneys,boundaries:found.boundaries+MapleRoad.hedge(roads)+PlaySpots.hedge
             + beside.filter{$0.fence != true}.map{Boundary(a:$0.a,b:$0.b,height:$0.height,hedge:true,home:0)},tiled:found.tiled,
             rendered:found.rendered,clad:found.clad)
     }
