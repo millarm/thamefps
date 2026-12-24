@@ -22,9 +22,12 @@ import simd
 ///     sweep                     tiles that come down over a low front, with one gabled dormer. Only
 ///                               where the fitted roof leaves no room for upper windows
 ///     course                    projecting course of brick between the floors
+///     frame 0 4.7               dark timbers on the wall above the ground floor, broken at the windows.
+///                               "full" starts them at the ground and "gable" at the eaves. They
+///                               follow the wall up into a gable where the roof has one
 ///     battlements 7.8           crenellated parapet round a flat roof of that depth
 enum OldtownArea {
-    static let kits=["west","chinnor","youens"], own:Set<String>=["villa","garages","sweep","course","battlements"]
+    static let kits=["west","chinnor","youens"], own:Set<String>=["villa","garages","sweep","course","frame","battlements"]
     static let paints=["brown":0x6b4634,"green":0x33483c,"red":0x8d3a33,"grey":0x8d9a94]
     static let wing=0.45, white=0xe9e6dc, stone=0xcdbf9f, lead=0x85898c
     /// Solid parts as (house, distance along, depth), and dormers as places above the roof.
@@ -116,6 +119,44 @@ extension World {
                     let h=TowerseyHouse(self,home,id,number,ground,height)
                     guard h.upper != nil else {continue}
                     part((h.left+h.right)/2) {f in f.box(0,0.03,h.width,0.06,h.storey-0.02,h.storey+0.09,brick)}
+                }
+            case "frame":
+                let a=max(0,values[0]), b=min(distance(home.a,home.b),values[1]), mid=(a+b)/2
+                let line=TreesArea.skyline(home,roofs[id],height), bottom=survey.height(home.point(mid,0))-ground+0.28
+                let number=home.limits.lastIndex{$0<=mid}!+1, first=TowerseyHouse(self,home,id,min(number,home.runs.count),ground,height)
+                let low=words.contains("full") ? bottom:words.contains("gable") ? height-0.12:first.storey
+                // Doors and windows of the shared front, as (middle, half width, bottom, top).
+                var gaps=[(x:Double,w:Double,low:Double,high:Double)]()
+                for number in 1...home.runs.count {
+                    let h=TowerseyHouse(self,home,id,number,ground,height), side=min(1.28,h.width*0.2)
+                    gaps += [(h.door,0.62,h.base-0.3,h.head+0.2),(h.main,h.window/2+0.1,h.base+0.68,h.head+0.1)]
+                    if let u=h.upper {
+                        gaps.append((h.main,h.window/2+0.1,u.lowerBound-0.14,u.upperBound+0.1))
+                        gaps.append((h.door,side/2+0.1,u.lowerBound,u.upperBound+0.1))
+                    }
+                    if h.width>8.05 {gaps += [((h.left+h.right)/2,0.64,h.base+0.95,h.head+0.1),((h.left+h.right)/2,0.64,h.storey+0.78,height-0.2)]}
+                }
+                func top(_ x:Double)->Double {TreesArea.height(line,x)-0.12}
+                let posts=max(2,Int(((b-a)/1.15).rounded())), dark=0x39322d, w=0.075
+                part(mid) { f in
+                    /// Draw a timber from p to q along one axis, except across the gaps.
+                    func timber(_ from:Double,_ to:Double,_ cuts:[(Double,Double)],_ draw:(Double,Double)->Void) {
+                        var at=from
+                        for cut in cuts.sorted(by:{$0.0<$1.0}) {
+                            if cut.0-at>0.12 {draw(at,min(cut.0,to))}
+                            at=max(at,cut.1)
+                            if at>=to {return}
+                        }
+                        if to-at>0.12 {draw(at,to)}
+                    }
+                    for i in 0...posts {
+                        let x=max(a+w,min(b-w,a+(b-a)*Double(i)/Double(posts)))
+                        timber(low,min(top(x-w),top(x+w)),gaps.filter{abs($0.x-x)<$0.w+w}.map{($0.low,$0.high)}) {f.panel(x-mid,0.036,2*w,$0,$1,dark)}
+                    }
+                    let rails=words.contains("gable") ? [height-0.12]:(words.contains("full") ? [bottom+0.1]:[])+[first.storey,height-0.2]
+                    for y in rails {
+                        timber(a,b,gaps.filter{$0.low<y+w && $0.high>y-w}.map{($0.x-$0.w,$0.x+$0.w)}) {f.panel(($0+$1)/2-mid,0.038,$1-$0,y-w,y+w,dark)}
+                    }
                 }
             case "battlements":
                 let length=distance(home.a,home.b), depth=values[0], tint=brick
@@ -222,6 +263,7 @@ func checkOldtownArea(_ world:World) {
             let words=text.split(separator:" ").map(String.init), numbers=words.compactMap(Double.init).count
             precondition(OldtownArea.own.contains(words[0]) || OldtownArea.kits.contains(words[0]) && words.count>1,"Unknown shape \(text) on \(id)")
             precondition(words[0] != "garages" || numbers==4,"Bad \(text) on \(id)")
+            precondition(words[0] != "frame" || numbers==2,"Bad \(text) on \(id)")
             precondition(words[0] != "battlements" || numbers==1,"Bad \(text) on \(id)")
         }
     }
