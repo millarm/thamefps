@@ -1560,7 +1560,7 @@ final class World {
         let factory=warehouse(b)
         let block=Office.blocks.first{$0.id==b.id}
         let office=block != nil
-        let flats=[220455263,729714144,729714172].contains(b.id)
+        let flats=[220455263,729714144,729714172,9610000009].contains(b.id)
         let home=homes[b.id]
         let peak=home==nil ? 0:roofs[b.id]?.vertices.map(\.z).max() ?? 0
         let pitchedHome=home != nil && roofs[b.id]?.pitchedHome==true
@@ -1765,7 +1765,7 @@ final class World {
                 let upper=home==nil ? nil:Home.upperWindow(base,h,peak)
                 for f in 0..<max(floors,upper==nil ? 1:2) {
                     if storefront && f==0 {continue}
-                    let door=home==nil && Annexes.parent[b.id]==nil && f==0 && j==count/2
+                    let door=home==nil && b.id != 9610000009 && Annexes.parent[b.id]==nil && f==0 && j==count/2
                     let level=f==1 ? upper:nil
                     let row=Double(f)*pitch+shift
                     let bottom=level?.lowerBound ?? (row+(door ? 0.06:0.84))

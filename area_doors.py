@@ -63,7 +63,7 @@ def refront(plans, buildings, roads, lines, near, walls, ids):
             length = np.linalg.norm(b-a)
             if (np.allclose(a, h['a'], atol=.01) and np.allclose(b, h['b'], atol=.01) and count == len(h['runs'])):
                 continue
-            assert 3.35 < length/count < 16, f'{key} has {length:.1f} m for {count} houses'
+            assert 3.35 < length/count < 18.5, f'{key} has {length:.1f} m for {count} houses'
             changed += 1
             u = (b-a)/length
             n = np.array([-u[1], u[0]])

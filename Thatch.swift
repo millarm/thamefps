@@ -3,6 +3,8 @@ import simd
 
 enum Thatch {
     static let id=153916967
+    static let reed=0x675039
+    static var cottages=0
     static let dormers=[12.48,17.1,24.45]
     // Blend between the five roof surveys without losing the deep eyebrow
     // above each attic window. Distances run from the tiled end of the pub.
@@ -254,4 +256,43 @@ func checkThatch() {
     precondition(board.material == .wood)
     precondition(world.unobstructed(v(f.point(5,1.12),ground+1.68),v(f.point(26,1.12),ground+1.68)))
     print("Validated The Thatch roof steps, attic and street glazing, entrance and footway")
+}
+
+extension Roof {
+    /// A reed coat over the surveyed slopes. The coat thickness, the depth
+    /// of the eaves and the ridge band are estimates from street views.
+    func thatchTrim(_ f:Front,_ height:Double) {
+        Thatch.cottages+=1
+        let points=positions(height,height), rim=overhang(points)
+        let coat=V(0,0.24,0), edge=V(0,0.40,0), reed=Thatch.reed
+        // The usual overhang is 0.23 m. Reed eaves reach about twice as far.
+        let outer=points.indices.map{points[$0]+(rim[$0]-points[$0])*1.9}
+        let top=points.indices.map{outer[$0]+coat}
+        for i in stride(from:0,to:faces.count,by:3) {
+            f.m.tri(top[faces[i]],top[faces[i+2]],top[faces[i+1]],reed)
+        }
+        for i in stride(from:0,to:edges.count,by:2) {
+            let a=edges[i], b=edges[i+1]
+            f.m.quad(top[a],top[b],top[b]-edge,top[a]-edge,reed)
+            f.m.quad(points[a]-V(0,0.16,0),points[b]-V(0,0.16,0),top[b]-edge,top[a]-edge,0x41362f)
+        }
+        for (start,end) in ridgeRuns() {
+            let a=top[start], b=top[end], axis=normalize(b-a)
+            // The band lies along both slopes, so find the fall on each side.
+            for i in stride(from:0,to:faces.count,by:3) {
+                let c=(0..<3).map{faces[i+$0]}
+                guard c.contains(start) || c.contains(end) else {continue}
+                let n=cross(top[c[1]]-top[c[0]],top[c[2]]-top[c[0]])
+                guard length(n)>1e-6, abs(dot(normalize(n),axis))<0.05 else {continue}
+                var fall=normalize(cross(axis,normalize(n)))
+                if fall.y>0 {fall = -fall}
+                guard fall.y < -0.2 else {continue}
+                let up=V(0,0.09,0), l=a+up, r=b+up, down=fall*0.55
+                f.m.quad(l,r,r+down,l+down,reed)
+                f.m.quad(r,l,l+down,r+down,reed)
+                f.m.quad(l+down,r+down,r+down-up,l+down-up,0x4a3b2c)
+                f.m.quad(r+down,l+down,l+down-up,r+down-up,0x4a3b2c)
+            }
+        }
+    }
 }

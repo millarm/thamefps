@@ -29,6 +29,8 @@ polys=[sh.Polygon(b['points']).buffer(0) for b in buildings]
 yards={int(k) for k in json.loads(Path('yard_garages.json').read_text())}
 # Industrial units and offices, drawn by Works.swift.
 yards|={int(k) for k in json.loads(Path('works.json').read_text())}
+# The end of a block of flats, which has no door of its own.
+yards.add(9610000009)
 # Buildings with their own models on Upper High Street.
 yards|={int(k) for k in re.findall(r'^        (\d{10}):',Path('UpperNorth.swift').read_text(),re.M)}
 bt=sh.STRtree(polys)

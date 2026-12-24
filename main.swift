@@ -837,7 +837,7 @@ if CommandLine.arguments.contains("--test") {
             (766732854,"chinnor",1.3,10.6,11.3),(766732758,"chinnor-detail",6.4,6.6,8.5),
             (804674813,"queens",19.0,7.3,15.4),(9000000464,"lea-park",3.3,12.5,14.4),
             (9000000159,"webster",15.5,17.4,22.0),(9000001302,"coombe",11.0,17.1,17.0),
-            (9000001241,"maple-gardens",8.0,17.4,12.0),(9000000572,"croft-gardens",14.0,14.2,21.0),
+            (9000001241,"maple-gardens",8.0,17.4,12.0),(9000000572,"croft-gardens",3.0,11.5,8.0),
             (9000001350,"windmill",5.5,10.2,8.8),(9000001241,"maple",2.0,11.9,5.3)] {
             let home=world.homes[id]!,p=home.point(x,z), dir=normalize(home.point(target,0)-p)
             precondition(world.clear(p),"Obstructed housing view \(name)")

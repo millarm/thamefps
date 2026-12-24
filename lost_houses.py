@@ -13,7 +13,7 @@ and angle in radians. The angle is kept, and the position and size are fitted.
 Such a house may be a little narrower, because its neighbours' outlines lap
 over it.
 
-An entry with an "id" corrects an outline in survey.json. "front" moves the
+An entry with an "id" corrects an outline in survey.json, or an OpenStreetMap one in town.json. "front" moves the
 front wall of a row whose outline covers only the back of the houses. "rect" is
 for an outline that straddles two houses of a stepped row, and gives the rough
 rectangle of the one it should follow. "parts" divides an outline that joins a
@@ -115,9 +115,10 @@ def main():
     mapped = {b['id'] for b in town['buildings']}
     buildings = town['buildings']+survey['buildings']
     shapes = {b['id']: sh.Polygon(b['points']).buffer(0) for b in buildings}
+    remapped = False
     for row in load('lost_houses'):
         if isinstance(row, dict):
-            b = next(b for b in survey['buildings'] if b['id'] == row['id'])
+            b = next(b for b in buildings if b['id'] == row['id'])
             if 'rect' in row:
                 b['points'] = corners(sh.Polygon(rect(settle(row['rect'], grid)[0])))
             if 'parts' in row:
@@ -141,8 +142,11 @@ def main():
                 assert np.hypot(*np.subtract(b['points'][i], p)) < 4
                 b['points'][i] = p
             shapes[row['id']] = sh.Polygon(b['points'])
+            remapped |= row['id'] in mapped
             assert shapes[row['id']].is_valid
             print(row['id'], 'outline corrected, now', round(shapes[row['id']].area), 'm2')
+    if remapped:
+        Path('town.json').write_text(json.dumps(town, separators=(',', ':'), ensure_ascii=True))
     ways = [sh.LineString(r['points']).buffer(r['width']/2+(.1 if r['width'] >= 3.5 else .3)) for r in town['roads']]
     made = []
     for n, centre in enumerate(load('lost_houses')):
