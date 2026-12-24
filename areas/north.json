@@ -96,7 +96,7 @@
 "734235763": {"wall": "#b06548", "roof": "#554847", "upper": "brick", "basis": "viewed"},
 "9630012002": {"wall": "#a65a3f", "roof": "#494850", "upper": "brick", "chimneys": false, "basis": "viewed"},
 "9630000002": {"wall": "#ab7456", "roof": "#554847", "upper": "brick", "kit": "chinnor", "doors": ["centre", "right"], "ridge": "pitched", "front": "stone", "shapes": ["paint 2", "porch 1", "porch 2", "front 12.4 17.9 2.3 #e8e5da", "front 18.5 24.2 2.3 #e8e5da"], "basis": "viewed"},
-"734235761": {"wall": "#b06548", "roof": "#554847", "upper": "brick", "shapes": ["lea gablet"], "basis": "viewed"},
+"734235761": {"wall": "#b06548", "roof": "#554847", "upper": "brick", "shapes": ["lea gablet"], "basis": "viewed", "doors": "right"},
 "734235760": {"wall": "#b06548", "roof": "#554847", "upper": "brick", "basis": "viewed"},
 "9000000010": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "shapes": ["towersey porch 1"], "basis": "viewed"},
 "734240273": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "shapes": ["west bay 1 tiled"], "front": "brick", "basis": "viewed"},

@@ -9,6 +9,8 @@ struct LocalHouse:Decodable {
     enum Upper:String,Decodable {case render, boarding, brick}
     /// Colours as "#rrggbb".
     let wall,roof,upperColour:String?
+    /// The window frames at the front, where they are not white.
+    var frames:String?=nil
     /// The finish above the ground floor.
     let upper:Upper?
     /// Names of shapes that the neighbourhood's Swift file draws.
@@ -79,7 +81,7 @@ extension Areas {
     static func extend(_ rows:[Annexes]) {
         for row in rows where row.parts[1].home != nil {
             guard let house=houses[row.id], houses[row.annex]==nil else {continue}
-            houses[row.annex]=LocalHouse(wall:house.wall,roof:house.roof,upperColour:house.upperColour,upper:house.upper,
+            houses[row.annex]=LocalHouse(wall:house.wall,roof:house.roof,upperColour:house.upperColour,frames:house.frames,upper:house.upper,
                                          shapes:house.second,kit:house.kit,chimneys:house.chimneys,basis:house.basis)
             area[row.annex]=area[row.id]
         }
@@ -129,7 +131,7 @@ func checkAreas(_ world:World) {
     for (id,house) in Areas.houses {
         precondition(world.homes[id] != nil,"Local details for a missing house \(id)")
         precondition(["viewed","inferred"].contains(house.basis),"House \(id) needs a basis")
-        for text in [house.wall,house.roof,house.upperColour] where text != nil {precondition(Areas.colour(text) != nil,"Bad colour \(text!)")}
+        for text in [house.wall,house.roof,house.upperColour,house.frames] where text != nil {precondition(Areas.colour(text) != nil,"Bad colour \(text!)")}
         // Every front door stays reachable past any added shape.
         let home=world.homes[id]!, limits=home.limits
         for j in home.runs.indices where home.runs[j]>1.3 {

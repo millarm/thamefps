@@ -46,9 +46,10 @@ extension World {
                 }
                 // One wide boarded dormer with a level top.
                 let e=w-0.72, foot=slope(face)-0.06, roof=crown+0.10
-                f.box(0,face/2,2*e,face,foot,roof-0.1,white)
+                let board=Areas.colour(Areas.houses[id]?.upperColour)
+                f.box(0,face/2,2*e,face,foot,roof-0.1,board ?? white)
                 f.box(0,face/2+0.06,2*e+0.28,face+0.12,roof-0.1,roof,dark)
-                for y in stride(from:foot+0.24,to:roof-0.14,by:0.17) {f.box(0,face+0.004,2*e,0.008,y-0.006,y+0.006,0xc9c5b8)}
+                for y in stride(from:foot+0.24,to:roof-0.14,by:0.17) {f.box(0,face+0.004,2*e,0.008,y-0.006,y+0.006,board.map{$0==0xe9e6dc ? 0xc9c5b8:0x2e2925} ?? 0xc9c5b8)}
                 for s in [-1.0,1.0] {
                     let x=s*e*0.5, head=roof-0.24, sill=max(foot+0.42,head-1.25)
                     nelsonSash(f,x,1.62,sill,head,face+0.03,probe,id+k*7+Int(s),lights:3)

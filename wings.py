@@ -4,7 +4,10 @@ roofs.py gives each outline one ridge. An L or T shaped house has a ridge along
 each wing. Split the outline into the largest rectangles that fit inside it,
 give each a hipped or gabled roof at one pitch, and keep the highest at every
 point. A joined roof replaces the single one only if it is clearly closer to
-survey pixels that were left out of the fit.
+survey pixels that were left out of the fit. An entry in areas/ with "ridge":
+"joined" records hipped wings seen from the street. It needs no such gain, but
+the roof must still fit the pixels. With "storeys": 2 its eaves are at least
+4.65 m up, as in area_roofs.py, under the same ridge.
 """
 import itertools
 import json
@@ -188,7 +191,7 @@ def mesh(local, axes, parts, base, slope):
                 faces=[int(i) for f in triangles for i in f], edges=[int(i) for e in rim for i in e])
 
 
-def search(b, transform, current):
+def search(b, transform, current, hipped=False, floors=None):
     """Fit on four pixels in five and return both errors on the fifth.
 
     Mapped outlines can sit a metre or so away from the survey. Each roof looks
@@ -199,7 +202,7 @@ def search(b, transform, current):
     if split is None:
         return None
     axes, boxes, local = split
-    options = [[planes(k, h) for k, h in zip(boxes, hips)] for hips in itertools.product((True, False), repeat=len(boxes))]
+    options = [[planes(k, h) for k, h in zip(boxes, hips)] for hips in itertools.product((True,) if hipped else (True, False), repeat=len(boxes))]
     new = old = None
     for shift in itertools.product(np.arange(-1.5, 1.6, .5), repeat=2):
         data = R.samples(sh.transform(poly, lambda c: c+shift), transform)
@@ -227,6 +230,9 @@ def search(b, transform, current):
     if new is None or old is None:
         return None
     _, after, parts, base, slope, shift = new
+    if floors == 2 and base < 4.65:
+        top = max(min(k[2]-k[0], k[3]-k[1]) for k in boxes)/2
+        base, slope = 4.65, slope-(4.65-base)/top
     before = old[1][np.isfinite(old[1])]
     if len(before) < 6:
         return None
@@ -248,6 +254,7 @@ if __name__ == '__main__':
     source = ''.join(f.read_text() for f in Path('.').glob('*.swift') if f.name != 'MapleRoad.swift')
     custom = {int(k.replace('_', '')) for k in re.findall(r'\b\d[\d_]{5,}\b', source)}
     custom |= {r['id'] for r in load('annexes')}
+    seen = {k: v.get('storeys') for f in Path('areas').glob('*.json') for k, v in json.loads(f.read_text()).items() if v.get('ridge') == 'joined'}
     result, rows, tried, failed, tested = {}, [], 0, [], []
     for b in town['buildings']+survey['buildings']:
         key = str(b['id'])
@@ -255,13 +262,13 @@ if __name__ == '__main__':
             continue
         if 'wing' in homes.get(key, {}) or 'garageRun' in homes.get(key, {}):
             continue
-        found = search(b, original if b['id'] in mapped else derived, models[key])
+        found = search(b, original if b['id'] in mapped else derived, models[key], key in seen, seen.get(key))
         if not found:
             continue
         tried += 1
         tested.append((found[0].mean(), found[1].mean()))
         before, after, hips, base, slope, shift, build = found
-        if after.mean() > .7 or after.mean() > before.mean()-.1:
+        if after.mean() > .7 or after.mean() > before.mean()-.1 and key not in seen:
             continue
         roof = build()
         if roof is None:
@@ -269,6 +276,7 @@ if __name__ == '__main__':
             continue
         result[key] = roof
         rows.append((len(before), before.mean(), after.mean(), base, slope, sum(hips)/len(hips), np.hypot(*shift), key))
+    assert set(seen) <= set(result), set(seen)-set(result)
     e = np.array([r[:7] for r in rows])
     print(tried, 'homes with wings tested,', len(result), 'given a joined roof,', len(failed), 'without a clean mesh', failed[:8])
     print('reserved pixels', int(e[:, 0].sum()), 'mean error before and after', np.average(e[:, 1:3], axis=0, weights=e[:, 0]).round(2))
