@@ -149,7 +149,7 @@
 "9321497174": {"wall": "#ab7456", "roof": "#554339", "upper": "brick", "shapes": ["towersey canopy 1"], "basis": "viewed"},
 "9000000651": {"wall": "#ab7456", "roof": "#554339", "upper": "brick", "shapes": ["lea leanto"], "basis": "inferred"},
 "9000000637": {"wall": "#ab7456", "roof": "#554339", "upper": "brick", "shapes": ["chalet", "no-drive"], "basis": "viewed", "homes": 4, "doors": ["left", "right", "left", "right"]},
-"9322182109": {"wall": "#a65a3f", "roof": "#554339", "upper": "brick", "basis": "viewed", "homes": 1},
+"9322182109": {"wall": "#a65a3f", "roof": "#554339", "upper": "brick", "basis": "viewed", "homes": 1, "faces": "s", "ridge": "joined", "shapes": ["lea leanto"], "storeys": 2},
 "9322562101": {"wall": "#ab7456", "roof": "#554339", "upper": "brick", "shapes": ["towersey canopy 1"], "basis": "viewed", "faces": "sw"},
 "9000000613": {"wall": "#ab7456", "roof": "#554339", "upper": "brick", "basis": "viewed"},
 "9000000610": {"wall": "#ab7456", "roof": "#554339", "upper": "brick", "basis": "viewed"},
@@ -178,5 +178,6 @@
   "9640000528": {"wall": "#ab7456", "roof": "#554339", "upper": "brick", "homes": 1, "faces": "nw", "ridge": "along", "shapes": ["lea leanto"], "basis": "viewed"},
   "9640000529": {"wall": "#ab7456", "roof": "#554339", "upper": "brick", "homes": 1, "faces": "nw", "ridge": "along", "shapes": ["lea leanto"], "basis": "inferred"},
   "9640000530": {"wall": "#ab7456", "roof": "#554339", "upper": "brick", "homes": 1, "faces": "nw", "ridge": "along", "doors": "right", "shapes": ["lea leanto"], "basis": "viewed"},
-  "9640000531": {"wall": "#c18961", "roof": "#554339", "upper": "brick", "homes": 1, "faces": "sw", "ridge": "joined", "storeys": 2, "basis": "viewed"}
+  "9640000531": {"wall": "#c18961", "roof": "#554339", "upper": "brick", "homes": 1, "faces": "sw", "ridge": "joined", "storeys": 2, "basis": "viewed"},
+  "9640000532": {"wall": "#a65a3f", "roof": "#554339", "upper": "brick", "homes": 1, "faces": "s", "ridge": "across", "shapes": ["lea leanto"], "basis": "viewed"}
 }
