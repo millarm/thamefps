@@ -323,7 +323,7 @@ final class Game: MTKView {
     private var captured=false, running=false
     private var opening:Opening?, photo:PhotoCamera?, photoKeys=Set<UInt16>(), notice=0.0, shutter=false
     private let openingTest=CommandLine.arguments.contains("--time-opening")
-    private var openingFrames=[Double]()
+    private var openingFrames=[Double](), rehearsal=0, standing=P.zero
     private var buttons=DesktopButtons()
     private var navigation=PadNavigation()
     private let taps=CombatTaps()
@@ -823,6 +823,39 @@ final class Game: MTKView {
         camera.camera!.fieldOfView=field
         SCNTransaction.commit()
     }
+    /// Drive photo mode through the real key and mouse handlers.
+    private func rehearse() {
+        defer {rehearsal+=1}
+        func key(_ code:UInt16,_ down:Bool=true) {
+            let e=DesktopButtons.event(code,down,ProcessInfo.processInfo.systemUptime)
+            if down {keyDown(with:e)} else {keyUp(with:e)}
+        }
+        switch rehearsal {
+        case 1:
+            precondition(hud.opening==nil && !running)
+            opening=Opening(run);hud.opening=0;key(1)
+            precondition(opening==nil && !running && hud.opening==nil,"Any key must skip the flight")
+        case 3:start(explore:true);capture(false)
+        case 10:
+            standing=run.position
+            key(35);precondition(photo != nil && hud.photo != nil)
+            key(13);key(49)
+        case 70:
+            key(13,false);key(49,false)
+            precondition(photo!.eye.y>run.eye.y+2 && run.position==standing,"The photo camera must move and the player must not")
+            PhotoCamera.folder=URL(fileURLWithPath:"build/photos")
+            key(36)
+            precondition(hud.photo!.hasPrefix("SAVED"),hud.photo!)
+        case 75:key(35);precondition(photo==nil && hud.photo==nil && running)
+        case 80:
+            key(35);pause()
+            precondition(photo==nil && hud.photo==nil && !running)
+            print("Validated skipping the flight, photo movement, saving and leaving")
+            fflush(stdout)
+            NSApp.terminate(nil)
+        default:break
+        }
+    }
     private func endOpening() {
         guard opening != nil else {return}
         opening=nil
@@ -840,7 +873,7 @@ final class Game: MTKView {
                 print(String(format:"Opening flight %d frames, %.2f fps, p95 %.1f ms, worst %.1f ms",sorted.count,
                              Double(sorted.count)/sorted.reduce(0,+),sorted[sorted.count*95/100]*1000,sorted.last!*1000))
                 fflush(stdout)
-                NSApp.terminate(nil)
+                rehearsal=0
             }
             return
         }
@@ -1022,7 +1055,8 @@ final class Game: MTKView {
     override func rightMouseUp(with e:NSEvent){buttons.mouseAim=false}
     func tick(_ now:Double){
         let dt=now-last;last=now
-        if window?.isKeyWindow != true {
+        if openingTest && opening==nil {rehearse()}
+        if window?.isKeyWindow != true && !openingTest {
             hud.aimEditor?.repeating=nil
             if running {pause()}
             return

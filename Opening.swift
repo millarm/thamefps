@@ -110,6 +110,7 @@ struct PhotoCamera {
         print("Validated photo camera height, reach and zoom")
     }
 
+    static var folder=FileManager.default.urls(for:.picturesDirectory,in:.userDomainMask)[0].appendingPathComponent("Thame")
     /// Save a picture with the credit that the map data requires.
     static func save(_ picture:NSImage) throws->URL {
         let size=picture.size
@@ -123,7 +124,6 @@ struct PhotoCamera {
             .font:NSFont.systemFont(ofSize:size.height/72,weight:.medium),.foregroundColor:NSColor.white,.shadow:shade])
         text.draw(at:NSPoint(x:size.width-text.size().width-size.height/60,y:size.height/90))
         NSGraphicsContext.restoreGraphicsState()
-        let folder=FileManager.default.urls(for:.picturesDirectory,in:.userDomainMask)[0].appendingPathComponent("Thame")
         try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
         let stamp=DateFormatter();stamp.locale=Locale(identifier:"en_US_POSIX");stamp.dateFormat="yyyy-MM-dd HH.mm.ss.SSS"
         let url=folder.appendingPathComponent("Thame \(stamp.string(from:Date())).png")

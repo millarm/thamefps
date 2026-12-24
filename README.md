@@ -81,7 +81,7 @@ The game opens with a 15-second flight over the town. Press any key, click or pr
 
 In Explore, press P or D-pad down for photo mode. Move with WASD or the left stick, look with the mouse or right stick, and rise or drop with Space and C or the shoulder buttons. Scroll or use the triggers to zoom. Return, a click or A saves a picture at least 2,560 pixels wide in `Pictures/Thame`, with the OpenStreetMap credit. P or Esc leaves. The camera stays within 80 m of the player and 60 m above the ground, and walls stop it.
 
-`--look-opening` draws eight moments of the flight as `build/opening-*.png`. `--time-opening` plays the flight, prints its frame rate and exits.
+`--look-opening` draws eight moments of the flight as `build/opening-*.png`. `--time-opening` plays the flight, prints its frame rate, tests skipping it and using photo mode through the real key handlers, saves one picture in `build/photos` and exits.
 
 ## Aiming settings
 
