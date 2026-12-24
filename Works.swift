@@ -1,7 +1,7 @@
 import Foundation
 import simd
 
-/// Industrial units, a metal shed and small offices that address points made
+/// Industrial units, a metal shed, brick workshops and small offices that address points made
 /// look like homes. works.json lists them, and homes.py leaves them out. The
 /// outlines and roofs are surveyed. "viewed" colours and shutters follow a
 /// street view. The spacing of doors and windows is an estimate.
@@ -54,6 +54,30 @@ extension World {
                     f.box(x,0.09,1.6,0.16,low-0.14,low-0.06,0xc9c1b2)
                 }
             }
+            return
+        }
+        if unit.kind=="brick" {
+            // A plain brick box: a workshop with folding doors, or a blank store.
+            f.box(0,0.02,width+0.1,0.2,h-0.02,h+0.12,0xb9b3a6)
+            let doors=unit.doors ?? 1
+            if !front || doors==0 {return}
+            // The parapet steps up over the taller side.
+            let step=width/3
+            for i in 0..<3 {
+                let x=(Double(i)+0.5)*step-half, top=h+0.35+Double(i)*0.75
+                f.box(x,-0.12,step,0.24,h-0.1,top,Areas.colour(unit.wall) ?? 0x947968)
+                f.box(x,-0.12,step+0.06,0.32,top,top+0.08,0xb9b3a6)
+            }
+            let paint=Areas.colour(unit.shutter) ?? 0x4f7086, w=min(3.4,width*0.45), x=half-w/2-1, top=min(h-0.4,floor+3)
+            f.box(x,0.03,w+0.2,0.06,floor-0.3,top+0.14,pale)
+            f.panel(x,0.065,w,floor-0.3,top,paint)
+            for i in 0..<4 {
+                let leaf=x+(Double(i)-1.5)*w/4
+                f.box(leaf+w/8,0.075,0.03,0.03,floor-0.3,top,0x3d5468)
+                f.panel(leaf,0.07,w/4-0.24,top-0.75,top-0.2,dark)
+            }
+            f.box(-half+1.7,0.03,1.6,0.06,floor+1,floor+2.1,pale)
+            f.panel(-half+1.7,0.065,1.46,floor+1.07,floor+2.03,dark)
             return
         }
         let black=unit.base != nil, trim=black ? 0x24292c:0x4c575c
@@ -141,7 +165,7 @@ func checkWorks(_ world:World) {
     let all=Dictionary(uniqueKeysWithValues:(world.town.buildings+world.survey.buildings).map{($0.id,$0)})
     for (id,unit) in Works.units {
         precondition(all[id] != nil && world.homes[id]==nil && world.roofs[id] != nil,"\(id) is still a home")
-        precondition(["unit","shed","office"].contains(unit.kind))
+        precondition(["unit","shed","office","brick"].contains(unit.kind))
     }
     precondition(Works.fronts>=Works.units.count,"Only \(Works.fronts) works fronts")
     precondition(Works.yards>=Works.units.values.filter{$0.yard==true}.count,"Only \(Works.yards) forecourts")

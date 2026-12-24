@@ -8,7 +8,7 @@ struct DriveCar:Decodable {
     func door(_ h:Home)->P {
         let a=h.limits[bay],b=h.limits[bay+1]
         let shift=(home+bay)%2==0 ? 1.0:-1.0
-        return h.point((a+b)/2+shift*min((b-a)*0.263,2.4),0)
+        return h.point((a+b)/2+(h.doors?[bay] ?? h.door ?? shift*min((b-a)*0.263,2.4)),0)
     }
     func install(_ world:World) {
         let h=world.homes[home]!
@@ -18,7 +18,7 @@ struct DriveCar:Decodable {
 
     static func check(_ world:World) {
         let sites=world.driveCars
-        precondition(sites.count==22)
+        precondition(sites.count==21)
         for (site,car) in zip(sites,world.vehicles.cars.dropLast(Bertie.parked.count).suffix(sites.count)) {
             let h=world.homes[site.home]!, start=site.door(h)
             precondition(h.drives[site.bay] && distance(car.p,start+h.n*site.depth)<0.001)

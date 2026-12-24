@@ -276,7 +276,8 @@ if __name__ == '__main__':
             continue
         result[key] = roof
         rows.append((len(before), before.mean(), after.mean(), base, slope, sum(hips)/len(hips), np.hypot(*shift), key))
-    assert set(seen) <= set(result), set(seen)-set(result)
+    # A house that lost_houses.py has just added gets its front after the first pass.
+    assert set(seen) & set(homes) <= set(result), set(seen)-set(result)
     e = np.array([r[:7] for r in rows])
     print(tried, 'homes with wings tested,', len(result), 'given a joined roof,', len(failed), 'without a clean mesh', failed[:8])
     print('reserved pixels', int(e[:, 0].sum()), 'mean error before and after', np.average(e[:, 1:3], axis=0, weights=e[:, 0]).round(2))
