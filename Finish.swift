@@ -308,11 +308,9 @@ final class Finish {
         t=mix(float3(l),t,1.10);
         float2 edge=(offset/v.size)*float2(1.0,0.92);
         t*=1-(0.34-0.20*sky)*smoothstep(0.18,0.62,dot(edge,edge)*1.55);
-        // A hit drains the picture for a moment and warms its edges.
+        // A hit drains the colour for a moment. The HUD adds the red edges.
         if (v.hurt>0) {
-            float rim=smoothstep(0.10,0.50,dot(edge,edge)*1.55);
-            t=mix(t,float3(luma(t)),0.45*v.hurt);
-            t=mix(t,float3(0.62,0.10,0.04),0.50*rim*v.hurt);
+            t=mix(t,float3(luma(t)),0.55*v.hurt);
         }
         // Break up banding in the sky. The pattern stays still.
         float noise=fract(52.982*fract(dot(at.xy,float2(.06711056,.00583715))))-0.5;

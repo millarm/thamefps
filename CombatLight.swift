@@ -54,11 +54,11 @@ final class CombatLight {
             let age=clock-b.time
             guard age>=0 && age<Self.longest else {continue}
             let solid=b.layer==0
-            events.append(Event(point:b.origin,axis:V(0,1,0),time:b.time,count:solid ? 84:26,narrow:0.12,
+            events.append(Event(point:b.origin,axis:V(0,1,0),time:b.time,count:solid ? 130:34,narrow:0.12,
                                 speed:solid ? 9:6,life:solid ? 0.95:0.42,cool:!solid,flash:solid ? 1.5:0.7))
-            let power=Float(exp(-age*(solid ? 7:13)))
+            let power=Float(exp(-age*(solid ? 6:13)))
             if power>0.02 {
-                glows.append(Glow(point:b.origin,colour:(solid ? SIMD3(3.4,1.55,0.42):SIMD3(0.35,1.5,2.1))*power,reach:solid ? 13:7))
+                glows.append(Glow(point:b.origin,colour:(solid ? SIMD3(9.5,4.1,1.0):SIMD3(0.6,2.8,4.0))*power,reach:solid ? 16:8))
             }
         }
         for m in run.marks {
@@ -71,16 +71,16 @@ final class CombatLight {
             }
             let power=Float(exp(-age*15))
             if power>0.03 {
-                glows.append(Glow(point:m.hit.point+m.hit.normal*0.22,colour:(m.incoming ? SIMD3(2.1,0.8,0.2):SIMD3(0.25,1.2,1.7))*power,reach:4))
+                glows.append(Glow(point:m.hit.point+m.hit.normal*0.22,colour:(m.incoming ? SIMD3(4.4,1.6,0.4):SIMD3(0.5,2.4,3.4))*power,reach:4))
             }
         }
         if run.flash>0 {
-            glows.append(Glow(point:run.beamStart,colour:SIMD3(0.18,0.75,1.05)*Float(run.flash/Run.flashDuration),reach:7))
+            glows.append(Glow(point:run.beamStart,colour:SIMD3(0.4,1.7,2.4)*Float(run.flash/Run.flashDuration),reach:7))
         }
         if let bolt=run.incoming {
-            glows.append(Glow(point:bolt.point(bolt.travel(clock)),colour:SIMD3(1.9,0.62,0.15),reach:6))
+            glows.append(Glow(point:bolt.point(bolt.travel(clock)),colour:SIMD3(4.2,1.3,0.3),reach:6))
         } else if run.damageWarning {
-            glows.append(Glow(point:run.target,colour:SIMD3(1.5,0.35,0.12)*Float(0.65+0.35*sin(run.elapsed*36)),reach:5))
+            glows.append(Glow(point:run.target,colour:SIMD3(2.8,0.6,0.2)*Float(0.65+0.35*sin(run.elapsed*36)),reach:5))
         }
         if glows.count>Self.lamps {glows=Array(glows.sorted{$0.colour.max()*Float($0.reach)>$1.colour.max()*Float($1.reach)}.prefix(Self.lamps))}
     }
@@ -156,13 +156,13 @@ final class CombatLight {
         float3 p=b.place.xyz;
         if (i<2) {
             // A flash, and a thin ring that runs out from a broken drone.
-            float span=i==0 ? 0.13:0.30, t=age/span;
+            float span=i==0 ? 0.13:0.19, t=age/span;
             if (t>=1.0 || (i==1 && b.shape.w<0.5)) return out;
-            float size=i==0 ? b.shape.w*(0.55+0.75*t):b.shape.w*1.9*(1.0-(1.0-t)*(1.0-t));
+            float size=i==0 ? b.shape.w*(0.55+0.75*t):b.shape.w*1.35*(1.0-(1.0-t)*(1.0-t));
             p+=float3(uv*size,0);
             if (p.z>-0.3) return out;
             out.kind=int(i)+1;
-            out.colour=(cool ? float3(0.7,3.0,4.6):float3(6.5,3.1,0.9))*(1.0-t)*(1.0-t)*(i==0 ? 1.0:0.55);
+            out.colour=(cool ? float3(0.7,3.0,4.6):float3(6.5,3.1,0.9))*(1.0-t)*(1.0-t)*(i==0 ? 1.0:0.30);
         } else {
             float3 r=chance(float(i)+b.down.w), s=chance(float(i)*1.7+b.down.w+5.0);
             float life=b.shape.y*(0.35+0.65*r.x), t=age/life;
@@ -176,17 +176,17 @@ final class CombatLight {
             float3 v=way*speed*slow+b.down.xyz*age;
             p+=way*speed*(1.0-slow)/drag+0.5*b.down.xyz*age*age;
             if (p.z>-0.35) return out;
-            float3 tail=p-v*min(age,0.026);
+            float3 tail=p-v*min(age,0.032);
             if (tail.z>-0.3) return out;
             float2 a=p.xy/-p.z, c=tail.xy/-tail.z, line=a-c;
-            float size=max(0.0085/-p.z,0.75/scale.z), l=length(line);
+            float size=max(0.011/-p.z,0.85/scale.z), l=length(line);
             float2 u=l>1e-6 ? line/l:float2(1,0);
             float2 q=mix(c,a,uv.x*0.5+0.5)+u*uv.x*size+float2(-u.y,u.x)*uv.y*size;
             p=float3(q*-p.z,p.z);
             float heat=1.0-t;
             // Thin, distant sparks lose light so that they do not swell.
-            float thin=min(1.0,(0.0085/-p.z)/(0.75/scale.z)*1.6);
-            out.colour=(cool ? mix(float3(0.10,0.55,1.3),float3(3.2,6.5,8.0),heat*heat):mix(float3(1.4,0.22,0.02),float3(11,6.4,2.4),heat*heat))
+            float thin=min(1.0,(0.011/-p.z)/(0.85/scale.z)*2.0);
+            out.colour=(cool ? mix(float3(0.10,0.55,1.3),float3(3.2,6.5,8.0),heat*heat):mix(float3(1.4,0.22,0.02),float3(16,9,3.2),heat*heat))
                 *min(1.0,heat*3.0)*thin;
         }
         out.position=float4(p.xy*scale.xy,-p.z*0.5,-p.z);
@@ -199,7 +199,7 @@ final class CombatLight {
         float r=length(in.uv), power;
         if (in.kind==0) power=step(-0.03,gap)*(1.0-in.uv.y*in.uv.y)*(0.25+0.75*saturate(in.uv.x*0.5+0.5));
         else if (in.kind==1) {power=saturate(1.0-r*r);power*=power*power*saturate(gap*1.6+0.7);}
-        else power=(1.0-smoothstep(0.02,0.075,abs(r-0.9)))*saturate(gap*2.0+0.5);
+        else power=(1.0-smoothstep(0.0,0.035,abs(r-0.95)))*saturate(gap*2.0+0.5);
         return float4(in.colour*power,0);
     }
     """
