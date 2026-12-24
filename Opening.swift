@@ -13,7 +13,7 @@ struct Opening {
         !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion && !CommandLine.arguments.contains("--no-opening")
     }
     // Metres behind and to the right of the first pose, and above the ground.
-    private static let keys=[Key(at:0,back:410,side:-150,height:112),Key(at:4,back:265,side:-70,height:84),
+    private static let keys=[Key(at:0,back:330,side:-125,height:84),Key(at:4,back:232,side:-62,height:70),
                              Key(at:8,back:128,side:-14,height:52),Key(at:11.6,back:38,side:0,height:21),
                              Key(at:15,back:0,side:0,height:0)]
     private let finish:Run
@@ -46,7 +46,7 @@ struct Opening {
         return (eye,atan2(-d.x,-d.z),asin(d.y))
     }
     /// Strength of the title over the picture.
-    var title:Double {min(1,max(0,(time-0.8)/1.4))*min(1,max(0,(Self.length-0.4-time)/1.4))}
+    var title:Double {min(1,max(0,(time-0.8)/1.4))*min(1,max(0,(10.4-time)/1.6))}
 
     static func check() {
         let run=Run(), flight=Opening(run)
@@ -135,15 +135,15 @@ struct PhotoCamera {
 
 extension HUD {
     func drawOpening(_ strength:Double) {
-        guard strength>0 else {return}
         let h=bounds.height, cx=bounds.width/2, size=min(150,bounds.width*0.115)
         let ink=NSColor.white.withAlphaComponent(strength)
-        spaced("THAME",size,.heavy,size*0.20,cx,h*0.56,ink)
+        spaced("THAME",size,.heavy,size*0.20,cx,h*0.62,ink)
         color(0x62e6ee).withAlphaComponent(strength).setFill()
-        NSRect(x:cx-42,y:h*0.56-14,width:84,height:3).fill()
-        spaced("OXFORDSHIRE",size*0.17,.semibold,size*0.085,cx,h*0.56-34-size*0.17,ink)
-        spaced("PRESS ANY KEY",12,.medium,3,cx,46,ink)
-        spaced("© OpenStreetMap contributors",10,.medium,0,cx,14,ink)
+        NSRect(x:cx-42,y:h*0.62-14,width:84,height:3).fill()
+        spaced("OXFORDSHIRE",size*0.17,.semibold,size*0.085,cx,h*0.62-34-size*0.17,ink)
+        spaced("PRESS ANY KEY",12,.medium,3,cx,46,.white)
+        spaced("© OpenStreetMap contributors",10,.medium,0,cx,14,.white)
+        guard strength>0 else {return}
     }
     func drawPhoto(_ note:String) {
         guard !note.isEmpty else {return}
