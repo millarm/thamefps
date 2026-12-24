@@ -1292,6 +1292,16 @@ The same file corrects eleven outlines that merged separate buildings or missed 
 
 Run `build/geo/bin/python -B lost_houses.py` after `survey.py` and before `roofs.py`, and `garages.py` after `gardens.py`.
 
+### Station Yard and other works
+
+Address points had made houses of eight industrial buildings, and six of their neighbours had brick walls with house windows. [works.json](works.json) lists all 14, and [Works.swift](Works.swift) draws them: ten units and an office in Station Yard, a metal shed at Bambrooks Mews and two offices on the trading estate.
+
+- **Measured.** The outlines come from OpenStreetMap, except the shed's, which was recovered from lidar. Heights and roofs come from the Environment Agency lidar.
+- **Seen.** Station Yard and the shed were compared with Google Street View. That gave the grey cladding, brick bases, shutter colours, the near-black unit, the brick office and the concrete yard. Nothing was traced or measured from the images.
+- **Estimated.** The position, number and size of doors, shutters and windows, the slab joints and the exact edges of the concrete. The unit at (848, 758) and the two trading estate offices could not be seen from the road, so their finishes are inferred. Signs, vans and containers are left out.
+
+Two parked cars on drives that these buildings never had are gone.
+
 ### Outlines that overlap a road or neighbour
 
 The importer dropped any Ordnance Survey outline that lapped over a road or another building, even by a square metre. That lost whole blocks, such as two at St Andrews Court. It also lost one house of many pairs, where OpenStreetMap has only the other. [clipped.py](clipped.py) cuts the overlap away and keeps a piece if it holds an address no building has yet, is at least 3.8 m wide and 34 m² in area, and has a roof in the 2022 surface. This adds 26 buildings. [AbingdonClose.swift](AbingdonClose.swift) gives the terrace on Abingdon Close its garages and small front gables, seen in a comparison by eye with street views. Their sizes and colours are estimates, and the real forecourts are deeper. [standrews.py](standrews.py) fits three joined hipped roofs to the office on St Andrews Court, which had an upright gable before. The median error on survey points kept out of the fit fell from 0.68 m to 0.38 m. [StAndrewsCourt.swift](StAndrewsCourt.swift) adds its bands of windows, corner entrance and forecourt. Those follow a street view from 2008 by eye, so their sizes and colours are estimates and the paving may have changed since. [old_rows.py](old_rows.py) divides three mapped blocks into the separate roofs that the height survey shows. By the car park on Nelson Street there is a row on the pavement, two cottages set back behind a garden wall, and wings behind. On Wellington Street there is a long low white row, a taller brick house, a stone cottage, a pair and an end house. On Montrose Way there are four staggered houses and pairs, joined by low garages. Their extents were read from survey cross-sections to about a metre. Wall colours follow street views by eye, and porches, dormers and rubble walling are not modelled. The cut edges follow the neighbouring outline, so a shared wall can be up to about a metre out. Within 150 m of the Town Hall nothing is added, because that area was matched to photographs building by building.

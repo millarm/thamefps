@@ -27,6 +27,8 @@ pts=(np.loadtxt('build/thame-points.csv',delimiter=',')[:,::-1]-[lon,lat])*[6906
 buildings=town['buildings']+survey['buildings']
 polys=[sh.Polygon(b['points']).buffer(0) for b in buildings]
 yards={int(k) for k in json.loads(Path('yard_garages.json').read_text())}
+# Industrial units and offices, drawn by Works.swift.
+yards|={int(k) for k in json.loads(Path('works.json').read_text())}
 # Buildings with their own models on Upper High Street.
 yards|={int(k) for k in re.findall(r'^        (\d{10}):',Path('UpperNorth.swift').read_text(),re.M)}
 bt=sh.STRtree(polys)
