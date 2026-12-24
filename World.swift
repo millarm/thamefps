@@ -1326,6 +1326,7 @@ final class World {
         playingFields()
         recreationGround()
         southernWorks()
+        playSpots()
         pearceGarden()
         churchMeadow()
         hampdenCourts()
