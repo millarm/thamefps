@@ -524,6 +524,14 @@ On the M4, `--live-profile --full-hd --controller-replay --course 3 --event-prob
 
 The destruction frames took less CPU time in these trials. Display latency remained similar. Two additional experiments on the same course kept the original impact calculation. Limiting direct presentation to two outstanding submissions reduced throughput to 35.00–35.03 fps. Requesting the next drawable immediately after submission delivered 52.43–52.46 fps with seven or eight long frames, similar to the original 52.43 fps with eight long frames. Both experiments were removed.
 
+### Late frames in combat
+
+A frame reaches the next refresh only if everything finishes within about 19 ms on this display. In December 2026 missed combat frames took a median of 20.7 ms from the start of drawing to the end of the GPU's work, and frames shown on time took 17.6 ms. The resolution control watched the GPU part alone, so it did not react. During a challenge it now counts the whole frame, and this reason can lower the 3D resolution to 82% at most. Exploring keeps the old rule. The HUD always keeps its own pixels.
+
+[TextureBinding.swift](TextureBinding.swift) removes a slow step. SceneKit asks each texture whether it conforms to `MTLTexture` whenever it attaches one, and the search took a fifth of the drawing time in a profile. The game adds an override to the driver's texture class that answers this directly. `--slow-binding` turns it off.
+
+COMBATTEXT
+
 ### Combat input timing
 
 In active combat [Game.swift](Game.swift) can sample controls later in the same display interval. It uses the slowest of the last 16 measurements from sampling through GPU completion. It reserves 3 ms for timing variation and gradually increases the requested delay by at most 0.25 ms per frame, up to 2.5 ms. A long render reduces the budget immediately on completion. Irregular ticks or intervals outside 15–21 ms restart the measurement. A slow drawable acquisition also cancels the delay. Menus, Explore and the map keep their existing timing.
