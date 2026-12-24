@@ -121,7 +121,7 @@ def apply(plans, town, buildings):
             if abs(new-old) < .02:
                 continue
             moved += 1
-            door = a+u*((lo+hi)/2+new)
+            door = a+u*((lo+hi)/2+doors[-1])
             h['runs'][j], wide, _ = approach(door, n, key, roads, lines, near, walls, ids)
             h['drives'][j] = bool(h['drives'][j] and wide)
         h['doors'] = doors

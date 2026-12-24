@@ -198,6 +198,12 @@ def boundaries():
             yield dict(a=p.round(2).tolist(), b=q.round(2).tolist(), height=round(float(top), 2), hedge=bool(hedge), home=int(key))
 
 
+def turned():
+    """Houses whose front an areas entry puts on another wall. That entry
+    describes the new front, so the guesses by street do not apply."""
+    return {k for f in Path('areas').glob('*.json') for k, v in json.loads(f.read_text()).items() if v.get('faces')}
+
+
 def finishes():
     """Upper floors in pale render or grey-green cladding, on streets I could view.
 
@@ -208,8 +214,9 @@ def finishes():
     """
     roads = [(r['name'], sh.LineString(r['points'])) for r in town['roads'] if r['name'] and r['width'] >= 3.5]
     rendered, clad = [], []
+    skip = turned()
     for key, h in homes.items():
-        if h['style'] != 'south' or roofs[key]['base'] < 4:
+        if key in skip or h['style'] != 'south' or roofs[key]['base'] < 4:
             continue
         a, b = np.array(h['a']), np.array(h['b'])
         middle = (a + b) / 2
@@ -232,7 +239,10 @@ def tiled_fronts():
     first floor is just as common on other streets.
     """
     roads = [(r['name'], sh.LineString(r['points'])) for r in town['roads'] if r['name'] and r['width'] >= 3.5]
+    skip = turned()
     for key, h in homes.items():
+        if key in skip:
+            continue
         a, b = np.array(h['a']), np.array(h['b'])
         out = np.array([a[1] - b[1], b[0] - a[0]]) / np.linalg.norm(b - a)
         near = min(roads, key=lambda r: r[1].distance(sh.Point((a + b) / 2 + out * 6)))

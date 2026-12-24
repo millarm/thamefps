@@ -44,10 +44,11 @@ assert red.min()>130
 
 
 def slate_patch(root):
-    # The same 1,100 interior pixels of slate above the house on the left.
+    # Slate above the house on the left, to the right of its front gable. The
+    # gable was added in December 2026 and covers part of the first patch.
     # Average each 3x3 group before comparing with the normal street view.
     y,x=np.mgrid[160:220,0:310]
-    mask=(x>65)&(x<217)&(y>194-.071*x)&(y<202-.076*x)
+    mask=(x>150)&(x<217)&(y>194-.071*x)&(y<202-.076*x)
     def read(name,factor):
         with Image.open(root/f'glenham-{name}.png') as im:
             assert im.size==(1200*factor,800*factor)

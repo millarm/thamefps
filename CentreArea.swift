@@ -17,6 +17,7 @@ import simd
 ///     balcony 1            dark railings and a tall window above the main window
 ///     fascia               deep white board under the eaves
 ///     slab 1               thin flat canopy over the door
+///     portico 1            stone entablature on two columns in front of the door
 ///     pointed 1            dark open gable on timber brackets over the door
 ///     entry 13.6           square covered way through a terrace
 ///     roof 1.5 8           pitched roof of that rise and depth, for a house that the survey
@@ -28,7 +29,7 @@ import simd
 /// until "ridge" in the data file has given them a pitched one.
 enum CentreArea {
     static let kits:Set<String>=["west","hampden","youens","lea","cromwell","wentworth"]
-    static let own:Set<String>=["double","box","infill","balcony","fascia","slab","pointed","entry","roof","peak","stack"], ridged:Set<String>=["front","gable","chimney"]
+    static let own:Set<String>=["double","box","infill","balcony","fascia","slab","portico","pointed","entry","roof","peak","stack"], ridged:Set<String>=["front","gable","chimney"]
     static let white=0xe9e6dc, box=0.42
     /// Places for the checks, as distances along a front and heights.
     static var boxes=[(Int,Double)](), slabs=[(Int,Double,Double)](), rails=[(Int,Double,Double)](), tops=[(Int,P,Double)]()
@@ -130,6 +131,19 @@ extension World {
                     for s in [-1.0,1.0] {f.rod(f.pos(s*0.8,0.03,low-0.4),f.pos(s*0.8,0.66,low),0.025,white,5)}
                 }
                 CentreArea.slabs.append((id,h.door,ground+low))
+            case "portico":
+                let h=unit(), low=h.head+0.14, d=0.62, stone=0xc9c0ad
+                part(h.door) { f in
+                    f.box(0,d/2+0.02,2.04,d+0.04,low,low+0.26,stone)
+                    f.box(0,d/2+0.06,2.2,d+0.12,low+0.26,low+0.35,stone)
+                    for s in [-1.0,1.0] {
+                        f.box(s*0.84,0.05,0.26,0.1,h.base-0.05,low,stone)
+                        f.box(s*0.84,d-0.14,0.32,0.32,h.base-0.3,h.base+0.12,stone)
+                        f.rod(f.pos(s*0.84,d-0.14,h.base+0.1),f.pos(s*0.84,d-0.14,low),0.115,stone,8)
+                        f.box(s*0.84,d-0.14,0.3,0.3,low-0.1,low,stone)
+                    }
+                }
+                CentreArea.slabs.append((id,h.door,ground+low))
             case "pointed":
                 let h=unit(), w=0.82, d=0.72, low=h.head+0.02, peak=low+0.98
                 part(h.door) { f in
@@ -204,7 +218,7 @@ func checkCentreArea(_ world:World) {
             let words=CentreArea.words(text), values=words.compactMap(Double.init), kind=words[0]
             let known=CentreArea.own.union(CentreArea.kits).union(ChinnorShape.own).union(ChinnorShape.hampden.keys).union(TowerseyShape.kinds)
             precondition(known.contains(kind),"Unknown shape \(text) on \(id)")
-            if ["double","box","infill","balcony","slab","pointed"].contains(kind) {
+            if ["double","box","infill","balcony","slab","portico","pointed"].contains(kind) {
                 precondition(values.count==1 && (1...count).contains(Int(values[0])),"No such house for \(text) on \(id)")
             }
             if kind=="roof" {precondition(world.roofs[id]!.vertices.allSatisfy{$0.z<0.8} && values.count==2,"\(id) has a pitched roof already")}

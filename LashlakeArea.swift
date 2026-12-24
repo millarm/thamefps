@@ -17,12 +17,15 @@ import simd
 ///                  block of flats
 ///     pane 1.4     small window on both floors, on blocks of flats
 ///     glaze 1      a window in place of the garage door of "lea leanto"
+///     wash 2       white paint on one house of a row
+///     stone 3      rubble stone with brick corners, bands and surrounds. Both leave the
+///                  opening of a recessed doorway clear, unlike "chinnor paint"
 ///     no-drive     no paving to it, where a tree stands in the way
 ///
 /// The gable follows the surveyed roof. Other sizes are plain estimates.
 enum LashlakeArea {
     static let kits=["lea","cromwell","chinnor","west","youens","wentworth","north"], white=0xe8e5da
-    static let own=["skirt":1,"peak":0,"strip":1,"pane":1,"glaze":1,"no-drive":0]
+    static let own=["skirt":1,"peak":0,"strip":1,"pane":1,"glaze":1,"wash":1,"stone":1,"no-drive":0]
     /// Panels as (house, distance along, height above the datum), for the checks.
     static var panels=[(id:Int,x:Double,y:Double)]()
 }
@@ -85,6 +88,35 @@ extension World {
                 }
                 let crest=line.max{$0.1<$1.1}!
                 LashlakeArea.panels.append((id,crest.0,ground+(foot+crest.1)/2))
+            case "wash","stone":
+                let h=TowerseyHouse(self,home,id,Int(value),ground,height), mid=(h.left+h.right)/2, foot=h.base-0.3, top=height-0.02
+                let inside=home.point(h.door,-0.37)
+                let open=porchFloors[PKey(floor(inside/8)),default:[]].contains{Thame.inside(inside,$0.0)}
+                let gap=0.752, lintel=h.head+0.06, trim=0x9a4f38
+                part(mid) { f in
+                    // One layer over the front, in pieces around the opening.
+                    func cover(_ a:Double,_ b:Double,_ low:Double,_ high:Double,_ z:Double,_ tint:Int) {
+                        func piece(_ l:Double,_ r:Double,_ y:Double,_ t:Double) {
+                            if r-l>0.01 && t-y>0.01 {f.panel((l+r)/2-mid,z,r-l,y,t,tint)}
+                        }
+                        let l=h.door-gap, r=h.door+gap
+                        guard open && low<lintel && a<r && b>l else {piece(a,b,low,high);return}
+                        piece(a,min(b,l),low,high)
+                        piece(max(a,r),b,low,high)
+                        piece(max(a,l),min(b,r),max(low,lintel),high)
+                    }
+                    if words[0]=="wash" {
+                        cover(h.left,h.right,foot,top,0.021,white)
+                        cover(h.left,h.right,foot,h.base+0.2,0.026,0x77736a)
+                        return
+                    }
+                    cover(h.left,h.right,foot,top,0.018,0xb3a998)
+                    for (a,b) in [(h.left,h.left+0.26),(h.right-0.26,h.right)] {cover(a,b,foot,top,0.021,trim)}
+                    for y in [h.storey-0.12,height-0.45] {cover(h.left,h.right,y-0.13,y+0.13,0.021,trim)}
+                    cover(h.door-(open ? 0.98:0.75),h.door+(open ? 0.98:0.75),foot,h.head+0.3,0.023,trim)
+                    if let u=h.upper {cover(h.main-h.window/2-0.25,h.main+h.window/2+0.25,u.lowerBound-0.1,u.upperBound+0.28,0.023,trim)}
+                }
+                LashlakeArea.panels.append((id,h.main,ground+h.base+0.4))
             case "strip":
                 // A central door has a main window on each side.
                 let h=TowerseyHouse(self,home,id,Int(value),ground,height), j=Int(value)-1
@@ -126,7 +158,7 @@ func checkLashlakeArea(_ world:World) {
             precondition(LashlakeArea.own[words[0]]==words.count-1,"Bad shape \(text) on \(id)")
             guard words.count>1 else {continue}
             let value=Double(words[1]) ?? -1
-            precondition(["skirt","glaze","strip"].contains(words[0]) ? (1...count).contains(Int(value)):value>0.4 && value<span-0.4,"No place for \(text) on \(id)")
+            precondition(["skirt","glaze","strip","wash","stone"].contains(words[0]) ? (1...count).contains(Int(value)):value>0.4 && value<span-0.4,"No place for \(text) on \(id)")
         }
     }
     for p in LashlakeArea.panels {

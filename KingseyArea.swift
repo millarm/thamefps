@@ -11,7 +11,8 @@ import simd
 /// distances are metres from its left-hand end, as seen from the street:
 ///
 ///     oriel 1 dark           boxed main bedroom window under a steep gablet, standing out from
-///                            the wall. "dark", "white" or "brick" names its sides
+///                            the wall. "dark", "white" or "brick" names its sides. House 0
+///                            means every house
 ///     gablet 9.6             small brick gable at the eaves above a bedroom window
 ///     jetty 0 3.1 #53423d    boarded upper floor that stands out a little under its own gable.
 ///                            "brick" in place of the colour gives plain brick
@@ -77,18 +78,21 @@ extension World {
             let values=words.dropFirst().compactMap(Double.init)
             switch words[0] {
             case "oriel":
-                let h=TowerseyHouse(self,home,id,Int(values[0]),ground,height), w=h.window/2+0.13, z=KingseyArea.oriel
+              let number=Int(values[0])
+              for number in number==0 ? 1...home.runs.count:number...number {
+                let h=TowerseyHouse(self,home,id,number,ground,height), w=h.window/2+0.13, z=KingseyArea.oriel
                 guard let u=h.upper else {preconditionFailure("No upper floor for \(text) on \(id)")}
                 let tint=KingseyArea.sides[words[2]] ?? brick, low=u.lowerBound-0.24
                 part(h.main) { f in
                     f.box(0,z/2,2*w,z,low,height,tint)
                     f.box(0,z/2+0.02,2*w+0.06,z+0.04,low-0.06,low,trim)
-                    nelsonSash(f,0,2*w-0.3,u.lowerBound,u.upperBound,z+0.03,probe,id+Int(values[0])*7,lights:2)
+                    nelsonSash(f,0,2*w-0.3,u.lowerBound,u.upperBound,z+0.03,probe,id+number*7,lights:2)
                     f.box(0,z+0.05,2*w-0.2,0.1,u.lowerBound-0.07,u.lowerBound,white)
                     for s in [-1.0,1.0] {f.rod(f.pos(s*(w-0.12),0.03,low-0.45),f.pos(s*(w-0.12),z-0.06,low-0.05),0.035,trim,5)}
                 }
                 gable(h.main,w,z,1.15,tint,trim)
                 KingseyArea.faces.append((id,h.main,ground+low+0.1,z))
+              }
             case "gablet":
                 let x=values[0]
                 part(x) {$0.box(0,0.09,2.2,0.18,height-0.16,height,brick)}
@@ -145,7 +149,7 @@ func checkKingseyArea(_ world:World) {
             let words=text.split(separator:" ").map(String.init), values=words.compactMap(Double.init)
             precondition(KingseyArea.own[words[0]]==words.count-1,"Bad shape \(text) on \(id)")
             switch words[0] {
-            case "oriel":precondition((1...count).contains(Int(values[0])) && (words[2]=="brick" || KingseyArea.sides[words[2]] != nil),"Bad \(text) on \(id)")
+            case "oriel":precondition((0...count).contains(Int(values[0])) && (words[2]=="brick" || KingseyArea.sides[words[2]] != nil),"Bad \(text) on \(id)")
             case "gablet":precondition(values[0]>1.1 && values[0]<span-1.1,"No room for \(text) on \(id)")
             default:
                 precondition(values.count==2 && values[0]>=0 && values[1]>values[0]+1.5 && values[1]<=span+0.05,"No place for \(text) on \(id)")
