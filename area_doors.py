@@ -33,7 +33,7 @@ COMPASS = ('n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw')
 def refront(plans, buildings, roads, lines, near, walls, ids):
     """Move a frontage to another wall, or divide it into another number of houses."""
     outlines = {b['id']: b['points'] for b in buildings}
-    changed = 0
+    changed = set()
     for f in sorted(Path('areas').glob('*.json')):
         for key, row in json.loads(f.read_text()).items():
             if not row.get('faces') and not row.get('homes'):
@@ -58,7 +58,7 @@ def refront(plans, buildings, roads, lines, near, walls, ids):
             if (np.allclose(a, h['a'], atol=.01) and np.allclose(b, h['b'], atol=.01) and count == len(h['runs'])):
                 continue
             assert 3.35 < length/count < 16, f'{key} has {length:.1f} m for {count} houses'
-            changed += 1
+            changed.add(key)
             u = (b-a)/length
             n = np.array([-u[1], u[0]])
             pitch = length/count
@@ -75,7 +75,8 @@ def refront(plans, buildings, roads, lines, near, walls, ids):
                 h.pop(q, None)
             if narrow:
                 h['footpath'] = True
-    print('Frontages corrected for local entries', changed)
+    print('Frontages corrected for local entries', len(changed))
+    return changed
 
 
 def approach(door, n, key, roads, lines, near, walls, ids):
@@ -98,7 +99,7 @@ def apply(plans, town, buildings):
     near = sh.STRtree(lines)
     ids = [b['id'] for b in buildings]
     walls = sh.STRtree([sh.Polygon(b['points']).buffer(0) for b in buildings])
-    refront(plans, buildings, roads, lines, near, walls, ids)
+    turned = refront(plans, buildings, roads, lines, near, walls, ids)
     moved = 0
     for key, places in wanted():
         h = plans[key]
@@ -118,10 +119,13 @@ def apply(plans, town, buildings):
             old = h['doors'][j] if 'doors' in h else h.get('door', side*off)
             new = {'left': -off, 'centre': 0., 'right': off, None: old}[places[j]]
             doors.append(round(float(new), 3))
-            if abs(new-old) < .02:
+            shifted = abs(new-old) >= .02
+            # Measure a new front from the rounded door. Where a road runs almost
+            # along the path, half a millimetre at the door moves the kerb by a centimetre.
+            if not shifted and key not in turned:
                 continue
-            moved += 1
-            door = a+u*((lo+hi)/2+new)
+            moved += shifted
+            door = a+u*((lo+hi)/2+doors[-1])
             h['runs'][j], wide, _ = approach(door, n, key, roads, lines, near, walls, ids)
             h['drives'][j] = bool(h['drives'][j] and wide)
         h['doors'] = doors
