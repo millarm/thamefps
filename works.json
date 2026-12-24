@@ -1,0 +1,16 @@
+{
+"333054959": {"kind": "office", "faces": "e", "wall": "#a65a3f", "basis": "viewed"},
+"333054962": {"kind": "unit", "faces": "n", "shutter": "#35496b", "doors": 3, "yard": true, "basis": "viewed"},
+"751018578": {"kind": "unit", "faces": "n", "wall": "#7f8b8d", "shutter": "#a3abad", "doors": 2, "yard": true, "basis": "viewed"},
+"751018577": {"kind": "unit", "faces": "n", "wall": "#7f8b8d", "shutter": "#4f7086", "yard": true, "basis": "viewed"},
+"333054961": {"kind": "unit", "faces": "n", "wall": "#7f8b8d", "shutter": "#4f7086", "yard": true, "basis": "viewed"},
+"751018576": {"kind": "unit", "faces": "n", "wall": "#7f8b8d", "shutter": "#3f5f73", "yard": true, "basis": "viewed"},
+"333054960": {"kind": "unit", "faces": "n", "wall": "#7f8b8d", "shutter": "#4d6f82", "yard": true, "basis": "viewed"},
+"751018580": {"kind": "unit", "faces": "n", "wall": "#7f8b8d", "shutter": "#4f8791", "yard": true, "basis": "viewed"},
+"333054964": {"kind": "unit", "faces": "n", "wall": "#33383b", "base": "#33383b", "shutter": "#3d4447", "doors": 2, "yard": true, "basis": "viewed"},
+"751018579": {"kind": "unit", "faces": "n", "shutter": "#8d989b", "yard": true, "basis": "viewed"},
+"333054963": {"kind": "unit", "faces": "n", "wall": "#7f8b8d", "shutter": "#4d6f82", "basis": "inferred"},
+"9000000560": {"kind": "shed", "faces": "e", "shutter": "#8a9294", "doors": 3, "basis": "viewed"},
+"766642522": {"kind": "office", "faces": "w", "wall": "#a65a3f", "basis": "inferred"},
+"766642523": {"kind": "office", "faces": "n", "wall": "#a65a3f", "basis": "inferred"}
+}

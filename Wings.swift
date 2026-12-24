@@ -20,7 +20,7 @@ func checkWings(_ world:World) {
     var valleys=0, hits=0
     for id in Wings.ids {
         let b=buildings[id]!, roof=world.roofs[id]!, points=roof.positions(roof.base,roof.base)
-        precondition(roof.kind=="wings" && world.homes[id] != nil)
+        precondition(roof.kind=="wings" && (world.homes[id] != nil || Works.units[id] != nil))
         let folds=roof.folds(points)
         precondition(folds.contains{$0.valley},"Joined roof \(id) has no valley")
         valleys+=folds.filter(\.valley).count
