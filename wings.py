@@ -236,6 +236,8 @@ def search(b, transform, current):
 if __name__ == '__main__':
     warnings.filterwarnings('ignore')
     town, survey, homes, models = map(load, ('town', 'survey', 'homes', 'roofs'))
+    # Offices keep a joined roof although nobody lives there.
+    works = {k for k, v in load('works').items() if v['kind'] == 'office'}
     R.lon, R.lat = town['origin']
     with rasterio.open('build/ground.tif') as g, rasterio.open('build/surface.tif') as top:
         R.grid, R.surface = top.transform, top.read(1)-g.read(1)
@@ -249,9 +251,9 @@ if __name__ == '__main__':
     result, rows, tried, failed, tested = {}, [], 0, [], []
     for b in town['buildings']+survey['buildings']:
         key = str(b['id'])
-        if b['id'] in custom or stock.owns(b['id']) or key not in homes or models.get(key, {}).get('kind') not in KINDS:
+        if b['id'] in custom or stock.owns(b['id']) or (key not in homes and key not in works) or models.get(key, {}).get('kind') not in KINDS:
             continue
-        if 'wing' in homes[key] or 'garageRun' in homes[key]:
+        if 'wing' in homes.get(key, {}) or 'garageRun' in homes.get(key, {}):
             continue
         found = search(b, original if b['id'] in mapped else derived, models[key])
         if not found:

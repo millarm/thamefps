@@ -176,6 +176,7 @@ extension Roof {
     }
 
     func trim(_ f:Front,_ height:Double,_ tile:Int,_ detail:Bool,dark:Bool=false) {
+        if tile==Thatch.reed {thatchTrim(f,height);return}
         let points=positions(height,height), outer=overhang(points)
         let cap=tile==0x854d3d ? 0x874e3b:tile==0x554847 ? 0x695048:0x55545a
         dressFolds(f,points,outer,cap)
@@ -314,14 +315,14 @@ func checkRoofs() {
     }
     if export {try! seams.joined(separator:"\n").write(toFile:"build/roof-folds.csv",atomically:true,encoding:.utf8)}
     print("Additional pitched homes",extra,"ridge runs",ridges,"hip roofs",hips,hipMetres,"m, double roofs",valleys,valleyMetres,"m, joined",joined,joinedValleys)
-    precondition(extra==264 && hips==231 && valleys==32 && ridges==296 && abs(hipMetres-5799.560)<0.01 && abs(valleyMetres-380.452)<0.01)
+    precondition(extra==266 && hips==233 && valleys==32 && ridges==298 && abs(hipMetres-5845.955)<0.01 && abs(valleyMetres-380.452)<0.01)
     let restored=Outer.local.sites
     precondition(restored.count==18 && restored.allSatisfy {
         $0.roof.kind=="gable" && $0.roof.ridgeRuns().count==1 && world.homes[$0.building.id] != nil
     })
-    precondition(gables==1860+restored.count && caps==1864+restored.count,"Unexpected roof inventory: \(gables) gables and \(caps) caps")
+    precondition(gables==1861+restored.count && caps==1865+restored.count,"Unexpected roof inventory: \(gables) gables and \(caps) caps")
     print("Verified \(caps) separate ridge caps and mitred boards on \(gables) residential gables")
-    precondition(count==world.roofs.count && types.count==11 && types["court"]==1 && types["wings"]==58 && joined==57 && types["cross"]==1 && world.roofs[SwanLane.east]?.kind=="cross" && types["mansard"]==2 && types["shed"]==8 && types["clinic"]==1 && world.roofs[98168987]?.kind=="clinic")
+    precondition(count==world.roofs.count && types.count==11 && types["court"]==1 && types["wings"]==59 && joined==57 && types["cross"]==1 && world.roofs[SwanLane.east]?.kind=="cross" && types["mansard"]==2 && types["shed"]==8 && types["clinic"]==1 && world.roofs[98168987]?.kind=="clinic")
     print("Validated \(count) roof meshes covering \(Int(area)) m² with complete perimeter checks")
 }
 
