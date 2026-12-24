@@ -114,5 +114,17 @@
   "9000000270": {"chimneys": false, "wall": "#a65a3f", "roof": "#554847", "basis": "inferred"},
   "9000000271": {"chimneys": false, "wall": "#a65a3f", "roof": "#4e5056", "basis": "inferred"},
   "9000000233": {"chimneys": false, "wall": "#a65a3f", "roof": "#554847", "basis": "inferred"},
-  "9306836915": {"chimneys": false, "wall": "#a65a3f", "roof": "#554847", "basis": "inferred"}
+  "9306836915": {"chimneys": false, "wall": "#a65a3f", "roof": "#554847", "basis": "inferred"},
+  "9000000290": {"wall": "#c39d69", "roof": "#554847", "faces": "e", "doors": "left", "front": "none", "kit": "chinnor", "shapes": ["porch 1"], "basis": "viewed"},
+  "9000000288": {"wall": "#a65a3f", "roof": "#554847", "basis": "viewed"},
+  "9000000232": {"wall": "#9f5340", "roof": "#554847", "faces": "s", "basis": "viewed"},
+  "9000000240": {"wall": "#9f5340", "roof": "#554847", "basis": "viewed"},
+  "9630006010": {"wall": "#9f5340", "roof": "#554847", "doors": "centre", "shapes": ["gable 5 9.8 timber"], "basis": "viewed"},
+  "9000000323": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred"},
+  "9000001246": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred"},
+  "9630006080": {"wall": "#98533d", "roof": "#854d3d", "front": "hedge", "shapes": ["gable 4.9 9.2 brick"], "basis": "viewed"},
+  "9303907767": {"wall": "#e8e5da", "roof": "#4e5056", "chimneys": false, "doors": "centre", "kit": "chinnor", "shapes": ["face 3.7 7.4 #7d7366"], "basis": "viewed"},
+  "9630006070": {"wall": "#e8e5da", "roof": "#4e5056", "chimneys": false, "basis": "viewed"},
+  "9630006071": {"wall": "#a65a3f", "roof": "#854d3d", "basis": "viewed"},
+  "9640000002": {"wall": "#a65a3f", "roof": "#4e5056", "chimneys": false, "doors": "left", "shapes": ["burnt 1", "bay 1 lead", "porch 1"], "basis": "viewed"}
 }
