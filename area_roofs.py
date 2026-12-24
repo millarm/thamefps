@@ -57,6 +57,26 @@ def two_floors(model, data):
     return kind, parts, round(float(b), 3), round(float(r), 3)
 
 
+def weld(model):
+    """Join corners under 3 mm apart, which would draw one fold twice."""
+    v = np.array(model['vertices'])
+    keep, name = [], {}
+    for i in np.argsort(v[:, 2], kind='stable'):
+        near = [k for k in keep if np.linalg.norm(v[k]-v[i]) < .003]
+        name[int(i)] = near[0] if near else int(i)
+        if not near:
+            keep.append(int(i))
+    if len(keep) == len(v):
+        return model
+    keep.sort()
+    at = lambda i: keep.index(name[i])
+    faces = [[at(i) for i in f] for f in zip(*[iter(model['faces'])]*3)]
+    edges = [[at(i) for i in e] for e in zip(*[iter(model['edges'])]*2)]
+    return {**model, 'vertices': [model['vertices'][i] for i in keep],
+            'faces': [i for f in faces if len(set(f)) == 3 for i in f],
+            'edges': [i for e in edges if e[0] != e[1] for i in e]}
+
+
 if __name__ == '__main__':
     town, survey, homes, models, wings = map(load, ('town', 'survey', 'homes', 'roofs', 'wings'))
     R.lon, R.lat = town['origin']
@@ -85,7 +105,7 @@ if __name__ == '__main__':
                 model = R.fit(poly, b, data, options)
             if row.get('storeys') == 2:
                 model = two_floors(model, data)
-            models[key] = R.mesh(poly, model)
+            models[key] = weld(R.mesh(poly, model))
             error = [np.nan]*2
             if data is not None:
                 error = [np.nanmean(np.minimum(abs(R.mesh_height(data[0], m)-data[1]), 3)) for m in (old, models[key])]

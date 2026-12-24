@@ -23,6 +23,7 @@ import simd
 ///     oval 1             oval plaque above the door, on a brick pier
 ///     passage 27         arched way through a terrace
 ///     rubble 1           pale stone wall with brick corners, bands and window surrounds
+///     dormer 1.6 8.8     long flat-topped white dormer on the roof slope above low eaves
 ///     attic 1            stone gable over the main windows, with a top-floor window in it
 struct TowerseyShape {
     let kind:String, values:[Double], style:String
@@ -32,7 +33,7 @@ struct TowerseyShape {
         values=words.dropFirst().compactMap(Double.init)
         style=words.dropFirst().first{Double($0)==nil} ?? ""
     }
-    static let kinds:Set<String>=["chimney","paint","brick","garage","canopy","porch","bay","gable","timber","panel","piers","oval","passage","rubble","attic"]
+    static let kinds:Set<String>=["chimney","paint","brick","garage","canopy","porch","bay","gable","timber","panel","piers","oval","passage","rubble","attic","dormer"]
     static let bay=0.55
 }
 
@@ -134,6 +135,18 @@ extension World {
                     f.panel(0,0.056,1.4,low-0.12,top+0.26,0x9a4f38)
                     nelsonSash(f,0,0.95,low,top,0.075,probe,id+number*7+5,lights:1)
                     f.box(0,0.1,1.1,0.12,low-0.09,low,white)
+                }
+            case "dormer":
+                let a=shape.values[0], b=shape.values[1], w=(b-a)/2, face = -0.45
+                guard let roof=roofs[id], let (p,ridge)=home.crest(roof,height,(a+b)/2) else {preconditionFailure("No roof for a dormer on \(id)")}
+                let pitch=(ridge-height)/dot(home.a-p,home.n), foot=height-face*pitch-0.05, top=min(ridge-0.12,foot+1.3)
+                part((a+b)/2) { f in
+                    let back = -(top-height)/pitch-0.15, count=max(1,Int((2*w/2.6).rounded())), pane=min(1.9,2*w/Double(count)-0.5)
+                    f.box(0,(face+back)/2,2*w,face-back,foot-0.3,top,white)
+                    for i in 0..<count {
+                        nelsonSash(f,-w+2*w*(Double(i)+0.5)/Double(count),pane,foot+0.2,top-0.12,face+0.02,probe,id+i*5,lights:pane>1.3 ? 3:2)
+                    }
+                    f.box(0,(face+back)/2+0.08,2*w+0.2,face-back+0.16,top,top+0.09,0x85898c)
                 }
             case "garage":
                 let h=unit(), w=max(2.5,h.window+0.24)/2, top=h.head+0.02
