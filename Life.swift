@@ -13,9 +13,9 @@ enum Life {
         #pragma body
         float3 rooted=(scn_node.modelTransform*float4(_geometry.position.xyz,1.0)).xyz;
         float front=dot(rooted.xz,float2(0.88,0.47));
-        float gust=sin(front*0.13-scn_frame.time*1.05)+0.5*sin(front*0.37+rooted.y*0.31-scn_frame.time*2.2);
+        float gust=sin(front*0.13-scn_frame.time*1.05);
         float flutter=sin(dot(rooted,float3(3.1,2.3,2.7))-scn_frame.time*5.3)*(0.6+0.4*gust);
-        _geometry.position.xyz+=float3(0.88,-0.05,0.47)*(0.045*gust)+float3(-0.30,0.55,0.62)*(0.021*flutter);
+        _geometry.position.xyz+=float3(0.88,-0.05,0.47)*(0.055*gust)+float3(-0.30,0.55,0.62)*(0.021*flutter);
         """:nil
     /// Share of the sun left by passing cloud. Broad patches cross the town
     /// at 7 m/s. The painted sky does not move with them.
@@ -87,7 +87,7 @@ enum Life {
     /// shows where the grass map marks litter under a crown.
     private static func leaves(_ scene:SCNScene,_ world:World)->Int {
         var verts=[Vertex]()
-        for j in 0..<30 {for i in 0..<30 {for k in [0,1,2,2,1,3] {
+        for j in 0..<22 {for i in 0..<22 {for k in [0,1,2,2,1,3] {
             verts.append(Vertex(pos:[Float(i),Float(k),Float(j)],normal:[0,1,0],rgb:[1,1,1],uv:.zero))
         }}}
         let m=SCNMaterial();m.lightingModel = .constant;m.isDoubleSided=true
@@ -99,11 +99,13 @@ enum Life {
             texture2d<float> turfHeights;
             #pragma body
             float3 eye=scn_frame.inverseViewTransform[3].xyz;
-            float2 cell=floor(eye.xz)+_geometry.position.xz-15.0;
+            float2 cell=floor(eye.xz)+_geometry.position.xz-11.0;
             float3 seed=fract(sin(float3(dot(cell,float2(12.9,78.2)),dot(cell,float2(39.3,11.1)),dot(cell,float2(73.1,52.2))))*43758.5);
             float2 home=cell+seed.xy;
             float2 tc=clamp((home+float2(1550,1100))*2.0,float2(0),float2(6199,4479));
             float zone=turfMap.read(uint2(tc)).r;
+            // Most cells have no leaf, so leave them at one point.
+            if (zone<0.62 || seed.y>0.55) {_geometry.position.xyz=eye;_geometry.color=float4(0);} else {
             // Fall for most of the cycle, then lie still and fade.
             float cycle=fract(scn_frame.time/(8.0+5.0*seed.z)+seed.x*7.0), fall=min(1.0,cycle/0.8);
             float2 q=tc*0.05, f=fract(q);uint2 a=uint2(q);
@@ -118,11 +120,12 @@ enum Life {
             float3 u=float3(cos(spin),sin(tilt),sin(spin)), w=float3(-sin(spin)*cos(tilt),0.6*sin(t*1.6)*loose,cos(spin)*cos(tilt));
             float size=0.095*(0.7+0.6*seed.z)*smoothstep(0.0,0.04,cycle)*(1.0-smoothstep(0.93,1.0,cycle));
             float away=distance(home,eye.xz);
-            size*=step(0.62,zone)*step(seed.y,0.55)*(1.0-smoothstep(11.0,14.5,away));
+            size*=(1.0-smoothstep(8.0,10.8,away));
             float3 centre=float3(home.x+drift.x,ground+0.03+(1.0-fall)*(3.6+1.8*seed.x),home.y+drift.y);
             _geometry.position.xyz=centre+(u*corner.x+w*corner.y*0.72)*size;
             float3 leaf=mix(float3(0.21,0.27,0.052),float3(0.47,0.315,0.066),seed.z);
             _geometry.color=float4(leaf*\(Daylight.sun(0.52,0.52,0.50)),1.0);
+            }
             """]
         return add(scene,verts,m,P(0,20),1600,"Falling leaves")
     }
