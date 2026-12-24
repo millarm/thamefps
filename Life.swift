@@ -1,8 +1,8 @@
 import SceneKit
 import simd
 
-/// Movement in the live picture: wind in the trees, drifting cloud shadow,
-/// falling leaves and birds. The graphics processor works all of it out from
+/// Movement in the live picture: wind in nearby trees, falling
+/// leaves and birds. The graphics processor works all of it out from
 /// the scene clock, so nothing here costs processor time each frame. Tests,
 /// bakes and comparisons with photographs leave it out. The amounts, the
 /// flight paths and the number of birds are artistic choices.
@@ -21,14 +21,6 @@ enum Life {
         _geometry.position.xyz+=near*(float3(0.88,-0.05,0.47)*(0.055*gust)+float3(-0.30,0.55,0.62)*(0.021*flutter));
         }
         """:nil
-    /// Share of the sun left by passing cloud. Broad patches cross the town
-    /// at 7 m/s. The painted sky does not move with them.
-    static func cloud(_ p:String)->String {Daylight.late ? "(1.0-\(cover(p)))":"1.0"}
-    static func cover(_ p:String)->String {Daylight.late ? """
-        (0.62*float(smoothstep(0.30h,0.85h,half(sin(\(p).x*0.0137+\(p).y*0.0088-scn_frame.time*0.085))
-            +0.62h*half(sin(\(p).y*0.0212-\(p).x*0.0062-scn_frame.time*0.066+0.9)))))
-        """:"0.0"}
-
     /// Circling birds. Red kites are common over Thame.
     private static let flocks:[(centre:P,count:Int,radius:Double,height:Double,kite:Bool)]=[
         (P(8,-30),1,31,29,true), (P(-190,-330),2,44,52,true), (P(330,190),1,38,33,true), (P(-60,300),1,41,36,true),
