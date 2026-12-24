@@ -4,12 +4,16 @@ import simd
 /// The estate around Maple Road: red brick with dark corner bricks and bands,
 /// and brown timber windows. Outlines and heights are mapped and surveyed. The
 /// brick patterns, timber window and hedge follow the general character seen
-/// from the street, and all of their sizes are estimates.
+/// from the street, and all of their sizes are estimates. A few houses are
+/// partly white: "render" in areas/southwest.json says which walls.
 enum MapleRoad {
     static let ids=665449851...665449884
     /// This house turns a blank end wall to the road.
     static let end=665449863
-    static let timber=0x4a3429, dark=0x3d3633
+    static let timber=0x4a3429, dark=0x3d3633, render=0xe8e5da
+    /// Rendered walls, as (house, a point on the wall, its outward normal,
+    /// height above the datum), for the check.
+    static var rendered=[(id:Int,at:P,n:P,y:Double)]()
     /// A clipped hedge between the pavement and the end wall.
     static func hedge(_ roads:[Road])->[Frontages.Boundary] {
         guard let road=roads.first(where:{$0.name=="Maple Road" && $0.points.count>10}) else {return []}
@@ -46,6 +50,23 @@ extension World {
         let y=base+2.42
         guard height>base+3.4 else {return}
         for k in [0.0,0.15] {f.panel(0,0.0225,width-0.5,y+k,y+k+0.072,dark)}
+    }
+
+    /// White render between the brick corners of one wall. Some houses here have
+    /// it on the main wall, or above a brick ground floor. The ends of the wall
+    /// are given as distances along and out from the front in the area data,
+    /// from left to right as seen from outside.
+    func mapleRender(_ home:Home,_ id:Int,_ ends:[Double],_ upper:Bool,_ ground:Double,_ height:Double) {
+        let a=home.point(ends[0],ends[1]), b=home.point(ends[2],ends[3])
+        let mid=(a+b)/2, width=distance(a,b)-0.7, base=survey.height(mid)-ground+0.065
+        let low=upper ? base+2.62:base+0.22, high=height-0.16
+        guard width>0.5 && high>low+0.3 else {preconditionFailure("No room for render on \(id)")}
+        parkMesh(mid,b-a) { f in
+            f.m.offset=ground
+            f.panel(0,0.024,width,low,high,MapleRoad.render)
+            MapleRoad.rendered.append((id,f.point(width/2-0.08,0),f.n,ground+high-0.08))
+        }
+        tile(mid).offset=0
     }
 
     /// Two diamonds and a small timber window in its own gable.
@@ -95,5 +116,11 @@ func checkMapleRoad(_ world:World) {
     precondition(abs(dot(P(hit.point.x,hit.point.z)-mid,home.n)-0.36)<0.08,"Timber window at \(hit.point)")
     let hedge=MapleRoad.hedge(world.town.roads)
     precondition(hedge.count==6 && hedge.allSatisfy{!world.clear(($0.a+$0.b)/2)},"Maple Road hedge")
-    print("Validated the Maple Road end wall and hedge")
+    for r in MapleRoad.rendered {
+        // The render lies on an outside wall of its house.
+        let from=v(r.at+r.n*1.2,r.y), hit=world.contact(from,from-v(r.n,0)*2)
+        let gap=hit.map{dot(P($0.point.x,$0.point.z)-r.at,r.n)} ?? -1
+        precondition(abs(gap-0.024)<0.005,"Render off the wall on \(r.id): \(gap)")
+    }
+    print("Validated the Maple Road end wall, hedge and \(MapleRoad.rendered.count) rendered walls")
 }
