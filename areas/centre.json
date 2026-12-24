@@ -105,7 +105,7 @@
   "9000001041": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred"},
   "9000001006": {"wall": "#e8e5da", "roof": "#554847", "shapes": ["chimney 1", "chimney 5"], "basis": "viewed"},
   "9000000777": {"wall": "#a65a3f", "roof": "#554847", "faces": "se", "ridge": "along", "upper": "boarding", "upperColour": "#e8e5da", "chimneys": false, "basis": "viewed"},
-  "9000000784": {"wall": "#a65a3f", "roof": "#554847", "front": "brick", "chimneys": false, "basis": "viewed"},
+  "9000000784": {"wall": "#a65a3f", "roof": "#554847", "front": "brick", "chimneys": false, "basis": "viewed", "ridge": "along", "homes": 2},
   "9320262946": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred"},
   "9000000789": {"wall": "#9f5340", "roof": "#494850", "basis": "viewed"},
   "9000000781": {"wall": "#a65a3f", "roof": "#554847", "faces": "n", "homes": 1, "doors": "centre", "chimneys": false, "shapes": ["front 0.2 3.6 1.6 #a65a3f", "front 5.6 9 1.6 #a65a3f"], "basis": "viewed"},
@@ -130,7 +130,7 @@
   "9610000023": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred"},
   "9630012074": {"wall": "#a65a3f", "roof": "#494850", "basis": "inferred"},
   "9630018074": {"wall": "#a65a3f", "roof": "#494850", "basis": "inferred"},
-  "9000001150": {"wall": "#c39d69", "roof": "#554847", "basis": "viewed"},
+  "9000001150": {"wall": "#c39d69", "roof": "#554847", "basis": "viewed", "faces": "ne", "ridge": "along", "homes": 1, "doors": "centre"},
   "1035876460": {"wall": "#a65a3f", "roof": "#854d3d", "basis": "inferred"},
   "1035876478": {"wall": "#a65a3f", "roof": "#854d3d", "basis": "inferred"},
   "9316678069": {"wall": "#a9624b", "roof": "#494850", "doors": "right", "front": "brick", "shapes": ["front 0.05 3.3 1.6 #99553c"], "basis": "viewed"},
@@ -156,5 +156,6 @@
   "9000000769": {"wall": "#a9624b", "roof": "#554847", "ridge": "across", "storeys": 2, "doors": "right", "chimneys": false, "shapes": ["youens garage 1.75", "youens lean 0.05 4.9"], "basis": "viewed"},
   "9630006075": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred"},
   "9630018093": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred"},
-  "9000001038": {"wall": "#a65a3f", "roof": "#554847", "basis": "viewed"}
+  "9000001038": {"wall": "#a65a3f", "roof": "#554847", "basis": "viewed"},
+  "9640000018": {"wall": "#a05039", "roof": "#494850", "doors": "left", "homes": 1, "ridge": "along", "shapes": ["garage 1"], "basis": "viewed"}
 }

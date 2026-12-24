@@ -119,5 +119,7 @@
 "9000000442": {"wall": "#ab7456", "roof": "#554339", "shapes": ["garage"], "basis": "viewed"},
 "9000000448": {"wall": "#b97450", "roof": "#554339", "shapes": ["leanto:0", "gablet:0,1", "white:0", "canopy:1"], "basis": "viewed"},
 "9000000400": {"wall": "#a65a3f", "roof": "#554339", "doors": "right", "shapes": ["garage", "gablet"], "basis": "viewed"},
-"9000000401": {"faces": "s", "wall": "#c18765", "roof": "#554339", "doors": "left", "shapes": ["canopy", "gablet"], "basis": "viewed"}
+"9000000401": {"faces": "s", "wall": "#c18765", "roof": "#554339", "doors": "left", "shapes": ["canopy", "gablet"], "basis": "viewed"},
+  "9640000009": {"wall": "#c18961", "roof": "#554339", "upper": "render", "basis": "viewed", "shapes": ["gablet"]},
+  "9640000016": {"wall": "#a65a3f", "roof": "#554339", "shapes": ["canopy", "white"], "basis": "inferred"}
 }
