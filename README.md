@@ -1247,7 +1247,9 @@ Two more fields correct the frontage. `faces` puts the doors on the wall that re
 
 I compared this round with `main` at `cdf7e14` in four alternating 1080p town tours on the M4. The new build presented 50.80 and 50.66 fps, with 298 and 319 intervals above 25 ms. `main` presented 50.79 and 50.74 fps, with 299 and 304. The new build drew 78% and 76% of frames at full internal resolution, and `main` drew 78% and 74%. A macOS Wi-Fi driver was using about one processor core, so these are not the best rates this Mac can reach.
 
-A fourth round fills gaps in the same neighbourhoods, for 329 homes in 248 buildings around Cromwell Avenue, Beech Road, Cedar Crescent, Queen's Road and Maple Road. 212 of the buildings were compared with a street view and 36 are inferred. Many views were blurred, and some showed only a side or back wall, so details of those fronts are inferred too. Another 407 buildings still have the shared front with no local details ([issue 94](https://github.com/millarm/thamefps/issues/94)). At four houses near Ludlow Drive and Cromwell Avenue a low garage stands against the front and can hide the door.
+A fourth round fills gaps in the same neighbourhoods, for 329 homes in 248 buildings around Cromwell Avenue, Beech Road, Cedar Crescent, Queen's Road and Maple Road. 212 of the buildings were compared with a street view and 36 are inferred. Many views were blurred, and some showed only a side or back wall, so details of those fronts are inferred too. At four houses near Ludlow Drive and Cromwell Avenue a low garage stands against the front and can hide the door.
+
+A fifth round covers most of the fronts that were left, for 609 homes in 389 buildings across all 17 neighbourhoods. 320 of the buildings were compared with a street view and 69 are inferred. Many were seen only in part, from the side or from behind, and a few views date from 2010 or 2011. It turns or divides 68 fronts to match the real houses. Another 18 buildings keep the shared front, because they are not homes, are drawn by hand or could not be seen ([issue 94](https://github.com/millarm/thamefps/issues/94)).
 
 ### Houses moved to their surveyed positions
 
