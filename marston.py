@@ -10,7 +10,7 @@ import shapely as sh
 # Along start/end, back/front offsets, estimated bays, frontage sign.
 # Coincident Open UPRN points count as a single bay. Do not retain addresses.
 rows = {
-    476: [(0.3, 16.3, -6.1, 1.9, 3, -1), (16.3, 33.25, -9.6, -1.8, 4, -1)],
+    476: [(0.3, 16.3, -6.1, 1.9, 3, 1), (16.3, 33.25, -9.6, -1.8, 4, 1)],
     479: [(0.55, 13.95, -3.1, 3.8, 3, 1), (13.95, 22.95, -4.8, 2.0, 2, 1),
           (24.85, 40.2, -10.1, -2.15, 4, -1), (40.2, 49.45, -8.45, -0.3, 2, -1),
           (51.82, 69.5, -12.8, -2.55, 4, -1)],

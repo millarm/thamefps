@@ -20,7 +20,7 @@ def geometry():
     obstacles = list(buildings.values()) + list(sh.polygons(streets['road']+streets['walk']))
     tree = sh.STRtree(obstacles)
     triangles = []
-    assert len(garages)==23 and sum(v["bays"] for v in garages.values())==58
+    assert len(garages)==24 and sum(v["bays"] for v in garages.values())==60
     for key, row in garages.items():
         a,b = np.array(row['a']), np.array(row['b'])
         line = sh.LineString([a,b])
@@ -36,7 +36,7 @@ def geometry():
         triangles.extend(sh.Polygon(t) for t in row['apron'])
     paving = sh.union_all(triangles)
     assert boundary.contains(paving)
-    assert 730 < paving.area < 733 and abs(sum(t.area for t in triangles)-paving.area)<.001
+    assert 765 < paving.area < 768 and abs(sum(t.area for t in triangles)-paving.area)<.001
     for j in tree.query(paving,predicate='intersects'):
         assert paving.intersection(obstacles[j]).area < .0005
     for point in town['trees']+survey['trees']:

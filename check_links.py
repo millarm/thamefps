@@ -112,16 +112,23 @@ def views():
                 pts = np.array(blocks[key].exterior.coords[:-1])
                 centre = pts.mean(axis=0)
                 c,d = pts[2:4]
-                count = int(np.linalg.norm(d-c)/3.2)
-                for j in range(count):
-                    q = c+(d-c)*(j+.5)/count
-                    ground = height(centre,grid)
-                    base = height(q,grid)+.065
-                    top = min(ground+roofs[str(key)]['base']-.29,
-                              (ground+roofs[str(key)]['base']+base)*.5+2.13)
-                    glass = colour(q+right*.29,top-.78)
-                    print(key,j,'upper glass',glass.round(1))
-                    assert glass[2]>glass[0]+5, (key,j,glass)
+                # RearWalls.swift puts the bedroom window on one side of the
+                # wall and the frosted bathroom window on the other.
+                plot = np.linalg.norm(d-c)
+                along = (d-c)/plot
+                if np.array([-along[1],along[0]])@((c+d)/2-centre) < 0:
+                    along = -along
+                hand = 1 if key%2==0 else -1
+                side = hand*plot*(.25 if plot>5.4 else .23)
+                ground = height(centre,grid)
+                base = height((c+d)/2,grid)+.065
+                top = min(ground+roofs[str(key)]['base']-.29,
+                          (ground+roofs[str(key)]['base']+base)*.5+2.13)
+                wide = min(1.5,plot*.32)
+                for room,x,drop,shift in [('bedroom',-side,.78,wide/4),('bathroom',side,.48,0)]:
+                    glass = colour((c+d)/2+along*x+right*shift,top-drop)
+                    print(key,room,'upper glass',glass.round(1))
+                    assert glass[2]>glass[0]+5, (key,room,glass)
 
 
 views()

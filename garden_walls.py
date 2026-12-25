@@ -1,0 +1,131 @@
+"""Trace the garden walls that back onto the main roads.
+
+Each stretch below was seen in street views, which gave its material and a
+rough height. The views were only looked at. Nothing was measured from them.
+The line comes from the first-return lidar. A brick wall is thinner than the
+one-metre grid, so it shows as a faint ridge that is lower than the wall. The
+finder follows the best ridge along the road, allowing it to move sideways a
+little at each metre. It stops where the ridge fades or meets a building, a
+hedge or a road. Heights are estimates.
+"""
+import json
+from pathlib import Path
+
+import numpy as np
+import shapely as sh
+from shapely.ops import linemerge
+
+from hedges import load, rise, streets, survey, town
+
+# Road, where the stretch starts and ends beside it, a point on the garden
+# side, nearest and furthest distance from the road line, material, height.
+STRETCHES = [
+    ('Tythrop Way', (1316, 45), (1140, -207), (1150, 0), 5, 20, 'brick', 1.95),
+    ('Tythrop Way', (1012, -294), (700, -424), (800, -200), 5, 20, 'brick', 1.9),
+    ('Tythrop Way', (640, -447), (430, -560), (500, -400), 5, 20, 'brick', 1.8),
+    ('Howland Road', (1290, 995), (1376, 882), (1250, 850), 8, 24, 'brick', 1.8),
+    ('Howland Road', (1466, 545), (1463, 443), (1400, 490), 5, 20, 'brick', 1.8),
+    ('Cromwell Avenue', (500, -259), (660, -115), (620, -210), 3.5, 14, 'brick', 1.8),
+    ('Cromwell Avenue', (745, -92), (838, -140), (790, -60), 3.5, 14, 'brick', 1.9),
+    ('Cromwell Avenue', (836, -135), (860, -215), (900, -160), 3.5, 14, 'brick', 1.9),
+]
+STEP = .25
+
+
+def obstacles():
+    """What a wall may not cross. Shrubs may stand beside one."""
+    solid = [sh.Polygon(b['points']).buffer(.05) for b in town['buildings']+survey['buildings']]
+    solid += [sh.Polygon(q).buffer(.05) for q in load('modelled')]
+    solid += [sh.LineString([b['a'], b['b']]).buffer(.45) for b in load('hedges')+load('frontages')['boundaries']]
+    solid += [sh.Point(t[0], t[1]).buffer(.35) for t in survey['trees']+town['trees']]
+    for e in load('outbuildings'):
+        p, u = np.array(e['p']), np.array(e['u'])
+        n = np.array([-u[1], u[0]])
+        a, b = u*(e['l']/2+.1), n*(e['w']/2+.1)
+        solid.append(sh.Polygon([p-a-b, p+a-b, p+a+b, p-a+b]))
+    return sh.STRtree(solid+paving())
+
+
+def paving():
+    out = [sh.LineString(r['points']).buffer(r['width']/2+.3) for r in town['roads']]
+    return out+[sh.Polygon(q).buffer(.15) for q in streets['road']+streets['walk']+streets['drives']]
+
+
+PAVED = sh.STRtree(paving())
+
+
+def trace(name, start, end, inside, near, far):
+    """Positions of the ridge once a metre, and how clearly it stands out."""
+    line = linemerge([sh.LineString(r['points']) for r in town['roads'] if r['name'] == name and len(r['points']) > 1])
+    parts = getattr(line, 'geoms', [line])
+    line = min(parts, key=lambda l: l.distance(sh.Point(start))+l.distance(sh.Point(end)))
+    s0, s1 = line.project(sh.Point(start)), line.project(sh.Point(end))
+    s = np.arange(s0, s1, 1.0 if s1 > s0 else -1.0)
+    p = sh.get_coordinates(sh.line_interpolate_point(line, s))
+    ahead = sh.get_coordinates(sh.line_interpolate_point(line, np.clip(s+4, 0, line.length)))
+    back = sh.get_coordinates(sh.line_interpolate_point(line, np.clip(s-4, 0, line.length)))
+    u = (ahead-back)/np.linalg.norm(ahead-back, axis=1)[:, None]
+    n = np.column_stack((-u[:, 1], u[:, 0]))
+    n *= np.sign(((np.array(inside)-p)*n).sum(axis=1))[:, None]
+    d = np.arange(near, far+.01, STEP)
+    z = np.column_stack([np.clip(rise(p+n*k), 0, 2.4) for k in np.arange(near-2, far+2.01, STEP)])
+    w = round(2/STEP)
+    middle = z[:, w:-w]
+    ridge = middle-np.maximum(z[:, :-2*w], z[:, 2*w:])
+    # A wall runs on, so average along the road before looking for the path.
+    box = np.ones(5)/5
+    ridge = np.apply_along_axis(lambda c: np.convolve(np.pad(c, 2, mode='edge'), box, 'valid'), 0, ridge)
+    ridge = np.clip(ridge, -.2, 1.0)
+    # The line runs behind the pavement, whatever stood on it that day.
+    spots = p[:, None]+n[:, None]*d[None, :, None]
+    ridge[np.isin(np.arange(ridge.size), PAVED.query(sh.points(spots.reshape(-1, 2)), predicate='intersects')[0]).reshape(ridge.shape)] = -.6
+    cost = np.zeros_like(ridge)
+    prior = np.zeros(ridge.shape, int)
+    cost[0] = ridge[0]
+    moves = np.arange(-2, 3)
+    for i in range(1, len(s)):
+        options = np.stack([np.pad(cost[i-1], 2, constant_values=-1e9)[2+m:len(d)+2+m]-.12*abs(m) for m in moves])
+        prior[i] = options.argmax(axis=0)
+        cost[i] = options.max(axis=0)+ridge[i]
+    k = int(cost[-1].argmax())
+    path = [k]
+    for i in range(len(s)-1, 0, -1):
+        k = k+moves[prior[i][k]]
+        path.append(k)
+    path = np.array(path[::-1])
+    clear = ridge[np.arange(len(s)), path]
+    at = d[path]
+    smooth = np.convolve(np.pad(at, 4, mode='edge'), np.ones(9)/9, 'valid')
+    return p+n*smooth[:, None], clear
+
+
+def find():
+    tree = obstacles()
+    out = []
+    for name, start, end, inside, near, far, kind, height in STRETCHES:
+        q, clear = trace(name, start, end, inside, near, far)
+        # Seen as one wall, so short fades are bridged and long ones are not.
+        wide = np.convolve(np.pad(clear, 7, mode='edge'), np.ones(15)/15, 'valid')
+        good = wide > .16
+        for i in range(len(q)):
+            if good[i] and tree.query(sh.Point(q[i]).buffer(.3), predicate='intersects').size:
+                good[i] = False
+        i, kept = 0, 0
+        while i < len(q):
+            j = i
+            while j+1 < len(q) and good[i] and good[j+1]:
+                j += 1
+            if good[i] and j-i >= 6:
+                pts = sh.get_coordinates(sh.LineString(q[i:j+1]).simplify(.3))
+                for a, b in zip(pts, pts[1:]):
+                    out.append(dict(a=a.round(2).tolist(), b=b.round(2).tolist(), height=height, kind=kind))
+                kept += j-i
+            i = j+1
+        print(f'{name:16} {kind:6} {len(q):4} m seen, {kept:4} m traced, ridge {np.median(clear):.2f}')
+    return out
+
+
+if __name__ == '__main__':
+    out = find()
+    print(len(out), 'sections', round(sum(np.hypot(*np.subtract(w['a'], w['b'])) for w in out)), 'm')
+    Path('garden_walls.json').write_text('[\n'+',\n'.join(json.dumps(w) for w in out)+'\n]\n')

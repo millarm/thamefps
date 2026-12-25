@@ -36,7 +36,7 @@
 "9320706810": {"wall": "#ab7456", "roof": "#554847", "upper": "boarding", "upperColour": "#e8e5da", "doors": ["left", "right"], "chimneys": false, "shapes": ["lea leanto", "glaze 1", "glaze 2"], "basis": "viewed"},
 "9320756874": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "viewed"},
 "9321091811": {"wall": "#ab7456", "roof": "#554847", "upper": "brick", "chimneys": false, "shapes": ["chinnor upper 0 7 #e8e5da"], "basis": "viewed"},
-"9630000041": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "viewed"},
+"9630000041": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "chimneys": false, "faces": "w", "basis": "viewed"},
 "9630006041": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "viewed"},
 "9000000684": {"wall": "#98533d", "roof": "#554847", "chimneys": false, "basis": "viewed"},
 "9000000687": {"wall": "#98533d", "roof": "#554847", "chimneys": false, "basis": "viewed"},
