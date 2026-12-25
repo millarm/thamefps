@@ -1253,6 +1253,8 @@ A fifth round finishes the list, for 609 homes in 389 buildings across the rest 
 
 A sixth round compares 20 buildings with a street view and corrects ten of them, and one more follows its neighbours. Three houses on Seven Acres get white upper floors between brick piers, and two on Montrose Way get red tile hanging. A pair on Corbetts Way becomes one double-fronted house, 2 Roman Way turns to face its own road, and houses on Southern Road, Chiltern Grove, Cromwell Avenue and Corbetts Way get their gables, render or porches. Of the 2,214 entries, 1,770 now rest on a view and 444 are still inferred. The Corbetts Way house keeps a single gable, although the survey shows a front range with a wing behind it.
 
+A seventh round works through guessed fronts that can be seen from a named street. 45 buildings change and five more were already right. Glenham Road and Vane Road get white porches and small gables over the right-hand bedroom, Langdale Road gets a rendered house with a gabled wing and brick fronts with garages, and Lambert Walk gets its flat-roofed garages. Fourteen buildings that showed doors to the road where the real wall is blank now face the way the views suggest. Of the 2,220 entries, 1,816 rest on a view and 404 are inferred. Most of those were only seen from the side or back, so their new fronts are plain estimates, and five are still marked as inferred.
+
 ### Houses moved to their surveyed positions
 
 Some OpenStreetMap outlines sat beside the real building. Whole batches share an offset, so they were probably traced from aerial images that were slightly out of line. [positions.py](positions.py) slides each group of joined outlines over the Environment Agency surface and finds where walls and open ground separate best. The offset of nearby outlines in the same batch guides unclear groups. It moves 720 buildings by a median of 1.35 m and at most 2.83 m, and records the offsets in [positions.json](positions.json). It leaves alone 159 groups with hand-made models, names, archway roads or a place in the centre, and 36 that would then overlap a road, path or building.
@@ -1344,6 +1346,8 @@ Some outlines hold more OS Open UPRN positions than the game drew homes. Nine of
 - **Two houses under one outline.** The outlines at (617, -196), (1412, 386) and (1193, -31) each cover two detached houses. The second house on Whittle Road, at (1418, 381), was not seen.
 - **Pearce Way.** The building at (1314, 917) is four stepped homes, three of them bungalows.
 
+- **Newer houses joined together.** Three outlines off Charles Jones Road, at (1265, 659), (1344, 676) and (1199, 792), each held two or three detached houses. They are newer than the lidar, so the views supplied the gaps, and positions are estimated within the old outlines. Three houses at the back were not seen.
+
 The other 13 are unchanged. Several look like flats, where one entrance can serve many addresses, and the rest have not been checked closely enough.
 
 ### Outlines that overlap a road or neighbour
@@ -1418,6 +1422,7 @@ The gardens that back onto Tythrop Way, Howland Road and part of Cromwell Avenue
 - **Timber fences, 234 m.** Seen on Kingsey Road, Towersey Drive, Cedar Crescent, Van Dieman's Road and Wellington Street. One 52 m stretch of Kingsey Road follows a ridge in the survey. The others stand at the back of the pavement, or at an estimated distance from the road where there is no pavement.
 - **Stone walls, 173 m.** Priest End and Southern Road have low stone walls with hedges above. Their position at the back of the pavement, height and stonework are estimates.
 
+- **Ring road wall, 81 m.** A brick wall with ivy runs beside the B4012 south from Towersey Road. It shows as a faint ridge in the survey, and its points follow that ridge by eye. Its height is estimated.
 - **Low rails, 119 m.** Garden City has a steel barrier beside the works, and the green on Weavers Branch has a knee-high timber rail on three sides. Both were seen from the road. Their positions and sizes are estimates.
 
 [GardenWalls.swift](GardenWalls.swift) draws them, and its test checks that each panel stops walking and sight and stands clear of the pavement. Run `garden_walls.py` after `hedges.py`.

@@ -8,6 +8,7 @@ import simd
 /// the first and third. Houses count from the left, seen from the street.
 ///
 ///   garage     gabled garage beside the door, with a tiled canopy over the door
+///   snug       the same with a window in place of the garage door
 ///   leanto     garage beside the door under one roof that also covers the door
 ///   strip      the same at half the depth
 ///   porch      small projecting room beside the door under a lean-to roof
@@ -132,14 +133,21 @@ private struct LeaPlot {
             }
         }
     }
-    func garage() {
+    func garage(snug:Bool=false) {
         let (cx,half)=beside, d=LeaPark.garage, eave=base+2.26, ridge=min(eave+half*0.62,limit)
         mesh { f in
             f.box(cx,d/2,2*half,d,base-0.6,eave,brick)
             f.m.tri(f.pos(cx-half,d,eave),f.pos(cx+half,d,eave),f.pos(cx,d,ridge-0.03),brick)
             pitched(f,cx,half,d+0.2,-0.4,eave,ridge)
         }
-        garageDoor(cx,half,d);solid(cx,half,d,eave);drive(cx,half,d);canopy()
+        if snug {
+            let w=min(2.1,2*half-0.7)
+            mesh { f in
+                world.nelsonSash(f,cx,w,base+0.86,base+2.0,d+0.03,probe,id+j*7,lights:w>1.5 ? 3:2)
+                f.box(cx,d+0.05,w+0.14,0.12,base+0.78,base+0.86,LeaPark.white)
+            }
+        } else {garageDoor(cx,half,d)}
+        solid(cx,half,d,eave);drive(cx,half,d);canopy()
     }
     func leanto(_ d:Double) {
         let (cx,half)=beside, low=base+2.3, high=min(base+storey+0.42,limit+0.05)
@@ -226,6 +234,7 @@ extension World {
             _=has("no-drive")
             if has("boards") {plot.boards()}
             if has("garage") {plot.garage()}
+            if has("snug") {plot.garage(snug:true)}
             if has("leanto") {plot.leanto(LeaPark.leanto)}
             if has("strip") {plot.leanto(LeaPark.strip)}
             if has("porch") {plot.porch()}

@@ -28,7 +28,7 @@
   "9630006090": {"wall": "#a65a3f", "roof": "#554847", "upper": "render", "upperColour": "#a98c62", "shapes": ["white 0", "bay", "hood"], "basis": "viewed"},
   "9000001273": {"wall": "#a65a3f", "roof": "#554847", "basis": "viewed"},
   "9000001350": {"wall": "#a65a3f", "roof": "#554847", "shapes": ["wing"], "basis": "viewed"},
-  "9315973674": {"wall": "#a65a3f", "roof": "#554847", "shapes": ["wing"], "basis": "inferred"},
+  "9315973674": {"wall": "#a65a3f", "roof": "#554847", "shapes": ["wing"], "basis": "viewed"},
   "9315798576": {"wall": "#a65a3f", "roof": "#854d3d", "shapes": ["wing 0"], "basis": "viewed"},
   "9000001358": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "basis": "viewed"},
   "9000001360": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "basis": "viewed"},
@@ -88,7 +88,7 @@
   "503730831": {"wall": "#9f5340", "roof": "#554847", "basis": "inferred"},
   "9640000010": {"wall": "#a65a3f", "roof": "#554847", "faces": "n", "ridge": "along", "homes": 1, "doors": "left", "kit": "southwest", "shapes": ["clad 1 #4b352f"], "basis": "viewed"},
   "9640000011": {"wall": "#a65a3f", "roof": "#554847", "faces": "n", "ridge": "along", "homes": 1, "doors": "left", "kit": "southwest", "shapes": ["clad 1 #4b352f"], "basis": "viewed"},
-  "9640000012": {"wall": "#a65a3f", "roof": "#554847", "faces": "n", "ridge": "along", "homes": 1, "doors": "left", "kit": "southwest", "shapes": ["clad 1 #4b352f"], "basis": "inferred"},
-  "9640000013": {"wall": "#a65a3f", "roof": "#554847", "faces": "n", "ridge": "along", "homes": 1, "doors": "left", "kit": "southwest", "shapes": ["clad 1 #4b352f"], "basis": "inferred"},
+  "9640000012": {"wall": "#a65a3f", "roof": "#554847", "faces": "n", "ridge": "along", "homes": 1, "doors": "left", "kit": "southwest", "shapes": ["clad 1 #4b352f"], "basis": "viewed"},
+  "9640000013": {"wall": "#a65a3f", "roof": "#554847", "faces": "n", "ridge": "along", "homes": 1, "doors": "left", "kit": "southwest", "shapes": ["clad 1 #4b352f"], "basis": "viewed"},
   "9640000514": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred", "faces": "e", "homes": 1}
 }
