@@ -13,8 +13,8 @@
   "503733504": {"wall": "#b06548", "roof": "#554847", "upperColour": "#e8e5da", "doors": "right", "kit": "wentworth", "shapes": ["apex-full 0.1 0.5"], "basis": "viewed"},
   "503733498": {"wall": "#b06548", "roof": "#554847", "upperColour": "#e8e5da", "doors": "right", "kit": "wentworth", "shapes": ["apex-full 0.1 0.5"], "basis": "viewed"},
   "503733500": {"wall": "#b06548", "roof": "#554847", "upperColour": "#e8e5da", "doors": "left", "kit": "wentworth", "shapes": ["apex-full 0.5 0.9"], "basis": "viewed"},
-  "503733501": {"wall": "#b06548", "roof": "#554847", "upperColour": "#e8e5da", "doors": "right", "kit": "wentworth", "shapes": ["apex-full 0.1 0.5"], "basis": "viewed"},
-  "503733502": {"wall": "#b06548", "roof": "#554847", "upperColour": "#e8e5da", "doors": "left", "kit": "wentworth", "shapes": ["apex-full 0.5 0.9"], "basis": "inferred"},
+  "503733501": {"wall": "#b06548", "roof": "#554847", "upperColour": "#e8e5da", "doors": "right", "kit": "wentworth", "shapes": ["apex-full 0.1 0.5"], "faces": "nw", "homes": 1, "basis": "viewed"},
+  "503733502": {"wall": "#b06548", "roof": "#554847", "upperColour": "#e8e5da", "doors": "left", "kit": "wentworth", "shapes": ["apex-full 0.5 0.9"], "basis": "viewed"},
   "9000001305": {"wall": "#b06548", "roof": "#554847", "upper": "boarding", "upperColour": "#4b352f", "doors": ["left", "centre", "centre", "right"], "shapes": ["youens chinnor upper 12.9 18.8 #b06548", "youens garage 14.3", "youens garage 17.45"], "basis": "viewed"},
   "9313493417": {"wall": "#b06548", "roof": "#554847", "upper": "boarding", "upperColour": "#4b352f", "doors": ["left", "right"], "basis": "viewed"},
   "9000001303": {"wall": "#b06548", "roof": "#554847", "upper": "boarding", "upperColour": "#4b352f", "doors": ["left", "right"], "basis": "viewed"},
@@ -78,7 +78,7 @@
   "9314853162": {"wall": "#a9624b", "roof": "#554847", "upper": "boarding", "upperColour": "#666d5e", "basis": "viewed", "homes": 2, "doors": ["left", "right"]},
   "9314768100": {"wall": "#a9624b", "roof": "#554847", "upper": "boarding", "upperColour": "#666d5e", "shapes": ["youens chinnor upper 13.2 17.15 #a9624b"], "basis": "viewed"},
   "9315053088": {"wall": "#a9624b", "roof": "#554847", "upper": "boarding", "upperColour": "#57463a", "doors": "left", "frames": "#f1efe8", "basis": "viewed"},
-  "9000001279": {"wall": "#a9624b", "roof": "#554847", "upper": "boarding", "upperColour": "#666d5e", "basis": "inferred"},
+  "9000001279": {"wall": "#a9624b", "roof": "#554847", "upper": "boarding", "upperColour": "#625c4e", "doors": "centre", "shapes": ["youens garage 1.7"], "frames": "#f1efe8", "basis": "viewed"},
   "9000001193": {"wall": "#a9624b", "roof": "#554847", "upper": "boarding", "upperColour": "#666d5e", "faces": "w", "homes": 2, "basis": "viewed"},
   "9000001199": {"wall": "#a9624b", "roof": "#554847", "upper": "boarding", "upperColour": "#666d5e", "doors": ["right", "right", "right", "right"], "shapes": ["youens chinnor upper 0.05 16.6 #e8e5da", "youens garage 2.3", "youens garage 10.65", "youens garage 19.0", "youens garage 27.3"], "basis": "viewed"},
   "9000001214": {"wall": "#c18961", "roof": "#554847", "upperColour": "#e8e5da", "doors": "left", "kit": "wentworth", "shapes": ["apex-full 0.5 0.9"], "basis": "viewed"},
@@ -170,5 +170,7 @@
   "665449856": {"upper": "render", "upperColour": "#e8e5da", "faces": "e", "homes": 1, "basis": "viewed"},
   "9640000526": {"faces": "w", "homes": 2, "wall": "#94523d", "roof": "#554847", "upper": "brick", "ridge": "along", "shapes": ["gablet 3.9", "gablet 11.9"], "basis": "viewed"},
 "9640000556": {"wall": "#b06548", "roof": "#554847", "doors": "right", "shapes": ["youens chinnor face 3.1 7.8 #e8e5da", "youens chinnor front 3.1 7.8 2.4 #e8e5da", "youens west bay 1 tiled", "youens west hood 1"], "faces": "s", "homes": 1, "basis": "viewed"},
-"9640000557": {"wall": "#b06548", "roof": "#554847", "faces": "s", "homes": 2, "basis": "viewed"}
+"9640000557": {"wall": "#b06548", "roof": "#554847", "faces": "s", "homes": 2, "basis": "viewed"},
+"9000001277": {"wall": "#a9624b", "roof": "#554847", "upper": "boarding", "upperColour": "#625c4e", "faces": "n", "homes": 2, "doors": ["left", "right"], "frames": "#f1efe8", "basis": "viewed"},
+"9000001280": {"wall": "#a9624b", "roof": "#554847", "upper": "boarding", "upperColour": "#625c4e", "faces": "n", "homes": 2, "doors": ["left", "right"], "frames": "#f1efe8", "basis": "viewed"}
 }

@@ -1,7 +1,7 @@
 """Fit roofs again where the files in areas/ correct them.
 
 An entry's "ridge" is "along" (parallel to the front), "across" (a gable over
-the front), "pitched" (either, but not flat) or "joined" (see wings.py). "storeys": 2 is for a
+the front), "gabled" (along, with a gable at each end), "pitched" (either, but not flat) or "joined" (see wings.py). "storeys": 2 is for a
 house whose low garage or lean-to misled the lidar fit. Its eaves are then at
 least 4.65 m up, which leaves room for upstairs windows.
 
@@ -36,6 +36,8 @@ def suits(option, ridge, u):
     if kind == 'double':
         return False
     square = abs(across@u)/np.linalg.norm(across)
+    if ridge == 'gabled':
+        return square < .4 and kind == 'gable'
     return square < .4 if ridge == 'along' else square > .9 and kind == 'gable'
 
 
