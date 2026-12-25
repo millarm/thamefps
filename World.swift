@@ -980,6 +980,8 @@ final class World {
     var homeFaces=[Int:[HomeFace]]()
     var tiles=[SIMD2<Int>:Batch]()
     var refuges=[Refuge]()
+    /// Every place where the kerb drops: the islands and the wider crossings.
+    var ramps=[Refuge]()
     var miniSigns=[MiniSign]()
     var swanDetails=[CornerPart]()
     var swanExit:Swan.Landing?
@@ -1166,6 +1168,7 @@ final class World {
         try GardenWalls.load(url.deletingLastPathComponent())
         try DoorPaths.load(url.deletingLastPathComponent())
         try Trunks.load(url.deletingLastPathComponent())
+        try Furniture.load(url.deletingLastPathComponent())
         try Steps.load(url.deletingLastPathComponent())
         try Outbuilding.load(url.deletingLastPathComponent())
         try SplitBlocks.load(url.deletingLastPathComponent())
@@ -1291,6 +1294,7 @@ final class World {
         drivePlans[Westgate.first+1]=Westgate.passage(mapped)
         drivePlans[ParkCourt.first+ParkCourt.passage]=ParkCourt.drive(mapped)
         refuges=network.refuges
+        ramps=refuges+Furniture.ramps
         marketSurfaces(try JSONDecoder().decode(Paving.self,from:Data(contentsOf:pavingURL)))
         streets(network)
         courtFurniture()
@@ -1347,6 +1351,7 @@ final class World {
         worksYards()
         stAndrewsCourt()
         rowDrives()
+        streetFurniture()
         doorPaths()
         overheadLines()
         vegetation()

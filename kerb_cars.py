@@ -88,6 +88,8 @@ def fit(report=False):
     solid += [sh.LineString(r['points']).buffer(.95) for r in town['roads'] if r['width'] < 3.5]
     # And the end of every garden path.
     solid += door_paths.pads(.45)
+    # Nobody parks on a crossing or its zigzags.
+    solid += [sh.Polygon(c['zone']) for c in F.load('furniture')['crossings']]
     course = sh.union_all(list(lanes()))
     sh.prepare(course)
     # Keep clear of the cars already standing in bays and on drives.
