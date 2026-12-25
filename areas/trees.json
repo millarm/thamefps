@@ -143,7 +143,8 @@
  "9309927353": {"wall": "#947968", "roof": "#554847", "front": "brick", "basis": "viewed"},
  "9000000194": {"wall": "#a65a3f", "roof": "#854d3d", "basis": "inferred"},
  "9000000247": {"wall": "#98533d", "roof": "#554847", "front": "hedge", "basis": "viewed"},
- "9000000249": {"wall": "#98533d", "roof": "#554847", "ridge": "pitched", "basis": "inferred"},
+ "9000000249": {"wall": "#3b3431", "roof": "#554847", "ridge": "pitched", "storeys": 1, "basis": "viewed"},
  "9000000252": {"wall": "#9f5340", "roof": "#554847", "faces": "se", "kit": "west", "shapes": ["hood 1"], "basis": "viewed"},
- "9000000256": {"wall": "#9f5340", "roof": "#554847", "faces": "se", "doors": "right", "kit": "west", "shapes": ["hood 1"], "basis": "viewed"}
+ "9000000256": {"wall": "#9f5340", "roof": "#554847", "faces": "se", "doors": "right", "kit": "west", "shapes": ["hood 1"], "basis": "viewed"},
+"9000000248": {"wall": "#3b3431", "roof": "#554847", "kit": "youens", "faces": "nw", "homes": 1, "doorless": true, "storeys": 1, "chimneys": false, "shapes": ["garage 1.8", "garage 4.5"], "basis": "viewed"}
 }

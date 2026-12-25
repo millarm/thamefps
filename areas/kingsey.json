@@ -17,7 +17,7 @@
 "9328497578": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "inferred"},
 "9328607603": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "inferred"},
 "9328692589": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "inferred"},
-"9329122667": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "inferred"},
+"9329122667": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "chimneys": false, "faces": "s", "homes": 1, "frames": "#4a362b", "basis": "inferred"},
 "9000000909": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "inferred"},
 "9610000015": {"wall": "#9f5340", "roof": "#854d3d", "upper": "brick", "chimneys": false, "basis": "viewed"},
 "9610000016": {"wall": "#9f5340", "roof": "#854d3d", "upper": "brick", "chimneys": false, "basis": "viewed"},

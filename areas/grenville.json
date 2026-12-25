@@ -59,7 +59,7 @@
 "9000000398": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "viewed", "faces": "s"},
 "9326462035": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "kit": "lea-park", "shapes": ["leanto"], "basis": "inferred"},
 "9000000389": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "kit": "lea-park", "shapes": ["leanto", "no-drive"], "basis": "inferred"},
-"9326412050": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "inferred"},
+"9326412050": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "faces": "w", "homes": 1, "doors": "left", "kit": "lea-park", "shapes": ["leanto"], "basis": "viewed"},
 "9000000000": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "inferred"},
 "9000000465": {"wall": "#d5a679", "roof": "#554847", "upper": "brick", "kit": "lea-park", "shapes": ["leanto"], "doors": "left", "basis": "viewed"},
 "9000000497": {"wall": "#d5a679", "roof": "#554847", "upper": "brick", "shapes": ["raise white", "cromwell garage", "cromwell no-drive:0"], "basis": "viewed"},

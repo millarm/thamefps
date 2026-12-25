@@ -1255,7 +1255,9 @@ A sixth round compares 20 buildings with a street view and corrects ten of them,
 
 A seventh round works through guessed fronts that can be seen from a named street. 45 buildings change and five more were already right. Glenham Road and Vane Road get white porches and small gables over the right-hand bedroom, Langdale Road gets a rendered house with a gabled wing and brick fronts with garages, and Lambert Walk gets its flat-roofed garages. Fourteen buildings that showed doors to the road where the real wall is blank now face the way the views suggest. Of the 2,220 entries, 1,816 rest on a view and 404 are inferred. Most of those were only seen from the side or back, so their new fronts are plain estimates, and five are still marked as inferred.
 
-An eighth round corrects 30 more fronts from street views, by eye. Langdale Road gets buff brick and red-brown window frames, Rooks Lane its white panels, Queens Close and Greenway two homes where one was drawn, and Charles Drive a gabled front. Of the 2,237 entries, 1,865 now rest on a view and 372 are inferred.
+An eighth round corrects 30 more fronts from street views, by eye. Langdale Road gets buff brick and red-brown window frames, Rooks Lane its white panels, Queens Close and Greenway two homes where one was drawn, and Charles Drive a gabled front. After that round 372 of 2,237 entries were inferred.
+
+A ninth round corrects 42 more entries, confirms two and adds six, from street views compared by eye. Holliers Close gets the fronts of two pairs that stood as plain blocks, Town Farm its dark boarded barns, and flats on Cromwell Avenue, Pym Walk and Berkeley Road lose front doors that they do not have. Of the 2,243 entries, 1,907 now rest on a view and 336 are inferred.
 
 ### Houses moved to their surveyed positions
 
@@ -1346,6 +1348,7 @@ A search of the 2022 lidar for outlines that are mostly low ground found 21 to c
 
 - **Divided.** Eleven outlines each held two to four separate houses. They now give 17 more buildings, including detached rows of four on Henrietta Road and at (572, -121), and pairs on Goffe Close and at (389, -371).
 - **Trimmed.** Ten outlines ran over a garden or a drive. Their walls now stop at the raised cells.
+- **Later.** One block on Weavers Branch is three hipped bungalows, a house on Corbetts Way has a T-shaped roof, a house at the corner of East Street has two parallel roofs, and a double garage in Yeates Close was missing. The first, third and fourth were also seen in street views.
 - **Garages.** Eleven low parts stand apart from the house. They get a door only where a car could reach it.
 - **Measured.** Positions, sizes and heights come from the lidar, to about half a metre.
 - **Seen.** Henrietta Road and Goffe Close were compared with street views. Finishes elsewhere follow the entry for the old outline.
@@ -1438,6 +1441,7 @@ The gardens that back onto Tythrop Way, Howland Road and part of Cromwell Avenue
 - **Stone walls, 173 m.** Priest End and Southern Road have low stone walls with hedges above. Their position at the back of the pavement, height and stonework are estimates.
 
 - **Ring road wall, 81 m.** A brick wall with ivy runs beside the B4012 south from Towersey Road. It shows as a faint ridge in the survey, and its points follow that ridge by eye. Its height is estimated.
+- **Corner wall, 46 m.** A brick wall runs around the corner of Kingsey Road and Tythrop Way. Its points follow the survey by eye, and its height is estimated.
 - **Low rails, 119 m.** Garden City has a steel barrier beside the works, and the green on Weavers Branch has a knee-high timber rail on three sides. Both were seen from the road. Their positions and sizes are estimates.
 
 [GardenWalls.swift](GardenWalls.swift) draws them, and its test checks that each panel stops walking and sight and stands clear of the pavement. Run `garden_walls.py` after `hedges.py`.

@@ -49,6 +49,7 @@ SEEN = [
 # Seen beside a road that the map leaves unnamed. The lidar shows the ridge,
 # with ivy on its northern half, and the points follow it by eye.
 LINES = [
+    ('Kingsey Road corner', [(1291, 75.7), (1304, 75.5), (1314.5, 76.2), (1320.2, 76.5), (1322, 79.4), (1326, 81.3), (1330, 82.6), (1334, 84)], 'brick', 1.9),
     ('B4012 corner', [(1438.6, 372), (1449.6, 374.4), (1451.4, 384), (1451.4, 404), (1453.4, 420), (1454.6, 430), (1454.3, 444.2)], 'brick', 2.0),
 ]
 # Seen as one unbroken wall. Where the ridge fades, the wall runs on between
