@@ -1251,7 +1251,7 @@ A fourth round fills gaps in the same neighbourhoods, for 329 homes in 248 build
 
 A fifth round finishes the list, for 609 homes in 389 buildings across the rest of the town. 320 were compared with a street view and 69 are inferred. Hedges, lanes without imagery and blurred views hid most of the inferred ones. Eighteen buildings with a generated front still have no entry: hand-made models, industrial units, offices, a metal shed, one strip of ground and one front that the imagery blurs out. Four houses on Maple Road that are partly white-rendered are now drawn that way. A house whose front an entry moves to another wall no longer gets the finishes guessed for its street. Known faults that these files cannot correct are listed in [issue 59](https://github.com/millarm/thamefps/issues/59).
 
-A sixth round compares 20 more buildings with a street view and corrects 11 of them. Three houses on Seven Acres get white upper floors between brick piers, and two on Montrose Way get red tile hanging. A pair on Corbetts Way becomes one double-fronted house, 2 Roman Way turns to face its own road, and houses on Southern Road, Chiltern Grove, Cromwell Avenue and Corbetts Way get their gables, render or porches. Of the 2,214 entries, 1,770 now rest on a view and 444 are still inferred. The Corbetts Way house keeps a single gable, although the survey shows a front range with a wing behind it.
+A sixth round compares 20 buildings with a street view and corrects ten of them, and one more follows its neighbours. Three houses on Seven Acres get white upper floors between brick piers, and two on Montrose Way get red tile hanging. A pair on Corbetts Way becomes one double-fronted house, 2 Roman Way turns to face its own road, and houses on Southern Road, Chiltern Grove, Cromwell Avenue and Corbetts Way get their gables, render or porches. Of the 2,214 entries, 1,770 now rest on a view and 444 are still inferred. The Corbetts Way house keeps a single gable, although the survey shows a front range with a wing behind it.
 
 ### Houses moved to their surveyed positions
 
@@ -1387,7 +1387,7 @@ Run `hedges.py` after `outbuildings.py`.
 
 ### Deep hedges and grass verges
 
-Kingsey Road, Queen's Road and other main roads run between hedges and shrubs two to five metres deep. `hedges.py` misses these because it looks for lower ground close behind. [roadside.py](roadside.py) samples both sides of every named street in 2.2 m steps, out to 14 m from the road. It keeps planting 0.95 to 7.5 m high that runs on for at least four steps, and adds 3,384 plants between the trees already in the model.
+Kingsey Road, Queen's Road and other main roads run between hedges and shrubs two to five metres deep. `hedges.py` misses these because it looks for lower ground close behind. [roadside.py](roadside.py) samples both sides of every named street in 2.2 m steps, out to 14 m from the road. It keeps planting 0.95 to 7.5 m high that runs on for at least four steps, and adds 3,384 plants between the trees already in the model. Ten more fill a hedge on Oxford Road by Sycamore Drive, which was seen to be dense below its trees. Their heights come from the survey as well.
 
 - **Surveyed:** position, height and depth, from the Environment Agency first returns. Only places where the first and last returns differ count, which leaves out walls and vehicles.
 - **Estimated:** species, colour and the shape of each plant.
