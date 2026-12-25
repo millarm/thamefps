@@ -61,6 +61,12 @@ minis={p:i for p,i in minis.items() if p in joins}
 for p in minis:
     surfaces.append(sh.Point(p).buffer(5.2,quad_segs=12))
     if any(w>4 for _,w,_,_ in joins[p]):walks.append(sh.Point(p).buffer(6.75,quad_segs=12))
+# OpenStreetMap marks some closes with a turning circle. Its size is an estimate.
+turns=[pos(n) for n in root.findall('node') if tags(n).get('highway')=='turning_circle' and pos(n) in joins]
+for p in turns:
+    surfaces.append(sh.Point(p).buffer(6.2,quad_segs=12))
+    walks.append(sh.Point(p).buffer(7.8,quad_segs=12))
+print(len(turns),'turning circles')
 # A short morphological close rounds inside corners where streets meet.
 def rounded(polys,radius):
     union=sh.union_all(polys,grid_size=.003)

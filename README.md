@@ -1385,7 +1385,7 @@ Run `hedges.py` after `outbuildings.py`.
 
 ### Deep hedges and grass verges
 
-Kingsey Road, Queen's Road and other main roads run between hedges and shrubs two to five metres deep. `hedges.py` misses these because it looks for lower ground close behind. [roadside.py](roadside.py) samples both sides of every named street in 2.2 m steps, out to 14 m from the road. It keeps planting 0.95 to 7.5 m high that runs on for at least four steps, and adds 3,449 plants between the trees already in the model.
+Kingsey Road, Queen's Road and other main roads run between hedges and shrubs two to five metres deep. `hedges.py` misses these because it looks for lower ground close behind. [roadside.py](roadside.py) samples both sides of every named street in 2.2 m steps, out to 14 m from the road. It keeps planting 0.95 to 7.5 m high that runs on for at least four steps, and adds 3,384 plants between the trees already in the model.
 
 - **Surveyed:** position, height and depth, from the Environment Agency first returns. Only places where the first and last returns differ count, which leaves out walls and vehicles.
 - **Estimated:** species, colour and the shape of each plant.
@@ -1395,14 +1395,24 @@ The pavements in the model are mostly estimates, since the map rarely shows thei
 
 Run `roadside.py` last, after `garden_walls.py`.
 
+### Turning circles and garden paths
+
+OpenStreetMap marks turning circles at the ends of closes, which the model ignored. [roads.py](roads.py) now paves the 15 that lie on a drawn road, with an estimated radius of 6.2 m.
+
+`homes.py` paves straight out from a front door and gives up where no road lies ahead. That left about 560 doors, mostly round the ends of closes and beside footpaths, with grass up to the step. [door_paths.py](door_paths.py) leads a path out from the door, turns it once and takes the shortest clear way to a road, pavement or footpath, up to 24 m. It finds a way for 509 doors. [DoorPaths.swift](DoorPaths.swift) leaves out the few that a porch or garage blocks, and checks that the player can walk along every other one. All of these routes are estimates. The end of each close was not compared one by one.
+
+Run `door_paths.py` after `lea_dormers.py` and before `gardens.py`.
+
 ### Garden walls and fences beside the main roads
 
 The gardens that back onto Tythrop Way, Howland Road and part of Cromwell Avenue stand behind long brick walls. [garden_walls.py](garden_walls.py) lists the stretches where a wall was seen in Google Street View, dated April 2026 where a date was shown. The views gave the material and a rough height. Nothing was measured, traced or saved from them.
 
-- **Surveyed:** the line. A wall is thinner than the one-metre grid of the Environment Agency surface, so it shows as a faint ridge. The script follows the best ridge along the road and keeps about 755 m of it. It stops where the ridge fades or meets a building, a hedge or paving.
-- **Estimated:** height (1.8 to 1.95 m), piers, coping and brick colour. A gap in the model may be a fence, a gate or a wall that the survey missed.
+- **Surveyed:** the line. A wall is thinner than the one-metre grid of the Environment Agency surface, so it shows as a faint ridge. The script follows the best ridge along the road and keeps about 755 m of it. It stops where the ridge meets a building, a hedge or paving.
+- **Estimated:** another 273 m of brick wall on Tythrop Way and Cromwell Avenue, where the ridge fades but the views show the wall running on. Height (1.8 to 1.95 m), piers, coping and brick colour are estimates everywhere. A gap in the model may be a fence, a gate or a wall that the survey missed.
 - **Timber fences, 234 m.** Seen on Kingsey Road, Towersey Drive, Cedar Crescent, Van Dieman's Road and Wellington Street. One 52 m stretch of Kingsey Road follows a ridge in the survey. The others stand at the back of the pavement, or at an estimated distance from the road where there is no pavement.
 - **Stone walls, 173 m.** Priest End and Southern Road have low stone walls with hedges above. Their position at the back of the pavement, height and stonework are estimates.
+
+- **Low rails, 119 m.** Garden City has a steel barrier beside the works, and the green on Weavers Branch has a knee-high timber rail on three sides. Both were seen from the road. Their positions and sizes are estimates.
 
 [GardenWalls.swift](GardenWalls.swift) draws them, and its test checks that each panel stops walking and sight and stands clear of the pavement. Run `garden_walls.py` after `hedges.py`.
 

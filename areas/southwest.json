@@ -32,7 +32,7 @@
   "9314453342": {"wall": "#b06548", "roof": "#854d3d", "doors": "right", "shapes": ["veranda 0 7.4", "gablet 5.65", "youens chinnor chimney 0"], "chimneys": false, "upper": "render", "upperColour": "#e8e5da", "basis": "viewed"},
   "9314478314": {"wall": "#b06548", "roof": "#554847", "doors": "right", "shapes": ["veranda 4.3 9.1", "gablet 2.51", "youens chinnor chimney 0"], "chimneys": false, "basis": "viewed"},
   "9000001316": {"wall": "#b06548", "roof": "#854d3d", "basis": "inferred"},
-  "9314873264": {"wall": "#b06548", "roof": "#854d3d", "shapes": ["veranda 0 8.8", "gablet 2.1"], "basis": "viewed"},
+  "9314873264": {"faces": "e", "homes": 1, "kit": "cromwell", "wall": "#a9624b", "roof": "#6b5a4c", "upper": "boarding", "upperColour": "#666d5e", "doors": "right", "shapes": ["chalet"], "basis": "viewed"},
   "9000001272": {"wall": "#b06548", "roof": "#554847", "doors": "left", "shapes": ["veranda 0.6 9.5", "gablet 2.35", "youens chinnor chimney 1"], "chimneys": false, "basis": "viewed"},
   "9000001269": {"wall": "#b06548", "roof": "#554847", "doors": "left", "shapes": ["veranda 0 7.0", "gablet 1.66", "youens chinnor chimney 1"], "chimneys": false, "basis": "viewed"},
   "9000001266": {"wall": "#b06548", "roof": "#554847", "doors": "left", "shapes": ["veranda 0 10.5", "gablet 2.85", "youens chinnor chimney 1"], "chimneys": false, "basis": "viewed"},

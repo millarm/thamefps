@@ -22,8 +22,8 @@ def load(name):
     return json.loads(Path(f'{name}.json').read_text())
 
 
-def pads(margin=.15):
-    """The paved strips, for steps that must leave them clear."""
+def strips(margin=.15):
+    """Drives to garages in low parts and dormer wings."""
     out = []
     for o in load('split_drives'):
         if o['doors']:
@@ -32,6 +32,12 @@ def pads(margin=.15):
     # Imported here because lea_dormers.py runs later than this file.
     import lea_dormers
     return out+lea_dormers.pads(margin)
+
+
+def pads(margin=.15):
+    """The paved strips, for steps that must leave them clear."""
+    import door_paths
+    return strips(margin)+door_paths.pads(margin)
 
 
 def beside(homes):
