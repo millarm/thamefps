@@ -15,6 +15,7 @@ import numpy as np
 from scipy import ndimage
 import shapely as sh
 
+import door_paths
 import frontages as F
 
 town, survey, streets = F.town, F.survey, F.streets
@@ -85,6 +86,8 @@ def fit(report=False):
     solid += [sh.LineString([b['a'], b['b']]).buffer(.4) for b in F.load('frontages')['boundaries']]
     # Leave every footpath open where it meets the road.
     solid += [sh.LineString(r['points']).buffer(.95) for r in town['roads'] if r['width'] < 3.5]
+    # And the end of every garden path.
+    solid += door_paths.pads(.45)
     course = sh.union_all(list(lanes()))
     sh.prepare(course)
     # Keep clear of the cars already standing in bays and on drives.

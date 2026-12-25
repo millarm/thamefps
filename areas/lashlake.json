@@ -21,7 +21,7 @@
 "9319911883": {"wall": "#c18961", "roof": "#554847", "upper": "brick", "doors": "right", "chimneys": false, "ridge": "across", "shapes": ["cromwell garage"], "basis": "viewed"},
 "9320006878": {"wall": "#c18961", "roof": "#554847", "upper": "brick", "doors": "right", "chimneys": false, "ridge": "across", "shapes": ["cromwell garage"], "basis": "viewed"},
 "9610000510": {"wall": "#c18961", "roof": "#554847", "upper": "brick", "doors": "right", "chimneys": false, "shapes": ["cromwell chalet", "cromwell room"], "basis": "viewed", "cut": 1},
-"9000000752": {"wall": "#c18961", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "viewed"},
+"9000000752": {"faces": "s", "homes": 1, "wall": "#c18961", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "viewed"},
 "9000000756": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "viewed"},
 "9000000758": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "viewed"},
 "9000000759": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "viewed"},

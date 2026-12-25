@@ -2,11 +2,12 @@ import Foundation
 import simd
 
 /// Walls and fences round the gardens beside the main roads, from
-/// garden_walls.py. Brick walls follow a measured line. Most fences and the two
-/// stone walls stand at the back of the pavement, which is an estimate. Heights,
+/// garden_walls.py. Brick walls follow a measured line. Most fences, the
+/// two stone walls and the low rails stand at the back of the pavement or beside
+/// the road, which is an estimate. Heights,
 /// piers and coping are estimates that follow what was seen from the road.
 enum GardenWalls {
-    enum Kind:String,Decodable {case brick, fence, stone}
+    enum Kind:String,Decodable {case brick, fence, stone, rail, steel}
     struct Section:Decodable {let a,b:P, height:Double, kind:Kind}
     static var sections=[Section](), panels=[(P,P,Kind)]()
     static func load(_ folder:URL) throws {
@@ -23,6 +24,10 @@ extension World {
                 let shade=[0x7b6a57,0x857460,0x716353][Int(abs(wall.a.x))%3]
                 timberFence(wall.a,wall.b,wall.height,shade)
                 GardenWalls.panels.append(((wall.a+wall.b)/2,P(-u.y,u.x),.fence))
+                continue
+            }
+            if wall.kind == .rail || wall.kind == .steel {
+                lowRail(wall)
                 continue
             }
             // Level panels between piers, stepped with the ground.
@@ -48,10 +53,42 @@ extension World {
             }
             barrier(wall.a,wall.b,wall.kind == .stone ? 0.2:0.13)
         }
-        let lengths=[GardenWalls.Kind.brick,.stone,.fence].map { kind in
+        let lengths=[GardenWalls.Kind.brick,.stone,.fence,.rail,.steel].map { kind in
             Int(GardenWalls.sections.filter{$0.kind==kind}.reduce(0){$0+distance($1.a,$1.b)})
         }
-        print("Beside the main roads: \(lengths[0]) m brick wall, \(lengths[1]) m stone wall, \(lengths[2]) m fence")
+        print("Beside the main roads: \(lengths[0]) m brick wall, \(lengths[1]) m stone wall, \(lengths[2]) m fence, \(lengths[3]) m timber rail, \(lengths[4]) m steel barrier")
+    }
+
+    /// A knee-high timber rail round a green, or a steel barrier beside a road.
+    private func lowRail(_ wall:GardenWalls.Section) {
+        let steel=wall.kind == .steel, length=distance(wall.a,wall.b), u=(wall.b-wall.a)/length
+        let count=max(1,Int((length/(steel ? 3.2:1.8)).rounded())), run=length/Double(count), top=wall.height
+        for i in 0..<count {
+            let p=wall.a+u*(run*(Double(i)+0.5))
+            let ends=[-0.5,0.5].map{survey.height(p+u*run*$0)-survey.height(p)}, slope=(ends[1]-ends[0])/run
+            parkMesh(p,u,material:steel ? .metal:.wood) {f in
+                // The ends rise and fall with the ground.
+                func beam(_ z:Double,_ low:Double,_ high:Double,_ half:Double,_ tint:Int) {
+                    func at(_ s:Double,_ side:Double,_ y:Double)->V {f.pos(s*(run/2+0.005),z+side*half,top+slope*s*run/2+y)}
+                    let faces=[(at(-1,-1,high),at(-1,1,high),at(1,1,high),at(1,-1,high)),
+                               (at(-1,-1,low),at(1,-1,low),at(1,1,low),at(-1,1,low))]
+                    for (a,b,c,d) in faces {f.m.quad(a,b,c,d,tint)}
+                    for s in [-1.0,1.0] {
+                        let (l,r)=(at(-s,s,low),at(s,s,low)), (p,q)=(at(s,s,high),at(-s,s,high))
+                        f.m.quad(l,r,p,q,tint)
+                        f.m.quad(at(s,s,low),at(s,-s,low),at(s,-s,high),at(s,s,high),tint)
+                    }
+                }
+                if steel {
+                    for (low,z) in [(-0.31,0.03),(-0.21,-0.02),(-0.11,0.03)] {beam(z,low,low+0.11,0.025,z>0 ? 0xa4a8a8:0x7f8585)}
+                } else {beam(0,-0.1,0,0.045,0x8d7c66)}
+                let foot=ends[0]
+                if steel {f.box(-run/2,-0.12,0.1,0.14,foot-0.2,foot+top-0.03,0x8b9090)}
+                else {f.box(-run/2,0,0.12,0.12,foot-0.2,foot+top-0.09,0x75654f)}
+            }
+            GardenWalls.panels.append((p,P(-u.y,u.x),wall.kind))
+        }
+        barrier(wall.a,wall.b,steel ? 0.12:0.06)
     }
 
     /// Upright boards between posts, stepped with the ground.
@@ -74,7 +111,7 @@ func checkGardenWalls() {
     precondition(GardenWalls.panels.count>200)
     for (p,n,kind) in GardenWalls.panels {
         precondition(!world.clear(p),"Open garden wall at \(p)")
-        let eye=world.survey.height(p)+(kind == .stone ? 0.7:1.1)
+        let eye=world.survey.height(p)+([.stone:0.7,.steel:0.57,.rail:0.45][kind] ?? 1.1)
         precondition(!world.unobstructed(v(p+n*0.8,eye),v(p-n*0.8,eye)),"See-through garden wall at \(p)")
         precondition(world.streetRise(p)<0.1,"Garden wall on the pavement at \(p)")
     }

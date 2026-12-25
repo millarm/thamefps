@@ -41,7 +41,14 @@ SEEN = [
     ('Wellington Street', (612, 222), (642, 233), (622, 250), .25, 'fence', 1.8),
     ('Southern Road', (9, 304), (42, 339), (40, 310), .1, 'stone', 1.0),
     ('Priest End', (-489, -193), (-378, -279), (-425, -215), .3, 'stone', 1.35),
+    ('Garden City', (1008, 823), (1062, 855), (1025, 855), .5, 'steel', .72),
+    ('Weavers Branch', (-852.3, -141.5), (-843, -150), (-855, -165), .3, 'rail', .5),
+    ('', (-858.7, -145), (-866.5, -172), (-850, -165), .6, 'rail', .5),
+    ('', (-843.2, -156), (-847, -172), (-855, -165), .6, 'rail', .5),
 ]
+# Seen as one unbroken wall. Where the ridge fades, the wall runs on between
+# the measured parts at an estimated position.
+WHOLE = ('Tythrop Way', 'Cromwell Avenue')
 STEP = .25
 
 
@@ -113,7 +120,7 @@ def trace(name, start, end, inside, near, far):
     clear = ridge[np.arange(len(s)), path]
     at = d[path]
     smooth = np.convolve(np.pad(at, 4, mode='edge'), np.ones(9)/9, 'valid')
-    return p+n*smooth[:, None], clear
+    return p, n, smooth, clear
 
 
 def beside(name, start, end, inside, gap):
@@ -135,7 +142,9 @@ def beside(name, start, end, inside, gap):
     paved[GROUND.query(spots, predicate='intersects')[0]] = True
     paved = paved.reshape(len(s), -1)
     edge = np.array([d[np.cumprod(row).astype(bool)].max() if row[0] else np.nan for row in paved])
-    edge = np.where(np.isnan(edge), np.nanmedian(edge), edge)
+    # A footpath has no kerb, so its mapped width gives the edge.
+    half = next(r['width'] for r in town['roads'] if r['name'] == name and len(r['points']) > 1 and line.distance(sh.LineString(r['points'])) < .01)/2
+    edge = np.where(np.isnan(edge), half if np.isnan(edge).all() else np.nanmedian(edge), edge)
     edge = np.median(np.lib.stride_tricks.sliding_window_view(np.pad(edge, 5, mode='edge'), 11), axis=1)
     edge = np.convolve(np.pad(edge, 4, mode='edge'), np.ones(9)/9, 'valid')
     return p+n*(edge+gap+.1)[:, None]
@@ -160,13 +169,22 @@ def find():
             i = j+1
         print(f'{name:16} {kind:6} {len(q):4} m seen, {kept:4} m placed')
     for name, start, end, inside, near, far, kind, height in STRETCHES:
-        q, clear = trace(name, start, end, inside, near, far)
+        p, n, off, clear = trace(name, start, end, inside, near, far)
+        q = p+n*off[:, None]
         # Seen as one wall, so short fades are bridged and long ones are not.
         wide = np.convolve(np.pad(clear, 7, mode='edge'), np.ones(15)/15, 'valid')
         good = wide > .16
         for i in range(len(q)):
             if good[i] and tree.query(sh.Point(q[i]).buffer(.3), predicate='intersects').size:
                 good[i] = False
+        measured = int(good.sum())
+        if name in WHOLE and good.any():
+            known = np.flatnonzero(good)
+            at = np.arange(len(q))
+            span = (at > known[0]) & (at < known[-1]) & ~good
+            q[span] = (p+n*np.interp(at, known, off[known])[:, None])[span]
+            for i in np.flatnonzero(span):
+                good[i] = not tree.query(sh.Point(q[i]).buffer(.3), predicate='intersects').size
         i, kept = 0, 0
         while i < len(q):
             j = i
@@ -178,7 +196,7 @@ def find():
                     out.append(dict(a=a.round(2).tolist(), b=b.round(2).tolist(), height=height, kind=kind))
                 kept += j-i
             i = j+1
-        print(f'{name:16} {kind:6} {len(q):4} m seen, {kept:4} m traced, ridge {np.median(clear):.2f}')
+        print(f'{name:16} {kind:6} {len(q):4} m seen, {measured:4} m traced, {kept:4} m drawn, ridge {np.median(clear):.2f}')
     return out
 
 
