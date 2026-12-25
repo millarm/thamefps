@@ -119,7 +119,7 @@
   "152404834": {"wall": "#b06548", "roof": "#554847", "basis": "viewed"},
   "152404446": {"wall": "#b06548", "roof": "#554847", "front": "brick", "basis": "viewed"},
   "152404255": {"wall": "#b06548", "roof": "#554847", "basis": "viewed"},
-  "153916826": {"wall": "#928678", "roof": "#854d3d", "upper": "brick", "kit": "towersey", "shapes": ["rubble 1", "garage 1"], "basis": "viewed"},
+  "153916826": {"wall": "#928678", "roof": "#854d3d", "upper": "brick", "kit": "towersey", "shapes": ["rubble 1", "garage 1"], "ridge": "joined", "faces": "e", "homes": 1, "basis": "viewed"},
   "9315062970": {"wall": "#a65a3f", "roof": "#554847", "doors": "left", "shapes": ["youens chinnor gable 2.9 6.6 brick", "youens chinnor hood 1"], "basis": "viewed"},
   "9610000021": {"wall": "#a65a3f", "roof": "#554847", "ridge": "pitched", "basis": "viewed"},
   "9000001118": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred"},
@@ -172,5 +172,16 @@
 "9640000556": {"wall": "#b06548", "roof": "#554847", "doors": "right", "shapes": ["youens chinnor face 3.1 7.8 #e8e5da", "youens chinnor front 3.1 7.8 2.4 #e8e5da", "youens west bay 1 tiled", "youens west hood 1"], "faces": "s", "homes": 1, "basis": "viewed"},
 "9640000557": {"wall": "#b06548", "roof": "#554847", "faces": "s", "homes": 2, "basis": "viewed"},
 "9000001277": {"wall": "#a9624b", "roof": "#554847", "upper": "boarding", "upperColour": "#625c4e", "faces": "n", "homes": 2, "doors": ["left", "right"], "frames": "#f1efe8", "basis": "viewed"},
-"9000001280": {"wall": "#a9624b", "roof": "#554847", "upper": "boarding", "upperColour": "#625c4e", "faces": "n", "homes": 2, "doors": ["left", "right"], "frames": "#f1efe8", "basis": "viewed"}
+"9000001280": {"wall": "#a9624b", "roof": "#554847", "upper": "boarding", "upperColour": "#625c4e", "faces": "n", "homes": 2, "doors": ["left", "right"], "frames": "#f1efe8", "basis": "viewed"},
+  "9000001210": {"wall": "#a65a3f", "roof": "#554847", "faces": "nw", "homes": 1, "basis": "inferred"},
+  "9000001299": {"wall": "#a65a3f", "roof": "#554847", "homes": 4, "upper": "render", "upperColour": "#e8e5da", "frames": "#f1efe8", "faces": "e", "basis": "viewed"},
+  "9314571984": {"wall": "#a65a3f", "roof": "#554847", "faces": "s", "homes": 1, "basis": "inferred"},
+  "9630000013": {"wall": "#a65a3f", "roof": "#554847", "faces": "e", "homes": 1, "basis": "inferred"},
+  "9630018013": {"wall": "#a65a3f", "roof": "#554847", "faces": "n", "homes": 2, "basis": "inferred"},
+  "9630024013": {"wall": "#a65a3f", "roof": "#554847", "faces": "w", "homes": 5, "basis": "inferred"},
+  "9630000078": {"wall": "#98533d", "roof": "#554847", "faces": "n", "homes": 2, "upper": "brick", "frames": "#f1efe8", "basis": "viewed"},
+  "503730811": {"wall": "#b06548", "roof": "#554847", "faces": "se", "homes": 1, "basis": "inferred"},
+  "665449873": {"wall": "#a65a3f", "roof": "#554847", "faces": "nw", "homes": 1, "basis": "inferred"},
+  "665449880": {"wall": "#a65a3f", "faces": "s", "homes": 1, "roof": "#554847", "basis": "inferred"},
+  "9000001123": {"wall": "#98533d", "roof": "#554847", "upper": "render", "faces": "nw", "homes": 1, "upperColour": "#eeebe4", "frames": "#4a362b", "chimneys": false, "kit": "youens", "shapes": ["chinnor porch 1"], "basis": "viewed"}
 }

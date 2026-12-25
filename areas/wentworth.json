@@ -102,7 +102,7 @@
 "9000000576": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "inferred"},
 "9321442606": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "inferred"},
 "9000000586": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "inferred"},
-"9322292884": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "inferred"},
+"9322292884": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "doors": ["left", "left"], "shapes": ["west porch 1", "west hood 2"], "basis": "viewed"},
 "9000000542": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "faces": "n", "homes": 2, "frames": "#f1efe8", "basis": "viewed"},
 "9000000547": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "faces": "n", "homes": 1, "basis": "inferred"},
 "9630000029": {"wall": "#a65a3f", "roof": "#554847", "upper": "boarding", "upperColour": "#7a4a3b", "doors": "centre", "shapes": ["lea canopy"], "basis": "viewed"},
@@ -110,5 +110,7 @@
 "9000000675": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "inferred"},
 "804890548": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "basis": "inferred"},
 "804889533": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "basis": "inferred"},
-"9000000539": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "faces": "w", "homes": 8, "shapes": ["porch"], "chimneys": false, "basis": "viewed"}
+"9000000539": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "faces": "w", "homes": 8, "shapes": ["porch"], "chimneys": false, "basis": "viewed"},
+  "9323382688": {"wall": "#ab7456", "roof": "#7a4f3c", "upper": "brick", "faces": "se", "homes": 2, "frames": "#f1efe8", "kit": "youens", "shapes": ["west hood 1", "west hood 2"], "basis": "viewed"},
+  "9630012024": {"wall": "#c18961", "roof": "#554847", "upper": "brick", "frames": "#f1efe8", "faces": "sw", "homes": 2, "basis": "inferred"}
 }

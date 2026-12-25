@@ -1,7 +1,7 @@
 {
   "766733134": {"shapes": ["gable 0 6.2 brick", "gable 9 14.9 brick", "canopy 1", "chimney 1"], "basis": "viewed", "wall": "#a65a3f"},
   "766734338": {"wall": "#b97450", "roof": "#554847", "upper": "boarding", "upperColour": "#e7e4d9", "shapes": ["canopy 1"], "basis": "viewed"},
-  "766734339": {"wall": "#b97450", "roof": "#554847", "upper": "boarding", "upperColour": "#e7e4d9", "shapes": ["piers"], "basis": "inferred"},
+  "766734339": {"wall": "#b97450", "roof": "#554847", "upper": "boarding", "upperColour": "#e7e4d9", "shapes": ["piers"], "basis": "viewed"},
   "766734522": {"wall": "#b97450", "roof": "#554847", "shapes": ["panel 0 4.6"], "basis": "viewed", "cut": 0},
   "766734523": {"wall": "#b97450", "roof": "#554847", "upper": "boarding", "upperColour": "#e7e4d9", "shapes": ["chimney 1", "piers"], "basis": "viewed"},
   "766734891": {"shapes": ["gable 0 6.5 tiled", "gable 6.6 13.1 tiled", "porch 1"], "basis": "viewed"},
@@ -54,7 +54,7 @@
   "9326182711": {"roof": "#554847", "shapes": ["oval 1", "oval 2"], "basis": "viewed"},
   "9610000018": {"wall": "#b97450", "roof": "#554847", "shapes": ["chimney 0"], "basis": "viewed"},
   "9000000545": {"wall": "#a65a3f", "roof": "#854d3d", "doors": ["left", "right"], "upper": "brick", "faces": "e", "homes": 2, "basis": "viewed"},
-  "9000000455": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred"},
+  "9000000455": {"wall": "#a65a3f", "roof": "#554847", "ridge": "along", "basis": "inferred"},
   "9324317893": {"wall": "#a65a3f", "roof": "#854d3d", "doors": "centre", "basis": "viewed"},
   "9000000892": {"wall": "#a65a3f", "roof": "#554847", "front": "hedge", "basis": "viewed"},
   "9000000893": {"wall": "#a65a3f", "roof": "#554847", "doors": "centre", "basis": "viewed"},
@@ -75,5 +75,8 @@
   "767352562": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "faces": "w", "kit": "centre", "shapes": ["infill 1 #e9e6dc"], "basis": "viewed"},
   "767352561": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "faces": "w", "kit": "centre", "shapes": ["infill 1 #e9e6dc"], "basis": "viewed"},
   "9000000933": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "inferred"},
-"9640000559": {"wall": "#a65a3f", "roof": "#854d3d", "upper": "brick", "faces": "e", "homes": 1, "basis": "viewed"}
+"9640000559": {"wall": "#a65a3f", "roof": "#854d3d", "upper": "brick", "faces": "e", "homes": 1, "basis": "viewed"},
+  "9000000405": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "faces": "s", "frames": "#f1efe8", "homes": 7, "basis": "viewed"},
+  "9000000890": {"roof": "#554847", "faces": "s", "homes": 5, "wall": "#98533d", "basis": "inferred"},
+  "767352803": {"wall": "#a65a3f", "roof": "#6b4a3c", "faces": "e", "homes": 1, "upper": "brick", "frames": "#f1efe8", "doors": "right", "kit": "youens", "shapes": ["garage 11.6"], "storeys": 2, "ridge": "along", "basis": "viewed"}
 }

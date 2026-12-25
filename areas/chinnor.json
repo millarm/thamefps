@@ -145,5 +145,13 @@
   "766733136": {"doors": "centre", "wall": "#985a43", "roof": "#554847", "shapes": ["gable 0.7 3.9 tiled 1.2", "gable 6.4 9.6 tiled 1.2"], "basis": "viewed"},
   "766733684": {"front": "hedge", "upper": "brick", "wall": "#b97861", "roof": "#554847", "basis": "viewed", "faces": "e", "homes": 2},
   "9322028499": {"faces": "sw", "homes": 4, "doors": ["right", "left", "right", "left"], "upper": "brick", "wall": "#a65a3f", "roof": "#854d3d", "shapes": ["porch 1", "porch 2", "porch 3", "porch 4", "garage 2"], "basis": "viewed"},
-"9640000571": {"ridge": "along", "wall": "#e8e5da", "roof": "#554847", "faces": "n", "homes": 2, "basis": "viewed"}
+"9640000571": {"ridge": "along", "wall": "#e8e5da", "roof": "#554847", "faces": "n", "homes": 2, "basis": "viewed"},
+  "766652262": {"wall": "#98533d", "roof": "#554847", "faces": "w", "homes": 5, "upper": "brick", "frames": "#f1efe8", "kit": "youens", "shapes": ["west bay 1 tiled", "west bay 3 tiled", "west bay 5 tiled"], "basis": "viewed"},
+  "766733468": {"wall": "#a65a3f", "roof": "#6f4a3c", "faces": "ne", "homes": 2, "upper": "brick", "frames": "#f1efe8", "kit": "youens", "shapes": ["chinnor front 0.2 4.8 2 #a65a3f", "chinnor front 10.9 15.5 2 #a65a3f", "west hood 1", "west hood 2"], "front": "brick", "basis": "viewed"},
+  "766733469": {"wall": "#a65a3f", "roof": "#554847", "faces": "w", "homes": 2, "basis": "inferred"},
+  "766733883": {"wall": "#97795a", "roof": "#554847", "upper": "render", "upperColour": "#e8e5da", "frames": "#f1efe8", "faces": "e", "homes": 4, "basis": "viewed"},
+  "1258842983": {"wall": "#a65a3f", "roof": "#554847", "doorless": true, "faces": "sw", "homes": 1, "basis": "inferred"},
+  "766648459": {"wall": "#e8e5da", "roof": "#554847", "faces": "s", "homes": 1, "basis": "inferred"},
+  "766734837": {"wall": "#ab6a4c", "roof": "#6f4a3c", "faces": "e", "homes": 2, "upper": "brick", "doors": ["left", "right"], "kit": "youens", "shapes": ["chinnor front 0.2 4.6 2 #ab6a4c", "chinnor front 10.3 14.7 2 #ab6a4c", "west hood 1", "west hood 2"], "storeys": 2, "ridge": "along", "front": "brick", "basis": "viewed"},
+  "804676327": {"wall": "#b5654d", "roof": "#4e5056", "faces": "e", "homes": 3, "upper": "brick", "frames": "#f1efe8", "kit": "youens", "shapes": ["west bay 1 lead", "west bay 2 lead", "west bay 3 lead"], "storeys": 2, "ridge": "along", "basis": "viewed"}
 }

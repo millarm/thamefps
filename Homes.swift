@@ -546,8 +546,10 @@ final class DoorAudit {
         // front instead of generated doors. Dividing 61 merged blocks replaced
         // a few more, including some on sloping ground that had been raised.
         // Moving outlines onto the surveyed buildings gave about 95 more houses a
-        // proper front in place of about 260 generated doors.
-        precondition(count>=2850 && raised>=220 && buried>=225)
+        // proper front in place of about 260 generated doors. Another 168 plain
+        // boxes with an address then gained one, in place of about 720, as each
+        // had a generated door on every side.
+        precondition(count>=2150 && raised>=180 && buried>=190)
         precondition((0.105...0.115).contains(northRise ?? -1))
     }
 }

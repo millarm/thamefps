@@ -50,6 +50,12 @@ SEEN = [
 # with ivy on its northern half, and the points follow it by eye.
 LINES = [
     ('Kingsey Road corner', [(1291, 75.7), (1304, 75.5), (1314.5, 76.2), (1320.2, 76.5), (1322, 79.4), (1326, 81.3), (1330, 82.6), (1334, 84)], 'brick', 1.9),
+    ('Nelson Street', [(142.3, 194.7), (141.3, 196.5)], 'brick', 1.6),
+    ('Nelson Street', [(140.2, 198.4), (139.2, 200.2)], 'brick', 1.6),
+    ('Nelson Street corner', [(60.6, 339), (57.6, 344.5)], 'brick', 1.7),
+    ('Roman Way', [(-947.9, -64.4), (-948.6, -76.5)], 'brick', 1.9),
+    ('Cheshire Road', [(1408.8, 516), (1402.9, 514.2), (1399, 511.7)], 'brick', 1.9),
+    ('Coombe Hill Crescent', [(-372.8, 419), (-388.5, 429)], 'fence', 1.75),
     ('B4012 corner', [(1438.6, 372), (1449.6, 374.4), (1451.4, 384), (1451.4, 404), (1453.4, 420), (1454.6, 430), (1454.3, 444.2)], 'brick', 2.0),
 ]
 # Seen as one unbroken wall. Where the ridge fades, the wall runs on between
