@@ -186,5 +186,10 @@
 "9640000551": {"wall": "#ab7456", "roof": "#554339", "upper": "brick", "shapes": ["chalet", "no-drive"], "homes": 1, "doors": "right", "faces": "sw", "basis": "viewed"},
 "9640000552": {"wall": "#ab7456", "roof": "#554339", "upper": "brick", "shapes": ["chalet", "no-drive"], "homes": 1, "doors": "left", "faces": "sw", "ridge": "along", "basis": "viewed"},
 "9640000553": {"wall": "#ab7456", "roof": "#554339", "upper": "brick", "shapes": ["chalet", "no-drive"], "homes": 1, "doors": "right", "faces": "sw", "ridge": "along", "basis": "viewed"},
-"9640000570": {"wall": "#a65a3f", "roof": "#554339", "upper": "brick", "shapes": ["chalet"], "faces": "e", "homes": 1, "doors": "right", "ridge": "along", "basis": "viewed"}
+"9640000570": {"wall": "#a65a3f", "roof": "#554339", "upper": "brick", "shapes": ["chalet"], "faces": "e", "homes": 1, "doors": "right", "ridge": "along", "basis": "viewed"},
+  "9000000623": {"wall": "#a65a3f", "roof": "#554339", "upper": "brick", "faces": "ne", "homes": 1, "frames": "#f1efe8", "kit": "youens", "shapes": ["chinnor front 2.6 6.8 1.9 #a65a3f"], "basis": "viewed"},
+  "9000000644": {"wall": "#ab7456", "roof": "#554339", "upper": "brick", "faces": "sw", "homes": 1, "basis": "inferred"},
+  "9321597356": {"wall": "#a65a3f", "roof": "#554339", "upper": "brick", "faces": "ne", "homes": 1, "frames": "#f1efe8", "kit": "youens", "shapes": ["chinnor front 2.6 6.9 1.9 #a65a3f"], "basis": "viewed"},
+  "9321602148": {"wall": "#a65a3f", "roof": "#554339", "upper": "brick", "faces": "nw", "homes": 1, "basis": "inferred"},
+  "9321827388": {"wall": "#a65a3f", "roof": "#554339", "upper": "brick", "faces": "ne", "homes": 1, "basis": "inferred"}
 }

@@ -25,6 +25,9 @@ and are garages or wings in the same brick unless they are marked "home". A
 in the 96 series are newer than the lidar. Their gaps come from street views and
 their positions are estimates.
 
+An entry with "at" moves a mapped outline that positions.py had to leave, to
+where the same comparison with the lidar puts it. "at" is its first corner.
+
 An entry with "drop" leaves out a small outline that is really the lean-to or
 garage at the front of a house, which areas/ then draws.
 
@@ -144,6 +147,9 @@ def main():
             b = next(b for b in buildings if b['id'] == row['id'])
             if 'rect' in row:
                 b['points'] = corners(sh.Polygon(rect(settle(row['rect'], grid)[0])))
+            if 'at' in row:
+                # The whole outline slides until its first corner is there.
+                b['points'] = (np.array(b['points'])+row['at']-b['points'][0]).round(2).tolist()
             if 'parts' in row:
                 x, y, turn = row['frame']
                 turned = np.array([[np.cos(turn), np.sin(turn)], [-np.sin(turn), np.cos(turn)]])

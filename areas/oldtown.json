@@ -393,5 +393,19 @@
  "9630012007": {"wall": "#9f5340", "roof": "#554847", "basis": "inferred"},
  "9000000206": {"wall": "#9f5340", "roof": "#554847", "basis": "inferred"},
  "9630000095": {"wall": "#9f5340", "roof": "#554847", "basis": "inferred"},
- "9000000175": {"wall": "#a65a3f", "roof": "#554847", "front": "brick", "shapes": ["chinnor gable 2.8 7 brick", "chinnor gable 7 11.2 brick", "frame 2.8 7", "frame 7 11.2", "chinnor hood 1", "chinnor hood 2"], "basis": "viewed"}
+ "9000000175": {"wall": "#a65a3f", "roof": "#554847", "front": "brick", "shapes": ["chinnor gable 2.8 7 brick", "chinnor gable 7 11.2 brick", "frame 2.8 7", "frame 7 11.2", "chinnor hood 1", "chinnor hood 2"], "basis": "viewed"},
+  "9000000054": {"wall": "#a65a3f", "roof": "#554847", "faces": "ne", "homes": 1, "basis": "inferred"},
+  "9000000057": {"wall": "#a65a3f", "roof": "#554847", "faces": "sw", "homes": 1, "basis": "inferred"},
+  "9000000199": {"wall": "#a65a3f", "roof": "#554847", "faces": "sw", "homes": 3, "basis": "inferred"},
+  "9000000211": {"wall": "#9f5340", "roof": "#554847", "faces": "ne", "homes": 2, "basis": "inferred"},
+  "9000000217": {"wall": "#a65a3f", "roof": "#7a4a3a", "faces": "se", "homes": 1, "upper": "brick", "frames": "#3b3431", "doors": "centre", "kit": "youens", "shapes": ["west gable 0 6 brick", "west gable 11.9 17.9 brick", "chinnor porch 1"], "storeys": 2, "ridge": "along", "basis": "viewed"},
+  "9310106890": {"wall": "#a65a3f", "roof": "#554847", "faces": "nw", "homes": 1, "basis": "inferred"},
+  "9630000005": {"wall": "#b6a993", "roof": "#4e5056", "faces": "s", "homes": 1, "basis": "inferred"},
+  "9630030011": {"wall": "#a65a3f", "roof": "#554847", "faces": "se", "homes": 1, "basis": "inferred"},
+  "153917652": {"wall": "#9f5340", "roof": "#554847", "faces": "ne", "homes": 1, "basis": "inferred"},
+  "152401377": {"wall": "#a65a3f", "roof": "#554847", "faces": "sw", "homes": 1, "upper": "brick", "frames": "#f1efe8", "doors": "right", "kit": "youens", "shapes": ["chinnor front 0 4.4 2 #a65a3f", "west bay 1 tiled"], "storeys": 2, "ridge": "along", "basis": "viewed"},
+  "152498043": {"wall": "#9f5340", "roof": "#554847", "faces": "w", "homes": 1, "basis": "inferred"},
+  "152663162": {"wall": "#ab6a4c", "roof": "#5e4a40", "faces": "s", "homes": 1, "frames": "#f1efe8", "basis": "viewed"},
+  "9630006012": {"wall": "#98533d", "roof": "#6b4a3c", "faces": "sw", "homes": 1, "upper": "brick", "frames": "#f1efe8", "doors": "right", "kit": "youens", "shapes": ["west dormer 1"], "ridge": "along", "storeys": 2, "basis": "viewed"},
+  "152406445": {"wall": "#a65a3f", "roof": "#6b4a3c", "faces": "w", "homes": 1, "frames": "#b9c4b4", "doors": "centre", "basis": "viewed"}
 }

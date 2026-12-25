@@ -43,6 +43,8 @@ final class Batch {
              0xb47054,0xab7456,0xb17151,0xc18961,0x98533d,0xa65a3f,0x9f5340,
              0xb97450,0x99553c,0xbd8561,0xa9624b,0xc18765,0x9d5740,
              0xd5a679,0x928678,0x947968,0xb97861,0x985a43,0xe1c296: return 2
+        // Brick read from street views, in areas/.
+        case 0x97795a,0xab6a4c,0xb5654d,0xb5603f,0x92563f,0x925339,0x94523d: return 2
         // Business Park loading bays, the Elms, Six Bells row and house plinths.
         case 0x9a583f,0xa76145,0xa96045,0x754632: return 2
         case 0x6b4c44: return 2 // John Hampden’s later ranges
@@ -956,6 +958,16 @@ final class World {
     let roofs:[Int:Roof]
     let homes:[Int:Home]
     var builtHomes=0
+    /// Wall and roof of the houses with recorded colours. A garage or shed
+    /// that has none of its own takes those of the nearest house within 32 m.
+    private lazy var recorded:[(at:P,wall:Int,roof:Int)]=homes.sorted{$0.key<$1.key}.compactMap{id,h in
+        guard let house=Areas.houses[id],let wall=Areas.colour(house.wall),let roof=Areas.colour(house.roof) else {return nil}
+        return ((h.a+h.b)/2,wall,roof)
+    }
+    private func neighbour(_ p:P)->(wall:Int,roof:Int)? {
+        guard let near=recorded.min(by:{length_squared($0.at-p)<length_squared($1.at-p)}),length(near.at-p)<32 else {return nil}
+        return (near.wall,near.roof)
+    }
     let doorAudit=CommandLine.arguments.contains("--test") ? DoorAudit():nil
 
     // Inferred openings share a single level along the wall. Use the actual
@@ -1581,8 +1593,9 @@ final class World {
         let rowShop=SwanRow.shops[b.id], upperRow=UpperRow.rows[b.id], upperNorth=UpperNorth.rows[b.id]
         // Extensions share the colours of the building they adjoin.
         let origin=Annexes.parent[b.id] ?? b.host ?? SplitBlocks.host(b.id,homes)
-        let brick=Works.wall(b.id) ?? (OldRows.contains(b.id) ? OldRows.wall(b.id):b.id==StAndrewsCourt.id ? StAndrewsCourt.brick:StockRoad.contains(b.id) ? StockRoad.brick(b.id,b.height):b.id==SwanLane.east ? 0x9d5740:MapleRoad.ids.contains(origin) && home==nil ? 0x9f5340:b.id==98168987 ? 0x9e503d:rowShop?.paint ?? upperRow?.paint ?? upperNorth?.paint ?? (home ?? homes[origin])?.brick(origin) ?? (office ? 0xe1c296:flats ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][origin%6] : [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][origin%6]))
-        let roof=Works.roof(b.id) ?? (Areas.colour(Areas.houses[origin]?.roof) ?? (OldRows.contains(b.id) ? OldRows.roof(b.id):b.id==StAndrewsCourt.id ? StAndrewsCourt.roof:StockRoad.contains(b.id) ? StockRoad.roof(b.id,b.height):Frontages.local.tiled.contains(origin) || MapleRoad.ids.contains(origin) ? 0x554847:b.id==SwanLane.east ? 0x514f50:(home ?? homes[origin])?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? (b.id==Bertie.north ? 0xb8bdbe:b.id==Bertie.south ? 0xb8bebe:0xb7bdbe):[0x554847,0x494850,0x854d3d][origin%3]))
+        let like=home==nil && !office && !flats && !factory && !retail && b.name.isEmpty ? neighbour(b.points.reduce(P(0,0),+)/Double(b.points.count)):nil
+        let brick=Works.wall(b.id) ?? (OldRows.contains(b.id) ? OldRows.wall(b.id):b.id==StAndrewsCourt.id ? StAndrewsCourt.brick:StockRoad.contains(b.id) ? StockRoad.brick(b.id,b.height):b.id==SwanLane.east ? 0x9d5740:MapleRoad.ids.contains(origin) && home==nil ? 0x9f5340:b.id==98168987 ? 0x9e503d:rowShop?.paint ?? upperRow?.paint ?? upperNorth?.paint ?? (home ?? homes[origin])?.brick(origin) ?? (office ? 0xe1c296:flats ? 0xd4b68b:factory ? 0x985a43:retail ? [0xeedbc0,0xe0d5bc,0xa05d40,0xc0ad90,0xeae3d5,0xa16a4d][origin%6] : like?.wall ?? [0xa9624b,0xc18765,0xeddcc0,0x9d5740,0xe1c4a4,0xb97861][origin%6]))
+        let roof=Works.roof(b.id) ?? (Areas.colour(Areas.houses[origin]?.roof) ?? (OldRows.contains(b.id) ? OldRows.roof(b.id):b.id==StAndrewsCourt.id ? StAndrewsCourt.roof:StockRoad.contains(b.id) ? StockRoad.roof(b.id,b.height):Frontages.local.tiled.contains(origin) || MapleRoad.ids.contains(origin) ? 0x554847:b.id==SwanLane.east ? 0x514f50:(home ?? homes[origin])?.style=="cottage" ? 0x4e5056:office ? 0x494850:flats ? 0x494b51:factory ? (b.id==Bertie.north ? 0xb8bdbe:b.id==Bertie.south ? 0xb8bebe:0xb7bdbe):like?.roof ?? [0x554847,0x494850,0x854d3d][origin%3]))
         if (Arnold.side...Arnold.green).contains(b.id) {arnoldReturn(b,m,h,roof);return}
         if b.id==Broadwaters.gable {
             let model=roofs[b.id]!

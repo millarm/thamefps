@@ -1196,6 +1196,7 @@ The most widespread differences, and what changed:
 - **House fronts in the south.** An earlier estimate put dark boarding on a third of the houses in the south of the town. Street-level views on eleven streets showed none, so those houses are now brick. On three of the eleven only an end wall was visible, and most other streets have not been compared. 31 houses on Broadwaters Avenue, Van Dieman's Road and the south-east end of Chinnor Road have pale render above brick, and all 18 two-storey houses on Hollier's Close have grey-green cladding. Which houses have the render is a guess. The front gables on Hampden Avenue and Windmill Road, and a three-storey house on Pickenfield, are not modelled.
 
 - **Nelson Street.** The pair of houses with twin front gables has stone bay windows, sashes, white gable boards and a low front wall. They follow the general character of the street. All of their sizes are estimates, as is the single door in the middle. The bays on other houses in the street are not modelled.
+- **Outlines still out of place.** `positions.py` had refused some moves because a half house, found earlier in the lidar, stood in the way. Four houses on Roundhead Drive were drawn as two halves back to back, and are now one outline each, 11 m by 10.3 m, with one ridge. 18 more mapped outlines outside the centre slide 1 to 3.7 m to where the lidar shows them, and a surplus half behind a row of five is gone. Moves that would touch a road, path or neighbour, or that the lidar backs only weakly, were left alone, so about 25 outlines outside the centre may still be 1 to 4 m out.
 
 - **Maple Road.** The estate's houses now have red brick with dark corner bricks and bands, and brown timber windows. One house turns a blank end wall to the road, with two brick diamonds, a small gabled timber window and a clipped hedge in front. That house was seen from the street. The same brick details on its neighbours are an assumption, and all sizes are estimates.
 
@@ -1258,6 +1259,8 @@ A seventh round works through guessed fronts that can be seen from a named stree
 An eighth round corrects 30 more fronts from street views, by eye. Langdale Road gets buff brick and red-brown window frames, Rooks Lane its white panels, Queens Close and Greenway two homes where one was drawn, and Charles Drive a gabled front. After that round 372 of 2,237 entries were inferred.
 
 A ninth round corrects 42 more entries, confirms two and adds six, from street views compared by eye. Holliers Close gets the fronts of two pairs that stood as plain blocks, Town Farm its dark boarded barns, and flats on Cromwell Avenue, Pym Walk and Berkeley Road lose front doors that they do not have. Of the 2,243 entries, 1,907 now rest on a view and 336 are inferred.
+
+A tenth round starts from a different question: which houses had no front at all? The map scripts only make one when an address point falls inside the outline and strict shape and road tests pass. 166 buildings inside the ring road with an address did not pass, and stood as plain boxes with guessed doors on every side and random wall colours. They now have a front that faces a road or open ground, as do two houses divided from a block on Nelson Street. Of these 168, 66 rest on street views compared by eye. The other 102 take the brick, roof and side to the road of the houses around them, and are marked inferred. Some of their doors may be on the wrong side. Seven older entries were confirmed from views. Of the 2,407 entries, 1,977 now rest on a view and 430 are inferred. Garages and sheds without a colour of their own now take that of the nearest house within 32 m.
 
 ### Houses moved to their surveyed positions
 
@@ -1349,6 +1352,7 @@ A search of the 2022 lidar for outlines that are mostly low ground found 21 to c
 - **Divided.** Eleven outlines each held two to four separate houses. They now give 17 more buildings, including detached rows of four on Henrietta Road and at (572, -121), and pairs on Goffe Close and at (389, -371).
 - **Trimmed.** Ten outlines ran over a garden or a drive. Their walls now stop at the raised cells.
 - **Later.** One block on Weavers Branch is three hipped bungalows, a house on Corbetts Way has a T-shaped roof, a house at the corner of East Street has two parallel roofs, and a double garage in Yeates Close was missing. The first, third and fourth were also seen in street views.
+- **Nelson Street.** The block at its south end is two houses joined by a low garage, with a separate house behind. All three were seen in the lidar, and the two on the street in street views.
 - **Garages.** Eleven low parts stand apart from the house. They get a door only where a car could reach it.
 - **Measured.** Positions, sizes and heights come from the lidar, to about half a metre.
 - **Seen.** Henrietta Road and Goffe Close were compared with street views. Finishes elsewhere follow the entry for the old outline.
@@ -1442,6 +1446,7 @@ The gardens that back onto Tythrop Way, Howland Road and part of Cromwell Avenue
 
 - **Ring road wall, 81 m.** A brick wall with ivy runs beside the B4012 south from Towersey Road. It shows as a faint ridge in the survey, and its points follow that ridge by eye. Its height is estimated.
 - **Corner wall, 46 m.** A brick wall runs around the corner of Kingsey Road and Tythrop Way. Its points follow the survey by eye, and its height is estimated.
+- **Short garden walls.** Brick walls on Nelson Street, Roman Way and Cheshire Road and a fence on Coombe Hill Crescent were seen in street views. Their lines and heights are estimates.
 - **Low rails, 119 m.** Garden City has a steel barrier beside the works, and the green on Weavers Branch has a knee-high timber rail on three sides. Both were seen from the road. Their positions and sizes are estimates.
 
 [GardenWalls.swift](GardenWalls.swift) draws them, and its test checks that each panel stops walking and sight and stands clear of the pavement. Run `garden_walls.py` after `hedges.py`.

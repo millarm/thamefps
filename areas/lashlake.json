@@ -108,5 +108,8 @@
   "9000000186": {"wall": "#e8e5da", "roof": "#554847", "basis": "viewed"},
   "9000000224": {"wall": "#e8e5da", "roof": "#675039", "front": "stone", "basis": "viewed"},
   "9316371931": {"wall": "#e8e5da", "roof": "#554847", "chimneys": false, "basis": "viewed"},
-"9640000550": {"wall": "#ab7456", "roof": "#554847", "chimneys": false, "shapes": ["chinnor paint 1"], "faces": "w", "homes": 1, "basis": "viewed"}
+"9640000550": {"wall": "#ab7456", "roof": "#554847", "chimneys": false, "shapes": ["chinnor paint 1"], "faces": "w", "homes": 1, "basis": "viewed"},
+  "9000000151": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "faces": "e", "homes": 4, "basis": "inferred"},
+  "9000000191": {"wall": "#e8e3d6", "roof": "#7a4a3a", "upper": "render", "faces": "se", "homes": 1, "upperColour": "#e8e3d6", "frames": "#4a362b", "kit": "youens", "shapes": ["chinnor timber 0 16.4", "chinnor porch 1"], "basis": "viewed"},
+  "9630018003": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "frames": "#2f2b2b", "faces": "s", "homes": 1, "basis": "inferred"}
 }

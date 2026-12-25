@@ -109,5 +109,10 @@
 "9000000506": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "viewed"},
 "9324327035": {"faces": "n", "wall": "#b97450", "roof": "#554847", "upper": "brick", "shapes": ["cromwell chalet", "cromwell room"], "basis": "viewed"},
 "9640000566": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "frames": "#4a362b", "faces": "w", "homes": 1, "basis": "viewed"},
-"9640000569": {"wall": "#a65a3f", "roof": "#554847", "upper": "render", "upperColour": "#e6e0d0", "frames": "#4a362b", "faces": "w", "homes": 1, "basis": "inferred"}
+"9640000569": {"wall": "#a65a3f", "roof": "#554847", "upper": "render", "upperColour": "#e6e0d0", "frames": "#4a362b", "faces": "w", "homes": 1, "basis": "inferred"},
+  "9000000357": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "faces": "nw", "homes": 1, "basis": "inferred"},
+  "9000000385": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "faces": "e", "homes": 1, "frames": "#f1efe8", "chimneys": false, "basis": "viewed"},
+  "9000000418": {"wall": "#a65a3f", "roof": "#554847", "upper": "render", "upperColour": "#e6e0d0", "frames": "#4a362b", "faces": "e", "homes": 2, "basis": "inferred"},
+  "9000000483": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "faces": "n", "homes": 1, "basis": "inferred"},
+  "9000000705": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "faces": "n", "homes": 1, "basis": "inferred"}
 }

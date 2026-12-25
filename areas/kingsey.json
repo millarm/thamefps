@@ -176,5 +176,16 @@
   "9640000533": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "homes": 1, "faces": "nw", "ridge": "joined", "storeys": 2, "basis": "inferred"},
   "9640000538": {"wall": "#d5a679", "roof": "#554847", "upper": "brick", "chimneys": false, "homes": 1, "faces": "se", "ridge": "along", "basis": "viewed"},
 "9640000554": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "front": "hedge", "basis": "viewed"},
-"9640000555": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "front": "hedge", "basis": "viewed"}
+"9640000555": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "front": "hedge", "basis": "viewed"},
+  "9000000869": {"wall": "#c18961", "roof": "#554847", "upper": "brick", "frames": "#f1efe8", "faces": "sw", "homes": 3, "kit": "youens", "shapes": ["west hood 1", "west hood 2", "west hood 3"], "basis": "viewed"},
+  "9000000875": {"wall": "#c18961", "roof": "#554847", "upper": "brick", "frames": "#4a362b", "faces": "se", "homes": 1, "kit": "youens", "shapes": ["chinnor upper 0 3.9 #6a4436", "chinnor front 0 3.9 1.8 #6a4436"], "basis": "viewed"},
+  "9328853320": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "faces": "nw", "homes": 1, "basis": "inferred"},
+  "9329358336": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "faces": "ne", "homes": 1, "frames": "#4a362b", "kit": "youens", "shapes": ["lean 4 11"], "basis": "viewed"},
+  "9610000511": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "faces": "w", "homes": 1, "basis": "inferred"},
+  "804893278": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "faces": "w", "homes": 1, "basis": "inferred"},
+  "804893279": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "faces": "w", "homes": 1, "basis": "inferred"},
+  "804893280": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "faces": "w", "homes": 1, "basis": "inferred"},
+  "804893425": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "faces": "e", "homes": 1, "frames": "#4a362b", "basis": "viewed"},
+  "804895465": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "faces": "n", "homes": 1, "frames": "#4a362b", "basis": "viewed"},
+  "804895541": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "faces": "e", "homes": 1, "frames": "#4a362b", "basis": "viewed"}
 }
