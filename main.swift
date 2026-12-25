@@ -125,6 +125,7 @@ if CommandLine.arguments.contains("--test") {
     checkPlayground()
     checkPlaySpots()
     checkGardenWalls()
+    checkSteps()
     Crescent.check(world)
     try ParkStreet.check(world)
     try College.check(world)
