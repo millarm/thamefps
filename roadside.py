@@ -25,6 +25,9 @@ import rasterio
 STEP, REACH, CELL = 2.2, 14.0, .5
 LOW, HIGH = .95, 7.5
 SHORTEST = 4
+# Hedges seen to be dense to the ground below trees, where the search above
+# leaves the planting to the trees. Heights still come from the survey.
+DENSE = [[(-797, -25), (-779, -25)], [(-770, -28.5), (-752, -32)]]
 
 
 def leaves():
@@ -123,6 +126,17 @@ def find():
                             names[road['name']] += 1
                             rows.append(np.round([*c, np.quantile(top[k, band], .8), r, *u[k]], 3).tolist())
                 i = j+1
+    for ends in DENSE:
+        line = sh.LineString(ends)
+        for k in np.arange(.8, line.length, 1.7):
+            c = sh.get_coordinates(line.interpolate(k))[0]
+            u = np.subtract(*ends[::-1])/line.length
+            n = np.array([-u[1], u[0]])
+            top = rise(np.array([c+n*b+u*a for a in (-.8, 0, .8) for b in np.arange(-2, 2.1, .5)]))
+            tall = np.quantile(top, .7)
+            if tall > LOW and not solid.query(sh.Point(c).buffer(.9), predicate='intersects').size:
+                rows.append(np.round([*c, min(tall, 4.2), 1.25, *u], 3).tolist())
+                names['dense'] += 1
     return rows, names
 
 
