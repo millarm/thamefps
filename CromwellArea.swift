@@ -84,6 +84,7 @@ extension World {
                 let garage=has("garage") || !has("room"), w=min(2.42,2*half-0.36)
                 let at=garage ? x-s*(half-w/2-0.18):x
                 if garage {
+                    GarageMouth.note(id,home,at,depth,w,paved:home.runs[j]>depth+2.2,shut:has("no-drive"))
                     let paint=[0xe6e3d9,0xe6e3d9,0x35496b,0xe6e3d9,0x33453c,0xcac6b8][(id/3+j*5)%6]
                     part(at,.metal) { f in
                         f.box(0,depth+0.015,w+0.14,0.05,base-0.06,base+2.14,white)

@@ -150,6 +150,7 @@ extension World {
                 }
             case "garage":
                 let h=unit(), w=max(2.5,h.window+0.24)/2, top=h.head+0.02
+                GarageMouth.note(id,home,h.main,0.27,2*w-0.24,paved:false,shut:(Areas.houses[id]?.shapes ?? []).contains{$0.hasSuffix("no-drive")})
                 part(h.main,.metal) { f in
                     f.box(0,0.12,2*w,0.24,h.base-0.3,top+0.12,white)
                     let paint=[0xe8e6de,0x354f78,0xe8e6de,0x8d3a33][id%4]

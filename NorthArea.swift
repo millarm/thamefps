@@ -69,6 +69,7 @@ extension World {
         }
         func garageDoor(_ x:Double,_ w:Double,_ z:Double,_ base:Double,_ top:Double,_ seed:Int) {
             let paint=[0xe6e3d9,0xe6e3d9,0x35496b,0xe6e3d9,0x7c3a33,0xcac6b8][(id/3+seed*5)%6]
+            GarageMouth.note(id,home,x,z,w,paved:home.runs[min(seed,count-1)]>z+2.2,shut:has("no-drive",seed))
             part(x,.metal) { f in
                 f.box(0,z+0.015,w+0.14,0.05,base-0.06,top+0.07,white)
                 f.box(0,z+0.035,w,0.05,base-0.03,top,paint)
