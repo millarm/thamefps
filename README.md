@@ -1119,7 +1119,7 @@ The OS OpenMap Local road line ends at the junction west of the [residential spu
 
 [marston.py](marston.py) divides four OS outlines into 13 gabled sections. It uses offsets estimated from Environment Agency surface cross-sections, including the breaks between rows. [map.py](map.py) preserves the two footpath junctions and moves the middle section 1.21 m towards the southeast through the opening. Eleven of 33 lidar cells within 55 cm of the original path centre were above 4 m. None of the 32 cells along the revised path reached that height. The nearest wall is 1.04 m from the centre of the modelled 1.8 m path. Wall positions are inferred from roof edges. The survey resolution cannot establish the exact clearance or position of the paving.
 
-The 41 estimated bays follow the spacing of distinct OS Open UPRN locations, counting stacked points as a shared entrance. Two points near the same end of the western row are too close along its length to support separate bays. Brick, weatherboarding and frontage details follow the wider Lea Park character described on pages 62–63 of the [town design code](https://www.thametowncouncil.gov.uk/wp-content/uploads/2024/05/8c.-Thame-Detailed-Design-Codes-LR-Publication-06032023.pdf#page=62). The materials, access side, doors and rear windows are estimates. Individual buildings have not been verified from street photographs.
+The 41 estimated bays follow the spacing of distinct OS Open UPRN locations, counting stacked points as a shared entrance. Two points near the same end of the western row are too close along its length to support separate bays. Brick, weatherboarding and frontage details follow the wider Lea Park character described on pages 62–63 of the [town design code](https://www.thametowncouncil.gov.uk/wp-content/uploads/2024/05/8c.-Thame-Detailed-Design-Codes-LR-Publication-06032023.pdf#page=62). The materials, doors and rear windows are estimates. The access side of the two rows at (790, -190) was seen in street views in December 2026 and is on their northwest side. For the others it is an estimate.
 
 Run `build/geo/bin/python -B check_marston.py` after rendering with the survey rasters available. For comparison, pass `--before` with a directory containing `survey.json` and `roofs.json` from commit `05e40aa`. Across 1,251 common roof cells the mean absolute height error fell from 0.469 m to 0.135 m. Within two metres of the combined outlines, intersection over union between footprint coverage and returns above 4 m rose from 0.671 to 0.914. Both comparisons use the same lidar that informed the edits. They measure agreement with that survey. The game tests walk the path both ways along the centre and 47 cm to each side, check sightlines and test impacts against both gable walls.
 
@@ -1288,7 +1288,7 @@ A second search in December 2026 adds ten more houses that street views had show
 
 The same file corrects eleven outlines that merged separate buildings or missed part of one. Nine are divided or trimmed to the raised cells, which separates the house from its garage or wing, or two houses from each other. The low parts take the brick of their house, and get a garage door only where a car could reach it. A small porch in front of the pair at (403, 183) is left out, because as a block it would hide both doors.
 
-[garages.py](garages.py) also reads `yard_garages.json`, which lists six buildings that are garages and not homes. Four were seen in street views and two follow the same pattern. The number of doors is judged from the views or the width.
+[garages.py](garages.py) also reads `yard_garages.json`, which lists nine buildings that are garages and not homes. Seven were seen in street views and two follow the same pattern. The number of doors is judged from the views or the width.
 
 Run `build/geo/bin/python -B lost_houses.py` after `survey.py` and before `roofs.py`, and `garages.py` after `gardens.py`.
 
@@ -1382,6 +1382,23 @@ Many streets run beside a tall hedge that belongs to a side garden, a works or a
 Three stretches were compared by eye with Google Street View (April 2026 where dated). Nothing was measured, traced or saved into the project. On Towersey Road, Garden City and Kingsey Road the hedge is on the right side of the street and about the right height. Two differences remain. The hedge side of Towersey Road has a grass verge, where the model has a pavement. The works side of Garden City has a crash barrier and a verge in front of a lower hedge.
 
 Run `hedges.py` after `outbuildings.py`.
+
+### Garden walls beside the main roads
+
+The gardens that back onto Tythrop Way, Howland Road and part of Cromwell Avenue stand behind long brick walls. [garden_walls.py](garden_walls.py) lists the stretches where a wall was seen in Google Street View, dated April 2026 where a date was shown. The views gave the material and a rough height. Nothing was measured, traced or saved from them.
+
+- **Surveyed:** the line. A wall is thinner than the one-metre grid of the Environment Agency surface, so it shows as a faint ridge. The script follows the best ridge along the road and keeps about 755 m of it. It stops where the ridge fades or meets a building, a hedge or paving.
+- **Estimated:** height (1.8 to 1.95 m), piers, coping and brick colour. A gap in the model may be a fence, a gate or a wall that the survey missed.
+
+[GardenWalls.swift](GardenWalls.swift) draws them, and its test checks that each panel stops walking and sight and stands clear of the pavement. Run `garden_walls.py` last, after `hedges.py`.
+
+### Fronts that faced the wrong way
+
+[homes.py](homes.py) puts the front of a house towards the most likely road. Of 2,224 frontages, 332 also have a named road behind them. I looked at the likely mistakes from that road. Nineteen buildings with 48 homes had their doors on the garden side and are now turned round with `faces` in the neighbourhood files, or in [marston.py](marston.py). They are on Ormond Road, Marston Road, Hamilton Road, Grenville Way, Chowns Close, Youens Drive, Stuart Way, Griffin Road, Whittle Road, Putman Close and Cromwell Avenue. A few others could not be settled from the views and are unchanged.
+
+### Backs of houses
+
+Many houses show their back to a road, path or green. Where the rear wall matches the homes in front, [RearWalls.swift](RearWalls.swift) gives each home a back door or glazed doors, a kitchen window, a bedroom window, a smaller bathroom window and a downpipe. The layout is an estimate for every house. Where the wall faces a street, the clear windows reflect the view opposite like the other street windows. Low rear wings keep the older plain windows where the wall does not match the homes in front.
 
 ### Garages, stores and sheds
 

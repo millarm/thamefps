@@ -1163,6 +1163,7 @@ final class World {
         Windmill.fit(&localSurvey,&fitted)
         let parkHedges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("park_hedges.json"))).map(Verge.init)
         try Frontages.load(url.deletingLastPathComponent(),mapped.roads)
+        try GardenWalls.load(url.deletingLastPathComponent())
         try Outbuilding.load(url.deletingLastPathComponent())
         try SplitBlocks.load(url.deletingLastPathComponent())
         try Works.load(url.deletingLastPathComponent())
@@ -1327,6 +1328,7 @@ final class World {
         recreationGround()
         southernWorks()
         playSpots()
+        gardenWalls()
         pearceGarden()
         churchMeadow()
         hampdenCourts()
@@ -1741,6 +1743,11 @@ final class World {
                 if covered != nil {continue}
                 gableEnd(home,b,m,a,c,h,ground,peak)
                 continue
+            }
+            if let home {
+                let seen=len<61 && streetFacing((a+c)*0.5,n)
+                let view=seen ? "street/\(b.id)/\(pts.firstIndex(of:start)!)":nil
+                if rearWall(home,b,m,a,c,h,ground,peak,covered,view) {continue}
             }
             let count=max(1,Int(len/3.2))
             let floors=(b.id==SwanLane.east || b.id==Wellington.neighbour) ? 2:max(1,Int((h+0.4)/3))
