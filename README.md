@@ -1255,6 +1255,8 @@ A sixth round compares 20 buildings with a street view and corrects ten of them,
 
 A seventh round works through guessed fronts that can be seen from a named street. 45 buildings change and five more were already right. Glenham Road and Vane Road get white porches and small gables over the right-hand bedroom, Langdale Road gets a rendered house with a gabled wing and brick fronts with garages, and Lambert Walk gets its flat-roofed garages. Fourteen buildings that showed doors to the road where the real wall is blank now face the way the views suggest. Of the 2,220 entries, 1,816 rest on a view and 404 are inferred. Most of those were only seen from the side or back, so their new fronts are plain estimates, and five are still marked as inferred.
 
+An eighth round corrects 30 more fronts from street views, by eye. Langdale Road gets buff brick and red-brown window frames, Rooks Lane its white panels, Queens Close and Greenway two homes where one was drawn, and Charles Drive a gabled front. Of the 2,237 entries, 1,865 now rest on a view and 372 are inferred.
+
 ### Houses moved to their surveyed positions
 
 Some OpenStreetMap outlines sat beside the real building. Whole batches share an offset, so they were probably traced from aerial images that were slightly out of line. [positions.py](positions.py) slides each group of joined outlines over the Environment Agency surface and finds where walls and open ground separate best. The offset of nearby outlines in the same batch guides unclear groups. It moves 720 buildings by a median of 1.35 m and at most 2.83 m, and records the offsets in [positions.json](positions.json). It leaves alone 159 groups with hand-made models, names, archway roads or a place in the centre, and 36 that would then overlap a road, path or building.
@@ -1337,6 +1339,19 @@ These were compared by eye with street views. The gaps and wall lines were read 
 - **Overton Drive.** The garage buildings at (968, -124) and (971, -111) have doors.
 
 `drive_cars.py` now looks beside the door that `areas/` gives a house, not the generated one, and leaves out houses with a projecting porch. That changes the cars on driveways from 22 to 21.
+
+### Outlines larger than the houses in them
+
+A search of the 2022 lidar for outlines that are mostly low ground found 21 to correct in `lost_houses.json`.
+
+- **Divided.** Eleven outlines each held two to four separate houses. They now give 17 more buildings, including detached rows of four on Henrietta Road and at (572, -121), and pairs on Goffe Close and at (389, -371).
+- **Trimmed.** Ten outlines ran over a garden or a drive. Their walls now stop at the raised cells.
+- **Garages.** Eleven low parts stand apart from the house. They get a door only where a car could reach it.
+- **Measured.** Positions, sizes and heights come from the lidar, to about half a metre.
+- **Seen.** Henrietta Road and Goffe Close were compared with street views. Finishes elsewhere follow the entry for the old outline.
+- **Estimated.** Doors, windows and the number of homes in a long building. The small projection on one Goffe Close house is left out.
+
+`drive_cars.py` now also keeps parked cars off garden paths that cross in front of the next house.
 
 ### Blocks with too few homes
 

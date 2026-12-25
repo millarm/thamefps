@@ -53,7 +53,7 @@
   "9326017693": {"roof": "#554847", "shapes": ["oval 1", "oval 2"], "basis": "viewed"},
   "9326182711": {"roof": "#554847", "shapes": ["oval 1", "oval 2"], "basis": "viewed"},
   "9610000018": {"wall": "#b97450", "roof": "#554847", "shapes": ["chimney 0"], "basis": "viewed"},
-  "9000000545": {"wall": "#a65a3f", "roof": "#854d3d", "doors": ["left", "right", null, null], "upper": "brick", "basis": "viewed"},
+  "9000000545": {"wall": "#a65a3f", "roof": "#854d3d", "doors": ["left", "right"], "upper": "brick", "faces": "e", "homes": 2, "basis": "viewed"},
   "9000000455": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred"},
   "9324317893": {"wall": "#a65a3f", "roof": "#854d3d", "doors": "centre", "basis": "viewed"},
   "9000000892": {"wall": "#a65a3f", "roof": "#554847", "front": "hedge", "basis": "viewed"},
@@ -74,5 +74,6 @@
   "766736079": {"wall": "#985a43", "roof": "#554847", "storeys": 2, "doors": "right", "upper": "render", "upperColour": "#e9e6dc", "basis": "viewed"},
   "767352562": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "faces": "w", "kit": "centre", "shapes": ["infill 1 #e9e6dc"], "basis": "viewed"},
   "767352561": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "faces": "w", "kit": "centre", "shapes": ["infill 1 #e9e6dc"], "basis": "viewed"},
-  "9000000933": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "inferred"}
+  "9000000933": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "inferred"},
+"9640000559": {"wall": "#a65a3f", "roof": "#854d3d", "upper": "brick", "faces": "e", "homes": 1, "basis": "viewed"}
 }

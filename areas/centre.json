@@ -93,7 +93,7 @@
   "9000000834": {"upper": "render", "upperColour": "#d8d3c5", "chimneys": false, "front": "hedge", "wall": "#a65a3f", "roof": "#854d3d", "shapes": ["front 2.4 7.65 1.9 #d8d3c5", "front 7.75 13.0 1.9 #d8d3c5", "chimney 1"], "basis": "viewed"},
   "9000000670": {"upper": "render", "upperColour": "#e3dac4", "chimneys": false, "front": "hedge", "wall": "#a65a3f", "roof": "#854d3d", "shapes": ["front 3.3 8.45 1.9 #e3dac4", "front 8.55 13.7 1.9 #e3dac4", "chimney 1"], "basis": "viewed"},
   "9000001209": {"chimneys": false, "front": "hedge", "wall": "#a05d40", "roof": "#494850", "shapes": ["chimney 1"], "basis": "viewed"},
-  "9000001121": {"chimneys": false, "wall": "#a05d40", "roof": "#494850", "shapes": ["chimney 1"], "basis": "inferred"},
+  "9000001121": {"chimneys": false, "wall": "#a05d40", "roof": "#6a5546", "shapes": ["face 0.3 6.6 #e9e6dc", "face 9.8 16.2 #e9e6dc", "chimney 0", "chimney 1"], "kit": "chinnor", "basis": "viewed"},
   "9320932102": {"chimneys": false, "doors": "right", "wall": "#a9624b", "roof": "#554847", "shapes": ["youens garage 1.75", "youens lean 0.05 4.9"], "basis": "viewed"},
   "9320927125": {"chimneys": false, "doors": "right", "wall": "#a9624b", "roof": "#554847", "shapes": ["youens garage 1.75", "youens lean 0.05 4.9"], "basis": "viewed"},
   "9320992083": {"chimneys": false, "wall": "#a9624b", "roof": "#554847", "shapes": ["youens lean 0.05 7.4"], "basis": "viewed"},
