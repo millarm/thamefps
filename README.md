@@ -1395,20 +1395,22 @@ The pavements in the model are mostly estimates, since the map rarely shows thei
 
 Run `roadside.py` last, after `garden_walls.py`.
 
-### Turning circles and garden paths
+### Turning circles, garden paths and drives
 
 OpenStreetMap marks turning circles at the ends of closes, which the model ignored. [roads.py](roads.py) now paves the 15 that lie on a drawn road, with an estimated radius of 6.2 m.
 
-`homes.py` paves straight out from a front door and gives up where no road lies ahead. That left about 560 doors, mostly round the ends of closes and beside footpaths, with grass up to the step. [door_paths.py](door_paths.py) leads a path out from the door, turns it once and takes the shortest clear way to a road, pavement or footpath, up to 24 m. It finds a way for 509 doors. [DoorPaths.swift](DoorPaths.swift) leaves out the few that a porch or garage blocks, and checks that the player can walk along every other one. All of these routes are estimates. The end of each close was not compared one by one.
+`homes.py` paves straight out from a front door and gives up where no road lies ahead. That left about 560 doors, mostly round the ends of closes and beside footpaths, with grass up to the step. [door_paths.py](door_paths.py) leads a path out from the door, turns it once and takes the shortest clear way to a road, pavement or footpath, up to 24 m. It finds a way for 510 doors. [DoorPaths.swift](DoorPaths.swift) leaves out the few that a porch or garage blocks, and checks that the player can walk along every other one. All of these routes are estimates. The end of each close was not compared one by one.
 
-Run `door_paths.py` after `lea_dormers.py` and before `gardens.py`.
+The area files draw 429 garage doors. Where the front garden is at an angle to the road, 111 of them stood on grass. The same script now leads a drive from 101 of these to the road or its pavement, up to 18 m and with at most one bend. Eight more have no clear way, and two already touch the pavement. Garden bushes, garden buildings and parked cars keep off the drives. Their routes, widths (up to 2.5 m) and surfaces are estimates.
+
+[garage_doors.json](garage_doors.json) lists the garage doors for the script. When an area file gains or loses one, write the list again with `build/Thame.app/Contents/MacOS/Thame --export-garages garage_doors.json`. Run `door_paths.py` after `lea_dormers.py` and before `gardens.py`, and rebake the cars with `bash build.sh --bake-cars` if `kerb_cars.json` changes.
 
 ### Garden walls and fences beside the main roads
 
 The gardens that back onto Tythrop Way, Howland Road and part of Cromwell Avenue stand behind long brick walls. [garden_walls.py](garden_walls.py) lists the stretches where a wall was seen in Google Street View, dated April 2026 where a date was shown. The views gave the material and a rough height. Nothing was measured, traced or saved from them.
 
 - **Surveyed:** the line. A wall is thinner than the one-metre grid of the Environment Agency surface, so it shows as a faint ridge. The script follows the best ridge along the road and keeps about 755 m of it. It stops where the ridge meets a building, a hedge or paving.
-- **Estimated:** another 273 m of brick wall on Tythrop Way and Cromwell Avenue, where the ridge fades but the views show the wall running on. Height (1.8 to 1.95 m), piers, coping and brick colour are estimates everywhere. A gap in the model may be a fence, a gate or a wall that the survey missed.
+- **Estimated:** another 280 m of brick wall on Tythrop Way and Cromwell Avenue, where the ridge fades but the views show the wall running on. Height (1.8 to 1.95 m), piers, coping and brick colour are estimates everywhere. A gap in the model may be a fence, a gate or a wall that the survey missed.
 - **Timber fences, 234 m.** Seen on Kingsey Road, Towersey Drive, Cedar Crescent, Van Dieman's Road and Wellington Street. One 52 m stretch of Kingsey Road follows a ridge in the survey. The others stand at the back of the pavement, or at an estimated distance from the road where there is no pavement.
 - **Stone walls, 173 m.** Priest End and Southern Road have low stone walls with hedges above. Their position at the back of the pavement, height and stonework are estimates.
 

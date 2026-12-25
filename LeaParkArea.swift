@@ -99,6 +99,7 @@ private struct LeaPlot {
     }
     func garageDoor(_ cx:Double,_ half:Double,_ depth:Double) {
         let w=min(2.45,2*half-0.5), paint=[0xe0ddd2,0x5a4335,0xe0ddd2,0x35496b,0x33453c,0xcac6b8][(id+j*5)%6]
+        GarageMouth.note(id,home,x+cx,depth,w,paved:home.runs[j]>depth+2.2,shut:LeaPark.has(Areas.houses[id]!,"no-drive",j))
         mesh(.metal) { f in
             f.box(cx,depth+0.015,w+0.16,0.05,base-0.06,base+2.1,LeaPark.trim)
             f.box(cx,depth+0.035,w,0.05,base-0.03,base+2.02,paint)

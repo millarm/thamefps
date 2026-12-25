@@ -89,6 +89,7 @@ if CommandLine.arguments.contains("--grain-study") {
     exit(0)
 }
 
+if let i=CommandLine.arguments.firstIndex(of:"--export-garages") {try GarageMouth.export(CommandLine.arguments[i+1]);exit(0)}
 if let i=CommandLine.arguments.firstIndex(of:"--export-outlines") {try Outlines.export(world,CommandLine.arguments[i+1]);exit(0)}
 if CommandLine.arguments.contains("--look-opening") {try lookAtOpening();exit(0)}
 if CommandLine.arguments.contains("--look-combat") {try lookAtCombat();exit(0)}
