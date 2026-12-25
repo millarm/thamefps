@@ -3001,7 +3001,7 @@ The rebuilt row was tested on an M4 at 1920 × 1080 with 2× MSAA, audio and an 
 
 Walk past the supermarket towards the museum to see the High Street pillar, or start at **18 Upper High Street** and cross towards the shopfronts opposite The Swan. At Brook Lane look across the junction towards the Six Bells. The six close-ups are `build/postbox-high.png`, `postbox-upper.png`, `postbox-brook.png`, `postbox-wellington.png`, `postbox-victoria.png` and `postbox-sorting.png` in the same folder.
 
-[Postboxes.swift](Postboxes.swift) uses five locations from the local extract, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Four pillars use the coordinates rounded to local centimetres. The wall box moves 0.51 m onto the face of [building 1038773725](https://www.openstreetmap.org/way/1038773725). The sixth box retains the position beside the modelled High Street Post Office. It is 8.78 m from the PostboxMap pin and its exact location remains uncertain. The local extract contains 19 postbox nodes inside the game boundary. This pass only reconstructs the six sites with photographs. No coverage of the remaining nodes is implied.
+[Postboxes.swift](Postboxes.swift) uses five locations from the local extract, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Four pillars use the coordinates rounded to local centimetres. The wall box moves 0.51 m onto the face of [building 1038773725](https://www.openstreetmap.org/way/1038773725). The sixth box retains the position beside the modelled High Street Post Office. It is 8.78 m from the PostboxMap pin and its exact location remains uncertain. The local extract contains 19 postbox nodes inside the game boundary. These six sites follow photographs. The other 13 are described in the next section.
 
 | Site | Location | Photographic reference on PostboxMap | Model |
 |---|---|---|---|
@@ -3015,6 +3015,17 @@ Walk past the supermarket towards the museum to see the High Street pillar, or s
 The photographs informed the original geometry and are excluded from the build. Peter Longstaff Tyrell’s [article on cylindrical pillar boxes](https://www.sussexias.co.uk/wp/wp-content/uploads/2024/04/SIAS-NEWS_153.pdf#page=17) gives nominal heights of 1.63 m and diameters of 0.49 m for Type A and 0.39 m for Type B. Orientations, individual dimensions, lettering, badges, collection cards and the sorting office surround are approximations. The slots are dark metal surfaces. The boxes do not open. [roads.py](roads.py) joins the existing walk to two mapped building edges at Brook Lane and Upper High Street, adding about 89 m² of estimated paving. The carriageways, bays and painted lines are unchanged.
 
 Run `build/Thame.app/Contents/MacOS/Thame --test --render >build/postbox.log`, then `build/geo/bin/python -B check_postboxes.py build/postbox.log` with the local `thame.osm` extract. The native test checks the metal faces, cap heights, blocked centres and clear approaches. The Python check reads the coordinates back from the native test, measures the rendered barrels at a common distance and checks their slots, plates and bases. It also checks both sorting-office apertures and pavement coverage within 70 cm of each of the two new approaches.
+
+
+#### Crossings, postboxes, benches and bins
+
+Start at **18 Upper High Street** or walk along Aylesbury Road from the town centre. [Furniture.swift](Furniture.swift) draws eight mapped crossings: four zebras with striped posts and amber globes, three sets of signals, and a plain painted zebra in the car park off Southern Road. It also adds 13 postboxes, 12 benches, 11 litter bins and six dog bins. Another 28 mapped benches and bins were already drawn with the parks, so the game skips them.
+
+[furniture.py](furniture.py) takes each position from OpenStreetMap, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0, and writes [furniture.json](furniture.json). It moves an item off the road, out of a wall or clear of the middle of a footpath where needed. The largest move is 4.6 m, for the Aylesbury Road postbox, which the map places on the road. The Market Place is left out because its seats and bins come from photographs.
+
+I looked at seven of the crossings and seven of the postboxes in Google Street View to see their kind. Nothing was traced or measured from it. The sizes, the spacing of stripes, studs and zigzags, the direction each bench faces and the kind of the other postboxes are estimates. The signals always show green to traffic and their buttons do not work. Guard rails seen beside three crossings are not drawn. Where the map records tactile paving, the kerb drops and the paving is laid. Parked cars keep off the zigzags.
+
+The native tests check that each crossing can be walked, that its kerbs drop, that nothing stands on it and that shots hit each fitting. To rebuild the positions, run `build/geo/bin/python -B furniture.py` and then `kerb_cars.py` with `thame.osm` present.
 
 ### 6–9 High Street and the Southern Road passage
 

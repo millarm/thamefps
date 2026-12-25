@@ -70,14 +70,14 @@ private extension Batch {
 extension World {
     func footwayRise(_ p:P,_ height:Double)->Double {
         var h=height
-        for r in refuges where distance_squared(p,r.centre)<54 {
+        for r in ramps where distance_squared(p,r.centre)<54 {
             h=min(h,height-r.drop(p))
         }
         return h
     }
     func footwayCuts(_ a:P,_ b:P)->[(P,Double)] {
         var cuts=[(P,Double)]()
-        for r in refuges where distance_squared(r.centre,simd_clamp(r.centre,a,b))<54 {
+        for r in ramps where distance_squared(r.centre,simd_clamp(r.centre,a,b))<54 {
             cuts+=r.planes
         }
         return cuts
@@ -160,7 +160,7 @@ extension World {
             }
         }
         for line in data.paint+data.bars {
-            for (p,q) in zip(line,line.dropFirst()) where distance_squared(p,q)>0.00001 {
+            for (p,q) in zip(line,line.dropFirst()) where distance_squared(p,q)>0.00001 && !Furniture.interrupts(p,q) {
                 ribbon(p,q,line.count==2 && distance(p,q)<0.4 ? 0.162:0.105,0.058,0xece7d7,road:true)
             }
         }
