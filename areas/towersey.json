@@ -71,7 +71,7 @@
   "766735264": {"wall": "#a65a3f", "roof": "#494850", "basis": "viewed"},
   "766735265": {"wall": "#b47054", "roof": "#854d3d", "kit": "chinnor", "shapes": ["flank left"], "basis": "viewed"},
   "766735462": {"wall": "#985a43", "roof": "#554847", "kit": "chinnor", "doors": "right", "shapes": ["front 0 3.3 1.7 #8d4636"], "basis": "viewed"},
-  "766736079": {"wall": "#985a43", "roof": "#554847", "doors": "right", "basis": "viewed"},
+  "766736079": {"wall": "#985a43", "roof": "#554847", "storeys": 2, "doors": "right", "upper": "render", "upperColour": "#e9e6dc", "basis": "viewed"},
   "767352562": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "faces": "w", "kit": "centre", "shapes": ["infill 1 #e9e6dc"], "basis": "viewed"},
   "767352561": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "faces": "w", "kit": "centre", "shapes": ["infill 1 #e9e6dc"], "basis": "viewed"},
   "9000000933": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "inferred"}
