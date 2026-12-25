@@ -1392,6 +1392,20 @@ The gardens that back onto Tythrop Way, Howland Road and part of Cromwell Avenue
 
 [GardenWalls.swift](GardenWalls.swift) draws them, and its test checks that each panel stops walking and sight and stands clear of the pavement. Run `garden_walls.py` last, after `hedges.py`.
 
+### Footpath steps and the churchyard wall
+
+The map marks eight flights of steps on footpaths. Two were already drawn, at Chinnor Road and the Phoenix Trail bridge, and two lie outside the ring road. [Steps.swift](Steps.swift) draws the other four.
+
+- **Brookside to the garage court:** seen in Google Street View, dated April 2026. It has wide, shallow concrete steps, a ramp beside them and galvanised rails.
+- **Priest End to the churchyard:** seen in a view dated May 2026. It is a short stone flight through the churchyard wall.
+- **Two banks beside Cuttle Brook:** not seen. The timber edging is an estimate.
+
+The treads follow the game's ground, which has a ten-metre grid and smooths out short banks. Every flight is therefore gentler than in life. At Brookside the survey shows a rise of about 1.4 m, and the game about 0.5 m.
+
+[churchyard_wall.py](churchyard_wall.py) fits the stone wall along Priest End. It starts from the churchyard edge in OpenStreetMap and moves to the place where the 2022 ground survey steps up, by a median of 1.1 m. The rubble stone was seen in street views, but the colour, coping and upstand of 0.42 m are estimates. Nothing was measured from the views.
+
+The map also marks cycle barriers on the Phoenix Trail. Views from May 2026 near two of them, by Howland Road and Windmill Road, show no barrier, so none are drawn.
+
 ### Fronts that faced the wrong way
 
 [homes.py](homes.py) puts the front of a house towards the most likely road. Of 2,224 frontages, 332 also have a named road behind them. I looked at the likely mistakes from that road. Nineteen buildings with 48 homes had their doors on the garden side and are now turned round with `faces` in the neighbourhood files, or in [marston.py](marston.py). They are on Ormond Road, Marston Road, Hamilton Road, Grenville Way, Chowns Close, Youens Drive, Stuart Way, Griffin Road, Whittle Road, Putman Close and Cromwell Avenue. A few others could not be settled from the views and are unchanged.
