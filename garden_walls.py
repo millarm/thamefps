@@ -46,6 +46,11 @@ SEEN = [
     ('', (-858.7, -145), (-866.5, -172), (-850, -165), .6, 'rail', .5),
     ('', (-843.2, -156), (-847, -172), (-855, -165), .6, 'rail', .5),
 ]
+# Seen beside a road that the map leaves unnamed. The lidar shows the ridge,
+# with ivy on its northern half, and the points follow it by eye.
+LINES = [
+    ('B4012 corner', [(1438.6, 372), (1449.6, 374.4), (1451.4, 384), (1451.4, 404), (1453.4, 420), (1454.6, 430), (1454.3, 444.2)], 'brick', 2.0),
+]
 # Seen as one unbroken wall. Where the ridge fades, the wall runs on between
 # the measured parts at an estimated position.
 WHOLE = ('Tythrop Way', 'Cromwell Avenue')
@@ -168,6 +173,14 @@ def find():
                 kept += j-i
             i = j+1
         print(f'{name:16} {kind:6} {len(q):4} m seen, {kept:4} m placed')
+    for name, points, kind, height in LINES:
+        kept = 0
+        for a, b in zip(points, points[1:]):
+            line = sh.LineString([a, b])
+            assert not bare.query(line.buffer(.12), predicate='intersects').size, f'{name} {a} is not clear'
+            out.append(dict(a=list(a), b=list(b), height=height, kind=kind))
+            kept += line.length
+        print(f'{name:16} {kind:6} {kept:4.0f} m placed')
     for name, start, end, inside, near, far, kind, height in STRETCHES:
         p, n, off, clear = trace(name, start, end, inside, near, far)
         q = p+n*off[:, None]

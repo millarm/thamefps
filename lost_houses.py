@@ -21,7 +21,9 @@ house to a garage, or two houses. Its "frame" is a corner and an angle, and
 each part is a box in that frame, read from the raised cells. The first keeps
 the id. The others give their own, from 9640000500,
 and are garages or wings in the same brick unless they are marked "home". A
-"wing" is a second box joined to a part, for an L shaped house.
+"wing" is a second box joined to a part, for an L shaped house. The three rows
+from 9600000001 are newer than the lidar. Their gaps come from street views and
+their positions are estimates.
 
 An entry with "drop" leaves out a small outline that is really the lean-to or
 garage at the front of a house, which areas/ then draws.
