@@ -315,14 +315,14 @@ func checkRoofs() {
     }
     if export {try! seams.joined(separator:"\n").write(toFile:"build/roof-folds.csv",atomically:true,encoding:.utf8)}
     print("Additional pitched homes",extra,"ridge runs",ridges,"hip roofs",hips,hipMetres,"m, double roofs",valleys,valleyMetres,"m, joined",joined,joinedValleys)
-    precondition(extra==263 && hips==232 && valleys==30 && ridges==293 && abs(hipMetres-5818.562)<0.01 && abs(valleyMetres-364.693)<0.01)
+    precondition(extra==263 && hips==232 && valleys==30 && ridges==293 && abs(hipMetres-5794.255)<0.01 && abs(valleyMetres-357.644)<0.01)
     let restored=Outer.local.sites
     precondition(restored.count==18 && restored.allSatisfy {
         $0.roof.kind=="gable" && $0.roof.ridgeRuns().count==1 && world.homes[$0.building.id] != nil
     })
-    precondition(gables==1877+restored.count && caps==1881+restored.count,"Unexpected roof inventory: \(gables) gables and \(caps) caps")
+    precondition(gables==1893+restored.count && caps==1897+restored.count,"Unexpected roof inventory: \(gables) gables and \(caps) caps")
     print("Verified \(caps) separate ridge caps and mitred boards on \(gables) residential gables")
-    precondition(count==world.roofs.count && types.count==11 && types["court"]==1 && types["wings"]==64 && joined==62 && types["cross"]==1 && world.roofs[SwanLane.east]?.kind=="cross" && types["mansard"]==2 && types["shed"]==8 && types["clinic"]==1 && world.roofs[98168987]?.kind=="clinic")
+    precondition(count==world.roofs.count && types.count==11 && types["court"]==1 && types["wings"]==65 && joined==63 && types["cross"]==1 && world.roofs[SwanLane.east]?.kind=="cross" && types["mansard"]==2 && types["shed"]==8 && types["clinic"]==1 && world.roofs[98168987]?.kind=="clinic")
     print("Validated \(count) roof meshes covering \(Int(area)) m² with complete perimeter checks")
 }
 

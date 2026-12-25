@@ -78,6 +78,8 @@ def fit():
     blocked += [sh.Point(t['p']).buffer(1.4) for t in load('lamps')+load('stops')]
     blocked += [sh.LineString(r['points']).buffer(r['width']/2+.25) for r in town['roads'] if r['width']<3.5]
     blocked += list(sh.polygons(np.array(streets['walk']+streets['road'])))
+    # Garden paths that bend may cross the front of the next house.
+    blocked += [sh.LineString(o['points']).buffer(.8) for o in load('door_paths') if not o.get('width')]
     avoid = sh.STRtree(blocked)
     boundary = sh.Polygon(town['boundary']).buffer(0)
     out,occupied = [],[]

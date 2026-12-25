@@ -85,7 +85,7 @@
 "9630000055": {"wall": "#9f5340", "roof": "#554847", "upper": "boarding", "upperColour": "#e8e5da", "doors": "centre", "chimneys": false, "shapes": ["west porch 1"], "basis": "viewed"},
 "804893226": {"wall": "#9f5340", "roof": "#554847", "upper": "boarding", "upperColour": "#3a3735", "doors": "centre", "chimneys": false, "shapes": ["ground 0 10.3 #e8e5da", "west porch 1"], "basis": "viewed"},
 "804893055": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "inferred"},
-"9630012056": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "inferred"},
+"9630012056": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "chimneys": false, "frames": "#2f2b2b", "doors": "left", "basis": "viewed"},
 "9000000916": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "chimneys": false, "faces": "w", "ridge": "across", "homes": 1, "basis": "viewed"},
 "804895466": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "doors": "right", "chimneys": false, "shapes": ["lea gablet", "youens lean 0 10.6", "chinnor chimney 0"], "basis": "viewed"},
 "9328872776": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "doors": "centre", "chimneys": false, "shapes": ["youens garage 2.4", "youens lean 0 6.6", "gablet 8.0", "drive 1.1 3.7", "chinnor chimney 1"], "basis": "viewed"},
@@ -119,7 +119,7 @@
 "9329303195": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "viewed"},
 "9329438273": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "viewed"},
 "9630000096": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "inferred"},
-"9000000920": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "inferred"},
+"9000000920": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "chimneys": false, "faces": "nw", "homes": 1, "doors": "left", "basis": "inferred"},
 "9630006057": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "basis": "viewed", "homes": 1, "faces": "nw", "ridge": "along"},
 "804725210": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "viewed"},
 "767352898": {"wall": "#985a43", "roof": "#554847", "upper": "brick", "chimneys": false, "shapes": ["chinnor apron 1", "chinnor chimney 1"], "basis": "viewed"},
@@ -174,5 +174,7 @@
 "9640000001": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "shapes": ["chinnor chimney 0"], "basis": "viewed"},
   "9640000510": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "chimneys": false, "basis": "inferred", "storeys": 2, "homes": 1},
   "9640000533": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "homes": 1, "faces": "nw", "ridge": "joined", "storeys": 2, "basis": "inferred"},
-  "9640000538": {"wall": "#d5a679", "roof": "#554847", "upper": "brick", "chimneys": false, "homes": 1, "faces": "se", "ridge": "along", "basis": "viewed"}
+  "9640000538": {"wall": "#d5a679", "roof": "#554847", "upper": "brick", "chimneys": false, "homes": 1, "faces": "se", "ridge": "along", "basis": "viewed"},
+"9640000554": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "front": "hedge", "basis": "viewed"},
+"9640000555": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "front": "hedge", "basis": "viewed"}
 }
