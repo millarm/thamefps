@@ -15,6 +15,8 @@ import simd
 ///     box 1                the same below the main window only
 ///     infill 1 #e9e6dc     coloured panel from the main window down to the ground
 ///     balcony 1            dark railings and a tall window above the main window
+///     court                four storeys of flats under a flat roof, with two stacks of
+///                          balconies and a glazed entrance, as at Lee Court
 ///     fascia               deep white board under the eaves
 ///     slab 1               thin flat canopy over the door
 ///     portico 1            stone entablature on two columns in front of the door
@@ -29,7 +31,7 @@ import simd
 /// until "ridge" in the data file has given them a pitched one.
 enum CentreArea {
     static let kits:Set<String>=["west","hampden","youens","lea","cromwell","wentworth"]
-    static let own:Set<String>=["double","box","infill","balcony","fascia","slab","portico","pointed","entry","roof","peak","stack"], ridged:Set<String>=["front","gable","chimney"]
+    static let own:Set<String>=["double","box","infill","balcony","court","fascia","slab","portico","pointed","entry","roof","peak","stack"], ridged:Set<String>=["front","gable","chimney"]
     static let white=0xe9e6dc, box=0.42
     /// Places for the checks, as distances along a front and heights.
     static var boxes=[(Int,Double)](), slabs=[(Int,Double,Double)](), rails=[(Int,Double,Double)](), tops=[(Int,P,Double)]()
@@ -122,6 +124,44 @@ extension World {
                     for i in 0...bars {f.box(w*(Double(i)/Double(bars)-0.5),d-0.02,0.022,0.022,foot,rail,dark)}
                 }
                 CentreArea.rails.append((id,h.main,ground+(foot+rail)/2))
+            case "court":
+                // A slab hides the shared two-storey windows. The openings
+                // follow the measured height, divided into four storeys.
+                let base=unit().base, floor=(height-base)/4, d=0.22, brick=home.brick(id)
+                part(span/2) { f in
+                    f.box(0,d/2,span-0.02,d,base-0.3,height-0.02,brick)
+                    f.box(0,d+0.02,span,0.05,height-0.42,height-0.02,white)
+                    f.box(0,d+0.015,span,0.03,base+floor-0.24,base+floor+0.02,white)
+                    for i in 0...3 {
+                        let row=base+floor*Double(i)
+                        for (at,w,tall) in [(0.09,0.8,false),(0.24,1.6,false),(0.385,1.7,true),(0.497,0.75,false),(0.60,1.7,false),(0.707,0.75,false),(0.81,1.7,true)] {
+                            let x=(at-0.5)*span
+                            if i==0 && at==0.60 {
+                                f.box(x,d+0.03,2.3,0.06,row,row+2.2,white)
+                                for s in [-0.55,0.55] {f.panel(x+s,d+0.07,0.95,row+0.12,row+2.08,0x344451)}
+                                f.box(x,d+0.5,2.7,1.0,row+2.28,row+2.4,white)
+                                continue
+                            }
+                            if tall && i>0 {
+                                // A glazed door beside a window, behind the railing.
+                                f.panel(x,d+0.012,w+0.12,row+0.06,row+2.12,white)
+                                f.panel(x-w*0.27,d+0.024,w*0.4,row+0.14,row+2.04,0x344451)
+                                nelsonSash(f,x+w*0.24,w*0.44,row+0.85,row+2.04,d+0.03,probe,id+i*5+Int(at*90),lights:1)
+                                let out=d+0.95, rail=row+1.0
+                                f.box(x,d+0.475,2.7,0.95,row-0.13,row,0xb5b0a6)
+                                for y in [row+0.1,rail] {
+                                    f.box(x,out-0.03,2.7,0.035,y-0.035,y,dark)
+                                    for s in [-1.33,1.33] {f.box(x+s,d+0.475,0.035,0.9,y-0.035,y,dark)}
+                                }
+                                for n in 0...18 {f.box(x-1.33+2.66*Double(n)/18,out-0.03,0.02,0.02,row,rail,dark)}
+                                CentreArea.rails.append((id,x+span/2,ground+(row+rail)/2))
+                            } else {
+                                nelsonSash(f,x,w,row+0.88,row+2.05,d+0.03,probe,id+i*7+Int(at*90),lights:w>1 ? 2:1)
+                                f.box(x,d+0.05,w+0.12,0.09,row+0.8,row+0.87,white)
+                            }
+                        }
+                    }
+                }
             case "fascia":
                 part(span/2) {$0.box(0,0.045,span,0.09,height-0.27,height-0.02,white)}
             case "slab":

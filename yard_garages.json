@@ -7,5 +7,9 @@
 "9000000885": {"faces": "se", "at": [1248.8, -23.2], "doors": 2, "reach": 12, "basis": "inferred"},
 "9325632251": {"faces": "e", "doors": 1, "reach": 5, "basis": "viewed"},
 "9325687280": {"faces": "ne", "doors": 2, "reach": 5, "basis": "viewed"},
-"9000000460": {"faces": "s", "doors": 2, "reach": 5, "basis": "viewed"}
+"9000000460": {"faces": "s", "doors": 2, "reach": 5, "basis": "viewed"},
+"9640000585": {"faces": "s", "doors": 11, "reach": 3.5, "basis": "inferred"},
+"9640000586": {"faces": "nw", "doors": 8, "reach": 7, "basis": "viewed"},
+"9640000587": {"faces": "s", "doors": 6, "reach": 6, "basis": "viewed"},
+"9640000588": {"faces": "s", "doors": 4, "reach": 7, "basis": "viewed"}
 }

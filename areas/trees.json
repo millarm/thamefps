@@ -149,7 +149,7 @@
 "9000000248": {"wall": "#3b3431", "roof": "#554847", "kit": "youens", "faces": "nw", "homes": 1, "doorless": true, "storeys": 1, "chimneys": false, "shapes": ["garage 1.8", "garage 4.5"], "basis": "viewed"},
   "9000000246": {"wall": "#3b3431", "roof": "#7a4a3a", "faces": "ne", "homes": 2, "doorless": true, "upper": "boarding", "upperColour": "#3b3431", "frames": "#3b3431", "chimneys": false, "basis": "viewed"},
   "9000000250": {"wall": "#a65a3f", "roof": "#6b4a3c", "faces": "ne", "homes": 2, "doorless": true, "upper": "brick", "frames": "#f1efe8", "basis": "viewed"},
-  "9000000253": {"wall": "#9f5340", "roof": "#554847", "faces": "se", "homes": 1, "basis": "inferred"},
+  "9000000253": {"wall": "#9f5340", "roof": "#554847", "faces": "se", "homes": 1, "front": "brick", "basis": "viewed"},
   "9000001096": {"wall": "#a65a3f", "roof": "#554847", "faces": "nw", "homes": 1, "basis": "inferred"},
   "566358306": {"wall": "#b97450", "faces": "sw", "homes": 1, "roof": "#554847", "basis": "inferred"}
 }

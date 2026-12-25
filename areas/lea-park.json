@@ -123,10 +123,10 @@
   "9640000009": {"wall": "#c18961", "roof": "#554339", "upper": "render", "basis": "viewed", "shapes": ["gablet"]},
   "9640000016": {"wall": "#a65a3f", "roof": "#554339", "shapes": ["canopy", "white", "gablet"], "frames": "#6b2b22", "basis": "viewed"},
 "9640000572": {"wall": "#a65a3f", "roof": "#554339", "shapes": ["canopy", "umber"], "faces": "n", "homes": 1, "basis": "viewed"},
-  "9000000434": {"wall": "#c18961", "roof": "#554339", "faces": "ne", "homes": 1, "basis": "inferred"},
-  "9000000456": {"wall": "#b97450", "roof": "#554339", "faces": "nw", "homes": 1, "basis": "inferred"},
+  "9000000434": {"wall": "#c18961", "roof": "#554339", "faces": "nw", "homes": 1, "kit": "lea-park", "upper": "render", "upperColour": "#ebe9e2", "frames": "#4a3328", "shapes": ["canopy"], "basis": "viewed"},
+  "9000000456": {"wall": "#b97450", "roof": "#554339", "faces": "nw", "homes": 1, "kit": "youens", "frames": "#4a3328", "doors": "centre", "shapes": ["chinnor front 6.6 11 1.8 #b97450", "west hood 1"], "basis": "viewed"},
   "9000000867": {"wall": "#c18961", "roof": "#554339", "faces": "sw", "homes": 2, "upper": "brick", "frames": "#f1efe8", "kit": "youens", "shapes": ["west hood 1", "west hood 2"], "basis": "viewed"},
   "9323537250": {"wall": "#98533d", "roof": "#554339", "faces": "ne", "homes": 1, "basis": "inferred"},
-  "9323587673": {"wall": "#c18961", "roof": "#554339", "faces": "nw", "homes": 1, "basis": "inferred"},
+  "9323587673": {"wall": "#c18961", "roof": "#554339", "faces": "nw", "homes": 1, "frames": "#4a3328", "shapes": ["garage"], "basis": "viewed"},
   "9323767664": {"wall": "#c18961", "roof": "#554339", "faces": "e", "homes": 1, "basis": "inferred"}
 }

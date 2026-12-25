@@ -80,6 +80,8 @@ def main():
     taken = sh.STRtree(taken)
     # annexes.py divides a few of these again, so their walls differ.
     again = {i for row in load('annexes') for i in (row['id'], row['annex'])}
+    # garages.py draws the doors of these rows.
+    again |= {int(k) for k in load('yard_garages')}
     out, used = [], []
     for b in survey['buildings']:
         if not (FIRST < b['id'] < FIRST+100_000 or b.get('host')) or not b.get('low') or str(b['id']) in homes or b['id'] in again:

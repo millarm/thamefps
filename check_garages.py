@@ -20,7 +20,7 @@ def geometry():
     obstacles = list(buildings.values()) + list(sh.polygons(streets['road']+streets['walk']))
     tree = sh.STRtree(obstacles)
     triangles = []
-    assert len(garages)==24 and sum(v["bays"] for v in garages.values())==60
+    assert len(garages)==28 and sum(v["bays"] for v in garages.values())==89
     for key, row in garages.items():
         a,b = np.array(row['a']), np.array(row['b'])
         line = sh.LineString([a,b])

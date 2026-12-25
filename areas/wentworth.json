@@ -94,7 +94,7 @@
 "804725128": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "upperColour": "#e7e4d9", "doors": "right", "shapes": ["apex 0.08 0.86"], "basis": "viewed"},
 "9630000025": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "doors": ["right", "left"], "shapes": ["towersey bay 1 2 tiled", "towersey bay 2 2 tiled"], "basis": "viewed"},
 "9630000026": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "doors": ["right", "left"], "shapes": ["towersey bay 1 2 white", "towersey bay 2 2 white"], "basis": "viewed"},
-"9630000027": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "doors": ["right", "left"], "shapes": ["towersey bay 1 2 white", "towersey bay 2 2 white"], "basis": "inferred"},
+"9630000027": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "doors": ["right", "left"], "shapes": ["towersey bay 1 1 white", "towersey bay 2 1 white"], "basis": "viewed"},
 "9630006024": {"wall": "#ab7456", "roof": "#554847", "upper": "brick", "doors": ["right", "left", "right", "left"], "shapes": ["towersey bay 1 2 white", "towersey bay 2 2 white", "towersey bay 3 2 white", "towersey bay 4 2 white"], "basis": "viewed"},
 "9630000024": {"wall": "#c18961", "roof": "#554847", "upper": "brick", "doors": ["right", "left"], "shapes": ["towersey bay 1 2 brick", "towersey bay 2 2 brick"], "frames": "#f1efe8", "basis": "viewed"},
 "9321857611": {"wall": "#a65a3f", "roof": "#554847", "upper": "boarding", "shapes": ["lea canopy"], "upperColour": "#7d4233", "frames": "#d9d4c4", "doors": "centre", "basis": "viewed"},

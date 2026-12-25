@@ -127,7 +127,7 @@ func checkGarages() {
             count+=1
         }
     }
-    precondition(world.garages.count==24 && count==60)
+    precondition(world.garages.count==28 && count==89)
     for i in 0...100 {
         let p=P(263.24,-459.34)+P(17.10,12.56)*(Double(i)/100)
         precondition(world.clear(p) && world.footing(p) == .asphalt)

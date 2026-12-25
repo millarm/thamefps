@@ -50,7 +50,7 @@ def check():
     # Joined roofs have their own test in the game.
     joined = json.loads(Path('wings.json').read_text())
     models.update(joined)
-    assert len(joined) == 76
+    assert len(joined) == 75
     roofs.lon, roofs.lat = town['origin']
     with rasterio.open('build/ground.tif') as ground, rasterio.open('build/surface.tif') as top:
         assert top.transform == ground.transform and top.crs.to_epsg() == 27700
@@ -59,7 +59,7 @@ def check():
     runs = defaultdict(list)
     for row in np.loadtxt('build/roof-folds.csv', delimiter=',', skiprows=1):
         runs[str(int(row[0]))].append(row[1:].reshape(2, 3))
-    for kind, count in [('hip', 248), ('double', 36), ('estimated', 3)]:
+    for kind, count in [('hip', 251), ('double', 37), ('estimated', 3)]:
         samples = []
         total = measured = 0
         for source, tx in [(town, registration()), (survey, registration(legacy=True))]:

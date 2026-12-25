@@ -74,7 +74,7 @@
   "9312358265": {"wall": "#c18961", "roof": "#554847", "basis": "viewed"},
   "9000001304": {"wall": "#a65a3f", "roof": "#554847", "faces": "n", "homes": 6, "upper": "render", "upperColour": "#e8e5da", "basis": "viewed"},
   "9315823533": {"wall": "#b06548", "roof": "#554847", "doors": "centre", "front": "brick", "kit": "chinnor", "shapes": ["gable 0.3 4.8 brick", "porch 1"], "basis": "viewed"},
-  "503730819": {"wall": "#a65a3f", "roof": "#554847", "basis": "inferred"},
+  "503730819": {"wall": "#92563f", "roof": "#5a4a42", "kit": "youens", "frames": "#3d2c26", "doors": "centre", "shapes": ["chinnor front 0.1 3.7 1.7 #92563f", "chinnor front 5.9 9.5 1.7 #92563f", "west hood 1"], "basis": "viewed"},
   "9610000505": {"wall": "#b06548", "roof": "#494850", "homes": 5, "doors": ["right", "left", "left", "right", "left"], "kit": "wentworth", "shapes": ["hood:0,1"], "basis": "viewed"},
   "9000001348": {"wall": "#b06548", "roof": "#554847", "basis": "viewed"},
   "9316438241": {"wall": "#a65a3f", "roof": "#554847", "basis": "viewed"},
