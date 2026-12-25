@@ -19,6 +19,9 @@ struct LocalHouse:Decodable {
     let kit:String?
     /// False where the real houses have no chimney.
     var chimneys:Bool?=nil
+    /// True for flats that are entered from another side. Windows take the
+    /// place of the front doors.
+    var doorless:Bool?=nil
     /// "viewed" where a real view supports the entry, otherwise "inferred".
     let basis:String
     /// For a block divided by front_cuts.py: the number of houses before the
@@ -82,7 +85,7 @@ extension Areas {
         for row in rows where row.parts[1].home != nil {
             guard let house=houses[row.id], houses[row.annex]==nil else {continue}
             houses[row.annex]=LocalHouse(wall:house.wall,roof:house.roof,upperColour:house.upperColour,frames:house.frames,upper:house.upper,
-                                         shapes:house.second,kit:house.kit,chimneys:house.chimneys,basis:house.basis)
+                                         shapes:house.second,kit:house.kit,chimneys:house.chimneys,doorless:house.doorless,basis:house.basis)
             area[row.annex]=area[row.id]
         }
     }
@@ -134,7 +137,7 @@ func checkAreas(_ world:World) {
         for text in [house.wall,house.roof,house.upperColour,house.frames] where text != nil {precondition(Areas.colour(text) != nil,"Bad colour \(text!)")}
         // Every front door stays reachable past any added shape.
         let home=world.homes[id]!, limits=home.limits
-        for j in home.runs.indices where home.runs[j]>1.3 {
+        for j in home.runs.indices where home.runs[j]>1.3 && house.doorless != true {
             let x=(limits[j]+limits[j+1])/2+home.places(id,j).door
             precondition(world.clear(home.point(x,1.1)),"Door \(j) of \(id) is blocked")
         }

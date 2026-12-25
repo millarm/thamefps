@@ -415,10 +415,13 @@ extension World {
     func churchPavement(_ data:Streets) {
         let c=ChurchCorner.self
         let high=P(-284.2567,-223.55106), lane=P(-272.68854,-260.32361)
-        guard let ring=data.walls.first(where:{$0.contains(high)}),
-              let i=ring.firstIndex(of:high), let j=ring.firstIndex(of:lane), i>0, j>i else {
+        guard let found=data.walls.first(where:{$0.contains(high)}), let first=found.firstIndex(of:high) else {
             preconditionFailure("Church Road kerb moved")
         }
+        // The outline may start at any corner. Begin just before this one.
+        let loop=found.first==found.last ? Array(found.dropLast()):found, from=(first%loop.count+loop.count-1)%loop.count
+        let ring=Array(loop[from...]+loop[..<from]), i=1
+        guard let j=ring.firstIndex(of:lane), j>i else {preconditionFailure("Church Road kerb moved")}
         let street=normalize(ring[i-1]-high)
         let points=[high+street*10.4]+Array(ring[i..<j])+[c.turn+c.along*32.5]
         let normal=zip(points,points.dropFirst()).map { a,b -> P in

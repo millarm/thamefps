@@ -116,17 +116,7 @@ extension World {
             tile(p).offset=0
         }
         for (a,b,height) in Frontages.fences {
-            let length=distance(a,b), u=(b-a)/length, steps=max(1,Int(ceil(length/1.83))), run=length/Double(steps)
-            for i in 0..<steps {
-                parkMesh(a+u*(run*(Double(i)+0.5)),u,material:.wood) { f in
-                    f.box(0,0,run,0.03,0.12,height,0x7b6a57)
-                    for k in 0..<Int(run/0.15) {f.box((Double(k)+0.5)*0.15-run/2,0.02,0.012,0.03,0.12,height,0x5d4f40)}
-                    f.box(0,0,run,0.05,0,0.14,0x8f8a80)
-                    f.box(-run/2,0,0.1,0.1,-0.2,height+0.05,0x6b5b4a)
-                }
-            }
-            barrier(a,b,0.05)
-            tile(a).offset=0
+            timberFence(a,b,height)
         }
         var walls=0
         for b in Frontages.local.boundaries where b.home==0 || homeFaces[b.home] != nil {

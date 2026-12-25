@@ -1,6 +1,6 @@
 {
   "9321913586": {"wall": "#c39d69", "roof": "#554847", "shapes": ["gable 0 7.4 render", "gable 13.2 19.6 render", "bay 3 1 brick"], "basis": "viewed"},
-  "9000000523": {"wall": "#c18961", "roof": "#554847", "upper": "brick", "shapes": ["panel 21.6 27.8", "gable 21.6 27.8 white"], "basis": "viewed"},
+  "9000000523": {"doorless": true, "wall": "#c18961", "roof": "#554847", "upper": "brick", "shapes": ["panel 21.6 27.8", "gable 21.6 27.8 white"], "basis": "viewed"},
   "804675359": {"ridge": "along", "wall": "#928678", "roof": "#854d3d", "upper": "brick", "shapes": ["rubble 1", "rubble 2", "rubble 3", "rubble 4", "attic 1", "attic 2", "attic 3", "attic 4", "bay 1 2 flat", "bay 2 2 flat", "bay 3 2 flat", "bay 4 2 flat"], "basis": "viewed", "at": 21.9, "cut": 4, "doors": "right", "second": ["paint 1", "paint 2", "bay 1 2 white", "bay 2 2 white"], "eaves": 6.9},
   "804675358": {"wall": "#928678", "roof": "#854d3d", "shapes": ["bay 1 2 white"], "basis": "viewed"},
   "804675357": {"wall": "#a65a3f", "roof": "#494850", "upper": "brick", "shapes": ["face 0 4.52 #928678", "face 4.52 13.56 #d5a679", "bay 1 1 white", "bay 2 1 brick", "bay 3 1 brick", "bay 4 1 white", "bay 5 1 white", "bay 6 1 white"], "basis": "viewed"},
@@ -131,7 +131,7 @@
   "766732757": {"wall": "#a05039", "roof": "#494850", "basis": "viewed"},
   "766736223": {"upper": "brick", "wall": "#985a43", "roof": "#554847", "shapes": ["hood 1", "hood 2", "hood 3", "hood 4"], "basis": "viewed"},
   "766732755": {"upper": "brick", "wall": "#985a43", "roof": "#554847", "shapes": ["hood 1", "hood 2", "hood 3", "hood 4"], "basis": "viewed"},
-  "333054958": {"upper": "brick", "wall": "#a65a3f", "roof": "#554847", "basis": "viewed"},
+  "333054958": {"doorless": true, "frames": "#6d7f8e", "upper": "brick", "wall": "#a65a3f", "roof": "#554847", "basis": "viewed"},
   "766655318": {"upper": "brick", "wall": "#a65a3f", "roof": "#554847", "basis": "viewed"},
   "766648310": {"shapes": ["hood 2", "front 14.4 18.2 1.8 #a65a3f"], "faces": "n", "homes": 2, "doors": [null, "centre"], "front": "brick", "upper": "brick", "wall": "#a65a3f", "roof": "#554847", "basis": "viewed"},
   "766648457": {"faces": "n", "homes": 2, "doors": ["right", "left"], "front": "hedge", "upper": "brick", "wall": "#a65a3f", "roof": "#554847", "shapes": ["hood 1", "hood 2", "gable 5 8 brick", "gable 12.6 15.4 brick"], "basis": "viewed"},

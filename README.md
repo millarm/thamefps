@@ -1231,7 +1231,7 @@ On the M4 at 1920 × 1080, the town tour presented 52.67 frames per second with 
 
 [Areas.swift](Areas.swift) applies colours, upper-floor finishes and extra shapes to named houses from the files in [areas](areas). Each entry says whether a street view supports it (`viewed`) or it follows from similar houses nearby (`inferred`). Street views are compared by eye only. Nothing is traced or measured from them, and no images are kept. [area_homes.py](area_homes.py) lists the houses on a street.
 
-The same files can correct faults in the shared data. [area_doors.py](area_doors.py) moves front doors, and [frontages.py](frontages.py) adds front walls and hedges. [area_roofs.py](area_roofs.py) fits a roof again where its direction or number of storeys was wrong. The direction and storeys come from a street view, or in one case from the bearing of mapped solar panels. Heights still come from the lidar, except that a house marked as two-storey keeps eaves of at least 4.65 m. Some corrected roofs therefore match the raw lidar grid slightly less well than before. Run `area_roofs.py` after the last pass of `wings.py`.
+The same files can correct faults in the shared data. [area_doors.py](area_doors.py) moves front doors, and [frontages.py](frontages.py) adds front walls and hedges. [area_roofs.py](area_roofs.py) fits a roof again where its direction or number of storeys was wrong. The direction and storeys come from a street view, or in one case from the bearing of mapped solar panels. Heights still come from the lidar, except that a house marked as two-storey keeps eaves of at least 4.65 m. Some corrected roofs therefore match the raw lidar grid slightly less well than before. Run `area_roofs.py` after the last pass of `wings.py`. An entry can also mark a front as `doorless`, for flats that are entered from another side. Two blocks on Chinnor Road and Station Yard use this.
 
 A first batch covers 365 homes in 187 buildings on 15 streets in Lea Park, around Hampden Avenue and around Towersey Drive. 164 of the buildings were compared with a street view and 23 are inferred. It adds garages with drives, porches, door canopies, bay windows, front gables, chimneys and coloured upper floors. The sizes of these parts are estimates. Known faults in the outlines and roofs beneath them are listed in [issue 59](https://github.com/millarm/thamefps/issues/59).
 
@@ -1273,7 +1273,7 @@ A few surveyed plants on verges now stand inside a new house.
 
 [homes.py](homes.py) also has a second, more tolerant pass for homes without a front. It accepts homes on footpaths (121) and address points on or near a wall, and spaces the doors evenly. The number of homes comes from the address points. Which wall is the front, and where each door stands, are estimates.
 
-Run `build/geo/bin/python -B positions.py`, `survey.py` and `outer.py`, then `roofs.py`, `annexes.py`, `wings.py`, `homes.py`, then `annexes.py`, `wings.py` and `homes.py` once more so that new houses keep their fronts whole. Roofs and houses depend on each other, so repeat `roofs.py`, `annexes.py`, `wings.py` and `homes.py` until none of their files change, which took two more rounds in December 2026. Then run `split_drives.py`, `approaches.py`, `lea_dormers.py`, `gardens.py`, `frontages.py`, `drive_cars.py`, `kerb_cars.py`, `outbuildings.py` and `hedges.py`, followed by `bash build.sh --bake-cars`, `--bake-homes` and `--bake-walk`.
+Run `build/geo/bin/python -B positions.py`, `survey.py` and `outer.py`, then `roofs.py`, `annexes.py`, `wings.py`, `homes.py`, then `annexes.py`, `wings.py` and `homes.py` once more so that new houses keep their fronts whole. Roofs and houses depend on each other, so repeat `roofs.py`, `annexes.py`, `wings.py` and `homes.py` until none of their files change, which took two more rounds in December 2026. Then run `split_drives.py`, `approaches.py`, `lea_dormers.py`, `gardens.py`, `frontages.py`, `drive_cars.py`, `kerb_cars.py`, `outbuildings.py`, `hedges.py`, `garden_walls.py` and `roadside.py`, followed by `bash build.sh --bake-cars`, `--bake-homes` and `--bake-walk`.
 
 ### Houses that no outline covers
 
@@ -1373,24 +1373,38 @@ So 43 are likely to be buildings that the model should have. The 123 on open gro
 
 ### Roadside hedges
 
-Many streets run beside a tall hedge that belongs to a side garden, a works or a field. [hedges.py](hedges.py) samples both sides of every named street once a metre in the 2022 Environment Agency first-return surface. It keeps continuous raised strips near the back of the pavement, 1 to 3 m high and at least 5 m long, with lower ground behind them and nothing in the model there yet. That gives 300 sections, 2.1 km in all.
+Many streets run beside a tall hedge that belongs to a side garden, a works or a field. [hedges.py](hedges.py) samples both sides of every named street once a metre in the 2022 Environment Agency first-return surface. It keeps continuous raised strips near the back of the pavement, 1 to 3 m high and at least 5 m long, with lower ground behind them and nothing in the model there yet. That gives 314 sections, 2.2 km in all. Deeper planting comes from the next section.
 
 - **Surveyed:** which stretches have a hedge, and its height.
 - **Estimated:** species and trimming. Every hedge is drawn about 0.9 m thick, though many are thicker. Where the survey puts a hedge on the estimated pavement, it is moved to the back of the pavement. Some sections are really fences or walls. A comparison by eye found one by Pearce Court, which is now drawn as a timber fence.
 - **Left out for play:** hedges within 18 m of the Business Park combat course, which needs open sightlines.
 
-Three stretches were compared by eye with Google Street View (April 2026 where dated). Nothing was measured, traced or saved into the project. On Towersey Road, Garden City and Kingsey Road the hedge is on the right side of the street and about the right height. Two differences remain. The hedge side of Towersey Road has a grass verge, where the model has a pavement. The works side of Garden City has a crash barrier and a verge in front of a lower hedge.
+Three stretches were compared by eye with Google Street View (April 2026 where dated). Nothing was measured, traced or saved into the project. On Towersey Road, Garden City and Kingsey Road the hedge is on the right side of the street and about the right height. One difference remains. The works side of Garden City has a crash barrier in front of a lower hedge.
 
 Run `hedges.py` after `outbuildings.py`.
 
-### Garden walls beside the main roads
+### Deep hedges and grass verges
+
+Kingsey Road, Queen's Road and other main roads run between hedges and shrubs two to five metres deep. `hedges.py` misses these because it looks for lower ground close behind. [roadside.py](roadside.py) samples both sides of every named street in 2.2 m steps, out to 14 m from the road. It keeps planting 0.95 to 7.5 m high that runs on for at least four steps, and adds 3,449 plants between the trees already in the model.
+
+- **Surveyed:** position, height and depth, from the Environment Agency first returns. Only places where the first and last returns differ count, which leaves out walls and vehicles.
+- **Estimated:** species, colour and the shape of each plant.
+- **Left out:** the town centre within 150 m of the Town Hall, ground within 10 m of buildings with their own model, and the Business Park combat course.
+
+The pavements in the model are mostly estimates, since the map rarely shows their edges. In some places the survey has a hedge growing through one. Street views at 30 such places, dated April 2026 where a date showed, found a grass verge and no pavement on nine stretches. These are both sides of Kingsey Road and parts of Towersey Road, King's Road, Garden City, Town Farm Close, Maple Road, Chinnor Road and Brookside. `VERGES` in [roads.py](roads.py) lists them. The ends of each stretch are estimates, and a short piece of pavement stays at each bus stop. The other places do have a pavement, or were not clear enough to change.
+
+Run `roadside.py` last, after `garden_walls.py`.
+
+### Garden walls and fences beside the main roads
 
 The gardens that back onto Tythrop Way, Howland Road and part of Cromwell Avenue stand behind long brick walls. [garden_walls.py](garden_walls.py) lists the stretches where a wall was seen in Google Street View, dated April 2026 where a date was shown. The views gave the material and a rough height. Nothing was measured, traced or saved from them.
 
 - **Surveyed:** the line. A wall is thinner than the one-metre grid of the Environment Agency surface, so it shows as a faint ridge. The script follows the best ridge along the road and keeps about 755 m of it. It stops where the ridge fades or meets a building, a hedge or paving.
 - **Estimated:** height (1.8 to 1.95 m), piers, coping and brick colour. A gap in the model may be a fence, a gate or a wall that the survey missed.
+- **Timber fences, 234 m.** Seen on Kingsey Road, Towersey Drive, Cedar Crescent, Van Dieman's Road and Wellington Street. One 52 m stretch of Kingsey Road follows a ridge in the survey. The others stand at the back of the pavement, or at an estimated distance from the road where there is no pavement.
+- **Stone walls, 173 m.** Priest End and Southern Road have low stone walls with hedges above. Their position at the back of the pavement, height and stonework are estimates.
 
-[GardenWalls.swift](GardenWalls.swift) draws them, and its test checks that each panel stops walking and sight and stands clear of the pavement. Run `garden_walls.py` last, after `hedges.py`.
+[GardenWalls.swift](GardenWalls.swift) draws them, and its test checks that each panel stops walking and sight and stands clear of the pavement. Run `garden_walls.py` after `hedges.py`.
 
 ### Footpath steps and the churchyard wall
 

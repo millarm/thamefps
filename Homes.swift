@@ -440,7 +440,9 @@ extension World {
                 window(0,1.08,base+1.11,head)
                 if upper {window(0,1.08,base+storey+0.92,min(height-0.29,base+storey+2.13))}
             }
+            let shut=Areas.houses[id]?.doorless==true
             if blind {homeFaces[id]=[]}
+            else if shut {window(door,min(1.28,width*0.2),base+1.0,head)}
             else {
                 if !recess {trim(door,1.07,sill,head)}
                 entrance(home,id,centreX,seed,side,front,f,sill,head,recess ? 0.74:0,maple ? 0x46302a:paint,probe)
@@ -448,7 +450,7 @@ extension World {
             if j%2==0 || j==home.runs.count-1 {
                 f.box(width/2-0.125,0.129,0.089,0.093,base-0.18,height-0.045,iron)
             }
-            if home.runs[j]>1.8 {
+            if home.runs[j]>1.8 && !shut {
                 let p=home.point(x+door,0.018)
                 // Garden paving sits on the terrain and tucks under the
                 // raised public footway. Restore the building batch datum.
@@ -588,7 +590,8 @@ func checkHomes() {
     print("Residential doors",doors.count,"glazed panels",world.windows.doorCount,"recesses",inset.count,"in",world.wallPlans.keys.filter {world.homes[$0] != nil}.count,"frontages")
     precondition(world.windows.doorCount>1500)
     // One house turns a blank end wall to the road.
-    precondition(doors.count==count-1 && world.homeFaces[MapleRoad.end]!.isEmpty && inset.count>100)
+    let shut=Areas.houses.reduce(0){$0+($1.value.doorless==true ? world.homes[$1.key]!.runs.count:0)}
+    precondition(doors.count==count-1-shut && world.homeFaces[MapleRoad.end]!.isEmpty && inset.count>100)
     var lowest=Double.infinity, highest=0.0
     for (id,faces) in world.homeFaces {
         let home=world.homes[id]!

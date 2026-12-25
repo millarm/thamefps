@@ -2,7 +2,7 @@
 
 Each stretch below was seen in street views, which gave its material and a
 rough height. The views were only looked at. Nothing was measured from them.
-The line comes from the first-return lidar. A brick wall is thinner than the
+The line comes from the first-return lidar. A wall is thinner than the
 one-metre grid, so it shows as a faint ridge that is lower than the wall. The
 finder follows the best ridge along the road, allowing it to move sideways a
 little at each metre. It stops where the ridge fades or meets a building, a
@@ -28,22 +28,38 @@ STRETCHES = [
     ('Cromwell Avenue', (500, -259), (660, -115), (620, -210), 3.5, 14, 'brick', 1.8),
     ('Cromwell Avenue', (745, -92), (838, -140), (790, -60), 3.5, 14, 'brick', 1.9),
     ('Cromwell Avenue', (836, -135), (860, -215), (900, -160), 3.5, 14, 'brick', 1.9),
+    ('Kingsey Road', (756, 248), (816, 228), (790, 260), 7, 16, 'fence', 1.8),
+]
+# Seen from the road too, but too thin for the grid to show, or hidden in it by
+# the plants on top. These stand at the back of the pavement, or this far
+# behind the road where there is none. The position is an estimate.
+SEEN = [
+    ('Kingsey Road', (1140, 118), (1236, 86), (1180, 90), .25, 'fence', 1.8),
+    ('Towersey Drive', (1233, 320), (1227, 349), (1240, 335), .25, 'fence', 1.75),
+    ('Cedar Crescent', (-752, 189), (-742, 171), (-735, 185), .25, 'fence', 1.7),
+    ("Van Dieman's Road", (252, 572), (240, 592), (225, 565), 2.2, 'fence', 1.7),
+    ('Wellington Street', (612, 222), (642, 233), (622, 250), .25, 'fence', 1.8),
+    ('Southern Road', (9, 304), (42, 339), (40, 310), .1, 'stone', 1.0),
+    ('Priest End', (-489, -193), (-378, -279), (-425, -215), .3, 'stone', 1.35),
 ]
 STEP = .25
 
 
-def obstacles():
+def obstacles(hedges=True):
     """What a wall may not cross. Shrubs may stand beside one."""
     solid = [sh.Polygon(b['points']).buffer(.05) for b in town['buildings']+survey['buildings']]
     solid += [sh.Polygon(q).buffer(.05) for q in load('modelled')]
-    solid += [sh.LineString([b['a'], b['b']]).buffer(.45) for b in load('hedges')+load('frontages')['boundaries']]
+    solid += [sh.LineString([b['a'], b['b']]).buffer(.45) for b in (load('hedges') if hedges else [])+load('frontages')['boundaries']]
     solid += [sh.Point(t[0], t[1]).buffer(.35) for t in survey['trees']+town['trees']]
     for e in load('outbuildings'):
         p, u = np.array(e['p']), np.array(e['u'])
         n = np.array([-u[1], u[0]])
         a, b = u*(e['l']/2+.1), n*(e['w']/2+.1)
         solid.append(sh.Polygon([p-a-b, p+a-b, p+a+b, p-a+b]))
-    return sh.STRtree(solid+paving())
+    # One that stands at the back of the pavement still leaves roads and drives open.
+    open_ = [sh.LineString(r['points']).buffer(r['width']/2+.3) for r in town['roads'] if len(r['points']) > 1]
+    open_ += [sh.Polygon(q).buffer(.15) for q in streets['road']+streets['drives']]
+    return sh.STRtree(solid+(paving() if hedges else open_))
 
 
 def paving():
@@ -52,6 +68,7 @@ def paving():
 
 
 PAVED = sh.STRtree(paving())
+GROUND = sh.STRtree([sh.Polygon(q) for q in streets['road']+streets['walk']])
 
 
 def trace(name, start, end, inside, near, far):
@@ -99,9 +116,49 @@ def trace(name, start, end, inside, near, far):
     return p+n*smooth[:, None], clear
 
 
+def beside(name, start, end, inside, gap):
+    """A line behind the pavement or verge, a metre between points."""
+    line = linemerge([sh.LineString(r['points']) for r in town['roads'] if r['name'] == name and len(r['points']) > 1])
+    line = min(getattr(line, 'geoms', [line]), key=lambda l: l.distance(sh.Point(start))+l.distance(sh.Point(end)))
+    s0, s1 = sorted((line.project(sh.Point(start)), line.project(sh.Point(end))))
+    s = np.arange(s0, s1, 1.0)
+    p = sh.get_coordinates(sh.line_interpolate_point(line, s))
+    ahead = sh.get_coordinates(sh.line_interpolate_point(line, np.clip(s+4, 0, line.length)))
+    back = sh.get_coordinates(sh.line_interpolate_point(line, np.clip(s-4, 0, line.length)))
+    u = (ahead-back)/np.linalg.norm(ahead-back, axis=1)[:, None]
+    n = np.column_stack((-u[:, 1], u[:, 0]))
+    n *= np.sign(((np.array(inside)-p)*n).sum(axis=1))[:, None]
+    # The furthest paved point within reach is the back of the pavement.
+    d = np.arange(0, 8, .05)
+    spots = sh.points((p[:, None]+n[:, None]*d[None, :, None]).reshape(-1, 2))
+    paved = np.zeros(len(spots), bool)
+    paved[GROUND.query(spots, predicate='intersects')[0]] = True
+    paved = paved.reshape(len(s), -1)
+    edge = np.array([d[np.cumprod(row).astype(bool)].max() if row[0] else np.nan for row in paved])
+    edge = np.where(np.isnan(edge), np.nanmedian(edge), edge)
+    edge = np.median(np.lib.stride_tricks.sliding_window_view(np.pad(edge, 5, mode='edge'), 11), axis=1)
+    edge = np.convolve(np.pad(edge, 4, mode='edge'), np.ones(9)/9, 'valid')
+    return p+n*(edge+gap+.1)[:, None]
+
+
 def find():
     tree = obstacles()
     out = []
+    bare = obstacles(False)
+    for name, start, end, inside, gap, kind, height in SEEN:
+        q = beside(name, start, end, inside, gap)
+        good = [not bare.query(sh.Point(c).buffer(.12), predicate='intersects').size for c in q]
+        i, kept = 0, 0
+        while i < len(q):
+            j = i
+            while j+1 < len(q) and good[i] and good[j+1]:
+                j += 1
+            if good[i] and j-i >= 3:
+                pts = sh.get_coordinates(sh.LineString(q[i:j+1]).simplify(.12))
+                out += [dict(a=a.round(2).tolist(), b=b.round(2).tolist(), height=height, kind=kind) for a, b in zip(pts, pts[1:])]
+                kept += j-i
+            i = j+1
+        print(f'{name:16} {kind:6} {len(q):4} m seen, {kept:4} m placed')
     for name, start, end, inside, near, far, kind, height in STRETCHES:
         q, clear = trace(name, start, end, inside, near, far)
         # Seen as one wall, so short fades are bridged and long ones are not.
