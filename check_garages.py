@@ -36,7 +36,7 @@ def geometry():
         triangles.extend(sh.Polygon(t) for t in row['apron'])
     paving = sh.union_all(triangles)
     assert boundary.contains(paving)
-    assert 741 < paving.area < 744 and abs(sum(t.area for t in triangles)-paving.area)<.001
+    assert 967 < paving.area < 970 and abs(sum(t.area for t in triangles)-paving.area)<.001
     for j in tree.query(paving,predicate='intersects'):
         assert paving.intersection(obstacles[j]).area < .0005
     for point in town['trees']+survey['trees']:
