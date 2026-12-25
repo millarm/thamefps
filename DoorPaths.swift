@@ -19,6 +19,17 @@ struct GarageMouth {
     }
 }
 
+/// Surveyed crowns whose middle lies over a front path or drive. trunks.py finds
+/// a root beside the paving. The crown keeps its place and the trunk leans.
+enum Trunks {
+    static var roots=[P:P]()
+    static func load(_ folder:URL) throws {
+        let rows=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:folder.appendingPathComponent("trunks.json")))
+        roots=Dictionary(uniqueKeysWithValues:rows.map{(P($0[0],$0[1]),P($0[2],$0[3]))})
+    }
+    static func root(_ crown:P)->P {roots[crown] ?? crown}
+}
+
 /// Garden paths and drives that turn once between a door and the road, from
 /// door_paths.py. The routes are estimates.
 enum DoorPaths {
@@ -69,6 +80,10 @@ extension World {
         let drives=DoorPaths.rows.filter{$0.width != nil}.count, paths=DoorPaths.rows.count-drives
         precondition(paths>480 && drives>85,"Only \(paths) garden paths and \(drives) drives are left")
         for row in DoorPaths.rows {precondition(opens(row),"Blocked garden path to \(row.id)")}
+        for (crown,root) in Trunks.roots {
+            precondition(distance(crown,root)<1.8 && clear(crown),"Something still stands in the front path at \(crown)")
+        }
+        print("Rooted \(Trunks.roots.count) trees beside front paths")
         print("Validated \(paths) garden paths and \(drives) drives that turn towards the road")
     }
 }

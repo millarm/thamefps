@@ -1165,6 +1165,7 @@ final class World {
         try Frontages.load(url.deletingLastPathComponent(),mapped.roads)
         try GardenWalls.load(url.deletingLastPathComponent())
         try DoorPaths.load(url.deletingLastPathComponent())
+        try Trunks.load(url.deletingLastPathComponent())
         try Steps.load(url.deletingLastPathComponent())
         try Outbuilding.load(url.deletingLastPathComponent())
         try SplitBlocks.load(url.deletingLastPathComponent())

@@ -521,7 +521,7 @@ extension World {
                     if bridge.origin==RoadBridge.parkRoad.origin && abs(q.x)<5.1+t.w*0.85 {continue}
                     if abs(q.x)<5.2 || (q.y>3 && q.y<13 && abs(q.x)<5.1+t.w*0.84) {continue}
                 }
-                let p=Rec.root(Banks.local.root(crown)), ground=survey.height(p)
+                let p=Rec.root(Banks.local.root(Trunks.root(crown))), ground=survey.height(p)
                 let lean=v(crown-p,0)
                 if Rail.near(p) {
                     let q=Rail.local(p)

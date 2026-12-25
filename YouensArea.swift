@@ -92,7 +92,7 @@ extension World {
                     f.box(0,0.28,0.14,0.04,h.base+0.9,h.base+0.96,0x2b2a28)
                 }
                 YouensArea.garages.append((id,x))
-                GarageMouth.note(id,home,x,0.27,2*w-0.24,paved:false,shut:(Areas.houses[id]?.shapes ?? []).contains{$0.hasSuffix("no-drive")})
+                GarageMouth.note(id,home,x,0.27,2*w-0.24,paved:KingseyArea.paves(id,x),shut:(Areas.houses[id]?.shapes ?? []).contains{$0.hasSuffix("no-drive")})
             case "flats":
                 // A slab hides the shared upper windows. The rows of windows
                 // follow the measured height, divided into three storeys.
