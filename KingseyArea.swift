@@ -22,6 +22,13 @@ import simd
 /// The gables follow the surveyed roof. Other sizes are plain estimates.
 enum KingseyArea {
     static let kits=["lea","cromwell","chinnor","west","youens","wentworth","southwest","centre","lashlake"]
+    /// Whether a "drive" shape already leads to a garage door at x.
+    static func paves(_ id:Int,_ x:Double)->Bool {
+        (Areas.houses[id]?.shapes ?? []).contains { text in
+            let words=text.split(separator:" "), ends=words.dropFirst().compactMap{Double($0)}
+            return words[0]=="drive" && ends.count==2 && ends[0]<=x && x<=ends[1]
+        }
+    }
     static let own=["oriel":2,"gablet":1,"jetty":3,"ground":3,"drive":2], sides=["dark":0x4b3f3c,"white":0xe8e5da]
     static let white=0xe9e6dc, trim=0x4a3b32, oriel=0.42, jetty=0.32
     /// Fronts as (house, distance along, height above the datum, depth), for the checks.
