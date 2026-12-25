@@ -1171,7 +1171,8 @@ final class World {
         try LeaDormers.load(url.deletingLastPathComponent())
         try Areas.load(url.deletingLastPathComponent())
         Areas.extend(Annexes.local)
-        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+parkHedges+Outer.local.hedge.map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds+GasAlley.shrubs+ParkCourt.beds+Westgate.beds+Corbetts.beds+GrainStore.beds+Michaelis.beds+Moats.beds+Burgage.beds+Mercian.beds+SwanLane.beds+Sharman.beds+LeaTerrace.beds+JohnHampden.beds+StJosephs.beds+Allotments.local.hedge.map(Verge.init)+Frontages.local.planting+Bertie.planting(localSurvey)
+        let roadside=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("roadside.json"))).map(Verge.init)
+        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+parkHedges+roadside+Outer.local.hedge.map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds+GasAlley.shrubs+ParkCourt.beds+Westgate.beds+Corbetts.beds+GrainStore.beds+Michaelis.beds+Moats.beds+Burgage.beds+Mercian.beds+SwanLane.beds+Sharman.beds+LeaTerrace.beds+JohnHampden.beds+StJosephs.beds+Allotments.local.hedge.map(Verge.init)+Frontages.local.planting+Bertie.planting(localSurvey)
         ChurchMeadow.clear(&localSurvey)
         survey=localSurvey
         for office in Office.blocks {office.fit(&mapped,&fitted,survey)}

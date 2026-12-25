@@ -235,6 +235,29 @@ corner_plot=sh.Polygon([corbetts(x,d) for x,d in
                         [(23,-5.22),(25.35,-1.62),(25.35,9.21),(23,14.18)]])
 assert road.disjoint(corner_plot) and 7<walk.intersection(corner_plot).area<15
 walk=walk.difference(corner_plot)
+# Street views show a grass verge and a hedge or fence here, with no pavement:
+# road, start and end beside it, a point on the verge side, and its depth.
+VERGES=[('Kingsey Road',(866,210),(1040,152),(940,160),8.5),
+        ('Kingsey Road',(744,252),(1240,85),(1000,200),3.5),
+        ('Towersey Road',(1118,258),(1374,344),(1250,280),3.5),
+        ("King's Road",(777,292),(841,364),(830,310),3.5),
+        ('Garden City',(1003,816),(1078,865),(1030,860),3.5),
+        ('Town Farm Close',(-780,-76),(-820,-54),(-805,-80),3.5),
+        ('Maple Road',(-762,405),(-798,387),(-775,380),3.5),
+        ('Chinnor Road',(975,754),(993,791),(970,785),3.5),
+        ('Brookside',(108,-499),(80,-504),(95,-520),3.5)]
+# Leave somewhere to stand at each bus stop.
+stands=sh.union_all([sh.LineString([np.array(q['p'])+k*np.array(q['axis']) for k in (-3.5,3.5)]).buffer(1.9,cap_style='flat')
+                     for q in json.load(open('stops.json'))])
+for name,start,end,beside,depth in VERGES:
+    line=min((l for (l,_,_),r in zip(motor,[r for r in town['roads'] if r['width']>=3.5]) if r['name']==name),
+             key=lambda l:l.distance(sh.Point(start))+l.distance(sh.Point(end)))
+    a,b=sorted((line.project(sh.Point(start)),line.project(sh.Point(end))))
+    part=substring(line,a,b)
+    strip=max((part.buffer(k*(3.4+depth),single_sided=True) for k in (1,-1)),key=lambda g:-g.distance(sh.Point(beside)))
+    before=walk.area
+    walk=walk.difference(strip.difference(stands))
+    print(f'Verge on {name}: {b-a:.0f} m, pavement less {before-walk.area:.0f} m²')
 # The cottages on Wellington Street abut the flags. Follow the bent
 # frontage rather than leaving a grass strip at one end and paving inside.
 def wellington(x,d):
