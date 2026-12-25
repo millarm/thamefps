@@ -37,7 +37,7 @@ enum ParkCourt {
         Range(10.38,27.61,4.66,12.78,5.35,6.45,3,0xa65440),
         Range(27.61,31.87,5.03,13.99,5.37,7.94,1,0xeee9df),
         Range(31.87,41.91,6.65,15.88,5.57,8.18,2,0x964633),
-        Range(41.91,53.42,8.38,15.38,5.27,7.62,3,0xb06548),
+        Range(41.91,53.42,8.38,15.38,5.27,7.62,3,0xb3a998),
         Range(1.34,15.18,-0.93,3.83,2.38,3.18,0,0x914931),
         Range(18.17,21.82,-3.98,4.66,2.51,3.74,0,0x9f5340),
         Range(27.69,32.19,0.94,5.03,3.19,4.29,0,0xb96c49),
@@ -178,11 +178,33 @@ extension World {
             let w=span/Double(r.bays),x=r.lo+w*(Double(k)+0.5)
             let e=face(x,true,"bay-\(k)"),q=e.f,side=(i+k)%2==0 ? -1.0:1.0
             let door=side*w*0.244,light = -side*w*0.168
+            // Pale stone with brick corners, bands and surrounds, seen from the street.
+            let stone=i==10, trim=0x9a4f38
+            if stone {
+                for s in [-1.0,1.0] where (s<0 && k==0) || (s>0 && k==r.bays-1) {q.panel(s*(w/2-0.13),0.02,0.26,0.36,h-0.2,trim)}
+                q.panel(0,0.02,w,2.44,2.66,trim)
+                q.panel(0,0.02,w,h-0.42,h-0.18,trim)
+                q.panel(door,0.024,1.44,0.36,2.45,trim)
+                q.panel(light,0.024,1.5,3.1,4.8,trim)
+                if k<r.bays-1 {q.panel(light,0.024,1.65,0.75,2.45,trim)}
+            }
             let start=m.vert.count
-            e.door(door,0.085,0.94,2.187,[0x26373a,0x52342c,0x2e414a,0x434a39,0x672e2c][(i+k)%5])
+            e.door(door,0.085,0.94,2.187,stone && k==2 ? 0x2f5680:[0x26373a,0x52342c,0x2e414a,0x434a39,0x672e2c][(i+k)%5])
             q.box(door,0.154,1.27,0.395,2.219,2.323,paint)
             courtParts.append(CornerPart(m,start,.wood))
-            window(e,light,w>4.2 ? 1.53:1.19,0.871,2.093)
+            if stone && k==r.bays-1 {
+                // The end bay window has a tiled lean-to roof.
+                let out=0.42, half=0.86, start=m.vert.count
+                q.box(light,out/2,2*half,out,-0.5,2.3,trim)
+                q.box(light,out/2,2*half+0.1,out+0.1,2.3,2.37,paint)
+                let a=q.pos(light-half-0.08,out+0.1,2.37),b=q.pos(light+half+0.08,out+0.1,2.37)
+                let c=q.pos(light+half+0.08,0.02,2.86),d=q.pos(light-half-0.08,0.02,2.86)
+                m.quad(a,b,c,d,0x64554c)
+                m.tri(q.pos(light-half-0.08,0.02,2.37),a,d,0x64554c)
+                m.tri(b,q.pos(light+half+0.08,0.02,2.37),c,0x64554c)
+                courtParts.append(CornerPart(m,start,.stone))
+                window(Elevation(f:Front(m,q.point(light,out),q.u),world:self,probe:e.probe),0,1.45,0.871,2.093)
+            } else {window(e,light,w>4.2 ? 1.53:1.19,0.871,2.093)}
             window(e,light,1.06,3.218,4.513)
             if w>4.15 {window(e,door,0.79,3.218,4.513)}
             if k==0 && i != 7 {

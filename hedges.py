@@ -26,7 +26,17 @@ COURSE = [(686.8, 924.8), (692.2, 902.2), (698.93, 876.96), (704.5, 851.8), (709
 # Street views show a timber fence here, not a hedge.
 FENCES = [((-3.2, 488.9), 14)]
 # Street views show parked vans on the open concrete of Station Yard here.
-PARKED = [((683.7, 710.4), 5)]
+PARKED = [((683.7, 710.4), 5), ((15.2, -400), 8.5)]
+
+# Hedges seen from the road that the one-metre grid does not show clearly:
+# road, start, end, a point in the garden, metres behind the pavement, height.
+# The views were only looked at. Positions and heights are estimates.
+SEEN = [
+    ('Hunt Road', (1329, 472), (1314, 455), (1335, 455), .6, 2.6),
+    ('Victoria Mead', (540, 480), (554, 464), (535, 462), .9, 1.9),
+    ('Sycamore Drive', (-765, 80), (-754, 104), (-745, 85), .6, 2.6),
+    ('Cheshire Road', (1398, 504), (1389, 494), (1385, 512), .6, 1.6),
+]
 
 
 def rise(p):
@@ -36,8 +46,9 @@ def rise(p):
     return first[r, c]
 
 
-def known():
-    """Everything drawn already, which a new hedge may not touch."""
+def known(planting=True):
+    """Everything drawn already, which a new hedge may not touch. Garden shrubs
+    may stand in one that was seen."""
     solid = [sh.Polygon(b['points']).buffer(.5) for b in town['buildings']+survey['buildings']]
     solid += [sh.Polygon(q).buffer(.5) for q in load('modelled')]
     solid += [sh.Polygon(q).buffer(.05) for q in streets['road']+streets['walk']+streets['drives']]
@@ -47,7 +58,7 @@ def known():
     solid += [sh.Point(t[0], t[1]).buffer(.7) for t in survey['trees']+town['trees']]
     for name in ('verges', 'park_hedges', 'scrub', 'woodland'):
         solid += [sh.Point(t[0], t[1]).buffer(t[3]*.6+.3) for t in load(name)]
-    solid += [sh.Point(g['x'], g['z']).buffer(.35) for g in load('gardens')]
+    solid += [sh.Point(g['x'], g['z']).buffer(.35) for g in load('gardens')] if planting else []
     solid += [sh.LineString([b['a'], b['b']]).buffer(.8) for b in load('frontages')['boundaries']]
     solid += split_drives.pads(.5)
     for e in load('outbuildings'):
@@ -144,8 +155,30 @@ def find():
     return out
 
 
+def seen(out):
+    from garden_walls import beside
+    tree = known(False)
+    there = [sh.LineString([h['a'], h['b']]) for h in out]
+    for road, start, end, inside, gap, height in SEEN:
+        q = beside(road, start, end, inside, gap)
+        good = [not tree.query(sh.Point(c).buffer(.4), predicate='intersects').size
+                and all(sh.Point(c).distance(o) > 1.2 for o in there) for c in q]
+        i, kept = 0, 0
+        while i < len(q):
+            j = i
+            while j+1 < len(q) and good[i] and good[j+1]:
+                j += 1
+            if good[i] and j-i >= 2:
+                pts = sh.get_coordinates(sh.LineString(q[i:j+1]).simplify(.2))
+                out += [dict(a=a.round(2).tolist(), b=b.round(2).tolist(), height=height, road=road) for a, b in zip(pts, pts[1:])]
+                kept += j-i
+            i = j+1
+        print(f'{road:16} hedge {len(q):3} m seen, {kept:3} m placed')
+    return out
+
+
 if __name__ == '__main__':
-    out = find()
+    out = seen(find())
     length = sum(np.hypot(*np.subtract(h['a'], h['b'])) for h in out)
     print(len(out), 'roadside hedge sections', round(length), 'm')
     from collections import Counter

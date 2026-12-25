@@ -9,7 +9,11 @@ import simd
 enum GardenWalls {
     enum Kind:String,Decodable {case brick, fence, stone, rail, steel}
     struct Section:Decodable {let a,b:P, height:Double, kind:Kind}
-    static var sections=[Section](), panels=[(P,P,Kind)]()
+    static var sections=[Section](), panels=[(P,P,Double)]()
+    /// Eye height for the sight test, below the top of a low wall or rail.
+    static func eye(_ wall:Section)->Double {
+        [.stone:0.7,.steel:0.57,.rail:0.45][wall.kind] ?? min(1.1,wall.height-0.15)
+    }
     static func load(_ folder:URL) throws {
         sections=try JSONDecoder().decode([Section].self,from:Data(contentsOf:folder.appendingPathComponent("garden_walls.json")))
     }
@@ -23,7 +27,7 @@ extension World {
             if wall.kind == .fence {
                 let shade=[0x7b6a57,0x857460,0x716353][Int(abs(wall.a.x))%3]
                 timberFence(wall.a,wall.b,wall.height,shade)
-                GardenWalls.panels.append(((wall.a+wall.b)/2,P(-u.y,u.x),.fence))
+                GardenWalls.panels.append(((wall.a+wall.b)/2,P(-u.y,u.x),1.1))
                 continue
             }
             if wall.kind == .rail || wall.kind == .steel {
@@ -49,7 +53,7 @@ extension World {
                     f.box(-run/2,0,0.33,0.33,low,top+0.02,brick)
                     f.box(-run/2,0,0.38,0.38,top+0.02,top+0.07,cap)
                 }
-                GardenWalls.panels.append((p,P(-u.y,u.x),wall.kind))
+                GardenWalls.panels.append((p,P(-u.y,u.x),GardenWalls.eye(wall)))
             }
             barrier(wall.a,wall.b,wall.kind == .stone ? 0.2:0.13)
         }
@@ -86,7 +90,7 @@ extension World {
                 if steel {f.box(-run/2,-0.12,0.1,0.14,foot-0.2,foot+top-0.03,0x8b9090)}
                 else {f.box(-run/2,0,0.12,0.12,foot-0.2,foot+top-0.09,0x75654f)}
             }
-            GardenWalls.panels.append((p,P(-u.y,u.x),wall.kind))
+            GardenWalls.panels.append((p,P(-u.y,u.x),GardenWalls.eye(wall)))
         }
         barrier(wall.a,wall.b,steel ? 0.12:0.06)
     }
@@ -109,9 +113,9 @@ extension World {
 
 func checkGardenWalls() {
     precondition(GardenWalls.panels.count>200)
-    for (p,n,kind) in GardenWalls.panels {
+    for (p,n,eyes) in GardenWalls.panels {
         precondition(!world.clear(p),"Open garden wall at \(p)")
-        let eye=world.survey.height(p)+([.stone:0.7,.steel:0.57,.rail:0.45][kind] ?? 1.1)
+        let eye=world.survey.height(p)+eyes
         precondition(!world.unobstructed(v(p+n*0.8,eye),v(p-n*0.8,eye)),"See-through garden wall at \(p)")
         precondition(world.streetRise(p)<0.1,"Garden wall on the pavement at \(p)")
     }

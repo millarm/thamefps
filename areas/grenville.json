@@ -32,7 +32,7 @@
 "9000000619": {"wall": "#d5a679", "roof": "#554847", "upper": "brick", "basis": "viewed"},
 "9000000494": {"wall": "#d5a679", "roof": "#554847", "upper": "brick", "kit": "cromwell", "shapes": ["porch"], "basis": "viewed"},
 "9323291910": {"wall": "#d5a679", "roof": "#554847", "upper": "brick", "kit": "cromwell", "shapes": ["porch"], "basis": "viewed"},
-"9000000499": {"wall": "#c18961", "roof": "#554847", "upper": "brick", "faces": "e", "kit": "lea-park", "shapes": ["porch"], "basis": "viewed"},
+"9000000499": {"wall": "#c18961", "roof": "#554847", "upper": "brick", "faces": "e", "kit": "lea-park", "shapes": ["porch"], "homes": 5, "basis": "viewed"},
 "9324036916": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "kit": "cromwell", "shapes": ["porch"], "basis": "viewed"},
 "9324381862": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "basis": "viewed"},
 "9000000704": {"wall": "#ab7456", "roof": "#554847", "upper": "brick", "basis": "viewed", "faces": "w", "homes": 4, "shapes": ["lea canopy"]},
