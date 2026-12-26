@@ -49,7 +49,7 @@
 "734234866": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "shapes": ["hood"], "kit": "hampden", "doors": ["left", "right"], "basis": "viewed"},
 "734233773": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "shapes": ["hood"], "kit": "hampden", "doors": ["left", "right"], "basis": "viewed"},
 "734234773": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "shapes": ["hood"], "kit": "hampden", "doors": ["left", "right"], "basis": "viewed"},
-"734234865": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "front": "brick", "shapes": ["hood"], "kit": "hampden", "doors": ["left", "right"], "basis": "viewed"},
+"734234865": {"ridge": "gabled", "wall": "#98533d", "roof": "#554847", "upper": "brick", "front": "brick", "shapes": ["hood"], "kit": "hampden", "doors": ["left", "right"], "basis": "viewed"},
 "734234731": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "front": "hedge", "shapes": ["hood"], "kit": "hampden", "basis": "viewed"},
 "734233379": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "shapes": ["hood"], "kit": "hampden", "basis": "viewed"},
 "734234772": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "shapes": ["hood"], "kit": "hampden", "doors": ["left", "right"], "basis": "inferred"},

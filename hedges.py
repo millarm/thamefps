@@ -25,6 +25,8 @@ COURSE = [(686.8, 924.8), (692.2, 902.2), (698.93, 876.96), (704.5, 851.8), (709
 
 # Street views show a timber fence here, not a hedge.
 FENCES = [((-3.2, 488.9), 14)]
+# This one is a brick wall in the views. garden_walls.py draws it.
+WALLS = [((-614.7, -146.4), 5)]
 # Street views show parked vans on the open concrete of Station Yard here.
 PARKED = [((683.7, 710.4), 5), ((15.2, -400), 8.5)]
 
@@ -40,6 +42,8 @@ SEEN = [
     ('Moreton Lane', (-190, 369), (-184, 344), (-178, 358), 1.1, 2.9),
     ('Onslow Drive', (946, -52), (932, -58), (938, -46), .6, 2.8),
     ('Langdale Road', (928, -56), (915, -36), (930, -40), .6, 2.8),
+    ('Oxford Road', (-637, -89), (-643.5, -86), (-635, -65), .5, 1.4),
+    ('Oxford Road', (-650.5, -83), (-659, -80), (-645, -62), .5, 1.4),
     ('Hampden Avenue', (73.5, 574.5), (66.5, 572.5), (70, 580), .5, 1.4),
     ('Hampden Avenue', (77.5, 575.7), (88, 578.7), (82, 583), .5, 1.4),
     ('Hampden Avenue', (176.5, 601.3), (181.5, 602.6), (177, 608), .5, 1.4),
@@ -163,7 +167,7 @@ def find():
                         if keep:
                             lines.append(trace)
                         for a, b in keep:
-                            if any(np.hypot(*((a+b)/2-c)) < r for c, r in PARKED):
+                            if any(np.hypot(*((a+b)/2-c)) < r for c, r in PARKED+WALLS):
                                 continue
                             entry = dict(a=a.round(2).tolist(), b=b.round(2).tolist(), height=round(h, 2), road=road['name'])
                             if any(np.hypot(*((a+b)/2-c)) < r for c, r in FENCES):

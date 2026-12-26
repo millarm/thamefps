@@ -120,6 +120,8 @@ def main():
     with rasterio.open('build/ground.tif') as g, rasterio.open('build/surface.tif') as top:
         R.grid, R.surface = top.transform, top.read(1)-g.read(1)
     grid = registration(legacy=True)
+    # OpenStreetMap outlines line up with the lidar through OSTN15 instead.
+    true_grid = registration()
     survey['buildings'] = [b for b in survey['buildings'] if not FIRST <= b['id'] < FIRST+1000]
     for key in list(survey['roofs']):
         if FIRST <= int(key) < FIRST+1000:
@@ -148,7 +150,7 @@ def main():
         elif isinstance(row, dict):
             b = next(b for b in buildings if b['id'] == row['id'])
             if 'rect' in row:
-                b['points'] = corners(sh.Polygon(rect(settle(row['rect'], grid)[0])))
+                b['points'] = corners(sh.Polygon(rect(settle(row['rect'], true_grid if row['id'] in mapped else grid)[0])))
             if 'at' in row:
                 # The whole outline slides until its first corner is there.
                 b['points'] = (np.array(b['points'])+row['at']-b['points'][0]).round(2).tolist()
