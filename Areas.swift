@@ -139,7 +139,9 @@ func checkAreas(_ world:World) {
         let home=world.homes[id]!, limits=home.limits
         for j in home.runs.indices where home.runs[j]>1.3 && house.doorless != true {
             let x=(limits[j]+limits[j+1])/2+home.places(id,j).door
-            precondition(world.clear(home.point(x,1.1)),"Door \(j) of \(id) is blocked")
+            let open=world.clear(home.point(x,1.1))
+            if !open {print("Door \(j) of \(id) is blocked")}
+            precondition(open)
         }
     }
     checkLeaParkArea(world);checkHampdenArea(world);checkTowerseyArea(world);checkWestArea(world)

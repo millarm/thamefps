@@ -181,6 +181,7 @@ if CommandLine.arguments.contains("--test") {
     checkAbingdonClose(world)
     checkOldRows(world)
     checkSplitBlocks(world)
+    checkBlockDoors(world)
     checkWorks(world)
     checkLeaDormers(world)
     checkAreas(world)

@@ -1274,6 +1274,8 @@ A fifteenth round corrects a mistake in the outline moves above. The lidar is re
 
 A sixteenth round compares the newer estate on the west side with street views by eye, some of them from April 2026. Thirteen corner houses have their front door on the long side and a bay window on the gable end, where the entries had put both on the gable end. In the 2022 lidar the ridge of the deeper ones runs parallel to the long side and 3.9 m behind it, which supports this. One of them was not seen clearly and stays inferred. Houses with two small gables now have a central door between them, a pattern seen on several and applied to all of that type. Two buildings are pairs of dark-boarded garages, not houses. [WestArea.swift](WestArea.swift) draws the end bays. Their sizes are estimates. Of 2,417 entries, 2,043 now rest on a view and 374 are inferred.
 
+A seventeenth round looks again at the inferred entries around Pickenfield and in the lanes of the old town. By eye, 25 more houses matched a street view, most of April 2026 and three of July 2011. Six of them had their front on the wrong wall. The garage wing of one house is now a part of its own. Two garden walls follow the views, with positions and heights by eye. Most of the old lanes have no imagery, so their houses stay inferred. Of 2,417 entries, 2,068 now rest on a view and 349 are inferred.
+
 ### Houses moved to their surveyed positions
 
 Some OpenStreetMap outlines sat beside the real building. Whole batches share an offset, so they were probably traced from aerial images that were slightly out of line. [positions.py](positions.py) slides each group of joined outlines over the Environment Agency surface and finds where walls and open ground separate best. The offset of nearby outlines in the same batch guides unclear groups. It moves 720 buildings by a median of 1.35 m and at most 2.83 m, and records the offsets in [positions.json](positions.json). It leaves alone 159 groups with hand-made models, names, archway roads or a place in the centre, and 36 that would then overlap a road, path or building.
@@ -1494,13 +1496,23 @@ Many houses show their back to a road, path or green. Where the rear wall matche
 
 The maps leave out most small outbuildings. [outbuildings.py](outbuildings.py) looks for compact, solid blocks between 1.75 and 4.6 m high in the 2022 Environment Agency surface that nothing else in the model explains. It fits a rectangle to each, one height level at a time, so that a garage is parted from the hedge or roof it touches. A block is kept if the rectangle matches its outline and a flat or evenly pitched roof fits its top within 22 cm. That gives 815 outbuildings.
 
+A second pass finds garages that the first one misses. It cuts thin bridges to the next roof or hedge, allows roofs up to 5 m with four slopes, and keeps a block of 14 to 90 m² if its top follows a clear slope within 33 cm. That adds 17. Three more on the Pickenfield estate were seen in street views and could not be parted from their neighbours by either pass, so `outbuildings.py` lists the rectangles read from their raised cells. The total is 835.
+
 - **Surveyed:** position, size, height and roof shape, limited by the one-metre grid. Sides can be up to about a metre out, and some irregular garages are narrower than in life.
-- **Estimated:** what each one is. The 305 with room for a car and an open way to a road are drawn as garages, with a door for about every 2.9 m of width. The rest are 307 brick stores and 203 timber sheds, divided by floor area. Doors, materials, colours and the paving before the garages are estimates.
+- **Estimated:** what each one is. The 320 with room for a car and an open way to a road are drawn as garages, with a door for about every 2.9 m of width. The rest are 312 brick stores and 203 timber sheds, divided by floor area. Doors, materials, colours and the paving before the garages are estimates.
 - **Left out:** anything within 150 m of the Town Hall, more than 38 m from a house front, on a road or parking space, or shaped like a parked van. Some real sheds are lost this way, and a few caravans or dense hedges may have been drawn as buildings.
 
 A front path to a house is only a guess, so it now gives way to a block that the lidar shows. Before, the two could take turns to block each other each time the scripts ran.
 
 Run `outbuildings.py` after `kerb_cars.py`, because blocks must stay clear of parked cars and planting. [Outbuildings.swift](Outbuildings.swift) draws them and checks that each one blocks walking and shots.
+
+The maps do outline several hundred more low blocks and give no use for them. They used to be drawn as plain boxes with a house door. [block_doors.py](block_doors.py) picks those with the size and height of a garage, near a house and clear of other buildings, and puts garage doors on the wall that a car could reach most easily. That gives 324 garages with 536 doors.
+
+- **Surveyed or mapped:** the outlines, heights and roofs.
+- **Seen:** the doors of the blocks marked `viewed` in `block_garages.json`. On 17 garages whose doors were seen, the rule picks the right wall for 12. The rule was adjusted on 15 of them, so expect it to be wrong more often elsewhere.
+- **Estimated:** every other door, the number of doors, colours and paving. Some of these blocks may be stores or workshops.
+
+Run `block_doors.py` after `trunks.py`, and again after `outbuildings.py`, because its paving gives way to the blocks found there. [BlockDoors.swift](BlockDoors.swift) draws the doors. `block_doors.py --check` repeats the comparison.
 
 ### The Stock Road estate
 

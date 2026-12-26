@@ -1,0 +1,11 @@
+{
+"772667358": {"faces": "ne", "doors": 2, "paint": "#e6e4dc", "basis": "viewed"},
+"772667635": {"faces": "se", "doors": 2, "paint": "#3a3c40", "basis": "viewed"},
+"9000000963": {"faces": "s", "doors": 2, "paint": "#b9bcb8", "basis": "viewed"},
+"9600000045": {"faces": "s", "doors": 2, "paint": "#e6e4dc", "basis": "viewed"},
+"9600000046": {"faces": "w", "doors": 2, "paint": "#e6e4dc", "basis": "viewed"},
+"9640000524": {"faces": "ne", "doors": 3, "paint": "#7d5a44", "basis": "viewed"},
+"9630006058": {"faces": "nw", "doors": 2, "paint": "#4b5a68", "basis": "viewed"},
+"9000000946": {"faces": "ne", "doors": 2, "basis": "inferred"},
+"9640000598": {"faces": "n", "doors": 2, "paint": "#2f3032", "basis": "viewed"}
+}

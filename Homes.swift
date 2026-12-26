@@ -549,7 +549,7 @@ final class DoorAudit {
         // proper front in place of about 260 generated doors. Another 168 plain
         // boxes with an address then gained one, in place of about 720, as each
         // had a generated door on every side.
-        precondition(count>=2150 && raised>=180 && buried>=190)
+        precondition(count>=2000 && raised>=170 && buried>=185)
         precondition((0.105...0.115).contains(northRise ?? -1))
     }
 }

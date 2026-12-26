@@ -6,6 +6,8 @@ import simd
 /// doors, materials and colours are estimates.
 struct Outbuilding:Decodable {
     let p,u:P, l,w,eave,ridge:Double, roof,use:String, doors,side,home:Int, apron:Double
+    /// Set for garages whose doors were seen: one door across the front, and its colour.
+    var wide:Bool?=nil, paint:String?=nil
     static var all:[Outbuilding]=[]
     static var drawn=0, skipped:[P]=[]
     var n:P {P(-u.y,u.x)}
@@ -62,6 +64,18 @@ extension World {
                 f.box(0,0,length+0.2,width+0.2,top,top+0.05,cover)
                 return
             }
+            if o.roof=="hip" {
+                // Four slopes to a short ridge, or to a point.
+                let x=length/2+0.14, z=width/2+0.14, low=top-0.14*(peak-top)/(width/2)+0.03, r=max(0,(length-width)/2)
+                for s in [-1.0,1.0] {
+                    f.m.quad(f.pos(-x*s,z*s,low),f.pos(x*s,z*s,low),f.pos(r*s,0,peak+0.03),f.pos(-r*s,0,peak+0.03),cover)
+                    f.m.tri(f.pos(x*s,z*s,low),f.pos(x*s,-z*s,low),f.pos(r*s,0,peak+0.03),cover)
+                    f.box(0,z*s,2*x,0.05,low-0.1,low+0.02,trim)
+                    f.box(x*s,0,0.05,2*z,low-0.1,low+0.02,trim)
+                }
+                f.box(0,0,2*x-0.04,2*z-0.04,low-0.06,low-0.02,trim)
+                return
+            }
             let x=length/2+0.12, z=width/2+0.14, low=top-0.14*(peak-top)/(width/2)+0.03
             for s in [-1.0,1.0] {
                 let e=x*s
@@ -93,7 +107,7 @@ extension World {
             let shift=centre-survey.height(p), limit=top+shift-0.2
             parkMesh(p,along,material:o.doors>0 ? .metal:.wood) { f in
                 if o.doors>0 {
-                    let w=min(2.4,pitch-0.3), head=min(2.1,limit), paint=colours[(seed+j*(o.doors>2 ? 3:0))%colours.count]
+                    let w=min(o.wide==true ? 4.6:2.4,pitch-0.3), head=min(2.1,limit), paint=Areas.colour(o.paint) ?? colours[(seed+j*(o.doors>2 ? 3:0))%colours.count]
                     f.box(0,0.02,w+0.16,0.06,-0.05,head+0.08,0xe1dbcb)
                     f.box(0,0.045,w,0.05,0.03,head,paint)
                     for k in 1..<5 {f.box(0,0.072,w-0.06,0.012,head*Double(k)/5-0.012,head*Double(k)/5+0.012,paint)}
