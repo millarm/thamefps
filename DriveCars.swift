@@ -20,7 +20,9 @@ struct DriveCar:Decodable {
         let sites=world.driveCars
         precondition(sites.count==23)
         for (site,car) in zip(sites,world.vehicles.cars.dropLast(Bertie.parked.count).suffix(sites.count)) {
-            let h=world.homes[site.home]!, start=site.door(h)
+            // Some street files draw the house themselves, and keep its car.
+            guard let h=world.homes[site.home] else {precondition(LocalStreets.drawn.contains(site.home));continue}
+            let start=site.door(h)
             precondition(h.drives[site.bay] && distance(car.p,start+h.n*site.depth)<0.001)
             let passage=h.u*site.side*1.72
             let route=[start+h.n*1.04,start+h.n*1.04+passage,car.p+passage+h.n*2.17]

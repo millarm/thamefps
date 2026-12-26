@@ -562,7 +562,7 @@ enum EstateWalls {
         // Yeates Close: forecourts to the garages, garden walls and gate piers.
         lot(w,[P(42.2,-423.9),P(47.9,-424.2),P(48.1,-419.8),P(42.4,-419.4)],0xd3c2a3,.stone);lot(w,[P(52.1,-424.6),P(57.8,-424.9),P(58.2,-417.0),P(52.4,-416.8)],0xd3c2a3,.stone)
         lot(w,[P(87.8,-419.6),P(93.3,-419.9),P(93.8,-412.6),P(88.3,-413.2)],0x857a72)
-        wall(w,[P(59.5,-418.7),P(70.6,-419.3)],1.05,red,dark);wall(w,[P(86.6,-424.2),P(87.0,-414.6)],0.9,red,dark)
+        wall(w,[P(59.5,-418.7),P(61.3,-418.8)],1.05,red,dark);wall(w,[P(63.0,-418.89),P(70.6,-419.3)],1.05,red,dark);wall(w,[P(86.6,-424.2),P(87.0,-414.6)],0.9,red,dark)
         wall(w,[P(76.8,-407.0),P(86.0,-405.0),P(95.6,-403.4)],1.7,red,dark);wall(w,[P(76.8,-407.0),P(75.4,-401.0)],1.7,red,dark)
         let y=yeatesSouth, yard=[y.at(0,-0.2),y.at(5.6,-0.2),y.at(5.6,8.2),y.at(0,8.2)];lot(w,yard,0x857a72);lot(w,yeatesMid.box(-0.4,4.4,0,6.6),0xb8ab95,.stone)
         for x in [0.6,5.1] {
@@ -575,7 +575,7 @@ enum EstateWalls {
         // Goffe Close: tarmac parking before the houses on the east side.
         let g=Row(P(876.7,13.1),P(882.8,27.0)), h=Row(P(887.7,27.4),P(893.4,40.2))
         lot(w,g.box(0.3,14.9,0,3.6),tarmac);lot(w,h.box(0.3,10.6,0,3.8),tarmac);lot(w,[P(891.9,42.5),P(894.5,42.4),P(894.4,48.4),P(891.7,48.5)],tarmac)
-        for (r,x) in [(g,1.8),(g,9.4),(h,4.6)] {let p=r.at(x+1.0,2.6);WenmanRoad.cars(w,p,p,1,r.u)}
+        for (r,x) in [(g,1.8),(h,4.6)] {let p=r.at(x+1.0,2.6);WenmanRoad.cars(w,p,p,1,r.u)}
         // Rupert Way: drives to the two garages.
         lot(w,[P(824.6,-323.5),P(829.8,-324.1),P(830.6,-317.4),P(825.4,-316.6)],concrete,.stone);lot(w,[P(818.4,-330.5),P(824.4,-331.1),P(821.6,-337.4),P(815.9,-335.0)],concrete,.stone)
         // Brett Close and Putman Close: paved fronts.

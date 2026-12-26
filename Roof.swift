@@ -238,7 +238,11 @@ func checkRoofs() {
     var types=[String:Int]()
     for b in world.town.buildings+world.survey.buildings {
         if [220669954,97558663,1355446716,ChurchCorner.stand].contains(b.id) {continue}
-        guard let mesh=world.roofs[b.id] else {preconditionFailure("Missing roof \(b.id)")}
+        guard let mesh=world.roofs[b.id] else {
+            // The street files draw some buildings that the lidar roofs do not have.
+            precondition(LocalStreets.drawn.contains(b.id),"Missing roof \(b.id)")
+            continue
+        }
         precondition(mesh.base.isFinite && mesh.base>0 && mesh.faces.count%3==0 && mesh.edges.count%2==0)
         // The Birdcage mesh includes its low rear link and three-storey
         // gable in one surface. Its rise is measured from the link datum.
@@ -294,6 +298,8 @@ func checkRoofs() {
             }
             if b.id==766651957 {precondition(runs.count==2)}
         }
+        // A street file may correct the outline and draw its own roof.
+        if LocalStreets.drawn.contains(b.id) {count+=1;types[mesh.kind,default:0]+=1;continue}
         let pts=mesh.vertices.map{P($0.x,$0.y)}
         func det(_ a:P,_ b:P)->Double {a.x*b.y-a.y*b.x}
         let footprint=abs(edges(b.points).reduce(0.0){$0+det($1.0,$1.1)})*0.5
@@ -315,18 +321,45 @@ func checkRoofs() {
     }
     if export {try! seams.joined(separator:"\n").write(toFile:"build/roof-folds.csv",atomically:true,encoding:.utf8)}
     print("Additional pitched homes",extra,"ridge runs",ridges,"hip roofs",hips,hipMetres,"m, double roofs",valleys,valleyMetres,"m, joined",joined,joinedValleys)
-    precondition(extra==293 && hips==254 && valleys==37 && ridges==330 && abs(hipMetres-6453.036)<0.01 && abs(valleyMetres-427.632)<0.01)
+    precondition(extra==268 && hips==233 && valleys==33 && ridges==301 && abs(hipMetres-5898.364)<0.01 && abs(valleyMetres-380.793)<0.01)
     let restored=Outer.local.sites
     precondition(restored.count==18 && restored.allSatisfy {
-        $0.roof.kind=="gable" && $0.roof.ridgeRuns().count==1 && world.homes[$0.building.id] != nil
+        $0.roof.kind=="gable" && $0.roof.ridgeRuns().count==1 && (world.homes[$0.building.id] != nil || LocalStreets.drawn.contains($0.building.id))
     })
-    precondition(gables==2036+restored.count && caps==2042+restored.count,"Unexpected roof inventory: \(gables) gables and \(caps) caps")
+    precondition(gables==1928 && caps==1931,"Unexpected roof inventory: \(gables) gables and \(caps) caps")
     print("Verified \(caps) separate ridge caps and mitred boards on \(gables) residential gables")
-    precondition(count==world.roofs.count && types.count==11 && types["court"]==1 && types["wings"]==76 && joined==74 && types["cross"]==1 && world.roofs[SwanLane.east]?.kind=="cross" && types["mansard"]==2 && types["shed"]==8 && types["clinic"]==1 && world.roofs[98168987]?.kind=="clinic")
+    precondition(count==world.roofs.count && types.count==11 && types["court"]==1 && types["wings"]==76 && joined==68 && types["cross"]==1 && world.roofs[SwanLane.east]?.kind=="cross" && types["mansard"]==2 && types["shed"]==8 && types["clinic"]==1 && world.roofs[98168987]?.kind=="clinic")
     print("Validated \(count) roof meshes covering \(Int(area)) m² with complete perimeter checks")
 }
 
 extension Roof {
+    /// The part of the roof beyond a line, with an open edge along the cut.
+    func cut(at p:P,keeping n:P)->Roof {
+        func side(_ q:V)->Double {dot(P(q.x,q.y)-p,n)}
+        func cross(_ a:V,_ b:V)->V {let s=side(a), t=side(b);return a+(b-a)*(s/(s-t))}
+        var points=[V](), mesh=[Int](), rim=[Int]()
+        func add(_ q:V)->Int {points.append(q);return points.count-1}
+        for i in stride(from:0,to:faces.count,by:3) {
+            let t=(0..<3).map{vertices[faces[i+$0]]}
+            var poly=[V](), edge=[V]()
+            for k in 0..<3 {
+                let a=t[k], b=t[(k+1)%3], s=side(a), e=side(b)
+                if s>=0 {poly.append(a)}
+                if (s>0 && e<0) || (s<0 && e>0) {let c=cross(a,b);poly.append(c);edge.append(c)}
+            }
+            if poly.count<3 {continue}
+            let ids=poly.map(add)
+            for k in 2..<ids.count {mesh += [ids[0],ids[k-1],ids[k]]}
+            if edge.count==2 && distance(edge[0],edge[1])>1e-6 {rim += edge.map(add)}
+        }
+        for i in stride(from:0,to:edges.count,by:2) {
+            var a=vertices[edges[i]], b=vertices[edges[i+1]]
+            if side(a)<=0 && side(b)<=0 {continue}
+            if side(a)<0 {a=cross(a,b)} else if side(b)<0 {b=cross(a,b)}
+            rim += [add(a),add(b)]
+        }
+        return Roof(kind:kind,base:base,vertices:points,faces:mesh,edges:rim)
+    }
     /// Split the mesh and perimeter at parallel planes in plan. Interpolate
     /// the original rise at each cut before fitting the new roof heights.
     func sectioned(_ cuts:[Double],axis depth:(V)->Double)->Roof {

@@ -519,7 +519,7 @@ enum EastRoads {
         boards(w,[P(593.9,513.6),P(583.2,529.2)]);hedge(w,P(598.9,515.2),P(589.4,529.0),1.7,0.45)
         // Charles Jones Road: paved parking before both rows.
         pave(w,[P(1351.4,705.2),P(1356.9,704.3),P(1353.2,720.6),P(1348.2,720.8)],tar);pave(w,[P(1335.2,696.2),P(1341.9,697.8),P(1337.4,718.4),P(1330.4,717.4)],tar)
-        WenmanRoad.cars(w,P(1354.1,707.2),P(1351.5,718.8),4,P(-0.98,-0.21),skip:[2])
+        WenmanRoad.cars(w,P(1354.1,707.2),P(1351.5,718.8),4,P(-0.98,-0.21),skip:[0,2])
         cotmore(w)
     }
     /// Stacked pallets, some with goods under wrap.
@@ -565,7 +565,7 @@ enum EastRoads {
         func rail(_ d:Double,_ from:Int,_ to:Int) {
             let s=LocalStreets.shifted(pts,d);postAndRail(w,stride(from:from,through:to,by:3).map{s[$0]})
         }
-        rail(-2.7,4,28);rail(2.7,4,22);rail(2.7,34,46)
+        rail(-2.7,4,25);rail(2.7,4,22);rail(2.7,34,46)
         let post=l[4]+normalize(pts[5]-pts[4])*0.2, way=normalize(pts[7]-pts[4])
         w.parkMesh(post+way*1.75,way,material:.wood) {f in
             for x in [-1.75,1.75] {f.box(x,0.1,0.1,0.07,0.15,1.3,0x8a7257)}

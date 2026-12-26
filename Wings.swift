@@ -18,7 +18,7 @@ enum Wings {
 func checkWings(_ world:World) {
     let buildings=Dictionary(uniqueKeysWithValues:(world.town.buildings+world.survey.buildings).map{($0.id,$0)})
     var valleys=0, hits=0
-    for id in Wings.ids {
+    for id in Wings.ids where !LocalStreets.drawn.contains(id) {
         let b=buildings[id]!, roof=world.roofs[id]!, points=roof.positions(roof.base,roof.base)
         precondition(roof.kind=="wings" && (world.homes[id] != nil || Works.units[id] != nil))
         let folds=roof.folds(points)

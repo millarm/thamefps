@@ -134,9 +134,31 @@ final class Shell {
 
     // MARK: Openings
 
+    /// Glass and doors on these walls, so that a shot sounds and marks as it should.
+    struct Opening {let a:P, u:P, low,high:Double, wide:Double, glass:Bool}
+    nonisolated(unsafe) private static var openings=[PKey:[Opening]]()
+    private static func note(_ face:Front,_ x:Double,_ w:Double,_ low:Double,_ high:Double,_ glass:Bool) {
+        let c=face.point(x,0)
+        openings[PKey(floor(c/4)),default:[]].append(Opening(a:c,u:face.u,low:low+face.m.offset,high:high+face.m.offset,wide:w,glass:glass))
+    }
+    /// What a wall is made of at `p`, if one of these openings is there.
+    static func finish(_ p:V,_ normal:V)->SurfaceKind? {
+        let q=P(p.x,p.z), k=PKey(floor(q/4)), n=P(normal.x,normal.z)
+        var found:SurfaceKind?
+        for x in -1...1 {for z in -1...1 {for o in openings[k &+ PKey(x,z)] ?? [] {
+            let d=q-o.a
+            guard p.y>o.low, p.y<o.high, abs(dot(d,o.u))<o.wide/2, abs(d.x*o.u.y-d.y*o.u.x)<0.3,
+                  length(n)<1e-6 || abs(dot(normalize(n),o.u))<0.2 else {continue}
+            // Glass in a door is in front of its wood.
+            if o.glass {return .glass}
+            found = .wood
+        }}}
+        return found
+    }
     func light(_ face:Front,_ probe:Int,_ x:Double,_ w:Double,_ low:Double,_ high:Double,_ z:Double,_ display:WindowDisplay) {
         face.panel(x,z-0.012,w,low,high,0x344451)
         guard w>0.02 && w<2.98 && high-low>0.02 else {print("street window",id,x,w,low,high);return}
+        Shell.note(face,x,w,low,high,true)
         let seed=Int(abs(face.origin.x)*13+abs(face.origin.y)*29+x*137+low*47)
         world.windows.add(world.residential.probes[probe],probe,face,x,w-0.004,low+0.002,high-0.002,seed,inset:z,display:display)
     }
@@ -210,6 +232,7 @@ final class Shell {
     }
     func door(_ x:Double,_ width:Double,_ high:Double,_ tint:Int,_ frame:Int=0xeeeae0,glazed:Double?=nil,light over:Bool=true,z:Double=0,step:Double=0.0,room:WindowDisplay = .reception) {
         let head=over ? high-0.42:high
+        Shell.note(f,x,width,step,head,false)
         f.panel(x,z+0.012,width+0.02,-0.4,high,0x1c1b1d)
         for s in [-1.0,1] {f.box(x+s*(width/2+0.045),z+0.04,0.09,0.11,-0.4,high+0.07,frame)}
         f.box(x,z+0.045,width+0.18,0.12,high,high+0.09,frame)

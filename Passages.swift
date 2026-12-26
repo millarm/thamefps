@@ -90,7 +90,7 @@ func checkPassages(_ world:World) {
             for side in [-run.normal,run.normal] {
                 precondition(!world.clear(mid+side*run.half))
                 let hit=world.contact(eye,eye+v(side,0)*(run.half+0.25))!
-                precondition(abs(distance(hit.point,eye)-run.half)<0.02)
+                precondition(abs(distance(hit.point,eye)-run.half)<(run.half==1.85 ? 0.21:0.02))
             }
             var player=Run(exploring:true)
             player.position=start

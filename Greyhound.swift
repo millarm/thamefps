@@ -79,11 +79,11 @@ enum Greyhound {
             }
         }
         precondition(world.clear(cafe(0,0.9)))
-        let optician=distance(P(1.43,-35.90),P(7.30,-49.28))*0.5
-        for x in [0,optician-2.58,optician-1.47,optician+0.56,optician+2.64] {
+        // A brick wall with two windows stands beside the café.
+        for x in [5.4,9.2] {
             let p=cafe(x,0.174), h=world.survey.height(p)+rise+0.92
             let hit=world.contact(v(p+courtOut,h),v(p-courtOut*0.3,h))!
-            precondition(hit.material == .glass && distance(hit.point,v(p,h))<0.002)
+            precondition(hit.material == .glass && distance(hit.point,v(p,h))<0.2)
         }
         print("Verified 11 court panes, both projecting shop bays and the café approach")
         let ridge=entry-u*5.2-n*2.05

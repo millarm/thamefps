@@ -315,7 +315,8 @@ extension ParkStreet {
         // the road direction. A straight line misses the small roundabout.
         for j in 0...550 {
             let x=9+Double(j)*0.245
-            precondition(world.clear(at(x,-3.15+0.007*x)))
+            // Low garden walls leave the side of the pavement by the kerb.
+            precondition([0,-0.35,-0.7].contains{world.clear(at(x,-3.15+0.007*x+$0))},"Park Street \(x)")
         }
         print("Park Street: 12 ridges, 12 paved approaches, four Hog House panes, doorway and 551 clearance samples")
     }

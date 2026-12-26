@@ -23,7 +23,7 @@ final class Glazing {
             let d=probes[i].centre-p
             if dot(probes[i].normal,f.n)>0.99 && abs(dot(d,across))<13.5 && abs(dot(d,out))<2.6 && abs(d.y)<2.6 {return i}
         }}}
-        let i=register(f,y,name,depth:depth)
+        let i=register(f,y,name.hasPrefix("street-kit/") ? name:"street-kit/"+name,depth:depth)
         shared[cell,default:[]].append(i)
         return i
     }
@@ -152,7 +152,7 @@ final class Glazing {
 func checkRetail() {
     let panes=world.glazing
     print("Registered \(panes.probes.count) shop, kiosk and shelter views with \(panes.paneCount) panes")
-    precondition(panes.probes.count==83 && panes.paneCount==398,"Unexpected frontages \(panes.probes.count), panes \(panes.paneCount)")
+    precondition(panes.probes.count==60 && panes.paneCount==283,"Unexpected frontages \(panes.probes.count), panes \(panes.paneCount)")
     precondition(panes.probes.filter{$0.name=="Town Hall K6"}.count==3)
     for probe in panes.probes where !probe.name.hasSuffix(" shelter") && probe.name != "Town Hall K6" {
         let p=P(probe.centre.x,probe.centre.z)

@@ -10,6 +10,12 @@ enum LocalStreets {
         NorthStreet.add(&town);WenmanRoad.add(&town);SouthEstate.add(&town);EastLanes.fit(&town)
         // A large block off Bell Lane that has been cleared away.
         town.buildings.removeAll{$0.id==734240242}
+        // The lane beside Fleetwood Way passes between the two garages.
+        if let i=town.roads.firstIndex(where:{$0.fittedFootway==22909226 || $0.pavedPath==22909226}) {
+            let r=town.roads[i]
+            town.roads[i]=Road(name:r.name,points:[r.points[0],P(148.1,-754),P(148.1,-742.5),P(150.25,-735.6),P(150.25,-727),r.points[r.points.count-1]],width:r.width,grass:r.grass,
+                               fittedFootway:r.fittedFootway,pavedPath:r.pavedPath,parkWalk:r.parkWalk)
+        }
         // The north end of MKM's shed has been taken down. The corners keep
         // their numbers, with those of the lost part set along the new end.
         if let i=town.buildings.firstIndex(where:{$0.id==766643994}) {
@@ -17,6 +23,22 @@ enum LocalStreets {
             let u=normalize(p[12]-p[0]), out=P(-u.y,u.x), a=p[0]+u*30.7, c=a-out*dot(a-p[6],out)
             for k in 0...5 {p[k]=a+(c-a)*(Double(k)/5)}
             town.buildings[i]=Building(id:b.id,name:b.name,points:p,height:b.height)
+        }
+    }
+    /// Cut the fitted roof of the MKM shed to its shorter plan, and leave out
+    /// the roofs of buildings that these files take away.
+    static func fit(_ roofs:inout [Int:Roof],_ buildings:[Building]) {
+        for id in [734240242,766648459,766736394,9000000985,9630006003] where !buildings.contains(where:{$0.id==id}) {roofs[id]=nil}
+        if let r=roofs[766643994], let b=buildings.first(where:{$0.id==766643994}) {
+            let p=b.points, u=normalize(p[12]-p[0])
+            roofs[766643994]=r.cut(at:p[0],keeping:u)
+        }
+    }
+    /// The generated fronts and doors of buildings that these files draw stand down.
+    static func retire(_ w:World) {
+        let own=Set(w.residential.probes.map(\.name))
+        for id in drawn where !own.contains(String(id)) {
+            w.homes[id]=nil;Areas.houses[id]=nil;SplitBlocks.openings[id]=nil;BlockDoors.rows[id]=nil;Works.units[id]=nil
         }
     }
     static func draw(_ b:Building,_ w:World)->Bool {Buttermarket.draw(b,w) || NorthStreet.draw(b,w) || WenmanRoad.draw(b,w) || YouensDrive.draw(b,w) || Priestend.draw(b,w) || GreyhoundLane.draw(b,w) || ChinnorBridge.draw(b,w) || SouthEstate.draw(b,w) || MoreStreets.draw(b,w)}

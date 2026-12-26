@@ -956,7 +956,7 @@ final class World {
     let gardenReturns:[GardenReturn]
     let survey:Survey
     let roofs:[Int:Roof]
-    let homes:[Int:Home]
+    var homes:[Int:Home]
     var builtHomes=0
     /// Wall and roof of the houses with recorded colours. A garage or shed
     /// that has none of its own takes those of the nearest house within 32 m.
@@ -1038,7 +1038,7 @@ final class World {
         let m=Batch(); m.central = (-1...0).contains(k.x) && (-1...0).contains(k.y); tiles[k]=m; return m
     }
     func clear(_ p:P)->Bool {
-        if (!inside(p,town.boundary) && !SouthEstate.opens(p)) || SouthernWorks.contains(p) {return false}
+        if !inside(p,town.boundary) || SouthernWorks.contains(p) {return false}
         if Wetlands.blocks(p) || Allotments.blocks(p) {return false}
         if Rail.near(p) && Rail.inChannel(p) {return false}
         for edge in parkEdges[PKey(floor(p/20))] ?? [] where edge.blocks(p) {return false}
@@ -1252,6 +1252,7 @@ final class World {
             abs(dot(P(pt.x,pt.y)-Bank.centre,Bank.n))<0.001 ? V(pt.x,pt.y,0):pt
         }
         fitted[Bank.id]=Roof(kind:bank.kind,base:bank.base,vertices:covered,faces:bank.faces,edges:bank.edges)
+        LocalStreets.fit(&fitted,town.buildings+survey.buildings)
         roofs=fitted
         sunlight.mirror.owner=self
         glazing.mirror=sunlight.mirror
@@ -1396,6 +1397,7 @@ final class World {
             parkedCar(Bertie.at(x,4.6),bay.outward ? Bertie.n:-Bertie.n,bay.paint)
         }
         TownFurniture.place(self)
+        LocalStreets.retire(self)
         kerbCars()
         furniture()
         cornmarketCrossing()
@@ -1547,6 +1549,8 @@ final class World {
         m.offset=ground
         defer {m.offset=0}
         TownTones.keep=true;let drawn=LocalStreets.draw(b,self);TownTones.keep=false
+        // A street file can add to a building that is still drawn below.
+        m.offset=ground
         if drawn {LocalStreets.drawn.insert(b.id);return}
         if b.id==Leisure.id {leisureCentre(m);return}
         var sides=edges(pts)

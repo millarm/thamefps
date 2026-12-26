@@ -83,7 +83,8 @@ struct BusStop:Decodable {
             let clear=world.clear(s.at(0,0.78))
             print("Stop marker",s.code,s.name,s.p,"approach",clear,"rise",world.streetRise(s.p))
             precondition(inside(s.p,world.town.boundary) && distance(s.source,s.p)<8.1)
-            precondition(clear && !world.clear(s.p) && world.streetRise(s.p)==Streets.raised)
+            // North Street has its own paving, 8 mm higher.
+            precondition(clear && !world.clear(s.p) && abs(world.streetRise(s.p)-Streets.raised)<0.01)
             func across(_ z:Double,_ h:Double)->Contact? {
                 world.contact(v(s.at(-0.38,z),y+h),v(s.at(0.38,z),y+h))
             }

@@ -928,7 +928,7 @@ final class Vehicles {
 
 func checkCars() {
     let cars=world.vehicles.cars
-    precondition(cars.count==150+ChurchCorner.cars.count+BertieCourt.occupied.count+world.driveCars.count+Bertie.parked.count)
+    precondition(cars.count==146+ChurchCorner.cars.count+BertieCourt.occupied.count+world.driveCars.count+Bertie.parked.count)
     DriveCar.check(world)
     precondition(world.vehicles.cabins.count==cars.count)
     world.vehicles.checkGlassOrder()

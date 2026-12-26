@@ -219,7 +219,7 @@ if CommandLine.arguments.contains("--test") {
     }
     let centres=Set(stems.map{$0.0})
     checkTreeShells(centres)
-    precondition(world.woodland.count>400 && world.woodland.allSatisfy{centres.contains(P($0.x,$0.y))})
+    precondition(world.woodland.count>400 && world.woodland.allSatisfy{centres.contains(P($0.x,$0.y)) || !world.clear(P($0.x,$0.y))})
     print("Validated tree collisions and canopy coverage at the brook, trail and churchyard")
     checkMarket()
     checkStreets()

@@ -56,6 +56,8 @@ func checkAnnexes(_ world:World) {
     let buildings=Dictionary(uniqueKeysWithValues:(world.town.buildings+world.survey.buildings).map{($0.id,$0)})
     var walls=0
     for row in Annexes.local {
+        // Where a street file draws both parts, it draws the wall between them too.
+        if LocalStreets.drawn.contains(row.id) {continue}
         let pair=[row.id,row.annex].map{buildings[$0]!}
         for b in pair {
             let shared=edges(b.points).filter{Annexes.cover(b,$0.0,$0.1,world) != nil}

@@ -30,6 +30,24 @@ enum TownFurniture {
     static let yellow:[(street:String,p:P,reach:Double,side:P?,lines:Int)]=[("Rooks Lane",P(73.6,132.4),45,nil,2),
         ("Bertie Road",P(694,895.6),60,P(740,895),2),("Bertie Road",P(694,895.6),60,P(650,895),1),
         ("Chinnor Road",P(726.3,626.9),70,P(700,660),2),("Chinnor Road",P(726.3,626.9),15,P(752,594),2)]
+    /// Narrow pavements that posts leave clear: Oxford Road by the brook, and
+    /// the sides of the Cross Keys, Gas Alley and Wellington Street.
+    static let narrow:[(P,P)]=[(Oxford.at(-20,-8.08),Oxford.at(36,-9.03)),(CrossKeys.at(4.16,0),CrossKeys.at(4.16,31.5)),(GasAlley.at(0,23.18),GasAlley.at(18.5,23.18)),
+        (Wellington.at(0,7.2),Wellington.at(22.8,7.8)),(Wellington.at(22.8,7.8),Wellington.at(37.2,6.9))]
+    /// How far a point is from the paths and drives that lead to front doors.
+    static let approaches:[PKey:[(P,P,Double)]]={
+        var map=[PKey:[(P,P,Double)]]()
+        for row in DoorPaths.rows {for (a,b) in zip(row.points,row.points.dropFirst()) {
+            let lo=PKey(floor((simd_min(a,b)-4)/20)), hi=PKey(floor((simd_max(a,b)+4)/20))
+            for x in lo.x...hi.x {for z in lo.y...hi.y {map[PKey(x,z),default:[]].append((a,b,(row.width ?? 0.97)/2))}}
+        }}
+        return map
+    }()
+    static func gap(_ p:P,_ a:P,_ b:P)->Double {
+        let e=b-a, t=min(1,max(0,dot(p-a,e)/max(length_squared(e),1e-9)))
+        return distance(p,a+e*t)
+    }
+    static func onApproach(_ p:P,_ room:Double)->Bool {(approaches[PKey(floor(p/20))] ?? []).contains{a,b,half in gap(p,a,b)<half+room}}
     /// The zebra crossing at the south end of North Street, beside Prezzo.
     static let zebra=P(104,69)
 
@@ -76,13 +94,16 @@ enum TownFurniture {
 
         // Lamps and poles stand on the pavement, as far from the kerb as it allows.
         var posts=w.streetLights.map(\.p)
+        // Keep the pavement along the rebuilt North Street shops open.
+        let shops=UpperNorth.rows.values.flatMap{row in row.front.flatMap{s in (1...5).map{s.a+(s.b-s.a)*Double($0)/6+P(-normalize(s.b-s.a).y,normalize(s.b-s.a).x)*(row.turns ? 1.15:1.75)}}}
         func stand(_ q:P,_ n:P,_ half:Double,_ u:P,_ i:Int)->P? {
             for d in stride(from:1.75,through:0.4,by:-0.15) {
                 let p=q+n*(half+d)
                 guard abs(w.streetRise(p)-Streets.raised)<0.02,
                       [P(0,0),u*0.25,-u*0.25,n*0.12].allSatisfy({w.clear(p+$0) && w.streetRise(p+$0)>0.1}) else {continue}
+                if narrow.contains(where:{gap(p,$0.0,$0.1)<0.65}) || onApproach(p,0.5) {continue}
                 if gateNear(p,u,2.1) || junction(p,i,1.2) || w.busStops.contains(where:{distance($0.p,p)<4}) || w.refuges.contains(where:{distance($0.centre,p)<8}) {return nil}
-                if RoadBridge.nearby(p) != nil || viewpoints.contains(where:{distance($0.p,p)<1.5}) {return nil}
+                if RoadBridge.nearby(p) != nil || viewpoints.contains(where:{distance($0.p,p)<1.5}) || shops.contains(where:{distance($0,p)<1}) {return nil}
                 return p
             }
             return nil
@@ -184,6 +205,7 @@ enum TownFurniture {
             }
         }
         for (i,r) in roads.enumerated() where !r.name.isEmpty && r.width>=5.4 && !empty.contains(r.name) && !SouthEstate.holds(r.points[r.points.count/2]) {
+            // Places on Chinnor Road and High Street in the path of a challenge target stay empty.
             let rate=busy[r.name] ?? 1.1, both=r.width>=6.8, step=5.7
             var left=step
             for (a,b) in zip(r.points,r.points.dropFirst()) {
@@ -200,9 +222,9 @@ enum TownFurniture {
                         if hatches.contains(where:{distance($0.p,p)<$0.half+8}) {continue}
                         let fits=[-2.3,-1.1,0,1.1,2.3].allSatisfy{x in [-0.92,0,0.92].allSatisfy{z in
                             let c=p+u*x+n*z
-                            return abs(w.streetRise(c)-0.05)<0.012 && w.clear(c)
+                            return abs(w.streetRise(c)-0.05)<0.012 && w.clear(c) && !onApproach(c,0.4)
                         }}
-                        guard fits, w.streetRise(p+n*1.35)>0.1, !path(p), !gateNear(p,u,4.2,8), !junction(p,i,7),
+                        guard fits, ![P(898.4,705.8),P(-272.1,-210.5)].contains(where:{distance($0,p)<4}), w.streetRise(p+n*1.35)>0.1, !path(p), !gateNear(p,u,4.2,8), !junction(p,i,7),
                               !w.busStops.contains(where:{distance($0.p,p)<14}), !w.refuges.contains(where:{distance($0.centre,p)<16}),
                               !viewpoints.contains(where:{distance($0.p,p)<6}), RoadBridge.nearby(p)==nil,
                               !parked.contains(where:{c in let d=c-p;return length(d)<5.5 || (!both && length(d)<11 && abs(dot(d,n))>1)}) else {continue}

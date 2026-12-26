@@ -79,7 +79,8 @@ enum Wellington {
                     failures.append("chimney")
                 }
             }
-            for j in r.homes {
+            // Those that WellingtonStreet.swift draws have other openings.
+            for j in r.homes where !LocalStreets.drawn.contains(first+i) {
                 let x=r.centre(j)
                 func hit(_ dx:Double,_ y:Double,_ kind:SurfaceKind) {
                     let p=r.edge(x+dx)

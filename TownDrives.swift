@@ -49,7 +49,7 @@ enum TownDrives {
                 w.surface(edge,0.05,paint);pads+=1
                 Areas.cover(edge)
                 gates.append(Gate(p:home.point(c,run),n:home.n))
-                if run>=5.5 && seed%5<2 {
+                if run>=5.5 && seed%5<2, !SplitBlocks.openings.values.contains(where:{TownFurniture.gap(home.point(c,run/2+0.15),$0.p,$0.p+$0.n*$0.run)<3.2}), ![-2.0,-1,0,1,2].contains(where:{TownFurniture.onApproach(home.point(c,run/2+0.15+$0),1.3)}) {
                     w.kerbSites.append(KerbCar.Site(p:home.point(c,run/2+0.15),u:seed%2==0 ? home.n:-home.n,shape:seed%3))
                 }
             }
