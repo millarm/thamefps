@@ -77,7 +77,7 @@ enum NorthStreet {
         // White double doors beside the corner.
         r.f.panel(0.75,0.03,1.3,-0.5,2.62,0xf3f1ec)
         for q in [0.44,1.06] {
-            r.light(r.f,r.world.residential.register(r.f,1.5,"street-kit/zen"),q,0.42,0.55,2.4,0.05,.salon)
+            r.light(r.f,r.world.residential.share(r.f,1.5,"street-kit/zen"),q,0.42,0.55,2.4,0.05,.salon)
             r.f.box(q,0.05,0.5,0.03,0.12,0.45,0xe6e4de)
         }
         for q in [0.70,0.80] {r.f.rod(r.f.pos(q,0.1,0.95),r.f.pos(q,0.1,1.3),0.015,0x8b8f94)}
@@ -162,7 +162,7 @@ enum NorthStreet {
         _=ground
         s.walls(h,0.5,pale,open:3.0)
         s.f.box(w/2,0.12,w,0.26,h-0.3,h,grey);s.f.box(w/2,0.1,w,0.22,3.0,3.35,grey)
-        for i in 0..<6 {let x=w*(Double(i)+0.5)/6;s.pane(s.f,s.world.residential.register(s.f,4.8,"street-kit/library"),x,w/6-0.12,3.6,6.1,2,1,grey,0.03,.hall)}
+        for i in 0..<6 {let x=w*(Double(i)+0.5)/6;s.pane(s.f,s.world.residential.share(s.f,4.8,"street-kit/library"),x,w/6-0.12,3.6,6.1,2,1,grey,0.03,.hall)}
         s.display(0.15,w*0.62,0.25,2.95,4,grey,.hall,riser:grey);s.display(w*0.82,w-0.15,0.25,2.95,1,grey,.hall,riser:grey)
         s.lobby(w*0.62,w*0.82,0.42,0.25,2.95,grey,grey,.hall,splay:0.15)
         s.f.sign("Thame Library",3.4,0.24,0.22,3.175,0xffffff,w*0.36,font:.init(name:"HelveticaNeue-Bold",size:18))

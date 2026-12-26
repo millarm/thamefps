@@ -415,11 +415,11 @@ def check():
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', NotGeoreferencedWarning)
         with rasterio.open('Streetscape.jpg') as src:
-            assert src.shape == (96*((len(atlas)+23)//24), 96*72)
-            for row in range((len(atlas)+23)//24):
-                cells = src.read(window=rasterio.windows.Window(0, row*96, 96*72, 96))
-                grey = cells.mean(axis=0).reshape(96,24,3,96)
-                for k, key in enumerate(atlas[row*24:row*24+24]):
+            assert src.shape == (96*((len(atlas)+35)//36), 96*108)
+            for row in range((len(atlas)+35)//36):
+                cells = src.read(window=rasterio.windows.Window(0, row*96, 96*108, 96))
+                grey = cells.mean(axis=0).reshape(96,36,3,96)
+                for k, key in enumerate(atlas[row*36:row*36+36]):
                     if key.isdigit():
                         continue
                     contrast = grey[:,k].std(axis=(0,2))
@@ -436,7 +436,7 @@ def check():
     check_kiosk(elevation)
     key = '766732854'
     j = atlas.index(key)
-    strip = rasterio.windows.Window(j % 24 * 288, j // 24 * 96, 288, 96)
+    strip = rasterio.windows.Window(j % 36 * 288, j // 36 * 96, 288, 96)
     tiles = read('Streetscape.jpg', strip)
     row = homes[key]
     a, b = np.array(row['a']), np.array(row['b'])

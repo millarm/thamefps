@@ -308,7 +308,7 @@ enum Cornmarket {
             let e=[f.pos(l-0.2,z+0.22,top),f.pos(r+0.2,z+0.22,top),f.pos(r+0.2,-0.05,top),f.pos(l-0.2,-0.05,top)]
             s.face([e[0],e[1],f.pos(r-0.9,0.02,high),f.pos(l+0.6,0.02,high)],tile,V(s.n.x*0.5,1,s.n.y*0.5))
             s.face([e[1],e[2],f.pos(r-0.9,0.02,high)],tile,V(0,1,0));s.face([e[3],e[0],f.pos(l+0.6,0.02,high)],tile,V(0,1,0));s.face(e,paint,V(0,-1,0))
-            s.pane(f,s.world.residential.register(f,1.6,"street-kit/corner"),(l+r)/2-0.1,2.0,0.75,2.15,3,1,paint,z+0.03,.property)
+            s.pane(f,s.world.residential.share(f,1.6,"street-kit/corner"),(l+r)/2-0.1,2.0,0.75,2.15,3,1,paint,z+0.03,.property)
             s.done()
         }
         // Crew Clothing: pink, with a dark beam and two gablets.

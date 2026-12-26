@@ -5,7 +5,7 @@ Code: `WellingtonStreet.swift`. Window sizes, door places, colours and heights a
 ## Seen in photographs
 
 - **Nos 13, 15 and 17** (the taller end of the terrace, 9500001001): cream paint, dark flint with white toothed surrounds, and orange paint, with the string course and arched sashes.
-- **Charter House, No. 14** (9000001040, upper part 9800000064): the street front with its two timbered gables, window counts, wide ground floor window, plinth and plaque, and the courtyard side in brick over cream render.
+- **Charter House, No. 14** (9000001040, upper part 9800000053): the street front with its two timbered gables, window counts, wide ground floor window, plinth and plaque, and the courtyard side in brick over cream render.
 - **The cottages beside it, Nos 10 and 12:** rubble end, timber frame filled with brick, white dormers and two of the doors. The far end is cut off in the photographs.
 - **Nos 2 to 8** (9000001046): the garden side only, at No. 2 and No. 8. Rubble, brick dressings, red tiles, stacks and the lower roof at No. 2.
 - **No. 19** (202840402): the garden front with four upper windows, bay, timber porch, slate roof and two stacks.

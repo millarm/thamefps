@@ -14,7 +14,7 @@ enum EastRoads {
 
     // MARK: Outlines
 
-    static let lacey=Row(P(1241.89,909.66),P(1225.07,890.04)), walker=Row(P(1230.62,954.9),P(1263.4,926.77))
+    static let lacey=Row(P(1240.5,908.3),P(1224.3,889.4)), walker=Row(P(1230.62,954.9),P(1263.4,926.77))
     static let slateHouse=Row(P(1345.15,684.66),P(1351.79,686.11)), clayHouse=Row(P(1336.06,682.68),P(1344.07,684.43))
     static let garageOne=Row(P(1335.26,670.63),P(1338.51,671.33)), garageTwo=Row(P(1344.2,672.55),P(1347.5,673.25))
     static let cottages=Row(P(581.27,539.04),P(596.04,552.55))

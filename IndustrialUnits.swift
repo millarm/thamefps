@@ -87,7 +87,7 @@ enum IndustrialUnits {
     /// Glass in one or more lights.
     static func pane(_ s:Shell,_ x:Double,_ width:Double,_ low:Double,_ high:Double,_ cols:Int,_ tint:Int,_ rows:Int=1,z:Double) {
         let parts=max(1,Int((width/2.7).rounded(.up))), each=width/Double(parts)
-        let probe=s.world.residential.register(Front(s.m,s.f.point(x,0),s.u),(low+high)/2,"street-kit/works")
+        let probe=s.world.residential.share(Front(s.m,s.f.point(x,0),s.u),(low+high)/2,"street-kit/works")
         for i in 0..<parts {s.pane(s.f,probe,x-width/2+each*(Double(i)+0.5),each,low,high,max(1,cols/parts),rows,tint,z)}
         s.f.box(x,z+0.05,width+0.08,0.12,low-0.05,low,tint)
     }

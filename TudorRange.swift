@@ -42,7 +42,7 @@ enum TudorRange {
     static func lights(_ s:Shell,_ x:Double,_ count:Int,_ low:Double,_ high:Double,label:Bool=true) {
         let each=0.52, width=(each+0.13)*Double(count)+0.13
         s.f.box(x,0.02,width+0.16,0.07,low-0.16,high+0.2,stone)
-        for i in 0..<count {s.pane(s.f,s.world.residential.register(s.f,3.2,"tudor/\(Shell.serial)"),x-width/2+0.13+each/2+Double(i)*(each+0.13),each,low,high,1,2,white,0.075)}
+        for i in 0..<count {s.pane(s.f,s.world.residential.share(s.f,3.2,"tudor/window"),x-width/2+0.13+each/2+Double(i)*(each+0.13),each,low,high,1,2,white,0.075)}
         s.f.box(x,0.07,width+0.2,0.14,low-0.16,low-0.06,ledge)
         if label {
             s.f.box(x,0.08,width+0.4,0.16,high+0.2,high+0.29,ledge)
@@ -96,7 +96,7 @@ enum TudorRange {
         // The two-storey stone bay under the gable.
         f.box(3.55,0.04,2.65,0.12,-0.5,5.45,stone);f.panel(3.55,0.105,2.5,2.75,3.15,ledge)
         for (lo,hi) in [(0.72,2.4),(3.45,5.1)] {for k in [-0.44,0.44] {
-            s.pane(f,s.world.residential.register(f,3.2,"tudor/bay"),3.55+k,0.78,lo,hi,2,2,white,0.11);f.box(3.55+k,0.15,0.88,0.12,lo-0.1,lo,ledge)
+            s.pane(f,s.world.residential.share(f,3.2,"tudor/bay"),3.55+k,0.78,lo,hi,2,2,white,0.11);f.box(3.55+k,0.15,0.88,0.12,lo-0.1,lo,ledge)
         }}
         shelf(s,3.55,2.8,5.5);f.box(3.55,0.12,2.8,0.2,2.95,3.05,ledge)
         // Upper windows, then the stone windows and doors below them.
@@ -104,7 +104,7 @@ enum TudorRange {
         door(s,6.95,cream,studs:false);door(s,14.45,white,studs:true)
         for x in [9.5,12.2] {
             f.box(x,0.04,2.25,0.12,-0.5,2.85,stone)
-            for k in [-0.4,0.4] {s.pane(f,s.world.residential.register(f,3.2,"tudor/low"),x+k,0.7,0.72,2.4,1,2,white,0.11)}
+            for k in [-0.4,0.4] {s.pane(f,s.world.residential.share(f,3.2,"tudor/low"),x+k,0.7,0.72,2.4,1,2,white,0.11)}
             f.box(x,0.15,1.75,0.12,0.62,0.72,ledge);shelf(s,x,2.45,2.95)
         }
         f.box(W/2,0.03,W,0.1,-0.7,0.28,stone);f.box(W/2,0.04,W,0.12,0.28,0.34,ledge)

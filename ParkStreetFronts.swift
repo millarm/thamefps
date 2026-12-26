@@ -85,10 +85,10 @@ enum ParkStreetFronts {
         for i in 0...count {s.f.box(x-width/2+0.05+Double(i)*(each+0.1),z+0.03,0.1,0.1,low,high,surround)}
         for i in 0..<count {s.pane(s.f,probe(s),x-width/2+0.1+each/2+Double(i)*(each+0.1),each,low,high,1,2,joinery,z)}
     }
-    static func probe(_ s:Shell)->Int {s.world.residential.register(s.f,3.2,"park-street/\(s.id)/\(Shell.serial)")}
+    static func probe(_ s:Shell)->Int {s.world.residential.share(s.f,3.2,"park-street/\(s.id)")}
     /// Windows on the garden side, which shows from Elms Park.
     static func backs(_ s:Shell,_ depth:Double,_ count:Int,_ heights:[(Double,Double)]) {
-        let c=s.at(s.w/2,depth,0), g=Front(s.m,P(c.x,c.z),-s.u), pr=s.world.residential.register(g,3.2,"park-back/\(s.id)")
+        let c=s.at(s.w/2,depth,0), g=Front(s.m,P(c.x,c.z),-s.u), pr=s.world.residential.share(g,3.2,"park-back/\(s.id)")
         for i in 0..<count {for (lo,hi) in heights {
             let x=s.w*((Double(i)+0.5)/Double(count)-0.5)
             s.pane(g,pr,x,1.05,lo,hi,2,2,joinery,0.02);g.box(x,0.08,1.2,0.15,lo-0.08,lo,joinery)

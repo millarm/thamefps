@@ -11,10 +11,10 @@ enum Priestend {
     static let gold=0xc9994f, pale=0xb6a993, rubble=0xb3a998, dressed=0xd9c9a4, slates=0x7f786a
     static let white=0xeeeae0, black=0x26262a, red=0x9f4f37, orange=0xb06548, clay=0x6c463a, moss=0x4d453c
     static let lead=0x4b4a46, oak=0x33302d, render=0xeee9df, sand=0xd2bd93, hung=0x8a4735, tiles=0x7f5a47, buff=0xb5945f, straw=0x9c8762, grey=0x857a66
-    static let gatehouse=1236327007, lodge=1236327912, house=1235776209, houseWing=9800000035, chapel=1235776212, solar=1235776213
-    static let stribblehills=9000000217, corner=9610000507, two=9000000208, twoWing=9800000037, farmhouse=9630000007, barn=9630006007
+    static let gatehouse=1236327007, lodge=1236327912, house=1235776209, houseWing=9800000030, chapel=1235776212, solar=1235776213
+    static let stribblehills=9000000217, corner=9610000507, two=9000000208, twoWing=9800000032, farmhouse=9630000007, barn=9630006007
     static let ten=Lodges.first+6, fourteen=Lodges.first+7, rycote=9000000201, rycoteGarage=9000000202
-    static let weslans=9000000162, crendon=9000000169, midways=9000000213, midwaysWing=9800000038
+    static let weslans=9000000162, crendon=9000000169, midways=9000000213, midwaysWing=9800000033
 
     static func draw(_ b:Building,_ w:World)->Bool {
         switch b.id {
@@ -517,7 +517,7 @@ enum Priestend {
         let b=p.back(7.9,wide,-6.6);b.studs(0.1,b.w*0.75,0.2,2.3,oak,1.0,z:0.04);b.casement(5.4,1.5,1.0,1.9,3,1,2,0x9fb0a0);b.door(b.w-3.0,0.9,2.0,0x9fb7a8,white,light:false)
         // The white framed garden room behind the link.
         let h=p.back(2.0,8.0,-7.4), glass=0xe9ece6
-        for x in stride(from:0.5,to:6,by:1.0) {h.pane(h.f,w.residential.register(Front(h.m,h.f.point(x,3.6),h.u),1.4,"street-kit/garden-room"),x,0.98,0.35,2.2,1,1,glass,3.6)}
+        for x in stride(from:0.5,to:6,by:1.0) {h.pane(h.f,w.residential.share(Front(h.m,h.f.point(x,3.6),h.u),1.4,"street-kit/garden-room"),x,0.98,0.35,2.2,1,1,glass,3.6)}
         h.f.box(3,3.55,6,0.12,-0.5,0.35,red);h.face([h.f.pos(-0.1,3.75,2.2),h.f.pos(6.1,3.75,2.2),h.f.pos(6.1,0,3.7),h.f.pos(-0.1,0,3.7)],0xaebcc0,up)
         s.done()
     }

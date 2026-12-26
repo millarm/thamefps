@@ -75,7 +75,7 @@ enum ReflectionAtlas {
         renderer.scene=scene
         renderer.pointOfView=camera
         for shop in [false,true] {
-            let size=shop ? 512:96, columns=shop ? 4:24, levels=shop ? 4:3
+            let size=shop ? 512:96, columns=shop ? 4:36, levels=shop ? 4:3
             let desc=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.rgba8Unorm,
                 width:size*columns*3,height:size*3,mipmapped:true)
             desc.mipmapLevelCount=levels

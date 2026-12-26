@@ -76,7 +76,7 @@ enum RooksLane {
         case garages:shed(w,garages,southern,21,27.2,-1,5.2,2.3,4.0)
         case 9000001106:dorchesterSouth(w)
         case 9000001109:dorchesterCourt(w)
-        case 9000001107,9800000065:break   // Drawn with the houses that it joins.
+        case 9000001107,9800000054:break   // Drawn with the houses that it joins.
         case lockups[0],lockups[1],lockups[2]:lockupRow(w,lockups.firstIndex(of:b.id)!)
         case 9000001110:shed(w,b.id,lockup,0,8,0,6,2.45,4.4,hip:2.6)
         case 9000001111:dorchesterYard(w)
@@ -845,7 +845,7 @@ enum RooksLane {
         s.f.box(6.4,0.03,4.5,0.1,-0.4,3.2,0x4a5a68)
         for i in 0..<6 {
             let x=4.55+0.74*Double(i);s.f.panel(x,0.09,0.7,0.02,3.1,blue)
-            s.light(s.f,s.world.residential.register(s.f,2,"street-kit/workshop"),x,0.54,2.05,2.9,0.11,.reception)
+            s.light(s.f,s.world.residential.share(s.f,2,"street-kit/workshop"),x,0.54,2.05,2.9,0.11,.reception)
             s.f.box(x,0.1,0.56,0.02,0.25,1.85,s.shade(blue,0.88))
         }
         s.casement(1.8,1.7,1.0,2.2,2,1,1,white,sill:0x7d6a5a);s.f.box(1.8,0.05,2.2,0.08,2.55,3.05,0x27477e)

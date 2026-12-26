@@ -31,7 +31,7 @@ enum Terraces {
         case 9000000245:farm(w)
         // The rear parts of three outlines and of the stepped row, drawn with
         // the houses above.
-        case 9800000012,9800000045,9800000059,9610000012:break
+        case 9610000012:break
         default:return false
         }
         return true

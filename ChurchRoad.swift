@@ -9,7 +9,7 @@ import simd
 /// from outside, z towards the viewer.
 enum ChurchRoad {
     typealias Plan=Priestend.Plan
-    static let barn=1320049195, court=986599802, offices=986599801, row=9000000259, rowRear=9800000042
+    static let barn=1320049195, court=986599802, offices=986599801, row=9000000259, rowRear=9800000037
     static let cottage=9630006012, cottageEnd=9630018012, cottageRear=9630000012, cottageYard=9630012012
     static let black=0x26262a, white=0xeeeae0, render=0xeee9df, stone=0xa98b65, dressed=Priestend.dressed
     static let brick=0x98533d, red=0xa05039, grey=0x947968, infill=0xc18961, slate=0x4e5056, tile=0x704739, oldTile=0x774736

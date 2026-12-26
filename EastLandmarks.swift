@@ -154,7 +154,7 @@ enum EastLandmarks {
                 g.face([g.at(-0.05,-0.03,h),g.at(g.w+0.05,-0.03,h),g.at(m,-0.03,top+0.1)],ashlar,g.out)
                 for d in [-1.0,1] {
                     g.board(P(m+d*(m+0.15),h-0.02),P(m,top+0.2),0.1,0.17,0.3,0xcdbb92)
-                    g.f.panel(m+d*0.45,0.02,0.88,0.05,2.15,0x2a4b9b);g.light(g.f,w.residential.register(g.f,1.4,"street-kit/christchurch"),m+d*0.45,0.6,0.35,2.0,0.04,.hall)
+                    g.f.panel(m+d*0.45,0.02,0.88,0.05,2.15,0x2a4b9b);g.light(g.f,w.residential.share(g.f,1.4,"street-kit/christchurch"),m+d*0.45,0.6,0.35,2.0,0.04,.hall)
                     g.window(m+d*1.23,0.32,0.95,2.0,1,1,white,sill:0xcdbb92)
                 }
                 fan(g,m,0.92,2.15,0.82,0.02,glass);ring(g,m,0.92,2.15,0.82,-0.08,0.02,0.05,[white]);ring(g,m,0.92,2.15,0.82,0.03,0.27,0.04,[0xcdbb92,ashlar],15)

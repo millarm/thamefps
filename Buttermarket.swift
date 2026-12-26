@@ -47,7 +47,7 @@ enum Buttermarket {
             s.gable(l+0.05,l+h-0.05,5.0,8.35,6.5,dark,cream,boards:cream,z:0.1,over:0.12)
             s.band(l+0.05,l+h-0.05,4.86,0.15,0x2e2a28,out:0.16)
             s.casement(l+h*0.5,1.35,3.45,4.65,2,1,2,wood,sill:wood)
-            s.pane(s.f,s.world.residential.register(s.f,6.4,"street-kit/attic"),l+h*0.5,0.85,6.15,6.85,1,1,joinery,0.12)
+            s.pane(s.f,s.world.residential.share(s.f,6.4,"street-kit/attic"),l+h*0.5,0.85,6.15,6.85,1,1,joinery,0.12)
         }
         for x in [0.08,h,w-0.08] {s.pipe(x,x==h ? 3.35:0,4.9)}
         s.f.rod(s.f.pos(h,0.1,3.35),s.f.pos(0.1,0.1,3.2),0.04,ink)

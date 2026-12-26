@@ -55,7 +55,7 @@ enum HighStreetWest {
                 LocalStreets.pave(w,[s,t,edge(t),edge(s)],0.156,0x797977,.stone)
             }
         }
-        pavement(maltA,churchA);pavement(churchA,churchB);pavement(crukeA,crukeB);pavement(townA,townB)
+        pavement(maltA,maltB);pavement(churchA,churchB);pavement(crukeA,crukeB);pavement(townA,townB)
         pavement(fiftyA,fiftyB);pavement(fiftyB,pairA);pavement(pairA,pairB);pavement(clubB,clubA)
         // Keep the bike off the steps and the bay windows.
         let t=normalize(townB-townA), o=P(-t.y,t.x)
@@ -92,10 +92,10 @@ enum HighStreetWest {
 
     // MARK: The Malt House, No. 27
 
-    static let maltA=P(-176.3,-144.9), churchA=P(-191.1,-154.0), maltEnd=P(-181.7,-132.6)
+    static let maltA=P(-174.5,-146.0), maltB=P(-191.5,-153.5), churchA=P(-191.1,-154.0), maltEnd=P(-180.6,-132.3)
     static func maltHouse(_ w:World) {
-        let base=level(w,maltA,churchA), party=maltEnd-maltA, d=6.7, eave=3.7, peak=6.45
-        let s=shell(w,malt,maltA,churchA,base,side:party), f=s.f, L=s.w
+        let base=level(w,maltA,maltB), party=maltEnd-maltA, d=6.7, eave=3.7, peak=6.45
+        let s=shell(w,malt,maltA,maltB,base,side:party), f=s.f, L=s.w
         s.walls(eave,d,brown,side:rubble);s.roof(eave,peak,d,mossy,rubble,over:0.22,ridge:0.58)
         // Rubble below, with the brick rising round the openings.
         s.band(0.35,L,-0.7,1.45,rubble,out:0.014)

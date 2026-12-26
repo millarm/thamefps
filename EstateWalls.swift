@@ -49,7 +49,7 @@ enum EstateWalls {
         }
     }
     static let rebuilt:Set<Int>=[503730818,503730817,734236349,734236350,734236351,734236497,734236498,734236499,734236218,
-        9000000231,9000000178,9000000180,9000000181,9630000003,9630018003,9630024003,9316596709,9000000031,9701000017,9000000413,9000000416,9000000418,9324972591,
+        9000000231,9000000178,9000000180,9000000181,9630000003,9630018003,9630024003,9316596709,9000000031,9701000017,9000000418,9324972591,
         804895525,804895325,804895324,804893523,804893524,860289818,860289819,9000000569,9307247193]
     /// The game's own planting, paths and porches belong to the old fronts.
     static func clear(_ fronts:inout [Int:Home]) {
@@ -88,8 +88,6 @@ enum EstateWalls {
         case yeatesEast:yeatesGarage(w,b.id,yeatesMid,4.4,9.6,6.6,[(1.75,2.3),(4.7,2.3)],0xd9d0b4)
         case yeatesWest:yeatesGarage(w,b.id,yeatesSouth,5.4,10.4,5.0,[(2.55,4.3)],0x39503f)
         case 9000000031:yeatesBoarded(w)
-        case 9000000413:goffe(w,b.id,P(876.7,13.1),P(882.8,27.0))
-        case 9000000416:goffe(w,b.id,P(887.7,27.4),P(893.4,40.2))
         case 9000000418:goffe(w,b.id,P(903.4,35.8),P(897.7,54.0),deep:8.4,red:brown)
         case 9324972591:pitched(w,b.id,P(894.7,42.8),P(894.6,48.0),4.8,[0x33473a],wall:brown,tile:warm,gable:true,wide:4.3)
         case rupertPair:rupertGarages(w)

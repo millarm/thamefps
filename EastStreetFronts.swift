@@ -25,7 +25,7 @@ enum EastStreetFronts {
         }
         s.door(4.5,0.92,2.45,0x26334a,joinery);s.band(0,s.w,2.85,0.12,brick,out:0.03)
         // The end that shows from the road, beside the yard.
-        let g=Front(s.m,s.a+s.u*s.w+s.back*(D/2),s.back), probe=w.residential.register(g,3.2,"east-street/16")
+        let g=Front(s.m,s.a+s.u*s.w+s.back*(D/2),s.back), probe=w.residential.share(g,3.2,"east-street/16")
         for (x,lo,hi) in [(-2.6,3.4,4.8),(2.6,3.4,4.8),(-2.6,0.9,2.3)] {s.pane(g,probe,x,1.0,lo,hi,2,2,joinery,0.02);g.box(x,0.08,1.2,0.15,lo-0.09,lo,brick)}
         s.chimney(1.0,D/2,5.5,8.4,2);s.chimney(s.w-1.0,D/2,5.5,8.4,2)
         s.done()

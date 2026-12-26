@@ -7,9 +7,14 @@ import simd
 /// above the pavement. All lengths are in metres.
 final class Shell {
     enum Head {case plain, brick, arch, trim}
-    let world:World, m:Batch, a:P, u:P, n:P, back:P, w:Double, f:Front, e:Elevation, base:Double, id:Int
-    private let probe:Int
-    static var serial=0
+    let world:World, m:Batch, a:P, u:P, n:P, back:P, w:Double, f:Front, base:Double, id:Int
+    /// The view that the panes reflect. A wall without panes needs none.
+    private lazy var probe:Int={
+        let held=m.offset;m.offset=base;defer {m.offset=held}
+        let view=Front(m,a+u*(w/2),u)
+        return w<26 ? world.residential.share(view,3.2,"street-kit/wall"):world.residential.register(view,3.2,"street-kit/wall")
+    }()
+    lazy var e=Elevation(f:f,world:world,probe:probe)
     /// `side` points along the party walls, away from the street.
     init(_ world:World,_ id:Int,_ a:P,_ b:P,side:P?=nil,rise:Double=0.19) {
         self.world=world;self.id=id;self.a=a
@@ -21,9 +26,6 @@ final class Shell {
         base=world.survey.height((a+b)/2)+rise
         m.offset=base
         f=Front(m,a,b-a)
-        Shell.serial+=1
-        probe=world.residential.register(Front(m,(a+b)/2,b-a),3.2,"street-kit/\(Shell.serial)")
-        e=Elevation(f:f,world:world,probe:probe)
     }
     func done() {m.offset=0}
     /// A point `d` metres behind the front, along the party walls.
@@ -182,7 +184,7 @@ final class Shell {
         func q(_ p:P)->P {f.point(p.x,p.y)}
         for (i,(s,t)) in zip(pts,pts.dropFirst()).enumerated() {
             let a=q(s), b=q(t), len=distance(a,b)
-            let g=Front(m,(a+b)/2,b-a), pr=world.residential.register(g,(low+high)/2,"street-kit/bay",depth:0.4)
+            let g=Front(m,(a+b)/2,b-a), pr=world.residential.share(g,(low+high)/2,"street-kit/bay",depth:0.4)
             g.panel(0,0,len+0.01,low-skirt,low,frame)
             g.panel(0,0,len+0.01,high,high+0.16,frame)
             pane(g,pr,0,len,low,high,i==1 ? cols:max(1,cols/3),rows,frame,0.01,display)
@@ -252,7 +254,7 @@ final class Shell {
         let s0=x0+splay, s1=x1-splay
         for (p,q) in [(P(x0,0.02),P(s0,-depth)),(P(s1,-depth),P(x1,0.02))] {
             let a=f.point(p.x,p.y), b=f.point(q.x,q.y), len=distance(a,b)
-            let g=Front(m,(a+b)/2,b-a), pr=world.residential.register(g,1.5,"street-kit/lobby",depth:0.3)
+            let g=Front(m,(a+b)/2,b-a), pr=world.residential.share(g,1.5,"street-kit/lobby",depth:0.3)
             g.panel(0,0,len,-0.6,low,riser ?? frame);pane(g,pr,0,len,low,high,1,1,frame,0.01,kind)
         }
         let x=(x0+x1)/2, width=s1-s0

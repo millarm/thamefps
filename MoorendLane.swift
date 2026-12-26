@@ -11,7 +11,7 @@ enum MoorendLane {
     typealias House=BellLaneFronts.House
     static let white=0xeee9df, joinery=0xf3f1ec, black=0x26262a, lead=0x3a3633, red=0xa65a3f, stone=0xb3a998
     static let tiles=0x774736, moss=0x704739, brown=0x554847, slate=0x4e5056, wood=0x55331f
-    static let palace=9000000191, fourteen=9000000144, store=9317841973, pair=9317921961, redCow=9315781271, redCowWing=9800000074, shed=9800000191
+    static let palace=9000000191, fourteen=9000000144, store=9317841973, pair=9317921961, redCow=9315781271, redCowWing=9800000063, shed=9800000191
     static let lane=RooksLane.Row(P(154.15,-264.75),P(167.29,-274.58)), drive=RooksLane.Row(P(177.1,-262.4),P(174.75,-254.35))
     static let road=RooksLane.Row(P(-19.69,-606.03),P(-14.82,-620.34))
 

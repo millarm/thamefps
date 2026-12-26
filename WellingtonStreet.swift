@@ -16,7 +16,7 @@ enum WellingtonStreet {
     static let moss=0x554847, slate=0x494850, clay=0x854d3d, rust=0x704739
 
     static let upper=Wellington.first+1
-    static let backs=9000001046, charter=9000001040, charterAnnexe=9800000064, nineteen=202840402, cottages=9000001006, slab=9000001014
+    static let backs=9000001046, charter=9000001040, charterAnnexe=9800000053, nineteen=202840402, cottages=9000001006, slab=9000001014
     static let corner=9321952908, cornerGarage=9322007895
     static let southRange=9000001034, timbered=9322358003, alleyHouse=9000000791, yardBlock=9320262946, whiteEnd=9000000652
     static let takeaway=9000000789, endGarage=9000000788, garages=9800000201, workshop=9800000202

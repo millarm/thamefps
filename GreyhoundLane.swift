@@ -70,7 +70,7 @@ enum GreyhoundLane {
     }
     /// Dark plate glass, one light after another.
     static func glass(_ s:Shell,_ x0:Double,_ x1:Double,_ low:Double,_ high:Double,_ lights:Int,_ frame:Int,_ kind:WindowDisplay = .reception,z:Double=0.02,rows:Int=1) {
-        let step=(x1-x0)/Double(lights), pr=s.world.residential.register(Front(s.m,s.f.point((x0+x1)/2,max(z,0)),s.u),1.6,"street-kit/greyhound")
+        let step=(x1-x0)/Double(lights), pr=s.world.residential.share(Front(s.m,s.f.point((x0+x1)/2,max(z,0)),s.u),1.6,"street-kit/greyhound")
         for i in 0..<lights {s.pane(s.f,pr,x0+step*(Double(i)+0.5),step,low,high,1,rows,frame,z,kind)}
     }
     static func pipe(_ s:Shell,_ x:Double,_ high:Double) {s.pipe(x,-0.3,high,dark)}

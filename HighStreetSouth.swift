@@ -179,7 +179,7 @@ enum HighStreetSouth {
         hooded(s,1.45,0.85,3.7,5.2);hooded(s,4.25,0.95,3.7,5.25);hooded(s,7.6,1.08,3.75,5.4)
         // One sash between two narrow ones.
         s.window(4.25,1.9,0.8,2.72,1,1,joinery)
-        for (x,k) in [(3.54,2),(4.25,3),(4.96,2)] {s.pane(f,w.residential.register(f,1.7,"street-kit/triple"),x,k==3 ? 0.88:0.44,0.84,2.7,k,4,joinery,0.05)}
+        for (x,k) in [(3.54,2),(4.25,3),(4.96,2)] {s.pane(f,w.residential.share(f,1.7,"street-kit/triple"),x,k==3 ? 0.88:0.44,0.84,2.7,k,4,joinery,0.05)}
         s.plinth(0.34,black)
         s.door(1.45,0.92,2.6,black,cream,step:0.16,room:.home)
         f.circle(5.88,0.02,2.68,0.215,0xe8eef4);f.circle(5.88,0.026,2.68,0.195,0x2f78b8);f.sign("FRANK H KIRBY",0.3,0.045,0.034,2.7,0xf2f4f6,5.88)

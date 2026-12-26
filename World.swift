@@ -1476,7 +1476,7 @@ final class World {
         try water.install(scene,waterURL,sunlight)
         triangles+=water.triangles
         if CommandLine.arguments.contains("--bake-homes") {
-            try residential.bake(scene,sunlight,columns:24,size:96,file:"Streetscape.jpg")
+            try residential.bake(scene,sunlight,columns:36,size:96,file:"Streetscape.jpg")
             try JSONEncoder().encode(residential.probes.map(\.name)).write(to:URL(fileURLWithPath:"Streetscape.json"),options:.atomic)
         } else if CommandLine.arguments.contains("--bake-glass") {
             try glazing.bake(scene,sunlight)
