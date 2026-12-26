@@ -1,6 +1,6 @@
 {
   "766733134": {"shapes": ["gable 0 6.2 brick", "gable 9 14.9 brick", "canopy 1", "chimney 1"], "basis": "viewed", "wall": "#a65a3f"},
-  "766734338": {"wall": "#b97450", "roof": "#554847", "upper": "boarding", "upperColour": "#e7e4d9", "shapes": ["canopy 1"], "basis": "viewed"},
+  "766734338": {"faces": "e", "homes": 2, "wall": "#b97450", "roof": "#554847", "upper": "boarding", "upperColour": "#e7e4d9", "shapes": ["canopy 1"], "basis": "viewed"},
   "766734339": {"wall": "#b97450", "roof": "#554847", "upper": "boarding", "upperColour": "#e7e4d9", "shapes": ["piers"], "basis": "viewed"},
   "766734522": {"wall": "#b97450", "roof": "#554847", "shapes": ["panel 0 4.6"], "basis": "viewed", "cut": 0},
   "766734523": {"wall": "#b97450", "roof": "#554847", "upper": "boarding", "upperColour": "#e7e4d9", "shapes": ["chimney 1", "piers"], "basis": "viewed"},
