@@ -41,6 +41,8 @@ height[old] = first[old] = 0
 # Position and size read from the raised cells, doors from the street views.
 # "u" runs along the ridge, or along the longer side of a pyramid roof.
 SEEN = [
+    # A double garage in front of a house on Overton Drive. Lidar shows its gable.
+    dict(p=[978.1, -138.6], u=[-.407, .913], l=6.0, w=5.4, eave=2.4, ridge=3.6, roof='long', use='garage', doors=1, side=0, apron=5, wide=True, paint='#2b3550'),
     # A deep garage in front of a house on Bannister Road, with one wide door.
     dict(p=[1381.7, 451.0], u=[.572, .82], l=8.8, w=5.7, eave=2.35, ridge=4.4, roof='long', use='garage', doors=1, side=0, apron=3, wide=True, paint='#6d4030'),
     # Between two houses at the end of Hunt Road, with a pair of dark doors.

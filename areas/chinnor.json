@@ -31,7 +31,7 @@
   "766651958": {"wall": "#a65a3f", "roof": "#554847", "shapes": ["face 0 12.17 #e8e5da", "chalet"], "basis": "viewed"},
   "766651959": {"wall": "#a65a3f", "roof": "#554847", "shapes": ["face 0 12.38 #e8e5da", "chalet"], "basis": "viewed"},
   "766651858": {"wall": "#a65a3f", "roof": "#554847", "shapes": ["face 0 12.20 #e8e5da", "chalet"], "basis": "viewed"},
-  "766651751": {"wall": "#a65a3f", "roof": "#554847", "shapes": ["face 0 12.21 #e8e5da", "chalet"], "basis": "inferred"},
+  "766651751": {"wall": "#a65a3f", "roof": "#554847", "shapes": ["face 0 12.21 #e8e5da", "chalet"], "basis": "viewed"},
   "766651749": {"shapes": ["upper 0.00 8.80 #e8e5da"], "basis": "viewed"},
   "766651859": {"shapes": ["porch 1"], "basis": "viewed"},
   "766651860": {"shapes": ["upper 6.52 12.15 #e8e5da", "porch 2"], "basis": "viewed"},
