@@ -15,7 +15,7 @@ import simd
 ///
 ///     lean 3.4 8.6         tiled lean-to roof on brackets, at the height of the door head
 ///     lean 0 8.9 gable     the same with a small slate gable above the front door
-///     garage 6.8           garage door, with its middle at that distance
+///     garage 6.8           garage door, with its middle at that distance; "dark" after it paints the leaf black
 ///     flats                three storeys, with white panels between the windows of two bays
 ///     courses              thin dark courses across a Victorian front
 ///     dressed              red brick corners and window surrounds on paler brick
