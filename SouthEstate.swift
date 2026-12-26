@@ -15,11 +15,11 @@ enum SouthEstate {
     static func numbers(_ s:String)->[Double] {s.split(whereSeparator:{$0==" " || $0=="\n"}).map{Double($0)!}}
     static func points(_ a:[Double])->[P] {(0..<a.count/2).map {(i:Int)->P in P(a[i*2],a[i*2+1])}}
     static let land=SouthEstateData.land.map{points(numbers($0))}
-    static func holds(_ p:P)->Bool {p.x>40 && p.x<1040 && p.y>820 && p.y<1295 && land.contains{thame_export.inside(p,$0)}}
+    static func holds(_ p:P)->Bool {p.x>40 && p.x<1040 && p.y>820 && p.y<1295 && land.contains{Thame.inside(p,$0)}}
 
     /// Ground for the bike: the estate, and the verges that join it to the town.
     static let reach=SouthEstateData.open.map{points(numbers($0))}
-    static func opens(_ p:P)->Bool {p.x>20 && p.x<1080 && p.y>780 && p.y<1330 && reach.contains{thame_export.inside(p,$0)}}
+    static func opens(_ p:P)->Bool {p.x>20 && p.x<1080 && p.y>780 && p.y<1330 && reach.contains{Thame.inside(p,$0)}}
 
     struct House {
         let id:Int, kind:Character, middle:P, width,depth:Double, n:P, wall,tile:Int, upper:Int?, homes,gables:Int, doors:[Double], seed:Int
@@ -71,7 +71,7 @@ enum SouthEstate {
         }
         if built {return false}
         // The crown and the lower branches reach over a road that is this close.
-        return ![P(0,0),P(1.8,0),P(-1.8,0),P(0,1.8),P(0,-1.8)].contains {(d:P)->Bool in solid.contains{thame_export.inside(p+d,$0)}}
+        return ![P(0,0),P(1.8,0),P(-1.8,0),P(0,1.8),P(0,-1.8)].contains {(d:P)->Bool in solid.contains{Thame.inside(p+d,$0)}}
     }
     static func triangles(_ s:String)->[[P]] {
         let p=points(numbers(s))
