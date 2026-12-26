@@ -218,8 +218,8 @@ enum TownFurniture {
             }
         }
         for (i,r) in roads.enumerated() where !r.name.isEmpty && r.width>=5.4 && !empty.contains(r.name) && !SouthEstate.holds(r.points[r.points.count/2]) {
-            // Two places in the path of a challenge target stay empty, and three that the test cameras use.
-            let open=[P(898.4,705.8),P(-272.1,-210.5),P(163.7,-26.8),P(449.7,-515.9),P(-215.1,-172.7)]
+            // Two places in the path of a challenge target stay empty, and five that the test cameras use.
+            let open=[P(898.4,705.8),P(-272.1,-210.5),P(163.7,-26.8),P(449.7,-515.9),P(-215.1,-172.7),College.at(107.5,30.15),P(362.1,331.9)]
             let rate=busy[r.name] ?? 1.1, both=r.width>=6.8, step=5.7
             var left=step
             for (a,b) in zip(r.points,r.points.dropFirst()) {

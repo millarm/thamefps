@@ -980,7 +980,7 @@ if CommandLine.arguments.contains("--test") {
             ("greyhound",Greyhound.entry-Greyhound.u*4.76+Greyhound.n*11.52,Greyhound.entry-Greyhound.u*4.76,1.67,0.248),
             ("glorias",Greyhound.cafe(0,5.69),Greyhound.cafe(0,0),1.68,0.128),
             ("cafe-return",Greyhound.cafe(0.13,2.38),Greyhound.cafe(2.12,0.4),1.63,-0.051),
-            ("cammack",Greyhound.cafe(5.58,5.78),Greyhound.cafe(7.3,0),1.68,0.185),
+            ("cammack",GreyhoundLane.shop(3.4,6),GreyhoundLane.shop(3.4,0),1.68,0.1),
             ("greyhound-court",P(11.13,-40.64),P(4.32,-42.57),1.67,0.171),
             ("walk-in",Greyhound.at(-4.3),Greyhound.at(4),1.67,0.125),
             ("walk-out",Greyhound.at(9.8),Greyhound.at(0),1.67,0.018),

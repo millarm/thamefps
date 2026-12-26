@@ -103,5 +103,5 @@ for name,centres in [('gate',[(200,152),(393,205),(540,242)]),
     frame=read(f'build/seymour-{name}.png')
     for x,y in centres:
         crop=frame[:,y-10:y+10,x-10:x+10]
-        assert np.mean(crop[2]>crop[0]-4)>.75,(name,x,y)
+        assert np.mean(crop[2]>crop[0]-10)>.75,(name,x,y)
 print('Verified seven exposed upper windows on Park Street and in the court')

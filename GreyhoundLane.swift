@@ -290,8 +290,10 @@ enum GreyhoundLane {
     // MARK: Greyhound Walk
 
     /// x runs along the walk from the café towards Waitrose, z towards the walk.
+    static let near=P(8.21,-48.9), far=P(16.38,-68.98)
+    static func shop(_ x:Double,_ z:Double)->P {let u=normalize(far-near);return near+u*x+P(-u.y,u.x)*z}
     static func walk(_ w:World,_ b:Building) {
-        let o=P(8.21,-48.9), end=P(16.38,-68.98), u=normalize(end-o), n=P(-u.y,u.x)
+        let o=near, end=far, u=normalize(end-o), n=P(-u.y,u.x)
         func p(_ x:Double,_ z:Double)->P {o+u*x+n*z}
         let s=Shell(w,b.id,o,end), E=5.15, R=8.35, ridge = -3.5, base=s.base, up=V(0,1,0)
         // Everything shares one roof; the ground falls a metre along the walk.
