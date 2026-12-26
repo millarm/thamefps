@@ -1266,7 +1266,9 @@ An eleventh round corrects about 40 more entries from street views compared by e
 
 A twelfth round gives fronts to ten homes that had none, so they were drawn as plain boxes. They are three buildings on Rooks Lane, one each on Queen's Road, Griffin Road, Aylesbury Road, Oxford Road, Chestnut Avenue and Cedar Crescent, and a block at Orchard Close. Each was seen from the road and compared by eye, some of them only in a blurred view. Colours, door positions and the number of homes in a block are estimates. The Griffin Road building is really open underneath, which is drawn as a wall. That left 2,021 entries resting on a view and 392 inferred.
 
-A thirteenth round moves the last five outlines that the automatic comparison had to leave, by one to two and a half metres, and the terrace between two of them. Their new positions were read from the 2022 lidar. Two of the moved buildings then stood on mapped footpaths, near Fleetwood Way and Pearce Way. The lidar shows open ground beside each, so [map.py](map.py) bends those paths by up to 1.8 m to run there. The same surface shows that a plain box off Onslow Drive is two detached houses, and one on Glenham Road is a house with a low block at each end, probably garages. Both are now divided, and a bungalow on Chestnut Avenue has a front and a garage door. Which way the Onslow Drive houses face comes from a blurred street view, and the Glenham Road front is inferred. Of the 2,418 entries, 2,025 now rest on a view and 393 are inferred.
+A thirteenth round moves the last five outlines that the automatic comparison had to leave, by one to two and a half metres, and the terrace between two of them. Their new positions were read from the 2022 lidar. Two of the moved buildings then stood on mapped footpaths, near Fleetwood Way and Pearce Way. The lidar shows open ground beside each, so [map.py](map.py) bends those paths by up to 1.8 m to run there. The same surface shows that a plain box off Onslow Drive is two detached houses, and one on Glenham Road is a house with a low block at each end, probably garages. Both are now divided, and a bungalow on Chestnut Avenue has a front and a garage door. Which way the Onslow Drive houses face comes from a blurred street view, and the Glenham Road front is inferred. That left 2,025 entries resting on a view and 393 inferred.
+
+A fourteenth round removes five buildings that are not there. A comparison of every outline with the 2022 lidar found 45 with a drawn height the surface does not support. Thirty-nine are the new estate in the south-east, which is newer than the survey, and one is a low garage block already drawn low. Of the other five, two on Hampden Avenue are front gardens in current street views, one by Phoenix Court is an open yard and one off Old Union Way is a paved pad. A low block in the next garden on Hampden Avenue is not there either. [lost_houses.py](lost_houses.py) leaves them out. The fifth, on the school site, is a building newer than the survey, so it stays. A pair on Hampden Avenue now faces its street. Of the 2,417 entries, 2,025 now rest on a view and 392 are inferred.
 
 ### Houses moved to their surveyed positions
 
@@ -1351,7 +1353,7 @@ These were compared by eye with street views. The gaps and wall lines were read 
 - **Lea Park.** Sheds covered the front doors at (922, -4) and (914, -2). A gabled garage and a lean-to garage replace them. The first is a room with a window in the street view.
 - **Overton Drive.** The garage buildings at (968, -124) and (971, -111) have doors.
 
-`drive_cars.py` now looks beside the door that `areas/` gives a house, not the generated one, and leaves out houses with a projecting porch. That changes the cars on driveways from 22 to 21.
+`drive_cars.py` now looks beside the door that `areas/` gives a house, not the generated one, and leaves out houses with a projecting porch. That changes the cars on driveways from 22 to 21. Two more appeared on Hampden Avenue when the false buildings there were removed.
 
 ### Outlines larger than the houses in them
 
@@ -1417,7 +1419,7 @@ Many streets run beside a tall hedge that belongs to a side garden, a works or a
 
 Three stretches were compared by eye with Google Street View (April 2026 where dated). Nothing was measured, traced or saved into the project. On Towersey Road, Garden City and Kingsey Road the hedge is on the right side of the street and about the right height. One difference remains. The works side of Garden City has a crash barrier in front of a lower hedge.
 
-Nine more hedges, about 90 m in all on Hunt Road, Victoria Mead, Sycamore Drive, Cheshire Road, Chestnut Avenue, Croft Close, Moreton Lane, Onslow Drive and Langdale Road, were seen in street views but do not show clearly in the grid. Their lines and heights are estimates. A strip on Aylesbury Road that the survey reads as a hedge is a brick wall in the views, so it is drawn as one.
+Twelve more hedges, about 114 m in all on Hampden Avenue, Hunt Road, Victoria Mead, Sycamore Drive, Cheshire Road, Chestnut Avenue, Croft Close, Moreton Lane, Onslow Drive and Langdale Road, were seen in street views but do not show clearly in the grid. Their lines and heights are estimates. A strip on Aylesbury Road that the survey reads as a hedge is a brick wall in the views, so it is drawn as one.
 
 Run `hedges.py` after `outbuildings.py`.
 
@@ -1486,11 +1488,13 @@ Many houses show their back to a road, path or green. Where the rear wall matche
 
 ### Garages, stores and sheds
 
-The maps leave out most small outbuildings. [outbuildings.py](outbuildings.py) looks for compact, solid blocks between 1.75 and 4.6 m high in the 2022 Environment Agency surface that nothing else in the model explains. It fits a rectangle to each, one height level at a time, so that a garage is parted from the hedge or roof it touches. A block is kept if the rectangle matches its outline and a flat or evenly pitched roof fits its top within 22 cm. That gives 816 outbuildings.
+The maps leave out most small outbuildings. [outbuildings.py](outbuildings.py) looks for compact, solid blocks between 1.75 and 4.6 m high in the 2022 Environment Agency surface that nothing else in the model explains. It fits a rectangle to each, one height level at a time, so that a garage is parted from the hedge or roof it touches. A block is kept if the rectangle matches its outline and a flat or evenly pitched roof fits its top within 22 cm. That gives 819 outbuildings.
 
 - **Surveyed:** position, size, height and roof shape, limited by the one-metre grid. Sides can be up to about a metre out, and some irregular garages are narrower than in life.
-- **Estimated:** what each one is. The 318 with room for a car and an open way to a road are drawn as garages, with a door for about every 2.9 m of width. The rest are 300 brick stores and 198 timber sheds, divided by floor area. Doors, materials, colours and the paving before the garages are estimates.
+- **Estimated:** what each one is. The 306 with room for a car and an open way to a road are drawn as garages, with a door for about every 2.9 m of width. The rest are 308 brick stores and 205 timber sheds, divided by floor area. Doors, materials, colours and the paving before the garages are estimates.
 - **Left out:** anything within 150 m of the Town Hall, more than 38 m from a house front, on a road or parking space, or shaped like a parked van. Some real sheds are lost this way, and a few caravans or dense hedges may have been drawn as buildings.
+
+A front path to a house is only a guess, so it now gives way to a block that the lidar shows. Before, the two could take turns to block each other each time the scripts ran.
 
 Run `outbuildings.py` after `kerb_cars.py`, because blocks must stay clear of parked cars and planting. [Outbuildings.swift](Outbuildings.swift) draws them and checks that each one blocks walking and shots.
 
@@ -1702,7 +1706,7 @@ Some differences from the real site remain:
 
 - The canted bay projects 0.42 m, less than the real one, because the walking grid stops at the mapped wall.
 - The glazed link in the science block and a strip along its east side are missing from the OpenStreetMap outline, so they are not modelled.
-- Building `168206689` is still a generic block. The survey shows open ground there, so it may have been demolished.
+- Building `168206689` is still a generic block. The 2022 survey shows open ground there, but a current overhead view shows a building on the outline, so it is newer than the survey. Its height and roof are estimates.
 - The shade sail, benches and trees by the lawn are missing or approximate. Fences and gates are left out on purpose.
 
 ### John Hampden Primary School

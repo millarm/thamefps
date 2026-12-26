@@ -59,7 +59,7 @@ def check():
     runs = defaultdict(list)
     for row in np.loadtxt('build/roof-folds.csv', delimiter=',', skiprows=1):
         runs[str(int(row[0]))].append(row[1:].reshape(2, 3))
-    for kind, count in [('hip', 255), ('double', 37), ('estimated', 1)]:
+    for kind, count in [('hip', 255), ('double', 37)]:
         samples = []
         total = measured = 0
         for source, tx in [(town, registration()), (survey, registration(legacy=True))]:
@@ -75,8 +75,6 @@ def check():
                 else:
                     points, z, train = found
                     samples.append(abs(roofs.mesh_height(points[~train], models[key])-z[~train]))
-                if kind == 'estimated':
-                    continue
                 expected = list(paths(poly, models[key]))
                 plan = sh.union_all([part for part, factor in expected])
                 length = sum(part.length*factor for part, factor in expected)
