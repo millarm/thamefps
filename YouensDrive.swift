@@ -102,6 +102,7 @@ enum YouensDrive {
     static func clear(_ fronts:inout [Int:Home]) {
         for id in plots.keys {
             guard let h=fronts[id] else {continue}
+            LocalStreets.retired[id]=h
             fronts[id]=Home(a:h.a,b:h.b,splits:h.splits,style:h.style,runs:h.runs.map{_ in 0},drives:h.drives,marston:h.marston,garageRun:h.garageRun,wing:h.wing,door:h.door,doors:h.doors)
         }
     }

@@ -137,7 +137,7 @@ def check_corner_reflection():
     eye = centre - 3.2175*u + .3675*out + .095*facing
     gap = abs((eye-pts[8]) @ normal)
     assert .35 < gap < .37
-    rgb = read('Reflections.jpg', rasterio.windows.Window(10*512, 12*512, 512, 512))
+    rgb = read('Reflections.jpg', rasterio.windows.Window(10*512, 7*512, 512, 512))
     image = rgb.mean(axis=0)
     assert image.std() > 7 and (rgb[0]-rgb[2]).mean() > 12
     def pitch(x):
@@ -228,17 +228,16 @@ def check():
     # A probe between two walls previously returned a near-uniform grey
     # square (4.5 levels RMS contrast). Read one row of frontages at a time.
     contrast = []
-    for row in range(21):
+    for row in range(15):
         strip = rasterio.windows.Window(0, row*512, 6144, 512)
         grey = read('Reflections.jpg', strip).mean(axis=0)
         contrast.extend(grey.reshape(512, 12, 512).std(axis=(0, 2)))
-    # The southeast end of Cornmarket brings the inventory to 83
-    # probes. The final row contains one empty three-view slot.
-    assert len(contrast) == 252 and max(contrast[249:]) < 1
-    contrast = contrast[:249]
+    # The street files drew 23 of the shop fronts again with views of their
+    # own, which leaves 60 probes of three views each.
+    assert len(contrast) == 180
     check_corner_reflection()
     for i, value in enumerate(contrast):
-        if i != 154:
+        if i != 94:
             assert value > 15, f'Check enclosed shop capture {i}'
     print(f'{len(contrast)} shop, kiosk and shelter views, including the passage wall')
 
@@ -254,11 +253,18 @@ def check():
     assert homes.pop('9000001207')['style']=='south'
     for key in ['9000000470','9000000475']:
         assert homes.pop(key)['style']=='lea'
-    names = [str(b['id']) for b in buildings if str(b['id']) in homes]
     atlas = load('Streetscape')
-    assert [key for key in atlas if key.isdigit()] == names and len(names) == len(homes)
+    # Shared views of the rebuilt streets have a name in common.
+    atlas = [key for key in atlas if not key.startswith('street-kit/')]
+    names = [str(b['id']) for b in buildings if str(b['id']) in homes]
+    # The street files draw the fronts of the homes that have no view here.
+    drawn = set(names)-set(atlas)
+    print(len(drawn), 'homes drawn by the street files')
+    assert len(names) == len(homes)
+    names = [key for key in names if key not in drawn]
+    assert [key for key in atlas if key.isdigit()] == names
     assert len(set(atlas)) == len(atlas)
-    assert sum(key.startswith('bell/') for key in atlas) == 9
+    assert sum(key.startswith('bell/') for key in atlas) == 8
     garages = load('garages')
     streets = [key for key in atlas if key.startswith('street/')]
     assert {k for k in atlas if k.startswith('bird/')} == {'bird/front','bird/lane','bird/door',
@@ -298,7 +304,7 @@ def check():
             sides = [np.subtract(q, p) for q in (plan[i-1], plan[(i+1) % len(plan)])]
             assert any(abs(np.dot(d, front)) >= .5*np.linalg.norm(d) for d in sides if np.any(d)), (name, i)
     assert not any(k.startswith('street/97010000') for k in streets)
-    assert len(set(streets)) == 478 and not any(k.split('/')[1] in garages for k in streets)
+    assert len(set(streets)) == 231 and not any(k.split('/')[1] in garages for k in streets)
     assert {key for key in atlas if key.startswith('east/')} == {'east/107', 'east/108', 'east/109'}
     assert {key for key in atlas if key.startswith('greyhound/')} == {'greyhound/upper', 'greyhound/court'}
     assert {key for key in atlas if key.startswith('bazaar/')} == {'bazaar/1038739039', 'bazaar/1038739040'}

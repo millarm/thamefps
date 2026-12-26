@@ -820,7 +820,7 @@ if CommandLine.arguments.contains("--test") {
                 drone.eulerAngles=sc(V(0,atan2(-n.x,-n.y),0.11))
                 let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:768),antialiasingMode:.multisampling4X)
                 let visible=tag=="left" || tag=="right"
-                precondition(mirror.keys==(visible ? [name=="home" ? houseKey:4]:[]))
+                precondition(mirror.keys==(visible ? [name=="home" ? houseKey:2]:[]))
                 let reuse=tag=="clear" && !CommandLine.arguments.contains("--always-clear-mirror")
                 precondition(mirror.passes==before+(reuse ? 0:1) && mirror.reused==savedClears+(reuse ? 1:0))
                 print("Mirror",name,tag,mirror.keys)
@@ -1568,7 +1568,7 @@ if CommandLine.arguments.contains("--test") {
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
         for (site,car) in zip(world.driveCars,world.vehicles.cars.dropLast(Bertie.parked.count).suffix(world.driveCars.count)) {
-            let home=world.homes[site.home]!
+            let home=(world.homes[site.home] ?? LocalStreets.retired[site.home])!
             let eye=car.p+home.n*(home.runs[site.bay]-site.depth+1.75)+home.u*(site.side*3.42)
             let delta=car.p-eye
             let y=world.survey.height(eye)+1.67

@@ -1400,6 +1400,7 @@ final class World {
         }
         TownFurniture.place(self)
         LocalStreets.retire(self)
+        LocalStreets.unpark(self)
         kerbCars()
         furniture()
         cornmarketCrossing()

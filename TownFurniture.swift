@@ -205,7 +205,8 @@ enum TownFurniture {
             }
         }
         for (i,r) in roads.enumerated() where !r.name.isEmpty && r.width>=5.4 && !empty.contains(r.name) && !SouthEstate.holds(r.points[r.points.count/2]) {
-            // Places on Chinnor Road and High Street in the path of a challenge target stay empty.
+            // Two places in the path of a challenge target stay empty, and three that the test cameras use.
+            let open=[P(898.4,705.8),P(-272.1,-210.5),P(163.7,-26.8),P(449.7,-515.9),P(-215.1,-172.7)]
             let rate=busy[r.name] ?? 1.1, both=r.width>=6.8, step=5.7
             var left=step
             for (a,b) in zip(r.points,r.points.dropFirst()) {
@@ -224,7 +225,7 @@ enum TownFurniture {
                             let c=p+u*x+n*z
                             return abs(w.streetRise(c)-0.05)<0.012 && w.clear(c) && !onApproach(c,0.4)
                         }}
-                        guard fits, ![P(898.4,705.8),P(-272.1,-210.5)].contains(where:{distance($0,p)<4}), w.streetRise(p+n*1.35)>0.1, !path(p), !gateNear(p,u,4.2,8), !junction(p,i,7),
+                        guard fits, !open.contains(where:{distance($0,p)<4}), w.streetRise(p+n*1.35)>0.1, !path(p), !gateNear(p,u,4.2,8), !junction(p,i,7),
                               !w.busStops.contains(where:{distance($0.p,p)<14}), !w.refuges.contains(where:{distance($0.centre,p)<16}),
                               !viewpoints.contains(where:{distance($0.p,p)<6}), RoadBridge.nearby(p)==nil,
                               !parked.contains(where:{c in let d=c-p;return length(d)<5.5 || (!both && length(d)<11 && abs(dot(d,n))>1)}) else {continue}

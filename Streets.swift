@@ -6,6 +6,8 @@ import simd
 enum LocalStreets {
     /// The buildings that these files draw in place of the generated ones.
     nonisolated(unsafe) static var drawn=Set<Int>()
+    /// House fronts that a street file has replaced.
+    nonisolated(unsafe) static var retired=[Int:Home]()
     static func add(_ town:inout Town) {
         NorthStreet.add(&town);WenmanRoad.add(&town);SouthEstate.add(&town);EastLanes.fit(&town)
         // A large block off Bell Lane that has been cleared away.
@@ -60,10 +62,25 @@ enum LocalStreets {
         }
         return drawn
     }
+    /// Drop added cars whose bodies would stand in a wall, a shed, a building
+    /// or a tree trunk.
+    static func unpark(_ w:World) {
+        let buildings=w.town.buildings+w.survey.buildings, before=w.kerbSites.count
+        w.kerbSites.removeAll{site in
+            let u=normalize(site.u), n=P(-u.y,u.x)
+            let near=buildings.filter{b in b.points.contains{distance($0,site.p)<90}}
+            return stride(from:-2.1,through:2.1,by:0.6).contains{d in [-0.8,0,0.8].contains{e in
+                let p=site.p+u*d+n*e, k=PKey(floor(p/20))
+                return (w.parkEdges[k] ?? []).contains{$0.blocks(p)} || (w.trunks[k] ?? []).contains{distance($0.0,p)<$0.1} || near.contains{inside(p,$0.points)}
+            }}
+        }
+        print("Parked cars left out for walls, buildings and trees: \(before-w.kerbSites.count)")
+    }
     /// The generated fronts and doors of buildings that these files draw stand down.
     static func retire(_ w:World) {
         let own=Set(w.residential.probes.map(\.name))
         for id in drawn where !own.contains(String(id)) {
+            retired[id]=retired[id] ?? w.homes[id]
             w.homes[id]=nil;Areas.houses[id]=nil;SplitBlocks.openings[id]=nil;BlockDoors.rows[id]=nil;Works.units[id]=nil
         }
     }
