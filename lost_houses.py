@@ -139,10 +139,12 @@ def main():
         elif isinstance(row, dict) and 'drop' in row:
             if row['drop'] not in shapes:
                 continue  # an earlier run left it out
-            survey['buildings'][:] = [b for b in survey['buildings'] if b['id'] != row['drop']]
+            for layer in (town, survey):
+                layer['buildings'][:] = [b for b in layer['buildings'] if b['id'] != row['drop']]
+            remapped |= row['drop'] in mapped
             survey['roofs'].pop(str(row['drop']), None)
             del shapes[row['drop']]
-            print(row['drop'], 'left out, part of a house')
+            print(row['drop'], 'left out,', row.get('why', 'part of a house'))
         elif isinstance(row, dict):
             b = next(b for b in buildings if b['id'] == row['id'])
             if 'rect' in row:

@@ -40,6 +40,9 @@ SEEN = [
     ('Moreton Lane', (-190, 369), (-184, 344), (-178, 358), 1.1, 2.9),
     ('Onslow Drive', (946, -52), (932, -58), (938, -46), .6, 2.8),
     ('Langdale Road', (928, -56), (915, -36), (930, -40), .6, 2.8),
+    ('Hampden Avenue', (73.5, 574.5), (66.5, 572.5), (70, 580), .5, 1.4),
+    ('Hampden Avenue', (77.5, 575.7), (88, 578.7), (82, 583), .5, 1.4),
+    ('Hampden Avenue', (176.5, 601.3), (181.5, 602.6), (177, 608), .5, 1.4),
     ('Cheshire Road', (1398, 504), (1389, 494), (1385, 512), .6, 1.6),
 ]
 
@@ -77,13 +80,23 @@ def known(planting=True):
             t = np.array([-d[1], d[0]])*s/2
             q = p+d*r/2
             solid.append(sh.Polygon([q-t, q+t, q+t+d*14, q-t+d*14]))
-    for h in load('homes').values():
+    for key, h in load('homes').items():
         # Front doors keep a clear way to the street.
         a, b = np.array(h['a']), np.array(h['b'])
-        n = np.array([a[1]-b[1], b[0]-a[0]])/np.linalg.norm(b-a)
+        length = np.linalg.norm(b-a)
+        u = (b-a)/length
+        n = np.array([-u[1], u[0]])
         reach = max([0]+[r for r in h['runs']])+3
-        if any(h['runs']):
+        if planting and any(h['runs']):
             solid.append(sh.Polygon([a, b, b+n*reach, a+n*reach]))
+        if not planting:
+            # A hedge that was seen runs up to the drive or path itself.
+            limits = [0, *h['splits'], length]
+            for j, (lo, hi) in enumerate(zip(limits, limits[1:])):
+                if h['runs'][j]:
+                    side = 1 if (int(key)+j) % 2 == 0 else -1
+                    door = a+u*((lo+hi)/2+(h['doors'][j] if 'doors' in h else h.get('door', side*min((hi-lo)*.263, 2.4))))
+                    solid.append(sh.LineString([door, door+n*(h['runs'][j]+3)]).buffer(1.6 if h['drives'][j] else .7, cap_style='flat'))
     return sh.STRtree(solid)
 
 

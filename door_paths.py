@@ -73,6 +73,9 @@ def main():
     solid += [sh.Point(t['p']).buffer(.6) for t in load('lamps')+load('stops')]
     solid += [sh.LineString([w['a'], w['b']]).buffer(.25) for w in load('garden_walls')]
     solid += split_drives.strips()
+    for e in load('outbuildings'):
+        p, u = np.array(e['p']), np.array(e['u'])*e['l']/2
+        solid.append(sh.LineString([p-u, p+u]).buffer(e['w']/2, cap_style='flat').buffer(.25))
     tree = sh.STRtree(solid)
     footways = [sh.LineString(r['points']).buffer(r['width']/2) for r in town['roads'] if r['width'] < 3.5 and len(r['points']) > 1]
     public = sh.union_all([sh.Polygon(q).buffer(0) for q in streets['road']+streets['walk']]+footways)

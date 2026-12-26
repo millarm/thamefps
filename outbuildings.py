@@ -129,7 +129,9 @@ def obstacles():
     for name in ('woodland', 'scrub', 'verges', 'park_hedges'):
         keep += [sh.Point(t[0], t[1]).buffer(.4) for t in load(name)]
     keep += [sh.Point(g['x'], g['z']).buffer(.25) for g in load('gardens')]
-    keep += split_drives.pads()
+    # The lidar shows these blocks, so a front path that is only a guess gives way.
+    keep += split_drives.strips()
+    keep += [sh.LineString(o['points']).buffer(o['width']/2+.15) for o in load('door_paths') if 'width' in o]
     for car in load('kerb_cars'):
         p, u = np.array(car['p']), np.array(car['u'])
         keep.append(sh.LineString([p-u*2, p+u*2]).buffer(1.2))
