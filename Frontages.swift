@@ -67,6 +67,8 @@ extension World {
     func gableEnd(_ home:Home,_ b:Building,_ m:Batch,_ a:P,_ c:P,_ height:Double,_ ground:Double,_ peak:Double) {
         let length=distance(a,c), u=(c-a)/length, n=P(-u.y,u.x)
         let seed=b.id+(dot(u,home.n)>0 ? 1:0)
+        // WestArea.swift draws the end walls of its corner houses.
+        if WestShape.hasEnd(b.id,dot(u,home.n)>0) {return}
         if MapleRoad.ids.contains(b.id) {
             let mid=(a+c)/2
             mapleBrick(Front(m,mid,u),length,survey.height(mid)-ground+0.065,height)
