@@ -128,5 +128,7 @@
   "9000000867": {"wall": "#c18961", "roof": "#554339", "faces": "sw", "homes": 2, "upper": "brick", "frames": "#f1efe8", "kit": "youens", "shapes": ["west hood 1", "west hood 2"], "basis": "viewed"},
   "9323537250": {"wall": "#98533d", "roof": "#554339", "faces": "ne", "homes": 1, "basis": "inferred"},
   "9323587673": {"wall": "#c18961", "roof": "#554339", "faces": "nw", "homes": 1, "frames": "#4a3328", "shapes": ["garage"], "basis": "viewed"},
-  "9323767664": {"wall": "#c18961", "roof": "#554339", "faces": "e", "homes": 1, "basis": "inferred"}
+  "9323767664": {"wall": "#c18961", "roof": "#554339", "faces": "e", "homes": 1, "basis": "inferred"},
+  "9000000351": {"wall": "#a65a3f", "roof": "#554339", "upper": "render", "upperColour": "#e8e5da", "frames": "#3a2a22", "chimneys": false, "faces": "e", "homes": 1, "basis": "viewed"},
+  "9640000594": {"wall": "#a65a3f", "roof": "#554339", "upper": "brick", "frames": "#3a2a22", "chimneys": false, "faces": "e", "homes": 1, "basis": "viewed"}
 }

@@ -37,7 +37,8 @@ paved={r['pavedPath']:r for r in town['roads'] if 'pavedPath' in r}
 assert len(paved)==193
 adjusted={k for k,r in paved.items() if 'fittedFootway' in r}
 assert adjusted=={40412764,40471638,40745249,40745250,40745252,98029311,98030900,
-                  98145562,98157797,106381599,106381600,1062618086,1120133309}
+                  98145562,98157797,106381599,106381600,1062618086,1120133309,
+                  22909226,128619593}
 length=0
 total=0
 missing=0
@@ -82,7 +83,7 @@ for k,r in paved.items():
     print(k,'length / max shift / min wall gap / missing area',np.round([line.length,shift,clearance,gap],3))
     assert shift<2.2 and clearance>.95 and gap<.005
     length+=line.length
-assert missing<.001 and 13946<total<13947
+assert missing<.001 and 13947<total<13948
 print('In boundary',total,'missing',missing,'overlap',rounding)
 print(len(paved),'ways,',round(surface.area),'m² of joined paving,',round(length,1),'m of adjusted routes')
 

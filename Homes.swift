@@ -799,8 +799,8 @@ func checkFittedFootways() {
             }
         }
     }
-    precondition(count==14)
-    print("Validated 84 bidirectional centre and offset walks on 14 fitted footways")
+    precondition(count==16)
+    print("Validated 96 bidirectional centre and offset walks on 16 fitted footways")
 }
 
 enum Broadwaters {

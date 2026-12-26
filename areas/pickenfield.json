@@ -115,7 +115,7 @@
 "766648692": {"wall": "#a65a3f", "roof": "#4e5056", "upper": "brick", "chimneys": false, "basis": "viewed"},
 "766648693": {"wall": "#a65a3f", "roof": "#4e5056", "upper": "brick", "chimneys": false, "basis": "viewed"},
 "766648899": {"wall": "#a65a3f", "roof": "#4e5056", "upper": "brick", "chimneys": false, "basis": "viewed"},
-"766648694": {"wall": "#a65a3f", "roof": "#4e5056", "upper": "brick", "chimneys": false, "basis": "viewed"},
+"766648694": {"faces": "ne", "homes": 4, "wall": "#a65a3f", "roof": "#4e5056", "upper": "brick", "chimneys": false, "basis": "viewed"},
 "766649994": {"wall": "#a65a3f", "roof": "#4e5056", "upper": "brick", "chimneys": false, "basis": "viewed"},
 "766650029": {"wall": "#a65a3f", "roof": "#4e5056", "upper": "brick", "chimneys": false, "shapes": ["west hood 1", "west hood 2", "west hood 3", "west hood 4"], "basis": "viewed"},
 "766648900": {"wall": "#a65a3f", "roof": "#4e5056", "upper": "brick", "chimneys": false, "shapes": ["west hood 1", "west hood 2", "west hood 3", "west hood 4", "west hood 5"], "basis": "viewed"},
