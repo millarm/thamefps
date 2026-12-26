@@ -22,6 +22,8 @@ import simd
 ///                        tiles down over the upper floor
 ///     dormers 1          two white flat-topped dormers
 ///     dormer 1           one gabled dormer above the main window
+///     end left lead      bay and windows on the end wall, for corner houses whose door is on the
+///                        long side. Also "end right", and "burnt" for a dark brick end
 struct WestShape {
     let kind:String, values:[Double], words:[String]
     init(_ text:String) {
@@ -32,11 +34,16 @@ struct WestShape {
     }
     var number:Int {Int(values.first ?? 1)}
     var style:String {words.first ?? "brick"}
-    static let kinds:Set<String>=["burnt","clad","wing","bay","hood","porch","gable","dormers","dormer"]
-    static let styles:Set<String>=["brick","tiled","burnt","slate","timber","lead","light","upper","hung"]
+    static let kinds:Set<String>=["burnt","clad","wing","bay","hood","porch","gable","dormers","dormer","end"]
+    static let styles:Set<String>=["brick","tiled","burnt","slate","timber","lead","light","upper","hung","left","right"]
     static let wing=0.7, bay=0.5, hood=0.95, burnt=0x6b4c44, slate=0x454a4f, tile=0x8d4636, white=0xe9e6dc, lead=0x85898c
     /// Solid fronts as (house, distance along, depth, top), and porches as (house, door).
     static var solids=[(Int,Double,Double,Double)](), porches=[(Int,Double)](), hoods=[(Int,Double,Double)]()
+    /// Bays on end walls as (house, middle, outward direction, top).
+    static var ends=[(Int,P,P,Double)]()
+    static func hasEnd(_ id:Int,_ left:Bool)->Bool {
+        Areas.kit(id)=="west" && Areas.houses[id]?.shapes?.contains{$0.hasPrefix("end \(left ? "left":"right")")} == true
+    }
 
     /// The wing covers the main windows and stops short of the door.
     static func wing(_ h:TowerseyHouse)->ClosedRange<Double> {
@@ -263,9 +270,72 @@ extension World {
                         }
                     }
                 }
+            case "end":cornerEnd(home,id,shape,ground,height,probe)
             default:preconditionFailure("Unknown shape \(kind) on \(id)")
             }
         }
+    }
+
+    /// The bay stands near the front corner. A deep end has windows behind it
+    /// and none above it. A narrow end has two windows above a central bay.
+    private func cornerEnd(_ home:Home,_ id:Int,_ shape:WestShape,_ ground:Double,_ height:Double,_ probe:Int) {
+        let left=shape.words.contains("left"), burnt=shape.words.contains("burnt"), white=WestShape.white, brick=home.brick(id)
+        let length=distance(home.a,home.b), x=left ? 0:length, u=left ? home.n:-home.n
+        let plan=(town.buildings+survey.buildings).first{$0.id==id}!.points
+        let depth = -plan.map{P(dot($0-home.a,home.u),dot($0-home.a,home.n))}.filter{abs($0.x-x)<0.5}.map(\.y).min()!
+        precondition(depth>4,"End wall of \(id) is \(depth) m")
+        let mid=home.point(x,-depth/2), out=P(-u.y,u.x), s=left ? 1.0:-1.0, narrow=depth<8
+        let base=survey.height(mid)-ground+0.065, head=base+min(2.2,max(1.82,height-base-0.24))
+        let upper=Home.upperWindow(base,height,roofs[id]?.vertices.map(\.z).max() ?? 0)
+        let bay=narrow ? 0:s*(depth/2-2.35), w=1.42, d=WestShape.bay, sill=base+0.62, top=head+0.04
+        parkMesh(mid,u) { f in
+            f.m.offset=ground
+            if burnt {
+                let foot=base+0.22, high=height-0.12
+                f.panel(0,0.021,depth-0.01,foot,high,WestShape.burnt)
+                if let roof=roofs[id] {
+                    for q in roof.positions(height,height) where q.y>height+0.7 && abs(dot(P(q.x,q.z)-mid,out))<0.15 {
+                        f.m.tri(f.pos(-depth/2,0.021,high),f.pos(depth/2,0.021,high),f.pos(dot(P(q.x,q.z)-mid,u),0.021,q.y-0.12),WestShape.burnt)
+                    }
+                }
+                for (i,y) in stride(from:foot,to:high-0.05,by:0.225).enumerated() {
+                    let l=i%2==0 ? 0.34:0.22
+                    for e in [-1.0,1.0] {f.panel(e*(depth/2-l/2-0.005),0.024,l,y,min(high,y+0.225),brick)}
+                }
+            }
+            func light(_ x:Double,_ q:Double,_ low:Double,_ high:Double,_ seed:Int) {
+                if burnt {f.panel(x,0.026,q+0.44,low-0.16,high+0.2,brick)}
+                nelsonSash(f,x,q,low,high,0.045,probe,id+seed,lights:2)
+                f.box(x,0.065,q+0.14,0.1,low-0.08,low,white)
+            }
+            if narrow {
+                if let upper {for e in [-1.0,1.0] {light(e*min(1.15,depth*0.21),1.1,upper.lowerBound,upper.upperBound,Int(e)+3)}}
+            } else {
+                for (i,back) in [5.3,8.2].enumerated() where back<depth-0.8 {
+                    let at=s*(depth/2-back)
+                    light(at,1.1,base+0.86,head,11+i)
+                    if let upper {light(at,1.1,upper.lowerBound,upper.upperBound,21+i)}
+                }
+            }
+            f.box(bay,d/2,2*w,d,base-0.5,sill,brick)
+            f.box(bay,d/2,2*w,d,sill,top+0.16,white)
+            f.box(bay,d/2+0.03,2*w+0.12,d+0.06,sill-0.02,sill+0.05,white)
+            nelsonSash(f,bay,2*w-0.16,sill+0.08,top,d+0.012,probe,id+31,lights:4)
+            for e in [-1.0,1.0] {
+                let g=Front(f.m,f.point(bay+e*w,d/2),e<0 ? f.n:-f.n)
+                nelsonSash(g,0,d-0.12,sill+0.08,top,0.012,probe,id+33+Int(e),lights:1)
+            }
+            let e=w+0.1, z=d+0.12, eave=top+0.16, rise=min((upper?.lowerBound ?? height)-0.12,eave+0.3)
+            let a=f.pos(bay-e,z,eave), b=f.pos(bay+e,z,eave), c=f.pos(bay+e-0.12,0.01,rise), o=f.pos(bay-e+0.12,0.01,rise)
+            for q in [[a,b,c,o],[o,c,b,a]] {f.m.quad(q[0],q[1],q[2],q[3],WestShape.lead)}
+            for (p,q,r) in [(f.pos(bay-e,0.01,eave),a,o),(f.pos(bay+e,0.01,eave),b,c)] {f.m.tri(p,q,r,WestShape.lead);f.m.tri(r,q,p,WestShape.lead)}
+            f.box(bay,z/2,2*e,z,eave-0.1,eave,white)
+        }
+        self.tile(mid).offset=0
+        let c=[P(bay-w,0),P(bay-w,d),P(bay+w,d),P(bay+w,0)].map{mid+u*$0.x+out*$0.y}
+        for (p,q) in zip(c,c.dropFirst()) {barrier(p,q,0.02)}
+        Areas.cover(c)
+        WestShape.ends.append((id,mid+u*bay,out,top))
     }
 }
 
@@ -283,6 +353,14 @@ func checkWestArea(_ world:World) {
         let found=hit.map{dot(P($0.point.x,$0.point.z)-p,home.n)} ?? -1
         precondition(top>1.8 && found>depth-0.15 && found<depth+0.7,"Front of \(id) at \(found), not \(depth)")
     }
+    for (id,p,out,top) in WestShape.ends {
+        let y=world.survey.height(p), from=v(p+out*2,y+0.45), hit=world.contact(from,from-v(out,0)*3)
+        let found=hit.map{dot(P($0.point.x,$0.point.z)-p,out)} ?? -1
+        precondition(!world.clear(p+out*WestShape.bay),"Open bay on the end of \(id)")
+        precondition(top>1.8 && found>WestShape.bay-0.15 && found<WestShape.bay+0.7,"End bay of \(id) at \(found)")
+    }
+    let corners=Areas.houses.filter{Areas.kit($0.key)=="west"}.flatMap{$0.value.shapes ?? []}.filter{$0.hasPrefix("end ")}.count
+    precondition(corners==WestShape.ends.count,"\(WestShape.ends.count) of \(corners) corner bays")
     for (id,x,low) in WestShape.hoods {
         let home=world.homes[id]!, p=home.point(x,0.5), hit=world.contact(v(p,low+0.9),v(p,low-0.3))
         precondition(hit != nil && low-world.survey.height(p)>1.95,"Hood on \(id)")
@@ -292,5 +370,5 @@ func checkWestArea(_ world:World) {
         let home=world.homes[id]!
         for z in stride(from:0.7,through:1.5,by:0.1) {precondition(world.clear(home.point(x,z)),"Porch of \(id) blocks its door")}
     }
-    print("Validated \(WestShape.solids.count) wings and bays, \(WestShape.hoods.count) hoods and \(WestShape.porches.count) porches in the west")
+    print("Validated \(WestShape.solids.count) wings and bays, \(WestShape.ends.count) corner bays, \(WestShape.hoods.count) hoods and \(WestShape.porches.count) porches in the west")
 }
