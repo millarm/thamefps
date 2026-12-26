@@ -58,7 +58,7 @@
   "9324317893": {"wall": "#a65a3f", "roof": "#854d3d", "doors": "centre", "basis": "viewed"},
   "9000000892": {"wall": "#a65a3f", "roof": "#554847", "front": "hedge", "basis": "viewed"},
   "9000000893": {"wall": "#a65a3f", "roof": "#554847", "doors": "centre", "basis": "viewed"},
-  "767352301": {"wall": "#b97450", "roof": "#554847", "kit": "kingsey", "doors": "left", "shapes": ["chinnor face 0.3 9.9 #e8e5da", "youens garage 11.45", "chinnor dormer 1.6 8.8", "chinnor dormer 10.2 12.2"], "basis": "viewed"},
+  "767352301": {"faces": "e", "homes": 2, "wall": "#b97450", "roof": "#554847", "kit": "kingsey", "doors": "left", "shapes": ["chinnor face 0.3 9.9 #e8e5da", "youens garage 11.45", "chinnor dormer 1.6 8.8", "chinnor dormer 10.2 12.2"], "basis": "viewed"},
   "767352402": {"wall": "#b97450", "roof": "#554847", "kit": "kingsey", "doors": "centre", "shapes": ["ground 3.5 8.6 #e8e5da", "ground 9 14.1 #e8e5da", "chinnor chalet", "youens garage 2.02", "youens garage 15.58"], "basis": "viewed"},
   "767352403": {"wall": "#b97450", "roof": "#554847", "kit": "kingsey", "doors": "centre", "shapes": ["chinnor face 3.3 7.85 #e8e5da", "chinnor face 8.25 12.8 #e8e5da", "youens garage 1.85", "youens garage 14.25", "chinnor dormer 0.7 2.7", "chinnor dormer 4 12.1", "chinnor dormer 13.4 15.4"], "basis": "viewed"},
   "767352401": {"wall": "#a65a3f", "roof": "#554847", "kit": "chinnor", "front": "brick", "shapes": ["front 0 8.8 1.9 #a65a3f", "face 1.2 7.7 #e8e5da"], "basis": "viewed"},

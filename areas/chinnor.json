@@ -150,7 +150,7 @@
   "766733469": {"wall": "#a65a3f", "roof": "#554847", "faces": "w", "homes": 2, "shapes": ["front 0.1 4.9 1.8 #a65a3f", "front 10.1 14.9 1.8 #a65a3f", "hood 1", "hood 2"], "front": "hedge", "basis": "viewed"},
   "766733883": {"wall": "#97795a", "roof": "#554847", "upper": "render", "upperColour": "#e8e5da", "frames": "#f1efe8", "faces": "e", "homes": 4, "basis": "viewed"},
   "1258842983": {"wall": "#a65a3f", "roof": "#554847", "doorless": true, "faces": "sw", "homes": 1, "basis": "inferred"},
-  "766734837": {"wall": "#ab6a4c", "roof": "#6f4a3c", "faces": "e", "homes": 2, "upper": "brick", "doors": ["left", "right"], "kit": "youens", "shapes": ["chinnor front 0.2 4.6 2 #ab6a4c", "chinnor front 10.3 14.7 2 #ab6a4c", "west hood 1", "west hood 2"], "storeys": 2, "ridge": "along", "front": "brick", "basis": "viewed"},
+  "766734837": {"wall": "#ab6a4c", "roof": "#6f4a3c", "faces": "e", "homes": 2, "upper": "brick", "doors": ["left", "right"], "kit": "youens", "shapes": ["chinnor front 0.2 4.6 2 #ab6a4c", "chinnor front 10.3 14.7 2 #ab6a4c", "west hood 1", "west hood 2"], "storeys": 2, "ridge": "gabled", "front": "brick", "basis": "viewed"},
   "804676327": {"wall": "#b5654d", "roof": "#4e5056", "faces": "e", "homes": 3, "upper": "brick", "frames": "#f1efe8", "kit": "youens", "shapes": ["west bay 1 lead", "west bay 2 lead", "west bay 3 lead"], "storeys": 2, "ridge": "along", "basis": "viewed"},
   "766735104": {"wall": "#9f5340", "roof": "#854d3d", "upper": "brick", "faces": "nw", "homes": 1, "doorless": true, "chimneys": false, "kit": "youens", "shapes": ["garage 5.6"], "basis": "viewed"}
 }
