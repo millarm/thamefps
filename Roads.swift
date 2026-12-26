@@ -102,7 +102,7 @@ extension World {
         let concrete=ConcreteRoad(town.roads)
         for t in data.road {
             let parts=concrete.split([t[0],t[2],t[1]])
-            for p in parts.outside {surface(p,0.05,0x505054,road:true)}
+            for p in parts.outside {surface(p,0.05,TownTones.road(p),road:true)}
             for p in parts.inside {surface(p,0.05,ConcreteRoad.tint,road:true)}
         }
         concreteJoints(concrete)
@@ -127,7 +127,7 @@ extension World {
             var chainage=0.0
             for i in 0..<count {
                 let a=ring[i], b=ring[i+1], d=b-a
-                if length_squared(d)<1e-8 {continue}
+                if length_squared(d)<1e-8 || EastLanes.gone((a+b)/2) {continue}
                 let metres=length(d)
                 defer {chainage=kerb[i] ? chainage+metres:0}
                 var cuts=[0.0,1.0]
@@ -159,7 +159,7 @@ extension World {
                 }
             }
         }
-        for line in data.paint+data.bars {
+        for line in data.paint+data.bars where !TownFurniture.hatched(line) {
             for (p,q) in zip(line,line.dropFirst()) where distance_squared(p,q)>0.00001 && !Furniture.interrupts(p,q) {
                 ribbon(p,q,line.count==2 && distance(p,q)<0.4 ? 0.162:0.105,0.058,0xece7d7,road:true)
             }

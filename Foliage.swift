@@ -514,7 +514,7 @@ extension World {
             var near=Sprays(), far=Sprays()
             for t in trees {
                 let crown=P(t.x,t.y), surveyedHeight=t.z
-                if SouthernWorks.contains(crown) {continue}
+                if SouthernWorks.contains(crown) || !(SouthEstate.keeps(crown) || SouthEstate.young.contains(crown)) {continue}
                 if let bridge=RoadBridge.nearby(crown) {
                     let q=bridge.local(crown)
                     // Returns on the elevated road include parapets and poles.
@@ -557,7 +557,7 @@ extension World {
                 let gardenTree=distance_squared(p,Summersbee.at(31.7,18.1))<0.04
                 // The young Corbetts street trees stand directly in
                 // walkable forecourts, including two below six metres.
-                let forecourt=Corbetts.stems.contains(crown)
+                let forecourt=Corbetts.stems.contains(crown) || SouthEstate.young.contains(crown)
                 let solid=gardenTree || pollard || forecourt || (h>=6 && inside(p,town.boundary))
                 let first=m.vert.count
                 defer {if solid {registerTrunk(p,trunkWidth,m,first)}}
@@ -608,7 +608,7 @@ extension World {
             for hedge in strips[key] ?? [] {
                 roadside(hedge,&near,&far)
             }
-            for tree in groves[key] ?? [] {
+            for tree in groves[key] ?? [] where SouthEstate.keeps(P(tree.x,tree.y)) {
                 let p=P(tree.x,tree.y)
                 if scrub.contains(tree) {
                     audibleCrowns.append((p,tree.w))
@@ -889,7 +889,7 @@ extension World {
         }
         for (i,t) in gardenReturns.enumerated() {
             let p=P(t.x,t.z), base=survey.point(p,0)
-            if LeaTerrace.onDrive(p) || Areas.covered(p,t.radius*0.6) {
+            if LeaTerrace.onDrive(p) || TudorShrubs.at(p) || Areas.covered(p,t.radius*0.6) {
                 // Keep the random sequence stable for all later gardens.
                 for _ in 0..<7 {_=plants.next()}
                 continue

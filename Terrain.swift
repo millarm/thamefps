@@ -30,8 +30,9 @@ extension World {
     func outskirts(){
         // The unpaired edges of each gabled roof are its outer walls.
         // Keep these scenery-only buildings out of collision and navigation.
-        for (index,roof) in (Fringe.local.roofs+Wenman.local.roofs).enumerated() {
+        for (index,roof) in (Fringe.local.roofs+Wenman.local.roofs).enumerated() where !SouthEstate.owns(roof) {
             let origin=roof[0][0], m=tile(P(origin.x,origin.z))
+            if EastLanes.near(P(origin.x,origin.z)) {continue}
             let base=V(0,survey.datum,0)
             var outline=[V:Set<V>]()
             for triangle in roof {

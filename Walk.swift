@@ -4,7 +4,7 @@ import simd
 /// Local metres in the same east/south projection as town.json.
 /// A zero pixel is blocked. Positive costs prefer mapped pedestrian routes.
 enum WalkGrid {
-    static let width=8000, height=5800, step=0.4
+    static let width=8000, height=6200, step=0.4
     static let origin=P(-1600,-1140)
     static func point(_ i:Int)->P {origin+P(Double(i%width),Double(i/width))*step}
     static func pixel(_ p:P)->Int {

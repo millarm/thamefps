@@ -356,7 +356,7 @@ extension Run {
 /// Each aspect has one mesh spanning both kerbs. It sits just in front of
 /// the unlit lens. The posts and hoods remain in the static shadow mesh.
 final class CrossingLights {
-    private var nodes=[Pelican.Lamp:SCNNode]()
+    var nodes=[Pelican.Lamp:SCNNode]()
     private var buttons=[(SCNNode,V,V,Double)]()
     private var last = -1
     private var lastSide=0.0

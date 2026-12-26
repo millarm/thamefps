@@ -271,7 +271,7 @@ extension World {
             f.box(0,0.064,w,0.19,6.31,6.46,0x44332a)
             f.box(-w/2+0.07,0.13,0.111,0.145,ground,6.35,0x35312e)
             for x in [-1.97,1.97] {
-                if i==0 {
+                if i<2 {
                     e.window(x,0.09,1.46,3.98,5.63,3,3,trim)
                     f.box(x,0.12,1.63,0.15,5.66,5.84,0x984f33)
                     continue
@@ -294,7 +294,7 @@ extension World {
                            e.pt(x,0.82,7.53),e.pt(x,0.012,7.53),0x554847)
                 }
             }
-            if i==0 {cafe(f,ground)} else {opticians(f,ground)}
+            if i==0 {cafe(f,ground)} else {GreyhoundLane.beside(self,f)}
         }
     }
 
