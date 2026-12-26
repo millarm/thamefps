@@ -859,7 +859,7 @@ if CommandLine.arguments.contains("--test") {
         let laneAxis=normalize(SixBells.left-P(-295.92,-206.27))
         for (label,face,axis) in [
             ("pub",SixBells.left-laneAxis*1.6,laneAxis),
-            ("terrace",BellsRow.start+BellsRow.u*3.97,BellsRow.u),
+            ("terrace",BellsRow.start+BellsRow.u*15.05,BellsRow.u),
             ("loading",Bertie.at(78.48,0.023),Bertie.u),
             ("old",Hall.point(-4.85,-1.4375),Hall.along),
             ("house",row.point(row.splits[0]/2,0.009),row.u),

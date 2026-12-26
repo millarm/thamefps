@@ -96,12 +96,25 @@ enum TownFurniture {
         var posts=w.streetLights.map(\.p)
         // Keep the pavement along the rebuilt North Street shops open.
         let shops=UpperNorth.rows.values.flatMap{row in row.front.flatMap{s in (1...5).map{s.a+(s.b-s.a)*Double($0)/6+P(-normalize(s.b-s.a).y,normalize(s.b-s.a).x)*(row.turns ? 1.15:1.75)}}}
+        // A post close to a house stands by the end of the front or where two
+        // houses meet, not before a window or a door.
+        var fronts=[PKey:[Home]]()
+        for h in w.homes.values {
+            let l=distance(h.a,h.b)
+            for k in Set(stride(from:0.0,through:l,by:4).map{PKey(floor(h.point($0,0)/20))}) {fronts[k,default:[]].append(h)}
+        }
+        func faces(_ p:P)->Bool {
+            around(fronts,p).contains{h in
+                let l=distance(h.a,h.b), x=dot(p-h.a,h.u), z=dot(p-h.a,h.n)
+                return z>0 && z<2 && x>0.5 && x<l-0.5 && !h.splits.contains{abs($0-x)<0.5}
+            }
+        }
         func stand(_ q:P,_ n:P,_ half:Double,_ u:P,_ i:Int)->P? {
             for d in stride(from:1.75,through:0.4,by:-0.15) {
                 let p=q+n*(half+d)
                 guard abs(w.streetRise(p)-Streets.raised)<0.02,
                       [P(0,0),u*0.25,-u*0.25,n*0.12].allSatisfy({w.clear(p+$0) && w.streetRise(p+$0)>0.1}) else {continue}
-                if narrow.contains(where:{gap(p,$0.0,$0.1)<0.65}) || onApproach(p,0.5) {continue}
+                if narrow.contains(where:{gap(p,$0.0,$0.1)<0.65}) || onApproach(p,0.5) || faces(p) {continue}
                 if gateNear(p,u,2.1) || junction(p,i,1.2) || w.busStops.contains(where:{distance($0.p,p)<4}) || w.refuges.contains(where:{distance($0.centre,p)<8}) {return nil}
                 if RoadBridge.nearby(p) != nil || viewpoints.contains(where:{distance($0.p,p)<1.5}) || shops.contains(where:{distance($0,p)<1}) {return nil}
                 return p
