@@ -4,6 +4,8 @@ import simd
 /// The one place where the game's World calls this folder, with the ground,
 /// signs and furniture of Buttermarket and North Street.
 enum LocalStreets {
+    /// The buildings that these files draw in place of the generated ones.
+    nonisolated(unsafe) static var drawn=Set<Int>()
     static func add(_ town:inout Town) {
         NorthStreet.add(&town);WenmanRoad.add(&town);SouthEstate.add(&town);EastLanes.fit(&town)
         // A large block off Bell Lane that has been cleared away.

@@ -220,6 +220,16 @@ enum Priestend {
     // MARK: The Prebendal, from the road
 
     /// The long stone range that the drive passes through.
+    /// The arch is wider than the drive that the map takes through it.
+    static func widen(_ plans:inout [Int:DrivePlan]) {
+        guard let plan=plans[gatehouse], let run=plan.runs.first else {return}
+        let half=1.85
+        let solids=plan.solids.map {$0.map {(p:P)->P in
+            let d=dot(p-run.a,run.normal)
+            return abs(abs(d)-run.half)<0.02 ? p+run.normal*((d>0 ? half:-half)-d):p
+        }}
+        plans[gatehouse]=DrivePlan(runs:[DrivePlan.Drive(way:run.way,a:run.a,b:run.b,half:half)],solids:solids)
+    }
     static func gate(_ w:World) {
         let p=Plan(w,gatehouse,P(-334.48,-410.64),P(-330.97,-421.84)), z=0.4, deep=6.2, eave=4.6, peak=7.6
         let l=14.05, r=17.75, spring=1.95, crown=3.65
@@ -244,6 +254,12 @@ enum Priestend {
             }
             s.face([arch(i,0),arch(i+1,0),arch(i+1,deep),arch(i,deep)],0x9b8463,V(0,-1,0))
         }
+        // Shots, sound and sight meet the vault and both sides of the passage.
+        var shell=[(V,V,V)]()
+        func solid(_ q:[V]) {for k in 2..<q.count {shell.append((q[0]+V(0,s.base,0),q[k-1]+V(0,s.base,0),q[k]+V(0,s.base,0)))}}
+        for i in 0..<steps {solid([arch(i,0),arch(i+1,0),arch(i+1,deep),arch(i,deep)])}
+        for x in [l,r] {solid([s.at(x,0,-0.7),s.at(x,deep,-0.7),s.at(x,deep,spring),s.at(x,0,spring)])}
+        w.driveShell[gatehouse]=shell
         s.roof(eave,peak,deep,slates,gold,over:0.2)
         // An open iron gate at the back of the arch.
         for (x,k) in [(l+0.05,1.0),(r-0.05,-1.0)] {

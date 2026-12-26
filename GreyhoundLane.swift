@@ -467,13 +467,16 @@ enum GreyhoundLane {
 
     enum Part {case gable, dormers(Int)}
     static func yeatsLodge(_ w:World,_ b:Building) {
-        let red=0xa65a3f, buff=0xd5a679, slate=0x4e5056, clay=0x854d3d, stone=0xd9cbab
+        let red=0xa65a3f, buff=0xd5a679, slate=0x4e5056, clay=0x854d3d, stone=0xd9cbab, drive=w.drivePlans[b.id]
         /// Two full storeys under the eaves and a third in the roof.
         func block(_ line:[P],_ floor:Double,_ tint:Int,_ inset:Double=4.2) {
             let l=Array(sides(line).map(\.0)), s=Shell(w,b.id,l[0],l[1],rise:0)
             for (q,r) in sides(line) {
-                s.face([v(q,floor-3-s.base),v(r,floor-3-s.base),v(r,floor+5.75-s.base),v(q,floor+5.75-s.base)],red,v(P(-(r-q).y,(r-q).x),0))
+                // The walls stop at both sides of the covered drive.
+                let c=drive?.trim(q,toward:r) ?? q, d=drive?.trim(r,toward:q) ?? r
+                s.face([v(c,floor-3-s.base),v(d,floor-3-s.base),v(d,floor+5.75-s.base),v(c,floor+5.75-s.base)],red,v(P(-(r-q).y,(r-q).x),0))
             }
+            if let drive, line.contains(drive.runs[0].a) {w.coveredDrives(drive,b,s.m,floor+5.75-s.base,red,fascia:false)}
             skirt(s,l,inset,floor+5.75,floor+9.5,tint);s.done()
         }
         func front(_ q:P,_ r:P,_ floor:Double,_ parts:[(Double,Int,Int,Part)]) {
@@ -502,8 +505,8 @@ enum GreyhoundLane {
         let q=b.points, south=w.survey.height(P(44,-177))+0.25, west=w.survey.height(P(18.5,-215))+0.2
         block([q[8],q[7],q[6],q[11],q[10],q[9]],south,clay,3.2)
         block([q[1],q[2],q[3],P(35.25,-202.4)],west,slate)
-        block([q[12],q[13],q[0],P(35.2,-202.3),q[5]],west+0.5,slate,3.0)
-        for (a,c) in [(q[0],q[13]),(q[12],q[11])] where distance(a,c)>2 {front(a,c,west+0.5,[(1,red,slate,.dormers(0))])}
+        block([q[12],q[13],q[0],P(35.2,-202.3),q[4],q[5]],west+0.5,slate,3.0)
+        for (a,c) in [(q[0],drive?.trim(q[13],toward:q[0]) ?? q[13]),(q[12],q[11])] where distance(a,c)>2 {front(a,c,west+0.5,[(1,red,slate,.dormers(0))])}
         // Facing the lane and Waitrose, from the corner eastwards.
         front(q[8],q[7],south,[(6.4,buff,slate,.gable),(9.5,red,clay,.dormers(3)),(6.2,red,clay,.gable),(10.6,red,clay,.dormers(3)),(6.4,buff,slate,.gable)])
         front(q[10],q[9],south,[(1,red,clay,.dormers(2))])

@@ -1318,6 +1318,7 @@ final class World {
         drivePlans=network.passages
         drivePlans[Westgate.first+1]=Westgate.passage(mapped)
         drivePlans[ParkCourt.first+ParkCourt.passage]=ParkCourt.drive(mapped)
+        Priestend.widen(&drivePlans)
         refuges=network.refuges
         ramps=refuges+Furniture.ramps
         marketSurfaces(try JSONDecoder().decode(Paving.self,from:Data(contentsOf:pavingURL)))
@@ -1546,7 +1547,7 @@ final class World {
         m.offset=ground
         defer {m.offset=0}
         TownTones.keep=true;let drawn=LocalStreets.draw(b,self);TownTones.keep=false
-        if drawn {return}
+        if drawn {LocalStreets.drawn.insert(b.id);return}
         if b.id==Leisure.id {leisureCentre(m);return}
         var sides=edges(pts)
         if sides.reduce(0.0,{$0+$1.0.x*$1.1.y-$1.1.x*$1.0.y})>0 {sides=edges(Array(pts.reversed()))}
