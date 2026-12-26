@@ -131,5 +131,6 @@
   "734238982": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "faces": "ne", "homes": 1, "frames": "#f1efe8", "basis": "viewed"},
   "734238983": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "faces": "ne", "homes": 1, "frames": "#f1efe8", "basis": "viewed"},
   "734238984": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "faces": "ne", "homes": 1, "frames": "#f1efe8", "basis": "viewed"},
-  "734238985": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "faces": "ne", "homes": 1, "frames": "#f1efe8", "basis": "viewed"}
+  "734238985": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "faces": "ne", "homes": 1, "frames": "#f1efe8", "basis": "viewed"},
+  "9315781271": {"wall": "#e8e5da", "roof": "#6b4a3c", "upper": "render", "upperColour": "#e8e5da", "faces": "e", "homes": 1, "front": "none", "shapes": ["west dormer 1"], "basis": "viewed"}
 }

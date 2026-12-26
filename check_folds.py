@@ -59,7 +59,7 @@ def check():
     runs = defaultdict(list)
     for row in np.loadtxt('build/roof-folds.csv', delimiter=',', skiprows=1):
         runs[str(int(row[0]))].append(row[1:].reshape(2, 3))
-    for kind, count in [('hip', 251), ('double', 37), ('estimated', 1)]:
+    for kind, count in [('hip', 255), ('double', 37), ('estimated', 1)]:
         samples = []
         total = measured = 0
         for source, tx in [(town, registration()), (survey, registration(legacy=True))]:
