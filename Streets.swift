@@ -34,6 +34,32 @@ enum LocalStreets {
             roofs[766643994]=r.cut(at:p[0],keeping:u)
         }
     }
+    /// Strips narrower than 5 cm, such as glazing bars and palings, are half a pixel
+    /// wide at 81 m and join the joinery that is hidden there. Sills, frames and
+    /// lintels up to 13 cm wide are kept to 150 m. The walls stay in the town's tiles.
+    static func sorting(_ w:World,_ draw:()->Bool)->Bool {
+        let before=w.tiles.mapValues{$0.vert.count}, drawn=draw()
+        for (key,m) in w.tiles where m.vert.count>(before[key] ?? 0) {
+            let first=before[key] ?? 0, new=m.vert[first...]
+            var kept=[Vertex](), i=first
+            kept.reserveCapacity(new.count)
+            while i<m.vert.count {
+                let a=m.vert[i].pos, b=m.vert[i+1].pos, c=m.vert[i+2].pos
+                let long=max(simd_distance(a,b),simd_distance(b,c),simd_distance(c,a)), area=simd_length(simd_cross(b-a,c-a))
+                let thick=area/max(long,1e-6)
+                if thick<0.13 {
+                    let size=thick<0.05 ? 32.0:64, cell=PKey(floor(P(Double(a.x),Double(a.z))/size))
+                    let cells=thick<0.05 ? \World.joinery:\World.trim
+                    if w[keyPath:cells][cell]==nil {w[keyPath:cells][cell]=Batch()}
+                    let batch=w[keyPath:cells][cell]!, middle=P(cell)*size+size/2, shift=SIMD3<Float>(Float(middle.x),0,Float(middle.y))
+                    for q in m.vert[i..<i+3] {batch.vert.append(Vertex(pos:q.pos-shift,normal:q.normal,rgb:q.rgb,uv:q.uv))}
+                } else {kept.append(contentsOf:m.vert[i..<i+3])}
+                i+=3
+            }
+            m.vert.replaceSubrange(first...,with:kept)
+        }
+        return drawn
+    }
     /// The generated fronts and doors of buildings that these files draw stand down.
     static func retire(_ w:World) {
         let own=Set(w.residential.probes.map(\.name))

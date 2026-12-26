@@ -1001,6 +1001,8 @@ final class World {
     var streetGrid=[PKey:[([P],Double,SurfaceKind)]]()
     var merchandise=[PKey:Batch](), shelfFronts=[PKey:Batch]()
     var joinery=[PKey:Batch]()
+    /// Narrow trim on the rebuilt streets, in 64 m cells that are hidden beyond 150 m.
+    var trim=[PKey:Batch]()
     var grid=[SIMD2<Int>:[Building]]()
     var triangles=0
     var audibleCrowns=[(P,Double)]()
@@ -1351,7 +1353,7 @@ final class World {
         summerGarden()
         windmillApproach()
         churchPavement(network)
-        TownTones.keep=true;LocalStreets.ground(self);TownTones.keep=false
+        TownTones.keep=true;_=LocalStreets.sorting(self) {LocalStreets.ground(self);return true};TownTones.keep=false
         Wenman.local.draw(self)
         // The entire street must be indexed before choosing shop windows.
         // Inferred gap buildings appear after the surveyed walls in the list.
@@ -1424,6 +1426,17 @@ final class World {
             }
             m.vert.removeAll()
         }
+        for (key,batch) in trim {
+            let g=StaticMesh.geometry(batch.vert,sunlight:sunlight,origin:v(P(key)*64+32,0))
+            g.materials=[light.materials[.other]!]
+            g.levelsOfDetail=[SCNLevelOfDetail(geometry:nil,worldSpaceDistance:190)]
+            let node=SCNNode(geometry:g)
+            node.position=sc(v(P(key)*64+32,0))
+            node.castsShadow=false
+            root.addChildNode(node)
+            triangles+=batch.vert.count/3
+        }
+        trim.removeAll()
         for (key,batch) in joinery {
             for (part,vertices) in whole ? [(.other,batch.vert)]:Batch.parts(batch.vert) {
                 let g=StaticMesh.geometry(vertices,sunlight:sunlight,origin:v(P(key)*32+16,0))
@@ -1548,7 +1561,7 @@ final class World {
         let ground=survey.height(center)
         m.offset=ground
         defer {m.offset=0}
-        TownTones.keep=true;let drawn=LocalStreets.draw(b,self);TownTones.keep=false
+        TownTones.keep=true;let drawn=LocalStreets.sorting(self) {LocalStreets.draw(b,self)};TownTones.keep=false
         // A street file can add to a building that is still drawn below.
         m.offset=ground
         if drawn {LocalStreets.drawn.insert(b.id);return}
