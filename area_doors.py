@@ -8,7 +8,8 @@ only mirrored. homes.py applies this at the end. To preview one area:
 An entry can also correct the frontage itself. "faces" is the compass direction
 ("n", "ne", "e" ...) of the real front, for a house whose doors were put on an
 end wall. "homes" is the real number of houses in the building. Both give an
-even split and no drives. An entry with both can stand in for a front that
+even split and no drives. "width" is the length of the real front in metres, to
+choose between walls that face the same way. An entry with both can stand in for a front that
 homes.py did not find.
 
     build/geo/bin/python -B area_doors.py     (then rebuild)
@@ -59,7 +60,9 @@ def refront(plans, buildings, roads, lines, near, walls, ids):
                     d = wall[1]-wall[0]
                     length = np.linalg.norm(d)
                     return length*max(0, np.array([-d[1], d[0]])@wanted/length)**2
-                a, b = max(zip(corners, np.roll(corners, -1, axis=0)), key=suits)
+                sides = [w for w in zip(corners, np.roll(corners, -1, axis=0))
+                         if 'width' not in row or abs(np.linalg.norm(w[1]-w[0])-row['width']) < .3]
+                a, b = max(sides, key=suits)
             length = np.linalg.norm(b-a)
             if (np.allclose(a, h['a'], atol=.01) and np.allclose(b, h['b'], atol=.01) and count == len(h['runs'])):
                 continue

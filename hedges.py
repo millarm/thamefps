@@ -49,6 +49,9 @@ SEEN = [
     ('Hampden Avenue', (176.5, 601.3), (181.5, 602.6), (177, 608), .5, 1.4),
     ('Cheshire Road', (1398, 504), (1389, 494), (1385, 512), .6, 1.6),
 ]
+# Tall clipped hedges that the outbuilding search sets aside. The views show only
+# a fence at these two, so nothing is planted there.
+GONE = [(1136.35, 154.39), (233.57, -302.39)]
 
 
 def rise(p):
@@ -199,8 +202,39 @@ def seen(out):
     return out
 
 
+def tall(out):
+    tree = known(False)
+    there = [sh.LineString([h['a'], h['b']]) for h in out]
+    kept = 0
+    for h in load('tall_hedges'):
+        c, u = np.array(h['p']), np.array(h['u'])
+        if any(np.hypot(*(c-g)) < 1 for g in GONE):
+            continue
+        a, b = c-u*(h['l']/2-.4), c+u*(h['l']/2-.4)
+        line = sh.LineString([a, b])
+        # One that meets a wall, a road or a hedge already there is shortened.
+        s = np.arange(0, line.length+.01, .5)
+        q = [line.interpolate(x) for x in s]
+        good = [not tree.query(p.buffer(.4), predicate='intersects').size and all(p.distance(o) > 1.2 for o in there) for p in q]
+        i, best = 0, (0, 0)
+        while i < len(q):
+            j = i
+            while j+1 < len(q) and good[i] and good[j+1]:
+                j += 1
+            if good[i] and j-i > best[1]-best[0]:
+                best = i, j
+            i = j+1
+        if s[best[1]]-s[best[0]] < 2.5:
+            continue
+        a, b = (np.array(q[k].coords[0]) for k in best)
+        out.append(dict(a=a.round(2).tolist(), b=b.round(2).tolist(), height=min(h['height'], 4.3), road='gardens'))
+        kept += 1
+    print('tall clipped hedges planted', kept)
+    return out
+
+
 if __name__ == '__main__':
-    out = seen(find())
+    out = tall(seen(find()))
     length = sum(np.hypot(*np.subtract(h['a'], h['b'])) for h in out)
     print(len(out), 'roadside hedge sections', round(length), 'm')
     from collections import Counter

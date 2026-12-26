@@ -33,7 +33,8 @@ grid = registration(legacy=True)
 with rasterio.open('build/ground.tif') as g, rasterio.open('build/surface.tif') as s, rasterio.open('build/first.tif') as f:
     ground = g.read(1)
     height, first = s.read(1)-ground, f.read(1)-ground
-    old = stock.outdated_cells(ground.shape, s.transform)
+    cells = s.transform
+    old = stock.outdated_cells(ground.shape, cells)
 height[old] = first[old] = 0
 
 
@@ -46,6 +47,12 @@ SEEN = [
     dict(p=[1275.9, 434.7], u=[.823, -.568], l=6, w=5.4, eave=2.6, ridge=4.2, roof='long', use='garage', doors=2, side=2, apron=3.5, paint='#3b3029'),
     # Behind the brick wall on Cheshire Road. The doors were out of sight.
     dict(p=[1304.7, 505.6], u=[.63, .776], l=6.6, w=5.4, eave=2.6, ridge=4.0, roof='hip', use='garage', doors=2, side=3, apron=2.5),
+    # Two garages side by side on Bannister Road, one with a wide door and one
+    # with a pair. The search had found only a strip of the second.
+    dict(p=[1434.2, 414.6], u=[.58, .815], l=6, w=6, eave=2.5, ridge=4.4, roof='long', use='garage', doors=1, side=2, apron=3.5, wide=True, paint='#6d4030'),
+    dict(p=[1435.3, 421.6], u=[.58, .815], l=6.2, w=6.2, eave=2.6, ridge=4.7, roof='long', use='garage', doors=2, side=2, apron=3.5, paint='#2c2f33'),
+    # In front of a house on Henrietta Road, which hid it from the search.
+    dict(p=[509.0, -110.1], u=[.79, .61], l=5.4, w=5.4, eave=2.5, ridge=3.9, roof='long', use='garage', doors=1, side=0, apron=4, wide=True, paint='#3b3f42'),
 ]
 
 
@@ -222,6 +229,18 @@ def square(ring):
     return ring.mean(axis=0), a/np.linalg.norm(a), float(np.linalg.norm(a)), float(np.linalg.norm(b))
 
 
+def beside(c, u, l, away):
+    """Median height along both sides of a block, that far from its middle line."""
+    n = np.array([-u[1], u[0]])
+    s = np.linspace(-l*.35, l*.35, 9)[:, None]
+    out = []
+    for k in (away, -away):
+        x, y = (pixel(c+u*s+n*k)+[469000, -207100]).T
+        col, row = ~cells*(x, -y)
+        out.append(float(np.median(height[row.astype(int), col.astype(int)])))
+    return out
+
+
 def choose(found, extra):
     from terraces import apart
     walls, keep, strips, homes = obstacles()
@@ -233,7 +252,7 @@ def choose(found, extra):
     paved = sh.STRtree(walls+[k for k in keep]+[sh.Polygon(q).buffer(0) for q in streets['drives']])
     edge = sh.Polygon(town['boundary']).buffer(-3)
     site = sh.Polygon(stock.SITE)
-    count, placed, out = Counter(), [], []
+    count, placed, out, hedges = Counter(), [], [], []
     # Garages that street views show and the search cannot part from a house.
     for row in SEEN:
         c, u = np.array(row['p']), np.array(row['u'])
@@ -243,7 +262,8 @@ def choose(found, extra):
         count['seen'] += 1
     # Prefer the largest block that fits well, so a level slice never
     # replaces the whole pitched roof it came from.
-    for b in sorted(found, key=lambda b: -b['area']*(b['score']-.5))+extra:
+    queue = sorted(found, key=lambda b: -b['area']*(b['score']-.5))+extra
+    for b in queue:
         shape = min(b['along'][0], b['across'][0], b['flat'][0])
         if 'pitch' not in b and (b['score'] < .7 or shape > .22 or b['q'][3] < 2):
             count['uneven or ragged'] += 1
@@ -284,6 +304,24 @@ def choose(found, extra):
                 roof, ridge, eave = kind, coef[0], coef[0]+coef[1]*half
         if 'pitch' in b:
             roof, eave, ridge = b['pitch']
+        # A long, thin, flat block that is taller than a shed and clear of the
+        # houses is not a building of its own. Street views show clipped hedges
+        # there, or the ridge of a pitched garage. The ground beside it tells
+        # them apart, and the pitched search then places the garage.
+        gap = solid.query_nearest(poly, return_distance=True, all_matches=False)[1][0]
+        if roof == 'flat' and l > 3*w and w < 3 and ridge > 2.65 and gap > 1.2:
+            slope = beside(c, u, l, 2)
+            if .55*ridge < min(slope) and max(slope) < .85*ridge and max(beside(c, u, l, 4)) < .55*ridge:
+                # Tried again at its full width if the pitched search has none.
+                count['the ridge of a pitched roof'] += 1
+                q = [*b['q'][:3], 5.0, *b['q'][4:]]
+                queue.append({**b, 'q': q, 'pitch': ('long', float(np.mean(slope))-.25, ridge)})
+                continue
+            if max(beside(c, u, l, 3)) < .35*ridge:
+                count['a tall clipped hedge'] += 1
+                hedges.append(dict(p=c.round(2).tolist(), u=u.round(4).tolist(), l=round(l, 2), height=round(ridge, 2)))
+                placed.append(poly)
+                continue
         eave = float(np.clip(eave, 1.75, 3.4))
         ridge = float(np.clip(ridge, eave, eave+2))
         entry = dict(p=c.round(2).tolist(), u=u.round(4).tolist(), l=round(l, 2), w=round(w, 2),
@@ -321,10 +359,12 @@ def choose(found, extra):
         out.append(entry)
         count[entry['use']] += 1
     out.sort(key=lambda e: e['p'])
-    return out, count
+    return out, count, sorted(hedges, key=lambda h: h['p'])
 
 
 if __name__ == '__main__':
-    out, count = choose(blocks(), pitched())
+    out, count, hedges = choose(blocks(), pitched())
     print(dict(count))
     Path('outbuildings.json').write_text(json.dumps(out, separators=(',', ':'))+'\n')
+    # hedges.py plants these.
+    Path('tall_hedges.json').write_text(json.dumps(hedges, separators=(',', ':'))+'\n')

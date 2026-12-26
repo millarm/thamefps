@@ -15,7 +15,7 @@ import simd
 ///
 ///     lean 3.4 8.6         tiled lean-to roof on brackets, at the height of the door head
 ///     lean 0 8.9 gable     the same with a small slate gable above the front door
-///     garage 6.8           garage door, with its middle at that distance
+///     garage 6.8           garage door, with its middle at that distance; "dark" after it paints the leaf black
 ///     flats                three storeys, with white panels between the windows of two bays
 ///     courses              thin dark courses across a Victorian front
 ///     dressed              red brick corners and window surrounds on paler brick
@@ -81,10 +81,10 @@ extension World {
                 }
                 YouensArea.roofs.append((id,(a+b)/2,ground+low))
             case "garage":
-                let x=values[0], h=unit(x), top=h.head+0.02, w=1.28
+                let x=values[0], h=unit(x), top=h.head+0.02, w=1.28, leaf=words.contains("dark") ? 0x26272a:0xe8e6de
                 part(x,.metal) { f in
                     f.box(0,0.12,2*w,0.24,h.base-0.3,top+0.1,white)
-                    f.box(0,0.25,2*w-0.24,0.03,h.base-0.02,top,0xe8e6de)
+                    f.box(0,0.25,2*w-0.24,0.03,h.base-0.02,top,leaf)
                     for i in 1..<5 {
                         let y=h.base+(top-h.base)*Double(i)/5
                         f.box(0,0.268,2*w-0.3,0.012,y-0.012,y+0.012,0x8b8c88)
