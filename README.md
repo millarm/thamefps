@@ -1262,7 +1262,9 @@ A ninth round corrects 42 more entries, confirms two and adds six, from street v
 
 A tenth round starts from a different question: which houses had no front at all? The map scripts only make one when an address point falls inside the outline and strict shape and road tests pass. 166 buildings inside the ring road with an address did not pass, and stood as plain boxes with guessed doors on every side and random wall colours. They now have a front that faces a road or open ground, as do two houses divided from a block on Nelson Street. Of these 168, 66 rest on street views compared by eye. The other 102 take the brick, roof and side to the road of the houses around them, and are marked inferred. Some of their doors may be on the wrong side. Seven older entries were confirmed from views. Of the 2,407 entries, 1,977 now rest on a view and 430 are inferred. Garages and sheds without a colour of their own now take that of the nearest house within 32 m.
 
-An eleventh round corrects about 40 more entries from street views compared by eye. Lee Court is now four storeys of flats with balconies and a shared entrance. The last part of the Park Street terrace next to Park Court is pale stone with brick corners, bands and surrounds, and has a tiled bay window, as seen from the street. Two bungalows on Mercian Road that shared one outline stand apart. Of the 2,403 entries, 2,011 now rest on a view and 392 are inferred. Most of the inferred ones cannot be seen from a named street.
+An eleventh round corrects about 40 more entries from street views compared by eye. Lee Court is now four storeys of flats with balconies and a shared entrance. The last part of the Park Street terrace next to Park Court is pale stone with brick corners, bands and surrounds, and has a tiled bay window, as seen from the street. Two bungalows on Mercian Road that shared one outline stand apart. That left 2,011 entries resting on a view and 392 inferred. Most of the inferred ones cannot be seen from a named street.
+
+A twelfth round gives fronts to ten homes that had none, so they were drawn as plain boxes. They are three buildings on Rooks Lane, one each on Queen's Road, Griffin Road, Aylesbury Road, Oxford Road, Chestnut Avenue and Cedar Crescent, and a block at Orchard Close. Each was seen from the road and compared by eye, some of them only in a blurred view. Colours, door positions and the number of homes in a block are estimates. The Griffin Road building is really open underneath, which is drawn as a wall. Of the 2,413 entries, 2,021 now rest on a view and 392 are inferred.
 
 ### Houses moved to their surveyed positions
 
@@ -1413,7 +1415,7 @@ Many streets run beside a tall hedge that belongs to a side garden, a works or a
 
 Three stretches were compared by eye with Google Street View (April 2026 where dated). Nothing was measured, traced or saved into the project. On Towersey Road, Garden City and Kingsey Road the hedge is on the right side of the street and about the right height. One difference remains. The works side of Garden City has a crash barrier in front of a lower hedge.
 
-Four more hedges, about 46 m in all on Hunt Road, Victoria Mead, Sycamore Drive and Cheshire Road, were seen in street views but do not show clearly in the grid. Their lines and heights are estimates. A strip on Aylesbury Road that the survey reads as a hedge is a brick wall in the views, so it is drawn as one.
+Six more hedges, about 60 m in all on Hunt Road, Victoria Mead, Sycamore Drive, Cheshire Road, Chestnut Avenue and Croft Close, were seen in street views but do not show clearly in the grid. Their lines and heights are estimates. A strip on Aylesbury Road that the survey reads as a hedge is a brick wall in the views, so it is drawn as one.
 
 Run `hedges.py` after `outbuildings.py`.
 
@@ -1453,7 +1455,7 @@ The gardens that back onto Tythrop Way, Howland Road and part of Cromwell Avenue
 - **Ring road wall, 81 m.** A brick wall with ivy runs beside the B4012 south from Towersey Road. It shows as a faint ridge in the survey, and its points follow that ridge by eye. Its height is estimated.
 - **Corner wall, 46 m.** A brick wall runs around the corner of Kingsey Road and Tythrop Way. Its points follow the survey by eye, and its height is estimated.
 - **Short garden walls.** Brick walls on Nelson Street, Roman Way and Cheshire Road and a fence on Coombe Hill Crescent were seen in street views. Their lines and heights are estimates.
-- **More garden walls and fences.** Walls or fences on Wellington Street, Jane Morbey Road, Ludsden Grove, Croft Road, Aylesbury Road, Southern Road and Oswy Close stand at the back of the pavement where street views show them. Their ends and heights are estimates.
+- **More garden walls and fences.** Walls or fences on Wellington Street, Jane Morbey Road, Ludsden Grove, Croft Road, Aylesbury Road, Southern Road, Oswy Close, Yeates Close, Pearce Way, Hazelrig Drive, Rooks Lane and Wentworth Road stand at the back of the pavement where street views show them. A low wall on Broadwaters Avenue was seen too, but there is no clear ground for it in the model. Their ends and heights are estimates.
 - **Low rails, 131 m.** Garden City has a steel barrier beside the works, the green on Weavers Branch has a knee-high timber rail on three sides, and a short rail stands on Youens Drive. All were seen from the road. Their positions and sizes are estimates.
 
 [GardenWalls.swift](GardenWalls.swift) draws them, and its test checks that each panel stops walking and sight and stands clear of the pavement. Run `garden_walls.py` after `hedges.py`.

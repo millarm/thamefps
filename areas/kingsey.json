@@ -187,5 +187,6 @@
   "804893280": {"wall": "#9f5340", "roof": "#554847", "upper": "brick", "faces": "w", "homes": 1, "basis": "inferred"},
   "804893425": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "faces": "e", "homes": 1, "frames": "#4a362b", "basis": "viewed"},
   "804895465": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "faces": "n", "homes": 1, "frames": "#4a362b", "basis": "viewed"},
-  "804895541": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "faces": "e", "homes": 1, "frames": "#4a362b", "basis": "viewed"}
+  "804895541": {"wall": "#98533d", "roof": "#554847", "upper": "brick", "faces": "e", "homes": 1, "frames": "#4a362b", "basis": "viewed"},
+  "806059075": {"wall": "#a65a3f", "roof": "#554847", "upper": "brick", "faces": "ne", "homes": 1, "doorless": true, "chimneys": false, "shapes": ["youens garage 2.4"], "basis": "viewed"}
 }
