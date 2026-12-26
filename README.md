@@ -281,6 +281,8 @@ The allotment seedlings were also drawn twice and at every distance. They are no
 
 Before the seedling change, both shader paths were rendered at full resolution in 1,025 test views. Of 851 million pixels, 17,788 differed. One view, `book-entry`, exceeded the comparison limit: 108 pixels along one door board differed by more than six levels, against a limit of 102. The cause is a tie between two touching faces.
 
+[TileOrder.swift](TileOrder.swift) draws the 90 m tiles of the town from near to far, so that the closest walls hide what stands behind them before it is shaded. Before December 2026 the order came from a Swift dictionary, which is shuffled at each launch. Over eight alternating 1080p tours a side on an Apple M4, the average rose from 50.0 to 51.2 fps, median GPU time fell from 9.25 to 8.78 ms, and frames at full resolution rose from 52% to 63%. Add `--loose-tiles` to turn it off for comparison.
+
 ### Live scenery comparison
 
 On an Apple M4 at 1920 × 1080 with 2× MSAA and audio, I compared the parent `7eb9a3e` and the scenery commit `74b7976`. Each build used its checked-in reflections. This isolates the scenery change before the later reflection refresh. I ran baseline, scenery, scenery, baseline in separate processes with no other build or game profile running. Background macOS services were active. The cameras rotate once in 2.4 seconds at each stop. The three residential views were checked visually for visible panels.

@@ -408,6 +408,7 @@ final class Sunlight {
     }
     func prepare(_ eye:SCNVector3,into live:MTLCommandBuffer?=nil,previewHint:P?=nil,time:Double=0) {
         let xz=P(Double(eye.x),Double(eye.z))
+        TileOrder.update(xz)
         collect()
         let before=updates
         var work:MTLCommandBuffer?

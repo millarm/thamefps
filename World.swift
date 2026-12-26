@@ -1422,7 +1422,9 @@ final class World {
             for (part,vertices) in near && !whole ? Batch.parts(m.vert):[(.other,m.vert)] {
                 let g=StaticMesh.geometry(vertices,sunlight:sunlight,preserveFaces:m.central)
                 g.materials=[(m.central ? light:shade).materials[part]!]
-                root.addChildNode(SCNNode(geometry:g))
+                let node=SCNNode(geometry:g)
+                root.addChildNode(node)
+                TileOrder.nodes.append((P(key)*90+45,node))
             }
             m.vert.removeAll()
         }
