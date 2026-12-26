@@ -37,6 +37,18 @@ with rasterio.open('build/ground.tif') as g, rasterio.open('build/surface.tif') 
 height[old] = first[old] = 0
 
 
+# Position and size read from the raised cells, doors from the street views.
+# "u" runs along the ridge, or along the longer side of a pyramid roof.
+SEEN = [
+    # A deep garage in front of a house on Bannister Road, with one wide door.
+    dict(p=[1381.7, 451.0], u=[.572, .82], l=8.8, w=5.7, eave=2.35, ridge=4.4, roof='long', use='garage', doors=1, side=0, apron=3, wide=True, paint='#6d4030'),
+    # Between two houses at the end of Hunt Road, with a pair of dark doors.
+    dict(p=[1275.9, 434.7], u=[.823, -.568], l=6, w=5.4, eave=2.6, ridge=4.2, roof='long', use='garage', doors=2, side=2, apron=3.5, paint='#3b3029'),
+    # Behind the brick wall on Cheshire Road. The doors were out of sight.
+    dict(p=[1304.7, 505.6], u=[.63, .776], l=6.6, w=5.4, eave=2.6, ridge=4.0, roof='hip', use='garage', doors=2, side=3, apron=2.5),
+]
+
+
 def pixel(p):
     x, y = np.atleast_2d(p).T
     e, n = grid.transform(lon+x/69060, lat-y/111260)
@@ -99,6 +111,56 @@ def blocks():
     return [f for f in found if f]
 
 
+def pitched():
+    """Garages that blocks() misses: pyramid roofs, and roofs joined to a neighbour."""
+    known = np.zeros(height.shape, bool)
+    paint(known, [b['points'] for b in town['buildings']+survey['buildings']], .55)
+    paint(known, load('modelled'), .55)
+    raised = (height > 1.75) & (height < 5) & (first-height < .5) & ~known
+    found = []
+    # Wider openings cut the thin bridge to the next roof or hedge.
+    for width in (3, 4):
+        tag, n = label(binary_opening(raised, np.ones((width, width))))
+        for i, sl in enumerate(find_objects(tag), 1):
+            k = tag[sl] == i
+            area = int(k.sum())
+            if not 14 <= area <= 90:
+                continue
+            ys, xs = np.nonzero(k)
+            cells = np.column_stack((xs+sl[1].start+.5, ys+sl[0].start+.5))
+            l, t = cells.min(axis=0)-3
+            r, b = cells.max(axis=0)+3
+            yy, xx = np.mgrid[int(t):int(b)+1, int(l):int(r)+1]
+            if yy.min() < 0 or xx.min() < 0 or yy.max() >= height.shape[0] or xx.max() >= height.shape[1]:
+                continue
+            around = np.column_stack((xx.ravel()+.5, yy.ravel()+.5))
+            got = fit(cells, around, (tag[yy, xx] == i).ravel().astype(float))
+            if got is None:
+                continue
+            q, score = got
+            row = measure(q, score, area, around, xx, yy)
+            if row is None or score < .7 or not 3.4 < q[3] < 8 or q[2] > 12.5:
+                continue
+            inner = coverage([*q[:2], q[2]-.6, q[3]-.6, q[4]], around) > .5
+            z, d = height[yy, xx].ravel()[inner], around[inner]-q[:2]
+            c = np.abs(d[:, 0]*np.cos(q[4])+d[:, 1]*np.sin(q[4]))
+            a = np.abs(-d[:, 0]*np.sin(q[4])+d[:, 1]*np.cos(q[4]))
+            best = None
+            for kind, x, half in (('long', a, q[3]/2), ('short', c, q[2]/2), ('hip', np.maximum(a, c-(q[2]-q[3])/2), q[3]/2)):
+                A = np.column_stack((np.ones(len(z)), x))
+                w = np.linalg.lstsq(A, z, rcond=None)[0]
+                error = np.sqrt(np.mean((A@w-z)**2))
+                if best is None or error < best[0]:
+                    best = error, kind, w, half
+            error, kind, w, half = best
+            # A clear slope tells a roof from a clipped tree.
+            if error > .33 or error > .7*np.std(z) or not -1.2 < w[1] < -.25:
+                continue
+            row['pitch'] = kind, float(w[0]+w[1]*half), float(w[0])
+            found.append(row)
+    return sorted(found, key=lambda b: -b['area']*(b['score']-.5))
+
+
 def measure(q, score, area, around, xx, yy):
     """Heights inside a rectangle and how well a simple roof explains them."""
     inner = coverage([*q[:2], max(q[2]-1.2, 1), max(q[3]-1.2, 1), q[4]], around) > .5
@@ -130,7 +192,7 @@ def obstacles():
         keep += [sh.Point(t[0], t[1]).buffer(.4) for t in load(name)]
     keep += [sh.Point(g['x'], g['z']).buffer(.25) for g in load('gardens')]
     # The lidar shows these blocks, so a front path that is only a guess gives way.
-    keep += split_drives.strips()
+    keep += split_drives.strips(blocks=False)
     keep += [sh.LineString(o['points']).buffer(o['width']/2+.15) for o in load('door_paths') if 'width' in o]
     for car in load('kerb_cars'):
         p, u = np.array(car['p']), np.array(car['u'])
@@ -160,7 +222,7 @@ def square(ring):
     return ring.mean(axis=0), a/np.linalg.norm(a), float(np.linalg.norm(a)), float(np.linalg.norm(b))
 
 
-def choose(found):
+def choose(found, extra):
     from terraces import apart
     walls, keep, strips, homes = obstacles()
     solid, clear = sh.STRtree(walls), sh.STRtree(keep)
@@ -172,11 +234,18 @@ def choose(found):
     edge = sh.Polygon(town['boundary']).buffer(-3)
     site = sh.Polygon(stock.SITE)
     count, placed, out = Counter(), [], []
+    # Garages that street views show and the search cannot part from a house.
+    for row in SEEN:
+        c, u = np.array(row['p']), np.array(row['u'])
+        a, b = u*row['l']/2, np.array([-u[1], u[0]])*row['w']/2
+        placed.append(sh.Polygon([c-a-b, c+a-b, c+a+b, c-a+b]))
+        out.append({**row, 'home': int(keys[int(fronts.query_nearest(placed[-1], all_matches=False)[0])])})
+        count['seen'] += 1
     # Prefer the largest block that fits well, so a level slice never
     # replaces the whole pitched roof it came from.
-    for b in sorted(found, key=lambda b: -b['area']*(b['score']-.5)):
+    for b in sorted(found, key=lambda b: -b['area']*(b['score']-.5))+extra:
         shape = min(b['along'][0], b['across'][0], b['flat'][0])
-        if b['score'] < .7 or shape > .22 or b['q'][3] < 2:
+        if 'pitch' not in b and (b['score'] < .7 or shape > .22 or b['q'][3] < 2):
             count['uneven or ragged'] += 1
             continue
         ring = local(rect(b['q']))
@@ -213,6 +282,8 @@ def choose(found):
         for kind, (error, coef), half in (('long', b['along'], w/2), ('short', b['across'], l/2)):
             if len(coef) == 2 and -1.1 < coef[1] < -.12 and error < .72*b['flat'][0] and error <= shape+.01:
                 roof, ridge, eave = kind, coef[0], coef[0]+coef[1]*half
+        if 'pitch' in b:
+            roof, eave, ridge = b['pitch']
         eave = float(np.clip(eave, 1.75, 3.4))
         ridge = float(np.clip(ridge, eave, eave+2))
         entry = dict(p=c.round(2).tolist(), u=u.round(4).tolist(), l=round(l, 2), w=round(w, 2),
@@ -254,6 +325,6 @@ def choose(found):
 
 
 if __name__ == '__main__':
-    out, count = choose(blocks())
+    out, count = choose(blocks(), pitched())
     print(dict(count))
     Path('outbuildings.json').write_text(json.dumps(out, separators=(',', ':'))+'\n')

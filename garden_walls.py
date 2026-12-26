@@ -67,6 +67,8 @@ SEEN = [
 # Seen beside a road that the map leaves unnamed. The lidar shows the ridge,
 # with ivy on its northern half, and the points follow it by eye.
 LINES = [
+    ('Pearce Way corner', [(1295.8, 951.6), (1300.6, 954.2), (1307.5, 960.6)], 'brick', 1.9),
+    ('Cheshire Road', [(1250.7, 653.9), (1250.7, 659.8)], 'brick', 1.9),
     ('Kingsey Road corner', [(1291, 75.7), (1304, 75.5), (1314.5, 76.2), (1320.2, 76.5), (1322, 79.4), (1326, 81.3), (1330, 82.6), (1334, 84)], 'brick', 1.9),
     ('Nelson Street', [(142.3, 194.7), (141.3, 196.5)], 'brick', 1.6),
     ('Nelson Street', [(140.2, 198.4), (139.2, 200.2)], 'brick', 1.6),

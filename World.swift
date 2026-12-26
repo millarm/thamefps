@@ -1184,6 +1184,7 @@ final class World {
         try Steps.load(url.deletingLastPathComponent())
         try Outbuilding.load(url.deletingLastPathComponent())
         try SplitBlocks.load(url.deletingLastPathComponent())
+        try BlockDoors.load(url.deletingLastPathComponent())
         try Works.load(url.deletingLastPathComponent())
         try LeaDormers.load(url.deletingLastPathComponent())
         try Areas.load(url.deletingLastPathComponent())
@@ -1360,6 +1361,7 @@ final class World {
         allotments()
         outbuildings()
         splitDrives()
+        blockAprons()
         worksYards()
         stAndrewsCourt()
         rowDrives()
@@ -1738,6 +1740,7 @@ final class World {
                 oldHouseFront(Front(m,(a+c)/2,u),h,ground)
                 continue
             }
+            if blockWall(b,Front(m,(a+c)/2,u),len,h,ground) {continue}
             if splitWall(b,Front(m,(a+c)/2,u),len,h,ground) {continue}
             if [22,24,26].contains(b.id-OldRows.first) {
                 rowGarage(b,Front(m,(a+c)/2,u),len,ground)

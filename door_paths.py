@@ -72,7 +72,7 @@ def main():
     solid += [sh.Point(t[:2]).buffer(.7) for n in ('verges', 'park_hedges', 'scrub') for t in load(n)]
     solid += [sh.Point(t['p']).buffer(.6) for t in load('lamps')+load('stops')]
     solid += [sh.LineString([w['a'], w['b']]).buffer(.25) for w in load('garden_walls')]
-    solid += split_drives.strips()
+    solid += split_drives.strips(blocks=False)
     for e in load('outbuildings'):
         p, u = np.array(e['p']), np.array(e['u'])*e['l']/2
         solid.append(sh.LineString([p-u, p+u]).buffer(e['w']/2, cap_style='flat').buffer(.25))

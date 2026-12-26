@@ -22,13 +22,21 @@ def load(name):
     return json.loads(Path(f'{name}.json').read_text())
 
 
-def strips(margin=.15):
+def strips(margin=.15, blocks=True):
     """Drives to garages in low parts and dormer wings."""
     out = []
     for o in load('split_drives'):
         if o['doors']:
             p, n = np.array(o['p']), np.array(o['n'])
             out.append(sh.LineString([p, p+n*(o['run']+.3)]).buffer(o['width']/2+margin, cap_style='flat'))
+    # The paving before the doors that block_doors.py finds.
+    if blocks and Path('block_doors.json').exists():
+        for o in load('block_doors'):
+            if o['apron']:
+                a, b = np.array(o['a']), np.array(o['b'])
+                u = (b-a)/np.linalg.norm(b-a)
+                n = np.array([-u[1], u[0]])
+                out.append(sh.Polygon([a+u*.2, b-u*.2, b-u*.2+n*o['apron'], a+u*.2+n*o['apron']]).buffer(margin))
     # Imported here because lea_dormers.py runs later than this file.
     import lea_dormers
     return out+lea_dormers.pads(margin)
@@ -80,8 +88,8 @@ def main():
     taken = sh.STRtree(taken)
     # annexes.py divides a few of these again, so their walls differ.
     again = {i for row in load('annexes') for i in (row['id'], row['annex'])}
-    # garages.py draws the doors of these rows.
-    again |= {int(k) for k in load('yard_garages')}
+    # garages.py and block_doors.py draw the doors of these.
+    again |= {int(k) for k in [*load('yard_garages'), *load('block_garages')]}
     out, used = [], []
     for b in survey['buildings']:
         if not (FIRST < b['id'] < FIRST+100_000 or b.get('host')) or not b.get('low') or str(b['id']) in homes or b['id'] in again:
