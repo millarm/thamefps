@@ -96,10 +96,14 @@ extension World {
     /// Splayed leaves. The material draws both faces. Seedlings go with the
     /// shop joinery, which is hidden beyond 81 m.
     private func plant(_ c:P,_ height:Double,_ spread:Double,_ leaves:Int,_ tint:Int,_ random:inout RandomStream) {
-        let p=Allotments.at(c.x,c.y), root=survey.point(p,0.01), turn=random.next()*6.3
-        let key=PKey(floor(p/32))
-        if height<0.24 && joinery[key]==nil {joinery[key]=Batch()}
-        let m=height<0.24 ? joinery[key]!:tile(p)
+        let p=Allotments.at(c.x,c.y), turn=random.next()*6.3
+        let key=PKey(floor(p/32)), low=height<0.24
+        if low && joinery[key]==nil {joinery[key]=Batch()}
+        let m=low ? joinery[key]!:tile(p)
+        // Joinery is held relative to the middle of its 32 m cell. The height
+        // is already in the root, so drop any offset left by a house front.
+        if low {m.offset=0}
+        let root=survey.point(p,0.01)-(low ? v(P(key)*32+16,0):.zero)
         for i in 0..<leaves {
             let t=turn+Double(i)*2.4, dir=P(cos(t),sin(t)), side=P(-dir.y,dir.x)
             let r=spread*(0.55+random.next()*0.5), h=height*(0.6+random.next()*0.4), wide=0.09+height*0.13

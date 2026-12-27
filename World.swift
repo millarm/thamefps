@@ -1441,6 +1441,11 @@ final class World {
         }
         trim.removeAll()
         for (key,batch) in joinery {
+            // Town coordinates here would be shifted twice. Long strips may
+            // leave the cell, but each triangle has a corner in or near it.
+            if CommandLine.arguments.contains("--test") {
+                precondition(stride(from:0,to:batch.vert.count,by:3).allSatisfy{i in batch.vert[i..<i+3].contains{max(abs($0.pos.x),abs($0.pos.z))<24}},"Joinery drawn outside its cell \(key)")
+            }
             for (part,vertices) in whole ? [(.other,batch.vert)]:Batch.parts(batch.vert) {
                 let g=StaticMesh.geometry(vertices,sunlight:sunlight,origin:v(P(key)*32+16,0))
                 g.materials=[light.materials[part]!]
