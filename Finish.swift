@@ -44,7 +44,8 @@ enum Daylight {
         """:""
     /// Sunlit ground in front of a wall lights the wall. Three strips are tested
     /// against the sun map. Each counts by how much of the wall's view it fills.
-    /// One warm grey stands for all paving, which is an estimate.
+    /// Fronts across the street do the same. One warm grey stands for all paving
+    /// and one brick tone for all fronts, which are estimates.
     static let bounce=late ? """
         {
             float base=low.w*32.0-16.0, rise=max(0.15,height), edge=1.0;
@@ -57,6 +58,11 @@ enum Daylight {
                 glow+=(edge-next)*(thameOpen(sunFar,middle-side,base)+thameOpen(sunFar,middle+side*0.7,base));
                 edge=next;
             }
+            // Buildings that hide the sky return light instead, if sun reaches
+            // the street between and their fronts are turned towards it.
+            float facing=0.15+0.85*saturate(dot(look,float2(0.873,-0.487)));
+            float air=0.5*(thameOpen(sunFar,p.xz+look*5.0,base+3.5)+thameOpen(sunFar,p.xz+look*11.0,base+3.5));
+            skyLight+=\(sun(1.48,1.306,1.073))*float3(0.30,0.245,0.19)*(facing*air*loss*fadeSky);
             float fadeGlow=1.0-smoothstep(78.0,120.0,length(_surface.position));
             skyLight+=\(sun(1.48,1.306,1.073))*float3(0.150,0.137,0.118)*(0.25*glow*fadeGlow);
         }
