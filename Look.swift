@@ -9,11 +9,19 @@ func lookAround(_ args:[String]) throws {
     renderer.scene=world.scene; renderer.pointOfView=camera
     gun.isHidden=true;drone.isHidden=true
     ContactLight.finishShots=CommandLine.arguments.contains("--finish")
-    var time=0.0
+    var time=0.0, pan=(0.0,0.0)
     for arg in args where arg != "--finish" {
         // at:12 draws the views that follow it 12 seconds into the scene clock.
         if arg.hasPrefix("at:") {time=Double(arg.dropFirst(3)) ?? 0;continue}
         let part=arg.split(separator:":")
+        // steady:16,0.76 combines 16 frames drawn at 76% size. pan:1.2,0.05
+        // turns by 1.2 degrees and walks 5 cm in each of those frames.
+        if part.count==2 && (part[0]=="steady" || part[0]=="pan") {
+            let n=part[1].split(separator:",").compactMap{Double($0)}
+            if part[0]=="steady" {ContactLight.shotFrames=Int(n[0]);ContactLight.shotScale=n.count>1 ? n[1]:1;ContactLight.shotStep=1.0/60}
+            else {pan=(n[0]*Double.pi/180,n[1])}
+            continue
+        }
         let n=part.count==2 ? part[1].split(separator:",").compactMap{Double($0)}:[]
         guard n.count==7 else {throw CocoaError(.keyValueValidation)}
         let p=P(n[0],n[1]), d=P(n[2],n[3])-p
@@ -21,6 +29,12 @@ func lookAround(_ args:[String]) throws {
             camera.position=sc(world.survey.point(p,n[4]))
             camera.eulerAngles=sc(V(n[5],atan2(-d.x,-d.y),0))
             camera.camera!.fieldOfView=n[6]
+            let way=normalize(d), rest=camera.eulerAngles, spot=camera.position
+            ContactLight.approach={back in
+                let k=Double(back)
+                camera.eulerAngles=SCNVector3(rest.x,rest.y+CGFloat(pan.0*k),rest.z)
+                camera.position=SCNVector3(spot.x-CGFloat(way.x*pan.1*k),spot.y,spot.z-CGFloat(way.y*pan.1*k))
+            }
             let shot=renderer.daylightShot(atTime:time,with:CGSize(width:1200,height:675),antialiasingMode:.multisampling4X)
             let data=NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!
             try data.write(to:URL(fileURLWithPath:"build/\(part[0]).png"))

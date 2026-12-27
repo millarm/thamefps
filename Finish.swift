@@ -79,6 +79,7 @@ final class Finish {
         var sun:SIMD4<Float>       // direction in eye space, and strength of the shafts
         var up:SIMD4<Float>        // world up in eye space, eye height above sea level
         var resample:Float, hurt:Float
+        var zoom:SIMD2<Float>      // finished pixels per scene pixel when frames are combined
     }
     private let bright,shafts,down,up,final,bare:MTLRenderPipelineState
     private var glow=[MTLTexture](), rays:MTLTexture?
@@ -123,7 +124,7 @@ final class Finish {
     }
 
     func draw(_ scene:MTLTexture,_ depth:MTLTexture,_ contact:MTLTexture?,_ part:CGRect,_ full:CGRect,_ eye:SCNNode,_ reverse:Bool,
-              _ buffer:MTLCommandBuffer,_ output:MTLTexture,_ hurt:Float=0) {
+              _ buffer:MTLCommandBuffer,_ output:MTLTexture,_ hurt:Float=0,steady:MTLTexture?=nil) {
         allocate(scene)
         let lens=eye.camera!, w=Float(part.width), h=Float(part.height)
         let focal=0.5*h/tan(Float(lens.fieldOfView) * .pi/360)
@@ -137,7 +138,9 @@ final class Finish {
                       size:SIMD2(w,h),texel:SIMD2(1/Float(scene.width),1/Float(scene.height)),
                       lens:SIMD4(Float(lens.zNear),Float(lens.zFar),focal,reverse ? 1:0),
                       sun:SIMD4(s.x,s.y,s.z,strength),up:SIMD4(u.x,u.y,u.z,eye.simdWorldPosition.y),
-                      resample:part.width<full.width-0.5 ? 1:0,hurt:hurt)
+                      resample:part.width<full.width-0.5 ? 1:0,hurt:hurt,
+                      zoom:steady==nil ? .zero:SIMD2(Float(full.width)/w,Float(full.height)/h))
+        let scene=steady ?? scene
         func pass(_ name:String,_ state:MTLRenderPipelineState,_ target:MTLTexture,_ inputs:[MTLTexture],_ load:MTLLoadAction,_ box:CGRect?=nil) {
             let p=MTLRenderPassDescriptor()
             p.colorAttachments[0].texture=target
@@ -162,7 +165,7 @@ final class Finish {
     private static let source="""
     #include <metal_stdlib>
     using namespace metal;
-    struct View {float4 map; float2 size,texel; float4 lens,sun,up; float resample,hurt;};
+    struct View {float4 map; float2 size,texel; float4 lens,sun,up; float resample,hurt; float2 zoom;};
     vertex float4 finishVertex(uint i [[vertex_id]]) {return float4(i==1 ? 3:-1,i==2 ? 3:-1,0,1);}
     constexpr sampler pixels(coord::pixel,filter::linear,address::clamp_to_edge);
     constexpr sampler unit(filter::linear,address::clamp_to_edge);
@@ -180,9 +183,10 @@ final class Finish {
                                texture2d<float> scene [[texture(0)]],depth2d<float> z [[texture(1)]]) {
         float2 p=at.xy*4, limit=v.size-1;
         float3 sum=0;float weight=0;
+        float2 zoom=v.zoom.x>0 ? v.zoom:1;
         for (int i=0;i<4;i++) {
             float2 q=min(p+float2(i&1 ? 1:-1,i&2 ? 1:-1),limit);
-            float3 c=min(scene.sample(pixels,q).rgb,float3(8));
+            float3 c=min(scene.sample(pixels,q*zoom).rgb,float3(8));
             float w=1/(1+luma(c));
             sum+=c*w;weight+=w;
         }
@@ -253,6 +257,17 @@ final class Finish {
         // Highlights above 1 would ring, so stay near the middle sample.
         return clamp(sum/weight,mid*0.5,mid*1.5+0.02);
     }
+    // Combining frames softens fine detail a little. Put it back without
+    // going past the brightest and darkest neighbours.
+    inline float3 crisp(texture2d<float> t,int2 p) {
+        int2 last=int2(t.get_width(),t.get_height())-1;
+        float3 c=t.read(uint2(p)).rgb, sum=0, low=c, high=c;
+        for (int i=0;i<4;i++) {
+            float3 n=t.read(uint2(clamp(p+int2(i<2 ? i*2-1:0,i<2 ? 0:i*2-5),int2(0),last))).rgb;
+            sum+=n;low=min(low,n);high=max(high,n);
+        }
+        return clamp(c+(c-sum*0.25)*0.45,low,high);
+    }
     // Filmic curve: a soft toe, a nearly straight middle and a long shoulder.
     inline float3 film(float3 x) {
         x=max(x,0);
@@ -263,7 +278,7 @@ final class Finish {
                                   texture2d<float> glow [[texture(2)]],texture2d<float> rays [[texture(3)]],
                                   texture2d<float> shade [[texture(4),function_constant(shaded)]]) {
         float2 p=(at.xy-v.map.xy)*v.map.zw;
-        float3 c=v.resample>0.5 ? enlarged(scene,p,v.size):scene.read(uint2(p)).rgb;
+        float3 c=v.zoom.x>0 ? crisp(scene,int2(at.xy)):(v.resample>0.5 ? enlarged(scene,p,v.size):scene.read(uint2(p)).rgb);
         float far=distanceAt(z,p,v);
         if (shaded) c*=contactAt(z,shade,int2(p),far,v);
         float2 offset=p-0.5*v.size;
