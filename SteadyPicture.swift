@@ -127,6 +127,10 @@ final class SteadyPicture {
         // The shade has one sample per 2 x 2 pixels, taken at the first.
         float tolerance=1/(.012+centre*4.6/v.lens.z), sum=0, weights=1e-4;
         int2 middle=(p+1)/2, last=int2(v.part-1)/2;
+        // Most of the picture has no contact shade, and one look shows it.
+        constexpr sampler open(coord::pixel,filter::nearest,address::clamp_to_edge);
+        float4 around=shade.gather(open,float2(clamp(middle,int2(1),last)));
+        if (min(min(around.x,around.y),min(around.z,around.w))>0.995) return 1;
         // Five of nine samples are enough, because later frames add the rest.
         for (int j=-1;j<=1;j++) for (int i=-1;i<=1;i++) {
             if (((i+j)&1)!=0) continue;
