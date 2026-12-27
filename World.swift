@@ -240,6 +240,7 @@ final class Batch {
             return (dot(step(z,a),l.xyyx*t.yyxx)+dot(step(z,b),l.zwwz*t.yyxx)
                    +dot(step(z,c),l.xyyx*t.wwzz)+dot(step(z,d),l.zwwz*t.wwzz))*0.0625;
         }
+        \(Daylight.softShadow)
         // How much of four neighbouring points of the sun map is in sunlight.
         float thameOpen(texture2d<float> tex,float2 q,float height) {
             constexpr sampler sm(coord::normalized,filter::nearest,address::repeat);
@@ -808,7 +809,7 @@ final class Batch {
             float3 q=p+N*0.047;
             float2 coord=q.xz+sunRay*q.y;
             if (dist<46.0) {
-                occlusion=thameShade(sunNear,coord*32.0+2048.0,q.y+0.021);
+                occlusion=\(Daylight.shadow("sunNear","coord*32.0+2048.0","q.y+0.021"));
             }
             if (dist>36.0) {
                 q=p+N*0.185;
