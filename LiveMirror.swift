@@ -72,7 +72,7 @@ final class LiveMirror {
         m.setValue(SCNMaterialProperty(contents:shared.picture),forKey:"livePicture")
         m.setValue(SCNMaterialProperty(contents:shared.place),forKey:"livePlace")
     }
-    static let arguments=on ? "texture2d<float> livePicture; texture2d<float> livePlace;":""
+    static let arguments=on ? "texture2d<float> livePicture;\ntexture2d<float> livePlace;":""
     /// Returns colour, and how far to trust it.
     static let declaration=on ? """
         float4 thameLive(texture2d<float> picture,texture2d<float> place,float3 p,float3 ray,float turn) {
