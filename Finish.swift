@@ -259,8 +259,7 @@ final class Finish {
     }
     // Combining frames softens fine detail a little. Put it back without
     // going past the brightest and darkest neighbours.
-    inline float3 crisp(texture2d<float> t,int2 p) {
-        int2 last=int2(t.get_width(),t.get_height())-1;
+    inline float3 crisp(texture2d<float> t,int2 p,int2 last) {
         float3 c=t.read(uint2(p)).rgb, sum=0, low=c, high=c;
         for (int i=0;i<4;i++) {
             float3 n=t.read(uint2(clamp(p+int2(i<2 ? i*2-1:0,i<2 ? 0:i*2-5),int2(0),last))).rgb;
@@ -278,7 +277,7 @@ final class Finish {
                                   texture2d<float> glow [[texture(2)]],texture2d<float> rays [[texture(3)]],
                                   texture2d<float> shade [[texture(4),function_constant(shaded)]]) {
         float2 p=(at.xy-v.map.xy)*v.map.zw;
-        float3 c=v.zoom.x>0 ? crisp(scene,int2(at.xy)):(v.resample>0.5 ? enlarged(scene,p,v.size):scene.read(uint2(p)).rgb);
+        float3 c=v.zoom.x>0 ? crisp(scene,int2(at.xy-v.map.xy),int2(v.size*v.zoom+0.5)-1):(v.resample>0.5 ? enlarged(scene,p,v.size):scene.read(uint2(p)).rgb);
         float far=distanceAt(z,p,v);
         if (shaded) c*=contactAt(z,shade,int2(p),far,v);
         float2 offset=p-0.5*v.size;

@@ -25,7 +25,7 @@ final class SteadyPicture {
     private let device:MTLDevice
     private let state,both:MTLRenderPipelineState
     private var past=[MTLTexture](), shown:MTLTexture?
-    private var turn=0, count=0, started=false
+    private var turn=0, count=0, started=false, last=CGSize.zero
     private var eye=simd_float4x4(1), focal:Float=1, target=SIMD3<Float>.zero
 
     init(_ device:MTLDevice) {
@@ -55,7 +55,7 @@ final class SteadyPicture {
     }
 
     /// Returns the combined picture. `copy` asks for one that can be drawn on.
-    func draw(_ scene:MTLTexture,_ depth:MTLTexture,_ contact:MTLTexture?,_ part:CGRect,_ shift:SIMD2<Float>,_ camera:SCNNode,
+    func draw(_ scene:MTLTexture,_ depth:MTLTexture,_ contact:MTLTexture?,_ part:CGRect,_ size:CGSize,_ shift:SIMD2<Float>,_ camera:SCNNode,
               _ reverse:Bool,_ drone:SCNNode?,_ quick:Bool,_ copy:Bool,_ buffer:MTLCommandBuffer)->MTLTexture {
         if past.first?.width != scene.width || past.first?.height != scene.height {
             func texture(_ format:MTLPixelFormat)->MTLTexture {
@@ -68,15 +68,16 @@ final class SteadyPicture {
         let lens=camera.camera!, now=camera.simdWorldTransform
         let length=0.5/tan(Float(lens.fieldOfView) * .pi/360)
         let moved=simd_length(now.columns.3-eye.columns.3)
-        if moved>2.5 {started=false}
+        if moved>2.5 || size != last {started=false}
+        last=size
         let inverse=now.inverse, place=drone?.simdWorldPosition ?? SIMD3(0,-1000,0)
         let centre=inverse*SIMD4(place,1), back=inverse*SIMD4(target-place,0)
         let flying=drone != nil && !drone!.isHidden && simd_length(target-place)<2
         var view=View(turn:eye.inverse*now,part:SIMD2(Float(part.width),Float(part.height)),shift:shift,
-                      out:SIMD2(Float(scene.width),Float(scene.height)),focal:SIMD2(length,focal),
+                      out:SIMD2(Float(size.width),Float(size.height)),focal:SIMD2(length,focal),
                       lens:SIMD4(Float(lens.zNear),Float(lens.zFar),length*Float(part.height),reverse ? 1:0),
                       drone:SIMD4(centre.x,centre.y,centre.z,flying ? 0.85:0),motion:back,
-                      fresh:started ? 0:1,quick:quick ? 1:0)
+                      fresh:started ? 0:1,quick:quick || copy ? 1:0)
         let old=past[turn], new=past[1-turn]
         turn=1-turn;eye=now;focal=length;target=place;started=true
         let p=MTLRenderPassDescriptor()
@@ -88,6 +89,8 @@ final class SteadyPicture {
         let e=buffer.makeRenderCommandEncoder(descriptor:p)!
         e.label="Steady picture"
         e.setRenderPipelineState(copy ? both:state)
+        // The picture sits in the corner of its texture when the map is open.
+        e.setScissorRect(MTLScissorRect(x:0,y:0,width:min(scene.width,Int(size.width)),height:min(scene.height,Int(size.height))))
         e.setFragmentBytes(&view,length:MemoryLayout<View>.stride,index:0)
         e.setFragmentTexture(scene,index:0);e.setFragmentTexture(depth,index:1)
         e.setFragmentTexture(old,index:2);e.setFragmentTexture(contact ?? scene,index:3)
@@ -136,13 +139,14 @@ final class SteadyPicture {
     inline float3 before(texture2d<float> t,float2 p,float2 size) {
         float2 c=floor(p-0.5)+0.5, f=p-c;
         float2 w0=f*(-0.5+f*(1-0.5*f)), w1=1+f*f*(-2.5+1.5*f), w2=f*(0.5+f*(2-1.5*f)), w3=f*f*(-0.5+0.5*f);
-        float2 w12=w1+w2, a=c-1, b=c+w2/w12, d=c+2;
+        float2 w12=w1+w2, limit=size-0.5;
+        float2 a=clamp(c-1,0.5,limit), b=clamp(c+w2/w12,0.5,limit), d=clamp(c+2,0.5,limit);
         float3 sum=t.sample(pixels,float2(b.x,a.y)).rgb*(w12.x*w0.y)+t.sample(pixels,float2(a.x,b.y)).rgb*(w0.x*w12.y)
             +t.sample(pixels,b).rgb*(w12.x*w12.y)+t.sample(pixels,float2(d.x,b.y)).rgb*(w3.x*w12.y)
             +t.sample(pixels,float2(b.x,d.y)).rgb*(w12.x*w3.y);
         return max(sum/(w12.x*w0.y+w0.x*w12.y+w12.x*w12.y+w3.x*w12.y+w12.x*w3.y),0);
     }
-    inline float3 combine(float2 at,constant View &v,texture2d<float> scene,depth2d<float> z,texture2d<float> past,
+    inline float4 combine(float2 at,constant View &v,texture2d<float> scene,depth2d<float> z,texture2d<float> past,
                           texture2d<float> shade,int shaded) {
         float2 uv=at/v.out, p=uv*v.part, q=p+v.shift, ratio=v.out/v.part;
         int2 middle=int2(floor(q)), last=int2(v.part)-1;
@@ -166,19 +170,22 @@ final class SteadyPicture {
             float k=contactAt(z,shade,middle,own,v);
             dim=k;
         }
-        if (v.fresh>0.5) return unpack(now)*dim;
+        if (v.fresh>0.5) return float4(unpack(now)*dim,nearest);
         float2 from=uv;
+        float expected=nearest;
         // The weapon moves with the eye.
+        bool drone=false;
         if (nearest>0.72) {
             float2 o=p-0.5*v.part;
             float3 place=float3(o.x,-o.y,-v.lens.z)*(nearest/v.lens.z);
-            if (v.drone.w>0) {float3 d=place-v.drone.xyz;if (dot(d,d)<v.drone.w*v.drone.w) place+=v.motion.xyz;}
+            if (v.drone.w>0) {float3 d=place-v.drone.xyz;drone=dot(d,d)<v.drone.w*v.drone.w;if (drone) place+=v.motion.xyz;}
             float3 old=(v.turn*float4(place,1)).xyz;
-            if (old.z>-0.05) return unpack(now)*dim;
+            if (old.z>-0.05) return float4(unpack(now)*dim,nearest);
+            expected=-old.z;
             float2 ndc=float2(old.x,-old.y)/-old.z*v.focal.y;
             from=0.5+ndc*float2(v.part.y/v.part.x,1);
         }
-        if (any(from<=0) || any(from>=1)) return unpack(now)*dim;
+        if (any(from<=0) || any(from>=1)) return float4(unpack(now)*dim,nearest);
         float3 history=pack(before(past,from*v.out,v.out));
         // The stored picture includes contact shade, so compare like with like.
         float3 d3=pack(unpack(now)*dim);
@@ -191,25 +198,32 @@ final class SteadyPicture {
         float3 centre=0.5*(a+b), half_=0.5*(b-a)+1e-4, away=history-centre;
         float3 unit=abs(away/half_);
         float most=max(unit.x,max(unit.y,unit.z));
-        if (most>1) history=centre+away/most;
+        if (most>1) {
+            // Thin lines and lettering are missed by some frames. Where the last
+            // picture shows the same surface, keep most of what it had.
+            float stored=past.read(uint2(clamp(from*v.out,float2(0),v.out-1))).a;
+            float same=1-smoothstep(0.02,0.06,abs(stored-expected)/expected);
+            float keep=nearest>0.72 && !drone ? (1-v.quick)*0.85*same*(1-smoothstep(4.0,30.0,speed)):0;
+            history=mix(centre+away/most,history,keep);
+        }
         // A pixel that lies between samples this frame learns less from it.
         float share=mix(0.045,0.12,best);
         share=mix(share,0.20,saturate(speed*0.02));
         if (nearest<=0.72) share=max(share,0.35);
         // Beams last a few frames, so show them at once.
         if (v.quick>0.5) share=max(share,0.85*smoothstep(0.10,0.30,d3.x-history.x));
-        return unpack(mix(history,d3,share));
+        return float4(unpack(mix(history,d3,share)),nearest);
     }
     fragment float4 steady(float4 at [[position]],constant View &v [[buffer(0)]],constant int &shaded [[buffer(1)]],
                            texture2d<float> scene [[texture(0)]],depth2d<float> z [[texture(1)]],
                            texture2d<float> past [[texture(2)]],texture2d<float> shade [[texture(3)]]) {
-        return float4(combine(at.xy,v,scene,z,past,shade,shaded),1);
+        return combine(at.xy,v,scene,z,past,shade,shaded);
     }
     struct Pair {float4 past [[color(0)]]; float4 shown [[color(1)]];};
     fragment Pair steadyBoth(float4 at [[position]],constant View &v [[buffer(0)]],constant int &shaded [[buffer(1)]],
                              texture2d<float> scene [[texture(0)]],depth2d<float> z [[texture(1)]],
                              texture2d<float> past [[texture(2)]],texture2d<float> shade [[texture(3)]]) {
-        float4 c=float4(combine(at.xy,v,scene,z,past,shade,shaded),1);
+        float4 c=combine(at.xy,v,scene,z,past,shade,shaded);
         return {c,c};
     }
     """

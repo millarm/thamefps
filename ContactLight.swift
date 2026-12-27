@@ -76,7 +76,7 @@ final class ContactLight {
         let target=reduced ? scaled!:output
         let full=rect
         let rect=reduced ? CGRect(x:0,y:0,width:(full.width*scale).rounded(),height:(full.height*scale).rounded()):full
-        let combining=finished && SteadyPicture.on && live && full.origin == .zero && Int(full.width)==output.width && Int(full.height)==output.height
+        let combining=finished && SteadyPicture.on && live
         let shift=combining ? steady.next():.zero
         var picture:MTLTexture?
         if finished && !combining {steady.forget()}
@@ -136,7 +136,7 @@ final class ContactLight {
         func combine() {
             guard combining,let eye=renderer.pointOfView else {return}
             let effects = !(equipment.marks.isEmpty && combat.isEmpty)
-            picture=steady.draw(target,(resolved ?? depth)!,enabled ? shade:nil,rect,shift,eye,renderer.usesReverseZ,
+            picture=steady.draw(target,(resolved ?? depth)!,enabled ? shade:nil,rect,full.size,shift,eye,renderer.usesReverseZ,
                                 drone,combat.beaming,effects,buffer)
         }
         guard enabled,let lens=renderer.pointOfView?.camera else {combine();return}
@@ -168,7 +168,7 @@ final class ContactLight {
         combine()
         if finished && equipment.marks.isEmpty && combat.isEmpty {return}
         // Effects go on top of the combined picture, at the size of the display.
-        let place=picture==nil ? rect:full, reach=focal*Double(place.height/rect.height)
+        let place=picture==nil ? rect:CGRect(origin:.zero,size:full.size), reach=focal*Double(place.height/rect.height)
         if picture != nil {
             lensData.z=Float(reach)
             lensData.w=Float(rect.height/full.height)*(renderer.usesReverseZ ? 1:-1)
@@ -239,7 +239,7 @@ final class ContactLight {
         d.usage = .renderTarget
         let output=queue.device.makeTexture(descriptor:d)!
         let command=queue.makeCommandBuffer()!
-        let samples=mode == .multisampling4X ? 4:(mode == .multisampling2X ? 2:1)
+        let samples=Self.finishShots && Self.shotFrames>1 ? 1:mode == .multisampling4X ? 4:(mode == .multisampling2X ? 2:1)
         if Self.finishShots && Self.shotFrames>1 {
             // Lead up to the picture as play would, one buffer for each frame.
             steady.forget()
