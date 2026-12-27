@@ -3536,6 +3536,19 @@ After `--test --render`, run `build/geo/bin/python -B check_haze.py`. It checks 
 
 Two M4 Business Park controller replays with the revised atmosphere at 1920 × 1080 averaged 52.31 fps each. They presented all 2,945 frames. Both had an extended interval at the sunlight update around 6.98 s, measuring 75.89 and 37.95 ms. The second run’s longest interval was 56.92 ms at 0.68 s. Two 16-stop tours presented all 4,046 frames at 52.52 and 52.42 fps, with a worst interval of 132.82 ms at stop 09 on the repeat. A displayed frame can still arrive late. These runs show a timing problem during some lighting updates and do not isolate its cause.
 
+### Building each frame from several
+
+[SteadyPicture.swift](SteadyPicture.swift) combines the live frames, so edges, railings and leaves are smooth and still, and a scene drawn below full size regains fine detail. Each frame is drawn with a shift of less than a pixel. The depth of each pixel says where that point was in the last picture, and the two are mixed. No frame is held back, so the controls respond as before.
+
+- **Trails.** Old colour is limited to the range around the pixel now. Thin lines and lettering keep more, but only where the last picture shows a surface at the same distance and nothing is being fired or broken. The drone's own movement is followed, and the weapon learns faster.
+- **Effects.** Sparks, flashes, pulse light and marks are drawn afterwards at the size of the display and are never blended. Beams are part of the scene, so they are shown at once.
+- **Samples.** Live frames now use one sample per pixel, because the combination smooths edges better than 2× MSAA did. Earlier measurements in this file used 2× MSAA.
+- **Limits.** Leaves in the wind and moving shadows are not followed, only limited, so they can look slightly soft. Paving is a little softer while walking than when standing still.
+
+Tests, bakes, `--look` and `--plain-picture` leave this out. `--no-steady` turns it off in the game. `--look --finish steady:24,0.82 name:…` combines 24 frames drawn at 82%, `pan:0.4,0.06` turns and walks during them, and `--look-combat --rolling` draws every step of a fight.
+
+On the M4 at 1920 × 1080, eight tours a side gave 50.1 fps, 9.3 ms median GPU time and 60% of frames at full resolution, against 50.4 fps, 8.9 ms and 55% for `main` at `147ae77`. Sixteen simulated controller fights a side gave 51.1 fps for both, with 9.2 and 9.0 ms.
+
 ### Directional skylight on buildings
 
 [Sunlight.swift](Sunlight.swift) reuses the static opaque geometry to draw the town from overhead once at load time. A Metal compute pass scans 16 directions at 12 distances out to 27 m, looking for the steepest visible obstruction at 1 m and 5 m above the local terrain. The result stores the angular average and the first two directional coefficients of the sine of the horizon angle, together with the coarse survey elevation. The grid has one sample per metre. The two layers occupy 56.25 MiB. The temporary height buffer is released after loading.

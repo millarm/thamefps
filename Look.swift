@@ -48,8 +48,18 @@ func lookAtCombat() throws {
     let renderer=SCNRenderer(device:MTLCreateSystemDefaultDevice(),options:nil)
     renderer.scene=world.scene;renderer.pointOfView=camera
     ContactLight.finishShots=true
+    // --rolling draws every step, so that blended frames look as they do in play.
+    ContactLight.rolling=CommandLine.arguments.contains("--rolling")
     let size=CGSize(width:1200,height:675), hud=HUD(frame:NSRect(origin:.zero,size:size))
     hud.running=true
+    func lead(_ run:Run) {
+        guard ContactLight.rolling else {return}
+        autoreleasepool {
+            camera.position=sc(run.eye);camera.eulerAngles=sc(V(run.pitch,run.yaw,0));camera.camera!.fieldOfView=67-24*run.zoom
+            equipment.apply(run)
+            _=renderer.daylightShot(atTime:run.elapsed,with:size,antialiasingMode:.multisampling2X)
+        }
+    }
     func take(_ run:Run,_ name:String) throws {
         try autoreleasepool {
             camera.position=sc(run.eye)
@@ -63,20 +73,20 @@ func lookAtCombat() throws {
     for armour in [false,true] {
         var run=sampleShot(armour)
         for i in 0...48 {
-            _=run.advance(Run.step,Controls(fire:i==0))
+            _=run.advance(Run.step,Controls(fire:i==0));lead(run)
             if [0,6,18,42].contains(i) {try take(run,(armour ? "armour-":"hull-")+String(i))}
         }
     }
     var wall=sampleShot(false)
     wall.turn(P(0.35,-0.10))
     for i in 0...12 {
-        _=wall.advance(Run.step,Controls(fire:i==0))
+        _=wall.advance(Run.step,Controls(fire:i==0));lead(wall)
         if i==0 || i==8 {try take(wall,"wall-"+String(i))}
     }
     var hit=chargedRun()
     _=hit.advance(Run.step,Controls())
     for i in 0..<120 where hit.shield==100 {
-        _=hit.advance(Run.step,Controls())
+        _=hit.advance(Run.step,Controls());lead(hit)
         if i==12 {try take(hit,"bolt")}
     }
     try take(hit,"hurt")

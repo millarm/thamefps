@@ -12,6 +12,8 @@ final class ContactLight {
     private lazy var finish=Finish(pipeline.device)
     private lazy var steady=SteadyPicture(pipeline.device)
     /// Frames combined for each picture that is not live. One leaves them single.
+    /// Each picture follows on from the last one taken, as in play.
+    static var rolling=false
     static var shotFrames=1, shotScale=1.0, shotStep=0.0
     /// Places the camera a number of frames before the picture.
     static var approach:((Int)->Void)?
@@ -239,7 +241,7 @@ final class ContactLight {
         d.usage = .renderTarget
         let output=queue.device.makeTexture(descriptor:d)!
         let command=queue.makeCommandBuffer()!
-        let samples=Self.finishShots && Self.shotFrames>1 ? 1:mode == .multisampling4X ? 4:(mode == .multisampling2X ? 2:1)
+        let samples=Self.finishShots && (Self.shotFrames>1 || Self.rolling) ? 1:mode == .multisampling4X ? 4:(mode == .multisampling2X ? 2:1)
         if Self.finishShots && Self.shotFrames>1 {
             // Lead up to the picture as play would, one buffer for each frame.
             steady.forget()
@@ -252,7 +254,7 @@ final class ContactLight {
             Self.approach?(0);SCNTransaction.flush()
         }
         render(renderer,time,CGRect(origin:.zero,size:size),command,output,samples,scale:Self.finishShots ? Self.shotScale:1,
-               finished:Self.finishShots,live:Self.shotFrames>1)
+               finished:Self.finishShots,live:Self.shotFrames>1 || Self.rolling)
         command.commit()
         command.waitUntilCompleted()
         precondition(command.status == .completed,"Contact capture failed: \(String(describing:command.error))")
