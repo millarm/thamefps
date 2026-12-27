@@ -31,37 +31,33 @@ enum Daylight {
     /// A shadow edge widens with the distance to whatever casts it, by the real
     /// width of the sun's disc. Points wholly in sun or shade stop early.
     static let softShadow=late ? """
-        float thameSoft(texture2d<float> tex,float2 texel,float reference,float turn) {
+        float thameSoft(texture2d<float> tex,texture2d<float> wide,float2 texel,float reference,float turn) {
             constexpr sampler sm(coord::normalized,filter::nearest,address::repeat);
-            float base=thameShade(tex,texel,reference);
-            float s=sin(turn), c=cos(turn);
-            float2 uv=texel/4096.0;
-            float4 gap=max(0.0,tex.gather(sm,uv)-reference);
-            for (int i=0;i<4;i++) {
-                float2 o=(i&1 ? -1.0:1.0)*(i&2 ? float2(-s,c):float2(c,s))*(i&2 ? 3.0:5.0);
-                gap=max(gap,max(0.0,tex.gather(sm,uv+o/4096.0)-reference));
-            }
-            float far=max(max(gap.x,gap.y),max(gap.z,gap.w));
+            // The coarse map says whether an edge is near and how high it is.
+            float2 middle=((texel-2048.0)*0.25+2048.0)/4096.0, along=float2(0.873,-0.487)/4096.0;
+            float4 a=wide.gather(sm,middle-along)-reference-0.1, b=wide.gather(sm,middle+along)-reference-0.1;
+            float far=max(max(max(a.x,a.y),max(a.z,a.w)),max(max(b.x,b.y),max(b.z,b.w)));
+            float close=min(min(min(a.x,a.y),min(a.z,a.w)),min(min(b.x,b.y),min(b.z,b.w)));
             // Texels per metre of height: 1.87 m of ray, half the sun's disc.
             float reach=min(far*0.278,6.0);
-            if (reach<0.8) return base;
+            if (reach<1.0 || close>0.0) return thameShade(tex,texel,reference);
             float sum=0.0;
-            for (int i=0;i<8;i++) {
-                float a=turn+float(i)*2.399963, r=sqrt((float(i)+0.5)/8.0)*reach;
-                float2 o=float2(cos(a),sin(a))*r;
+            for (int i=0;i<6;i++) {
+                float t=turn+float(i)*2.399963, r=sqrt((float(i)+0.5)/6.0)*reach;
+                float2 o=float2(cos(t),sin(t))*r;
                 // The disc lands on level ground as an ellipse along the ray.
                 float2 q=texel+float2(0.487,0.873)*o.x+float2(0.873,-0.487)*(1.87*o.y);
                 float2 f=fract(q-0.5);
                 float4 hit=step(float4(reference),tex.gather(sm,q/4096.0));
                 sum+=mix(mix(hit.w,hit.z,f.x),mix(hit.x,hit.y,f.x),f.y);
             }
-            return mix(base,sum*0.125,smoothstep(0.8,2.0,reach));
+            return sum/6.0;
         }
         """:""
     /// Neighbouring pixels and frames turn the samples differently, and
     /// combining frames averages them.
     static func shadow(_ map:String,_ texel:String,_ height:String)->String {
-        late ? "thameSoft(\(map),\(texel),\(height),6.2832*fract(sin(dot(p.xz+p.y,float2(127.1,311.7)))*4375.5+scn_frame.time*37.3))"
+        late ? "thameSoft(\(map),sunFar,\(texel),\(height),6.2832*fract(sin(dot(p.xz+p.y,float2(127.1,311.7)))*4375.5+scn_frame.time*37.3))"
              : "thameShade(\(map),\(texel),\(height))"
     }
     /// Light passing through a leaf towards the camera.
