@@ -102,7 +102,7 @@ final class MarkDisplay {
         float angle=atan2(uv.y,uv.x);
         float edge=sin(7.0*angle+seed)+0.48*sin(13.0*angle-seed);
         float d=r*(1.0+0.11*edge);
-        float depth=depthAt(z,int2(in.position.xy),lens);
+        float depth=depthAt(z,texel(in.position.xy,lens),lens);
         // Transparent panes may face open space or a deep display case.
         // Their collision plane fixes depth. Opaque frames still mask them.
         bool glass=kind==\(SurfaceKind.glass.rawValue);

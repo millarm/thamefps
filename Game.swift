@@ -373,7 +373,8 @@ final class Game: MTKView {
         renderer.scene=world.scene;renderer.pointOfView=camera
         colorPixelFormat = .bgra8Unorm_srgb
         depthStencilPixelFormat = .depth32Float
-        sampleCount=device.supportsTextureSampleCount(2) ? 2:1
+        // Combining frames smooths edges better than extra samples do.
+        sampleCount=SteadyPicture.on && Finish.live || !device.supportsTextureSampleCount(2) ? 1:2
         preferredFramesPerSecond=60
         hud.wantsLayer=true; hud.frame=bounds; hud.autoresizingMask=[.width,.height]; addSubview(hud)
         hud.installMapBackdrop(in:self)

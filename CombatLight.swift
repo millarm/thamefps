@@ -24,6 +24,8 @@ final class CombatLight {
     private var events=[Event](), glows=[Glow](), clock=0.0
     private(set) var hurt:Float=0
     private let lightState,sparkState:MTLRenderPipelineState
+    /// A beam or a pulse is in the scene itself.
+    private(set) var beaming=false
     var isEmpty:Bool {events.isEmpty && glows.isEmpty}
 
     init(_ device:MTLDevice,_ library:MTLLibrary) {
@@ -46,9 +48,9 @@ final class CombatLight {
 
     func gather(_ run:Run) {
         events.removeAll(keepingCapacity:true);glows.removeAll(keepingCapacity:true)
-        hurt=0
+        hurt=0;beaming=false
         guard !run.exploring && !Self.off else {return}
-        clock=run.effectTime
+        clock=run.effectTime;beaming=run.flash>0 || run.incoming != nil
         hurt=Float(min(1,max(0,run.hurt/0.45)))
         for b in run.bursts {
             let age=clock-b.time
@@ -130,7 +132,7 @@ final class CombatLight {
     }
     fragment float4 lampFragment(LampPixel in [[stage_in]],depth2d<float,access::read> z [[texture(0)]],
                                  constant float4 &lens [[buffer(0)]],constant float4 &middle [[buffer(1)]]) {
-        float far=depthAt(z,int2(in.position.xy),lens);
+        float far=depthAt(z,texel(in.position.xy,lens),lens);
         float2 q=in.position.xy-middle.xy;
         float3 p=float3(q.x,-q.y,-middle.z)*far/middle.z;
         // Neighbouring pixels give the slope of the surface.
@@ -195,7 +197,7 @@ final class CombatLight {
     }
     fragment float4 sparkFragment(SparkPixel in [[stage_in]],depth2d<float,access::read> z [[texture(0)]],
                                   constant float4 &lens [[buffer(0)]]) {
-        float gap=depthAt(z,int2(in.position.xy),lens)-in.metres;
+        float gap=depthAt(z,texel(in.position.xy,lens),lens)-in.metres;
         float r=length(in.uv), power;
         if (in.kind==0) power=step(-0.03,gap)*(1.0-in.uv.y*in.uv.y)*(0.25+0.75*saturate(in.uv.x*0.5+0.5));
         else if (in.kind==1) {power=saturate(1.0-r*r);power*=power*power*saturate(gap*1.6+0.7);}

@@ -10,6 +10,13 @@ final class ContactLight {
     private let wideMark:MTLRenderPipelineState
     let combat:CombatLight
     private lazy var finish=Finish(pipeline.device)
+    private lazy var steady=SteadyPicture(pipeline.device)
+    /// Frames combined for each picture that is not live. One leaves them single.
+    /// Each picture follows on from the last one taken, as in play.
+    static var rolling=false
+    static var shotFrames=1, shotScale=1.0, shotStep=0.0
+    /// Places the camera a number of frames before the picture.
+    static var approach:((Int)->Void)?
     private var scaled:MTLTexture?
     private let tileStorage:Bool
     private var depthRead=false, halved=false
@@ -60,7 +67,7 @@ final class ContactLight {
         enlargeState=try! device.makeRenderPipelineState(descriptor:e)
     }
 
-    func render(_ renderer:SCNRenderer,_ time:Double,_ rect:CGRect,_ buffer:MTLCommandBuffer,_ output:MTLTexture,_ samples:Int,scale:Double=1,finished:Bool=false) {
+    func render(_ renderer:SCNRenderer,_ time:Double,_ rect:CGRect,_ buffer:MTLCommandBuffer,_ output:MTLTexture,_ samples:Int,scale:Double=1,finished:Bool=false,live:Bool=true) {
         // At full scale the scene is drawn straight into the output.
         let reduced=finished || scale<0.999, format=finished ? Finish.format:output.pixelFormat
         if reduced && (scaled?.width != output.width || scaled?.height != output.height || scaled?.pixelFormat != format) {
@@ -71,8 +78,14 @@ final class ContactLight {
         let target=reduced ? scaled!:output
         let full=rect
         let rect=reduced ? CGRect(x:0,y:0,width:(full.width*scale).rounded(),height:(full.height*scale).rounded()):full
+        let combining=finished && SteadyPicture.on && live
+        let shift=combining ? steady.next():.zero
+        var picture:MTLTexture?
+        if finished && !combining {steady.forget()}
         defer {
-            if finished,let eye=renderer.pointOfView {
+            if let picture,let eye=renderer.pointOfView {
+                finish.draw(target,(resolved ?? depth)!,nil,rect,full,eye,renderer.usesReverseZ,buffer,output,combat.hurt,steady:picture)
+            } else if finished,let eye=renderer.pointOfView {
                 finish.draw(target,(resolved ?? depth)!,enabled ? shade:nil,rect,full,eye,renderer.usesReverseZ,buffer,output,combat.hurt)
             } else if reduced {enlarge(target,rect,full,buffer,output)}
         }
@@ -120,9 +133,15 @@ final class ContactLight {
         if let eye=renderer.pointOfView?.position {
             world.vehicles.orderGlass(P(Double(eye.x),Double(eye.z)))
         }
-        renderer.render(atTime:time,viewport:rect,commandBuffer:buffer,passDescriptor:pass)
+        renderer.render(atTime:time,viewport:rect.offsetBy(dx:CGFloat(shift.x),dy:CGFloat(shift.y)),commandBuffer:buffer,passDescriptor:pass)
         if finished {combat.gather(equipment.shown)}
-        guard enabled,let lens=renderer.pointOfView?.camera else {return}
+        func combine() {
+            guard combining,let eye=renderer.pointOfView else {return}
+            let effects = !(equipment.marks.isEmpty && combat.isEmpty)
+            picture=steady.draw(target,(resolved ?? depth)!,enabled ? shade:nil,rect,full.size,shift,eye,renderer.usesReverseZ,
+                                drone,combat.beaming,effects,buffer)
+        }
+        guard enabled,let lens=renderer.pointOfView?.camera else {combine();return}
         let overlay=MTLRenderPassDescriptor()
         overlay.colorAttachments[0].texture=shade
         overlay.colorAttachments[0].loadAction = .dontCare
@@ -148,21 +167,28 @@ final class ContactLight {
 
         // The finish applies the shade itself, so the live picture only needs
         // this pass while pulse marks are showing.
+        combine()
         if finished && equipment.marks.isEmpty && combat.isEmpty {return}
-        overlay.colorAttachments[0].texture=target
+        // Effects go on top of the combined picture, at the size of the display.
+        let place=picture==nil ? rect:CGRect(origin:.zero,size:full.size), reach=focal*Double(place.height/rect.height)
+        if picture != nil {
+            lensData.z=Float(reach)
+            lensData.w=Float(rect.height/full.height)*(renderer.usesReverseZ ? 1:-1)
+        }
+        overlay.colorAttachments[0].texture=picture ?? target
         overlay.colorAttachments[0].loadAction = .load
         let blend=buffer.makeRenderCommandEncoder(descriptor:overlay)!
         blend.label="Depth-aware contact filter"
         if !finished {blend.setRenderPipelineState(composite)}
-        blend.setScissorRect(MTLScissorRect(x:x,y:y,width:w,height:h))
+        blend.setScissorRect(MTLScissorRect(x:Int(place.minX),y:Int(place.minY),width:Int(place.width),height:Int(place.height)))
         blend.setFragmentBytes(&lensData,length:16,index:0)
         blend.setFragmentBytes(&bounds,length:16,index:1)
         blend.setFragmentTexture(resolved ?? depth,index:0)
         blend.setFragmentTexture(shade,index:1)
         if !finished {blend.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)}
         if let eye=renderer.pointOfView {
-            equipment.marks.encode(blend,finished ? wideMark:markState,eye,rect,focal)
-            if finished {combat.encode(blend,eye,rect,focal)}
+            equipment.marks.encode(blend,finished ? wideMark:markState,eye,place,reach)
+            if finished {combat.encode(blend,eye,place,reach)}
         }
         blend.endEncoding()
     }
@@ -215,8 +241,20 @@ final class ContactLight {
         d.usage = .renderTarget
         let output=queue.device.makeTexture(descriptor:d)!
         let command=queue.makeCommandBuffer()!
-        let samples=mode == .multisampling4X ? 4:(mode == .multisampling2X ? 2:1)
-        render(renderer,time,CGRect(origin:.zero,size:size),command,output,samples,finished:Self.finishShots)
+        let samples=Self.finishShots && (Self.shotFrames>1 || Self.rolling) ? 1:mode == .multisampling4X ? 4:(mode == .multisampling2X ? 2:1)
+        if Self.finishShots && Self.shotFrames>1 {
+            // Lead up to the picture as play would, one buffer for each frame.
+            steady.forget()
+            for i in 1..<Self.shotFrames {
+                Self.approach?(Self.shotFrames-i);SCNTransaction.flush()
+                let lead=queue.makeCommandBuffer()!
+                render(renderer,time-Double(Self.shotFrames-i)*Self.shotStep,CGRect(origin:.zero,size:size),lead,output,samples,scale:Self.shotScale,finished:true)
+                lead.commit()
+            }
+            Self.approach?(0);SCNTransaction.flush()
+        }
+        render(renderer,time,CGRect(origin:.zero,size:size),command,output,samples,scale:Self.finishShots ? Self.shotScale:1,
+               finished:Self.finishShots,live:Self.shotFrames>1 || Self.rolling)
         command.commit()
         command.waitUntilCompleted()
         precondition(command.status == .completed,"Contact capture failed: \(String(describing:command.error))")
@@ -237,9 +275,12 @@ final class ContactLight {
     vertex float4 screen(uint id [[vertex_id]]) {
         return float4(id==1 ? 3.0:-1.0,id==2 ? 3.0:-1.0,0,1);
     }
+    // The last number is positive for reverse depth. Its size is the number of
+    // depth pixels for each pixel drawn, or zero for one.
+    inline int2 texel(float2 at,float4 lens) {return int2(at*(lens.w==0.0 ? 1.0:abs(lens.w)));}
     inline float depthAt(depth2d<float,access::read> z,int2 q,float4 lens) {
         float d=z.read(uint2(q));
-        float a=lens.w>0.5 ? d:1.0-d;
+        float a=lens.w>0.0 ? d:1.0-d;
         return lens.x/(a+(1.0-a)*lens.x/lens.y);
     }
     fragment half4 contact(float4 at [[position]],depth2d<float,access::read> z [[texture(0)]],
