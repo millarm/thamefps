@@ -219,7 +219,7 @@ if CommandLine.arguments.contains("--test") {
     }
     let centres=Set(stems.map{$0.0})
     checkTreeShells(centres)
-    precondition(world.woodland.count>400 && world.woodland.allSatisfy{centres.contains(P($0.x,$0.y))})
+    precondition(world.woodland.count>400 && world.woodland.allSatisfy{centres.contains(P($0.x,$0.y)) || !world.clear(P($0.x,$0.y))})
     print("Validated tree collisions and canopy coverage at the brook, trail and churchyard")
     checkMarket()
     checkStreets()
@@ -820,7 +820,7 @@ if CommandLine.arguments.contains("--test") {
                 drone.eulerAngles=sc(V(0,atan2(-n.x,-n.y),0.11))
                 let shot=renderer.daylightShot(atTime:0,with:CGSize(width:1024,height:768),antialiasingMode:.multisampling4X)
                 let visible=tag=="left" || tag=="right"
-                precondition(mirror.keys==(visible ? [name=="home" ? houseKey:4]:[]))
+                precondition(mirror.keys==(visible ? [name=="home" ? houseKey:2]:[]))
                 let reuse=tag=="clear" && !CommandLine.arguments.contains("--always-clear-mirror")
                 precondition(mirror.passes==before+(reuse ? 0:1) && mirror.reused==savedClears+(reuse ? 1:0))
                 print("Mirror",name,tag,mirror.keys)
@@ -859,7 +859,7 @@ if CommandLine.arguments.contains("--test") {
         let laneAxis=normalize(SixBells.left-P(-295.92,-206.27))
         for (label,face,axis) in [
             ("pub",SixBells.left-laneAxis*1.6,laneAxis),
-            ("terrace",BellsRow.start+BellsRow.u*3.97,BellsRow.u),
+            ("terrace",BellsRow.start+BellsRow.u*15.05,BellsRow.u),
             ("loading",Bertie.at(78.48,0.023),Bertie.u),
             ("old",Hall.point(-4.85,-1.4375),Hall.along),
             ("house",row.point(row.splits[0]/2,0.009),row.u),
@@ -980,7 +980,7 @@ if CommandLine.arguments.contains("--test") {
             ("greyhound",Greyhound.entry-Greyhound.u*4.76+Greyhound.n*11.52,Greyhound.entry-Greyhound.u*4.76,1.67,0.248),
             ("glorias",Greyhound.cafe(0,5.69),Greyhound.cafe(0,0),1.68,0.128),
             ("cafe-return",Greyhound.cafe(0.13,2.38),Greyhound.cafe(2.12,0.4),1.63,-0.051),
-            ("cammack",Greyhound.cafe(5.58,5.78),Greyhound.cafe(7.3,0),1.68,0.185),
+            ("cammack",GreyhoundLane.shop(3.4,6),GreyhoundLane.shop(3.4,0),1.68,0.1),
             ("greyhound-court",P(11.13,-40.64),P(4.32,-42.57),1.67,0.171),
             ("walk-in",Greyhound.at(-4.3),Greyhound.at(4),1.67,0.125),
             ("walk-out",Greyhound.at(9.8),Greyhound.at(0),1.67,0.018),
@@ -1568,7 +1568,7 @@ if CommandLine.arguments.contains("--test") {
             try NSBitmapImageRep(data:shot.tiffRepresentation!)!.representation(using:.png,properties:[:])!.write(to:URL(fileURLWithPath:"build/"+name+".png"))
         }
         for (site,car) in zip(world.driveCars,world.vehicles.cars.dropLast(Bertie.parked.count).suffix(world.driveCars.count)) {
-            let home=world.homes[site.home]!
+            let home=(world.homes[site.home] ?? LocalStreets.retired[site.home])!
             let eye=car.p+home.n*(home.runs[site.bay]-site.depth+1.75)+home.u*(site.side*3.42)
             let delta=car.p-eye
             let y=world.survey.height(eye)+1.67

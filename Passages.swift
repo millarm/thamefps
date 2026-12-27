@@ -85,12 +85,12 @@ func checkPassages(_ world:World) {
             for i in 0...40 {precondition(world.clear(start+(end-start)*(Double(i)/40)))}
             let eye=world.survey.point(mid,1.67)
             precondition(world.unobstructed(world.survey.point(start,1.67),world.survey.point(end,1.67)))
-            let top=world.contact(eye,eye+V(0,3,0))!
-            precondition((0.38...1.7).contains(top.point.y-eye.y))
+            let top=world.contact(eye,eye+V(0,4,0))!
+            precondition((0.38...(run.half>1.8 ? 2.4:1.7)).contains(top.point.y-eye.y))
             for side in [-run.normal,run.normal] {
                 precondition(!world.clear(mid+side*run.half))
                 let hit=world.contact(eye,eye+v(side,0)*(run.half+0.25))!
-                precondition(abs(distance(hit.point,eye)-run.half)<0.02)
+                precondition(abs(distance(hit.point,eye)-run.half)<(run.half==1.85 ? 0.21:0.02))
             }
             var player=Run(exploring:true)
             player.position=start

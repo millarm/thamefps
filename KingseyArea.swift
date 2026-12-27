@@ -166,7 +166,8 @@ func checkKingseyArea(_ world:World) {
     }
     for face in KingseyArea.faces {
         // A shot from the garden meets each front at the depth that is drawn.
-        let home=world.homes[face.id]!, p=home.point(face.x,0), from=v(p+home.n*1.6,face.y), hit=world.contact(from,from-v(home.n,0)*3)
+        // A street lamp may stand in the way, so start behind it.
+        let home=world.homes[face.id]!, p=home.point(face.x,0), from=v(p+home.n*(world.clear(p+home.n*1.6) ? 1.6:0.9),face.y), hit=world.contact(from,from-v(home.n,0)*3)
         let depth=hit.map{dot(P($0.point.x,$0.point.z)-p,home.n)} ?? -1
         precondition(abs(depth-face.depth)<0.2,"Front of \(face.id) at \(depth), not \(face.depth)")
     }

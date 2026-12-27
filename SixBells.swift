@@ -360,7 +360,7 @@ enum BellsRow {
             precondition(!world.clear(at-n*0.42) && world.clear(at+n*0.83))
         }
         let ground=world.survey.height(SixBells.at(SixBells.width/2,0))
-        for (x,y,material) in [(0.95,1.1,SurfaceKind.wood),(5.10,1.36,.glass),(5.28,1.36,.wood)] {
+        for (x,y,material) in [(3.9,1.1,SurfaceKind.wood),(1.75,1.9,.glass),(11.45,1.1,.wood)] {
             let at=start+u*x
             let hit=world.contact(v(at+n*1.6,ground+y),v(at-n,ground+y))
             precondition(hit?.material==material,"Terrace contact at \(x), expected \(material)")

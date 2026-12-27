@@ -56,19 +56,18 @@ def court(directory):
     assert green[419:655, 460:537].sum() > 900
     assert green[385:453, 504:680].sum() > 400
 
-    # Denton's oblique optician photograph shows the lettering on two
-    # lines above the left doorway. The frames on display are illustrative.
+    # Denton's optician photograph shows the lettering on two lines above the
+    # doorway. The front stands at its place in Greyhound Walk.
     with rasterio.open(directory / "cammack.png") as src:
         assert src.shape == (800, 1200)
         rgb = src.read([1, 2, 3]).astype(float)
-    letters = rgb[0, :, 157:395] - rgb[1, :, 157:395] > 22
-    assert letters[383:420].sum() > 900 and letters[434:458].sum() > 300
-    assert letters[420:432].sum() < 90
-    for x, width in [(644, 44), (718, 40), (886, 33)]:
-        levels = rgb[:, 528:673, x:x+width].mean(axis=(0, 2))
-        peaks, _ = find_peaks(levels, distance=18, prominence=20)
-        print('Optician shelf edges', peaks+528)
-        assert len(peaks) == 6 and np.all((np.diff(peaks) >= 20) & (np.diff(peaks) <= 27))
+    letters = rgb[0, 298:370, 345:855] - rgb[1, 298:370, 345:855] > 22
+    lines = letters.sum(axis=1)
+    inked = np.flatnonzero(lines > 8)
+    name, trade = np.split(inked, [np.argmax(np.diff(inked)) + 1])
+    print('Optician sign lines', name[[0, -1]] + 298, trade[[0, -1]] + 298)
+    assert letters[name].sum() > 900 and letters[trade].sum() > 300
+    assert trade[0] > name[-1] and len(name) > len(trade)
 
 
 def check(directory):

@@ -13,6 +13,20 @@ final class Glazing {
     private var points=[SCNVector3](), normals=[SCNVector3](), uv=[CGPoint]()
     var paneCount:Int {points.count/6}
     static let cornerStandOff=0.095
+    private var shared=[PKey:[Int]]()
+    /// The street kit draws thousands of short walls. Those that face the same
+    /// way along one line use the same view, because each pane already allows
+    /// for its distance from the view.
+    func share(_ f:Front,_ y:Double,_ name:String,depth:Double=0.52)->Int {
+        let p=v(f.point(0,depth),y+f.m.offset), cell=PKey(floor(P(p.x,p.z)/14)), across=v(f.u,0), out=v(f.n,0)
+        for x in -1...1 {for z in -1...1 {for i in shared[cell &+ PKey(x,z)] ?? [] {
+            let d=probes[i].centre-p
+            if dot(probes[i].normal,f.n)>0.99 && abs(dot(d,across))<13.5 && abs(dot(d,out))<2.6 && abs(d.y)<2.6 {return i}
+        }}}
+        let i=register(f,y,name.hasPrefix("street-kit/") ? name:"street-kit/"+name,depth:depth)
+        shared[cell,default:[]].append(i)
+        return i
+    }
     func register(_ f:Front,_ y:Double,_ name:String,depth:Double=0.52)->Int {
         probes.append(Probe(centre:v(f.point(0,depth),y+f.m.offset),normal:f.n,name:name))
         return probes.count-1
@@ -138,7 +152,7 @@ final class Glazing {
 func checkRetail() {
     let panes=world.glazing
     print("Registered \(panes.probes.count) shop, kiosk and shelter views with \(panes.paneCount) panes")
-    precondition(panes.probes.count==83 && panes.paneCount==398,"Unexpected frontages \(panes.probes.count), panes \(panes.paneCount)")
+    precondition(panes.probes.count==60 && panes.paneCount==283,"Unexpected frontages \(panes.probes.count), panes \(panes.paneCount)")
     precondition(panes.probes.filter{$0.name=="Town Hall K6"}.count==3)
     for probe in panes.probes where !probe.name.hasSuffix(" shelter") && probe.name != "Town Hall K6" {
         let p=P(probe.centre.x,probe.centre.z)

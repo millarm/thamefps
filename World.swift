@@ -6,7 +6,7 @@ typealias P = SIMD2<Double>
 typealias V = SIMD3<Double>
 struct Building: Decodable { let id: Int, name: String, points: [P], height: Double; var low:Bool?; var host:Int? }
 struct Road: Decodable { let name: String, points: [P], width: Double, grass: Bool?, fittedFootway,pavedPath:Int?, parkWalk:String? }
-struct Town: Decodable { let boundary: [P], rough:[Int], industrial:[Int], closure:[Int], greens:[[P]], churchyard:[P], streams:[[P]]; var buildings: [Building]; let roads: [Road], trees: [P], lots:[[P]], bays:[[P]]; let bayIDs,charging:[Int] }
+struct Town: Decodable { let boundary: [P], rough:[Int], industrial:[Int], closure:[Int], greens:[[P]], churchyard:[P], streams:[[P]]; var buildings: [Building], roads: [Road], trees: [P], lots:[[P]], bays:[[P]]; let bayIDs,charging:[Int] }
 func v(_ p:P,_ h:Double)->V { V(p.x,h,p.y) }
 func sc(_ p:V)->SCNVector3 { SCNVector3(p.x,p.y,p.z) }
 func color(_ n:Int)->NSColor {
@@ -48,7 +48,7 @@ final class Batch {
         // Business Park loading bays, the Elms, Six Bells row and house plinths.
         case 0x9a583f,0xa76145,0xa96045,0x754632: return 2
         case 0x6b4c44: return 2 // John Hampden’s later ranges
-        case 0xb6a993,0xc39d69,0xa98b65: return 4 // St Mary’s and Lightfoots
+        case 0xb6a993,0xc39d69,0xa98b65,0xc9994f,0xb5945f: return 4 // St Mary’s and Lightfoots
         case 0x8b8579,0xb3a998: return 4 // Flint and rubble on Upper High Street and Queen’s Road
         // Painted render, including the jettied frontage at No. 24.
         case 0xf2e9d7,0xbe9f76,0xe9e5d9,0xe6dac4,0xd6b777,0xe6d9c0,0xe3dac4,0xe8e5da,0xc9c4b4,
@@ -61,7 +61,7 @@ final class Batch {
     func tri(_ a:V,_ b:V,_ c:V,_ tint:Int) {
         let n=cross(b-a,c-a)
         if length_squared(n)<1e-10 {return}
-        let rgb=SIMD3<Float>(Float(tint>>16),Float((tint>>8)&255),Float(tint&255))/255
+        let tone=TownTones.tone(tint,a), rgb=SIMD3<Float>(Float(tone>>16),Float((tone>>8)&255),Float(tone&255))/255
         let linear=rgb*rgb
         let normal=SIMD3<Float>(normalize(n))
         let span=central ? P(256,256):P(3200,2304)
@@ -945,7 +945,7 @@ final class World {
     }
     let verges:[Verge]
     let driveCars:[DriveCar]
-    let kerbSites:[KerbCar.Site]
+    var kerbSites:[KerbCar.Site]
     let streetLights:[StreetLight]
     let busStops:[BusStop]
     let woodland:[SIMD4<Double>]
@@ -956,7 +956,7 @@ final class World {
     let gardenReturns:[GardenReturn]
     let survey:Survey
     let roofs:[Int:Roof]
-    let homes:[Int:Home]
+    var homes:[Int:Home]
     var builtHomes=0
     /// Wall and roof of the houses with recorded colours. A garage or shed
     /// that has none of its own takes those of the nearest house within 32 m.
@@ -1001,6 +1001,8 @@ final class World {
     var streetGrid=[PKey:[([P],Double,SurfaceKind)]]()
     var merchandise=[PKey:Batch](), shelfFronts=[PKey:Batch]()
     var joinery=[PKey:Batch]()
+    /// Narrow trim on the rebuilt streets, in 64 m cells that are hidden beyond 150 m.
+    var trim=[PKey:Batch]()
     var grid=[SIMD2<Int>:[Building]]()
     var triangles=0
     var audibleCrowns=[(P,Double)]()
@@ -1146,8 +1148,13 @@ final class World {
         var localSurvey=try JSONDecoder().decode(Survey.self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("survey.json")))
         Home.approaches=try JSONDecoder().decode([Int:[[Double]]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("approaches.json")))
         var fronts=try JSONDecoder().decode([Int:Home].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("homes.json"))).filter{!LeaTerrace.replaced.contains($0.key) && !Sharman.replaced.contains($0.key)}
+        Priestend.clear(&fronts)
         for site in Outer.local.sites {fronts[site.building.id]=site.home}
         try Annexes.load(url.deletingLastPathComponent(),&fronts)
+        YouensDrive.clear(&fronts)
+        ChinnorBridge.clear(&fronts)
+        SouthEstate.clear(&fronts)
+        MoreStreets.clear(&fronts)
         homes=fronts
         var fitted=try JSONDecoder().decode([Int:Roof].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("roofs.json")))
         Annexes.fit(&mapped,&fitted,&localSurvey)
@@ -1172,7 +1179,12 @@ final class World {
         GrainStore.fit(&mapped,&fitted)
         Wellington.fit(&mapped,&fitted,localSurvey)
         Corbetts.fit(&mapped,&fitted,&localSurvey)
+        WenmanRoad.plant(mapped,&localSurvey)
+        ChinnorBridge.fit(&localSurvey)
+        SouthEstate.fit(&localSurvey)
+        MoreStreets.fit(&localSurvey)
         Oxford.fit(&mapped,&fitted)
+        Priestend.fit(&localSurvey)
         Summersbee.fit(&mapped,&fitted)
         Windmill.fit(&localSurvey,&fitted)
         let parkHedges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("park_hedges.json"))).map(Verge.init)
@@ -1190,7 +1202,7 @@ final class World {
         try Areas.load(url.deletingLastPathComponent())
         Areas.extend(Annexes.local)
         let roadside=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("roadside.json"))).map(Verge.init)
-        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+parkHedges+roadside+Outer.local.hedge.map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds+GasAlley.shrubs+ParkCourt.beds+Westgate.beds+Corbetts.beds+GrainStore.beds+Michaelis.beds+Moats.beds+Burgage.beds+Mercian.beds+SwanLane.beds+Sharman.beds+LeaTerrace.beds+JohnHampden.beds+StJosephs.beds+Allotments.local.hedge.map(Verge.init)+Frontages.local.planting+Bertie.planting(localSurvey)
+        verges=try JSONDecoder().decode([[Double]].self,from:Data(contentsOf:url.deletingLastPathComponent().appendingPathComponent("verges.json"))).map(Verge.init)+ElmsPark.hedges(parkHedges)+TownHedges.plants+ChinnorBridge.beds+roadside+Outer.local.hedge.map(Verge.init)+BertieCourt.hedge+screen+Crescent.gardens(mapped)+College.gardens+Oxford.planting+Windmill.beds+Seymour.beds+GasAlley.shrubs+ParkCourt.beds+Westgate.beds+Corbetts.beds+GrainStore.beds+Michaelis.beds+Moats.beds+Burgage.beds+Mercian.beds+SwanLane.beds+Sharman.beds+LeaTerrace.beds+JohnHampden.beds+StJosephs.beds+Allotments.local.hedge.map(Verge.init)+Frontages.local.planting+Bertie.planting(localSurvey)
         ChurchMeadow.clear(&localSurvey)
         survey=localSurvey
         for office in Office.blocks {office.fit(&mapped,&fitted,survey)}
@@ -1220,6 +1232,8 @@ final class World {
         Leisure.fit(&mapped,&fitted,survey)
         School.fit(&mapped,&fitted)
         Outer.fit(&mapped,&fitted)
+        LocalStreets.add(&mapped)
+        TownTones.start(mapped)
         town=mapped
         perimeter=TownEdge(mapped)
         // The survey resolves the rear ranges. Replace the first few metres
@@ -1240,6 +1254,7 @@ final class World {
             abs(dot(P(pt.x,pt.y)-Bank.centre,Bank.n))<0.001 ? V(pt.x,pt.y,0):pt
         }
         fitted[Bank.id]=Roof(kind:bank.kind,base:bank.base,vertices:covered,faces:bank.faces,edges:bank.edges)
+        LocalStreets.fit(&fitted,town.buildings+survey.buildings)
         roofs=fitted
         sunlight.mirror.owner=self
         glazing.mirror=sunlight.mirror
@@ -1306,10 +1321,11 @@ final class World {
         drivePlans=network.passages
         drivePlans[Westgate.first+1]=Westgate.passage(mapped)
         drivePlans[ParkCourt.first+ParkCourt.passage]=ParkCourt.drive(mapped)
+        Priestend.widen(&drivePlans)
         refuges=network.refuges
         ramps=refuges+Furniture.ramps
         marketSurfaces(try JSONDecoder().decode(Paving.self,from:Data(contentsOf:pavingURL)))
-        streets(network)
+        streets(EastLanes.open(network))
         courtFurniture()
         parkStreetPaving()
         collegePaths()
@@ -1337,6 +1353,7 @@ final class World {
         summerGarden()
         windmillApproach()
         churchPavement(network)
+        TownTones.keep=true;_=LocalStreets.sorting(self) {LocalStreets.ground(self);return true};TownTones.keep=false
         Wenman.local.draw(self)
         // The entire street must be indexed before choosing shop windows.
         // Inferred gap buildings appear after the surveyed walls in the list.
@@ -1381,6 +1398,9 @@ final class World {
             let x=Bertie.stalls(bay.unit-9)[bay.slot]+1.275
             parkedCar(Bertie.at(x,4.6),bay.outward ? Bertie.n:-Bertie.n,bay.paint)
         }
+        TownFurniture.place(self)
+        LocalStreets.retire(self)
+        LocalStreets.unpark(self)
         kerbCars()
         furniture()
         cornmarketCrossing()
@@ -1403,10 +1423,23 @@ final class World {
             for (part,vertices) in near && !whole ? Batch.parts(m.vert):[(.other,m.vert)] {
                 let g=StaticMesh.geometry(vertices,sunlight:sunlight,preserveFaces:m.central)
                 g.materials=[(m.central ? light:shade).materials[part]!]
-                root.addChildNode(SCNNode(geometry:g))
+                let node=SCNNode(geometry:g)
+                root.addChildNode(node)
+                TileOrder.nodes.append((P(key)*90+45,node))
             }
             m.vert.removeAll()
         }
+        for (key,batch) in trim {
+            let g=StaticMesh.geometry(batch.vert,sunlight:sunlight,origin:v(P(key)*64+32,0))
+            g.materials=[light.materials[.other]!]
+            g.levelsOfDetail=[SCNLevelOfDetail(geometry:nil,worldSpaceDistance:190)]
+            let node=SCNNode(geometry:g)
+            node.position=sc(v(P(key)*64+32,0))
+            node.castsShadow=false
+            root.addChildNode(node)
+            triangles+=batch.vert.count/3
+        }
+        trim.removeAll()
         for (key,batch) in joinery {
             for (part,vertices) in whole ? [(.other,batch.vert)]:Batch.parts(batch.vert) {
                 let g=StaticMesh.geometry(vertices,sunlight:sunlight,origin:v(P(key)*32+16,0))
@@ -1462,7 +1495,7 @@ final class World {
         try water.install(scene,waterURL,sunlight)
         triangles+=water.triangles
         if CommandLine.arguments.contains("--bake-homes") {
-            try residential.bake(scene,sunlight,columns:24,size:96,file:"Streetscape.jpg")
+            try residential.bake(scene,sunlight,columns:36,size:96,file:"Streetscape.jpg")
             try JSONEncoder().encode(residential.probes.map(\.name)).write(to:URL(fileURLWithPath:"Streetscape.json"),options:.atomic)
         } else if CommandLine.arguments.contains("--bake-glass") {
             try glazing.bake(scene,sunlight)
@@ -1531,6 +1564,10 @@ final class World {
         let ground=survey.height(center)
         m.offset=ground
         defer {m.offset=0}
+        TownTones.keep=true;let drawn=LocalStreets.sorting(self) {LocalStreets.draw(b,self)};TownTones.keep=false
+        // A street file can add to a building that is still drawn below.
+        m.offset=ground
+        if drawn {LocalStreets.drawn.insert(b.id);return}
         if b.id==Leisure.id {leisureCentre(m);return}
         var sides=edges(pts)
         if sides.reduce(0.0,{$0+$1.0.x*$1.1.y-$1.1.x*$1.0.y})>0 {sides=edges(Array(pts.reversed()))}

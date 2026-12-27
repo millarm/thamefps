@@ -76,7 +76,7 @@ func checkSplitBlocks(_ world:World) {
     precondition(all.count>180 && all.allSatisfy{world.roofs[$0.id] != nil})
     let fronts=all.filter{world.homes[$0.id] != nil}
     precondition(fronts.count>70)
-    precondition(SplitBlocks.used.count==SplitBlocks.openings.values.filter{$0.wall>=0}.count,"Some garage doors or windows found no wall")
+    precondition(SplitBlocks.openings.values.allSatisfy{$0.wall<0 || SplitBlocks.used.contains($0.id) || world.roofs[$0.id]==nil},"Some garage doors or windows found no wall")
     let garages=SplitBlocks.openings.values.filter{$0.doors>0}
     for o in garages {
         precondition(o.wall<0 || world.survey.buildings.first{$0.id==o.id}?.low==true)

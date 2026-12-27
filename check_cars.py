@@ -25,7 +25,7 @@ town=json.load(open('town.json'))
 probes=np.array(json.load(open('Vehicles.json')))
 drives=json.load(open('drive_cars.json'))
 # Shared reflections for the kerbside cars follow the individual ones.
-count=160+len(drives)+8
+count=156+len(drives)+8
 assert len(probes)>count and probes.shape[1]==3 and np.isfinite(probes).all()
 shared=probes[count:]
 probes=probes[:count]
@@ -50,7 +50,7 @@ mapped=[1038782275,1038782276,1038782278,1038782279,
         1038782282,1038782283,1038782285,1038782286,1038782287,1038782289,
         1559129773,1559129776,1559129777,1559129780,1559129781,1559129783]
 bodies=[]
-for key,p in zip(mapped,np.vstack((centres[:4],centres[78:90]))):
+for key,p in zip(mapped,np.vstack((centres[:4],centres[74:86]))):
     bay=bays[key]
     sides=np.roll(bay,-1,axis=0)-bay
     axis=sides[np.argmax(np.linalg.norm(sides,axis=1))] if key in town['charging'] else sides[1]
@@ -89,7 +89,7 @@ assert len(slots)==98
 bounds=Polygon(town['boundary'])
 clearance=[]
 used=set()
-for p in centres[90:150]:
+for p in centres[86:146]:
     nearest=np.linalg.norm(slots-p,axis=1)
     assert nearest.min()<.025 and nearest.argmin() not in used
     used.add(nearest.argmin())
@@ -113,7 +113,7 @@ asphalt=sh.union_all(road[sh.intersects(road,kerb.buffer(7))]).buffer(.0001)
 route=LineString([kerb.interpolate(d).coords[0]+3.88*west for d in [3,32]])
 lane=route.buffer(1.5,cap_style='flat')
 assert asphalt.covers(lane)
-for p in centres[150:154]:
+for p in centres[146:150]:
     body=Polygon([p+i*2.144*direction+j*1.101*west for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]])
     assert asphalt.covers(body) and bounds.covers(body)
     assert 8<kerb.project(Point(p))<30 and body.disjoint(lane)
@@ -129,7 +129,7 @@ across = along[::-1]*[-1,1]
 roads = [(LineString(r['points']),r['width']/2) for r in town['roads']
          if len(r['points'])>=2 and LineString(r['points']).distance(Point(corner))<55]
 margins = []
-for slot,p in zip([0,2,6,9,10,14],centres[154:160]):
+for slot,p in zip([0,2,6,9,10,14],centres[150:156]):
     expected = corner+(2.2+(slot+.5)*2.54)*along+4.56*across
     assert np.linalg.norm(p-expected)<.001
     body = Polygon([p+i*2.144*across+j*1.101*along for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]])

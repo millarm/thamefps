@@ -13,12 +13,12 @@ struct KerbCar {
     static let hulls=(0..<3).map {MotorCar(shape:$0,paint:paints[0],distant:false).hull}
     let p,u,n:P, base:Double, shape,paint:Int
     let x,y,z:V
-    init(_ site:Site,_ index:Int,_ survey:Survey) {
+    init(_ site:Site,_ index:Int,_ survey:Survey,_ rise:Double=0.05) {
         p=site.p;u=normalize(site.u);n=P(-u.y,u.x);shape=site.shape
         paint=(index*5+Int(abs(p.x))+Int(abs(p.y)))%Self.paints.count
         // Rest the four wheels on the drawn road surface.
         let a=u*1.31,b=n*0.768
-        let h=[p-a-b,p-a+b,p+a-b,p+a+b].map{survey.height($0)+0.053}
+        let h=[p-a-b,p-a+b,p+a-b,p+a+b].map{survey.height($0)+rise+0.003}
         base=h.reduce(0,+)/4-0.007
         let grade=P((h[2]+h[3]-h[0]-h[1])/5.24,(h[1]+h[3]-h[0]-h[2])/3.072)
         x=normalize(v(u,grade.x))
@@ -161,7 +161,7 @@ extension MotorCar {
 extension World {
     func kerbCars() {
         for (i,site) in kerbSites.enumerated() {
-            let car=KerbCar(site,i,survey)
+            let car=KerbCar(site,i,survey,streetRise(site.p))
             vehicles.kerb.append(car)
             let lo=PKey(floor((car.p-2.95)/20)),hi=PKey(floor((car.p+2.95)/20))
             for x in lo.x...hi.x {for y in lo.y...hi.y {vehicles.kerbIndex[PKey(x,y),default:[]].append(i)}}
@@ -174,13 +174,13 @@ func checkKerbCars(_ world:World) {
     precondition(cars.count>200 && cars.count==world.kerbSites.count)
     var gap=Double.infinity
     for car in cars {
-        precondition(!world.clear(car.p) && world.streetRise(car.p)==0.05,"Kerbside car off the road at \(car.p)")
+        precondition(!world.clear(car.p) && (0.025...0.19).contains(world.streetRise(car.p)),"Kerbside car off the road at \(car.p)")
         for x in [-1.31,1.31] {for z in [-0.768,0.768] {
             let q=car.world(V(x,0.007,z))
-            precondition(abs(q.y-world.survey.height(P(q.x,q.z))-0.053)<0.03,"Kerbside wheel off the road at \(car.p)")
+            precondition(abs(q.y-world.survey.height(P(q.x,q.z))-world.streetRise(car.p)-0.003)<0.03,"Kerbside wheel off the road at \(car.p)")
         }}
         // Bodywork stops a shot, and it passes beneath the sills.
-        let door=world.contact(car.world(V(0,0.685,1.4)),car.world(V(0,0.685,0)))!
+        let door=world.contact(car.world(V(0,0.685,1.1)),car.world(V(0,0.685,0)))!
         precondition(distance(door.point,car.world(V(0,0.685,0.88)))<0.02)
         for other in cars where distance(other.p,car.p)>0.01 {gap=min(gap,distance(other.p,car.p))}
         for q in viewpoints.map(\.p)+[spawn] {

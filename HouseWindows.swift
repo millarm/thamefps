@@ -73,7 +73,7 @@ final class HouseWindows {
     }
     func install(_ scene:SCNScene,_ url:URL,_ probes:Int) throws {
         let texture=try ReflectionAtlas.load(url)
-        precondition(texture.width==72*96 && texture.height==((probes+23)/24)*96)
+        precondition(texture.width==108*96 && texture.height==((probes+35)/36)*96)
         let material=Self.material(texture,mirror)
         for (key,vertices) in cells {
             let g=StaticMesh.geometry(vertices,preserveFaces:true)
@@ -102,7 +102,7 @@ final class HouseWindows {
     // use the same basis as the three shopfront captures.
     float3 ray=normalize(reflected*19.0+T*offset.x+float3(0,offset.y,0));
     float x=-dot(ray,T), z=dot(ray,N);
-    float columns=24.0, tileSize=96.0, maxLevel=2.0;
+    float columns=36.0, tileSize=96.0, maxLevel=2.0;
     float2 tiles=float2(3.0*columns,float(neighbourhood.get_height())/tileSize);
     float dist=length(_surface.position);
     float lod=clamp(log2(max(1.0,dist/19.0)),0.0,maxLevel);

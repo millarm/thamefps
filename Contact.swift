@@ -95,6 +95,8 @@ extension World {
             shotBounds[id]=ShotBounds(faces.count){faces[$0]}
         }
         func index(_ id:Int,_ faces:[(V,V,V,SurfaceKind)]) {
+            // The street files draw this one instead.
+            if faces.isEmpty {precondition(LocalStreets.drawn.contains(id));return}
             shotBounds[id]=ShotBounds(faces.count){i in
                 let (a,b,c,_)=faces[i]
                 return (a,b,c)
@@ -629,14 +631,16 @@ extension World {
             }
             if t>=closest {break}
         }
-        return closest<=1 ? Contact(point:from+delta*closest,normal:normal,material:finish):nil
+        if closest>1 {return nil}
+        let point=from+delta*closest
+        return Contact(point:point,normal:normal,material:finish == .stone ? Shell.finish(point,normal) ?? finish:finish)
     }
 }
 
 func checkShotBounds() {
     let audit=CommandLine.arguments.contains("--audit-shots")
     var rays=[(V,V)]()
-    precondition(world.shotBounds.count==17 && world.shotBounds[Leisure.id] != nil && BookRow.ids.allSatisfy{world.shotBounds[$0] != nil} && world.shotBounds[Deli.id] != nil && world.shotBounds[Nightingale.id] != nil)
+    precondition(world.shotBounds.count==16 && world.shotBounds[Leisure.id] != nil && BookRow.ids.allSatisfy{world.shotBounds[$0] != nil} && world.shotBounds[Deli.id] != nil && world.shotBounds[Nightingale.id] != nil)
     for id in world.shotBounds.keys.sorted() {
         let root=world.shotBounds[id]!.root
         precondition(root.lo.x.isFinite && root.hi.x.isFinite)

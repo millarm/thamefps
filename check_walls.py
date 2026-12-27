@@ -47,7 +47,7 @@ def street_view():
     # Check that the joints remain legible across the street, where
     # their projected spacing is only a little over four pixels.
     row = read('bells-row')
-    for x in [227,522,629,734,1016]:
+    for x in [284,500,704,896,1088]:
         strip = row[330:550,x-8:x+8].mean(axis=1)
         n = len(strip)
         spectrum = 4*abs(np.fft.rfft((strip-strip.mean())*np.hanning(n), n=2048))/n

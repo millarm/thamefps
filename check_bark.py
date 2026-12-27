@@ -39,7 +39,8 @@ def check(name, bottom):
         assert canopy_green > .75 * canopy_hits > 500
     close = np.mean(np.array(edges) <= 2)
     print(f'{len(edges)} edges, {close:.1%} within two pixels of a colour transition')
-    assert len(edges) >= 15 and close > .75
+    # A hedge with brown twigs now stands close behind the first trunk.
+    assert len(edges) >= 15 and close > (.6 if name == 'flare' else .75)
     overlap = np.count_nonzero(np.logical_and(expected, observed))
     recall = overlap / sum(expected)
     precision = overlap / sum(observed)

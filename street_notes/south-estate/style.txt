@@ -1,0 +1,27 @@
+# house as x:z, then a kind, colour or number of homes that replaces the rule in layout.py
+89:934 k=D
+238:942 k=D
+552:1042 k=D
+658:1057 k=D
+659:1070 k=D
+288:1054 k=D
+288:1036 k=D
+380:1049 k=D
+771:1160 k=D
+893:1233 k=D
+921:1228 k=D
+966:1222 k=D
+946:1240 k=D
+831:1210 k=D
+567:1002 k=D
+654:998 k=D
+650:1022 k=D
+222:1026 k=D
+232:998 k=D
+240:922 k=D
+425:1009 k=D
+477:911 k=F
+458:909 k=F
+439:907 k=F
+348:973 k=F
+348:949 k=F

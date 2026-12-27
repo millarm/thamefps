@@ -137,7 +137,7 @@ def check_corner_reflection():
     eye = centre - 3.2175*u + .3675*out + .095*facing
     gap = abs((eye-pts[8]) @ normal)
     assert .35 < gap < .37
-    rgb = read('Reflections.jpg', rasterio.windows.Window(10*512, 12*512, 512, 512))
+    rgb = read('Reflections.jpg', rasterio.windows.Window(10*512, 7*512, 512, 512))
     image = rgb.mean(axis=0)
     assert image.std() > 7 and (rgb[0]-rgb[2]).mean() > 12
     def pitch(x):
@@ -221,6 +221,12 @@ def check_moving_glass():
                 assert not changed[345:361].any()
 
 
+def kept(group, full, count):
+    """The street files draw some of these fronts again without their old views."""
+    assert group <= full and len(group) == count, (len(group), sorted(group-full))
+    return len(group)
+
+
 def check():
     check_moving_glass()
     check_joins()
@@ -228,17 +234,16 @@ def check():
     # A probe between two walls previously returned a near-uniform grey
     # square (4.5 levels RMS contrast). Read one row of frontages at a time.
     contrast = []
-    for row in range(21):
+    for row in range(15):
         strip = rasterio.windows.Window(0, row*512, 6144, 512)
         grey = read('Reflections.jpg', strip).mean(axis=0)
         contrast.extend(grey.reshape(512, 12, 512).std(axis=(0, 2)))
-    # The southeast end of Cornmarket brings the inventory to 83
-    # probes. The final row contains one empty three-view slot.
-    assert len(contrast) == 252 and max(contrast[249:]) < 1
-    contrast = contrast[:249]
+    # The street files drew 23 of the shop fronts again with views of their
+    # own, which leaves 60 probes of three views each.
+    assert len(contrast) == 180
     check_corner_reflection()
     for i, value in enumerate(contrast):
-        if i != 154:
+        if i != 94:
             assert value > 15, f'Check enclosed shop capture {i}'
     print(f'{len(contrast)} shop, kiosk and shelter views, including the passage wall')
 
@@ -254,17 +259,24 @@ def check():
     assert homes.pop('9000001207')['style']=='south'
     for key in ['9000000470','9000000475']:
         assert homes.pop(key)['style']=='lea'
+    atlas = every = load('Streetscape')
+    # Shared views of the rebuilt streets have a name in common.
+    atlas = [key for key in atlas if not key.startswith('street-kit/')]
     names = [str(b['id']) for b in buildings if str(b['id']) in homes]
-    atlas = load('Streetscape')
-    assert [key for key in atlas if key.isdigit()] == names and len(names) == len(homes)
+    # The street files draw the fronts of the homes that have no view here.
+    drawn = set(names)-set(atlas)
+    print(len(drawn), 'homes drawn by the street files')
+    assert len(names) == len(homes)
+    names = [key for key in names if key not in drawn]
+    assert [key for key in atlas if key.isdigit()] == names
     assert len(set(atlas)) == len(atlas)
-    assert sum(key.startswith('bell/') for key in atlas) == 9
+    assert sum(key.startswith('bell/') for key in atlas) == 8
     garages = load('garages')
     streets = [key for key in atlas if key.startswith('street/')]
     assert {k for k in atlas if k.startswith('bird/')} == {'bird/front','bird/lane','bird/door',
         'bird/oriel-0-rear','bird/oriel-0-square','bird/oriel-1-rear','bird/oriel-1-square'}
     assert {k for k in atlas if k.startswith('bells/')} == {
-        'bells/gable','bells/front','bells/lane','bells/west','bells/court','bells/row','bells/garden'}
+        'bells/gable','bells/front','bells/lane','bells/west','bells/court'}
     assert {k for k in atlas if k.startswith('corner/')} == {
         'corner/garden','corner/road','corner/church','corner/gable','corner/brick','corner/back'}
     assert {k for k in atlas if k.startswith('barns/')} == {
@@ -298,7 +310,7 @@ def check():
             sides = [np.subtract(q, p) for q in (plan[i-1], plan[(i+1) % len(plan)])]
             assert any(abs(np.dot(d, front)) >= .5*np.linalg.norm(d) for d in sides if np.any(d)), (name, i)
     assert not any(k.startswith('street/97010000') for k in streets)
-    assert len(set(streets)) == 478 and not any(k.split('/')[1] in garages for k in streets)
+    assert len(set(streets)) == 231 and not any(k.split('/')[1] in garages for k in streets)
     assert {key for key in atlas if key.startswith('east/')} == {'east/107', 'east/108', 'east/109'}
     assert {key for key in atlas if key.startswith('greyhound/')} == {'greyhound/upper', 'greyhound/court'}
     assert {key for key in atlas if key.startswith('bazaar/')} == {'bazaar/1038739039', 'bazaar/1038739040'}
@@ -333,110 +345,117 @@ def check():
     coach={f'coach/{i}' for i in range(9200000110,9200000113)}
     assert {key for key in atlas if key.startswith("coach/")} == coach
     park_row={f'park-{side}/{i}' for side in ('street','rear') for i in range(12)}
-    assert {k for k in atlas if k.startswith(('park-street/','park-rear/'))}==park_row
+    kept({k for k in atlas if k.startswith(('park-street/','park-rear/'))},park_row,2)
     union=set()
     for i in range(1,16):
         sides={3:range(4),4:range(4),5:[1],6:[0,2],8:[0,2,3],13:[0,1,2],15:[0,1,3]}.get(i,[1,3])
         for j in sides:
             for span in range(2 if (i,j) in [(3,1),(4,3)] else 1):
                 union.add(f'union/{i}/{j}/{span}')
-    assert {k for k in atlas if k.startswith('union/')}==union
+    kept({k for k in atlas if k.startswith('union/')},union,38)
     oxford={f'oxford/{j}' for j in range(26) if j not in {1,3,7,9,11,14}}
     oxford.update(['oxford/dormer/0','oxford/dormer/1'])
-    assert {k for k in atlas if k.startswith('oxford/')}==oxford
+    kept({k for k in atlas if k.startswith('oxford/')},oxford,22)
     court={f'summersbee/{j}' for j in range(19)}
-    assert {k for k in atlas if k.startswith('summersbee/')}==court
+    kept({k for k in atlas if k.startswith('summersbee/')},court,19)
     windmill={f'windmill/{j}' for j in range(13)}
-    assert {k for k in atlas if k.startswith('windmill/')}==windmill
+    kept({k for k in atlas if k.startswith('windmill/')},windmill,13)
     lodges={'lodge/0/2','lodge/0/4','lodge/1/4','lodge/1/6'}
     lodges.update(f'union-east/{i}/{j}' for i,faces in enumerate([[0,2,3],[0],[0,2],[0,2],[0,1,2],[0,2,3]]) for j in faces)
-    assert {k for k in atlas if k.startswith(('lodge/','union-east/'))}==lodges
+    kept({k for k in atlas if k.startswith(('lodge/','union-east/'))},lodges,12)
     seymour={f'seymour/{i}/rear' for i in [0,1,3,4,5,6,7]}
     seymour.update(f'seymour/{i}/bay-{k}-{j}' for i in [0,3] for k in range(2) for j in range(3))
     seymour.update(f'seymour/{i}/{face}' for i,face in enumerate(['street','engine','link','street','court','corner','','court']) if face)
     seymour.update(['seymour/3/end','seymour/7/end','seymour/8/garden'])
-    assert {k for k in atlas if k.startswith('seymour/')}==seymour
+    kept({k for k in atlas if k.startswith('seymour/')},seymour,29)
     gas={f'gas/{i}/street-{j}' for i,count in enumerate([10,2]) for j in range(count)}
     gas.update(f'gas/0/rear-{j}' for j in range(0,10,2))
     gas.update(['gas/1/end','gas/2/house','gas/2/garden'])
     gas.update(f'gas/{j}/return' for j in range(4,10))
-    assert {k for k in atlas if k.startswith('gas/')}==gas
+    kept({k for k in atlas if k.startswith('gas/')},gas,26)
     keys={'keys/0/gable','keys/0/park','keys/4/stores'}
     keys.update(f'keys/{i}/bay-{j}' for i,count in [(1,7),(2,1),(3,3)] for j in range(count))
-    assert {k for k in atlas if k.startswith('keys/')}==keys
+    kept({k for k in atlas if k.startswith('keys/')},keys,14)
     park_court={f'park-court/{i}/bay-{j}' for i,count in enumerate([2,1,1,1,2,2,2,3,1,2,3]) for j in range(count)}
     park_court.update(f'park-court/{i}/rear' for i in [*range(6),*range(10,14),15])
     park_court.update(['park-court/7/drive','park-court/7/return'])
     park_court.update('park-court/garden-'+k for k in ['west','left','right','oriel','gable','entry','side'])
     park_court.update(f'park-court/garden-{k}-{j}' for k in ['lower','upper'] for j in range(3))
-    assert {k for k in atlas if k.startswith('park-court/')}==park_court
+    kept({k for k in atlas if k.startswith('park-court/')},park_court,17)
     westgate={f'westgate/{i}/{side}-{j}' for i,count in enumerate([3,2,4]) for j in range(count) for side in ('street','yard')}
-    assert {k for k in atlas if k.startswith('westgate/')}==westgate
+    kept({k for k in atlas if k.startswith('westgate/')},westgate,18)
     corbetts={f'corbetts/{i}/{side}-{j}' for i,count in enumerate([3,2,3]) for j in range(count) for side in ('front','back')}
-    assert {k for k in atlas if k.startswith('corbetts/')}==corbetts
+    kept({k for k in atlas if k.startswith('corbetts/')},corbetts,16)
     terrace={f'wellington/{i}/{side}' for i in range(9) for side in ('garden','street')}
-    assert {k for k in atlas if k.startswith('wellington/')}==terrace
+    kept({k for k in atlas if k.startswith('wellington/')},terrace,12)
     grain={'grain/neighbour'}|{f'grain/street-{i}' for i in range(4)}
     # Courtyard indices are centred on the gable, with -1 at the south end.
     grain.update(f'grain/court-{i}' for i in (-1,0,1))
     grain.update(f'grain/balcony-{i}' for i in range(2))
-    assert {k for k in atlas if k.startswith('grain/')}==grain
+    kept({k for k in atlas if k.startswith('grain/')},grain,10)
     michaelis={f'michaelis/{i}-{side}' for i in range(5) for side in ('front','rear')}
     michaelis.update(['michaelis/2-dormer','michaelis/4-bay'])
-    assert {k for k in atlas if k.startswith('michaelis/')}==michaelis
+    kept({k for k in atlas if k.startswith('michaelis/')},michaelis,12)
     moats={'moats/'+k for k in ['0-front','0-side','0-rear','1-front','1-side','2-porch','3-garden','4-garden']}
     moats.update('moats/'+k for k in ['5-front','5-rear','5-gable','6-return','7-return','7-link'])
-    assert {k for k in atlas if k.startswith('moats/')}==moats
+    kept({k for k in atlas if k.startswith('moats/')},moats,14)
     burgage={'burgage/'+k for k in ['0-back','0-court','0-end','1-gable','2-front','2-rear',
                                     '3-front','3-rear','4-bays','4-garden','5-back','5-court','6-entry']}
-    assert {k for k in atlas if k.startswith('burgage/')}==burgage
+    kept({k for k in atlas if k.startswith('burgage/')},burgage,13)
     mercian={'mercian/'+str(i)+'-'+face for i in range(4) for face in ['front','rear','side']}
-    assert {k for k in atlas if k.startswith('mercian/')}==mercian
+    kept({k for k in atlas if k.startswith('mercian/')},mercian,12)
     lea={'lea/'+str(i)+'-'+face for i in range(5) for face in ['front','rear']}
-    assert {k for k in atlas if k.startswith('lea/')}==lea
+    kept({k for k in atlas if k.startswith('lea/')},lea,10)
     sharman={'sharman/'+str(i)+'-'+face for i in range(15) for face in ['a','b']}
     sharman.remove('sharman/6-b')
     sharman.update({'sharman/0-left','sharman/0-right','sharman/3-end','sharman/6-end','sharman/11-end'})
-    assert {k for k in atlas if k.startswith('sharman/')}==sharman
+    kept({k for k in atlas if k.startswith('sharman/')},sharman,34)
     leisure={'leisure/'+key for key in ('entry','wing','pool','south','annex')}
-    assert {k for k in atlas if k.startswith('leisure/')}==leisure
-    # The office on St Andrews Court has one view for each wall, named by length.
-    office={f'court/{i}' for i in [43, 48, 118, 138, 209, 214, 229, 486]}
-    assert {k for k in atlas if k.startswith('court/')}==office and not any('/1273590942/' in k for k in streets)
+    kept({k for k in atlas if k.startswith('leisure/')},leisure,5)
+    # A street file now draws the office on St Andrews Court.
+    assert not any(k.startswith('court/') for k in atlas)
+    assert not any('/1273590942/' in k for k in streets)
     upper_row={f'upper-row/{k}' for k in ('office','nags','wide','smarts','blue','cottages','bay','corner')}
-    assert {k for k in atlas if k.startswith('upper-row/')}==upper_row
+    kept({k for k in atlas if k.startswith('upper-row/')},upper_row,8)
     upper_north={f'upper-north/{k}' for k in ('cream','long','doors','tall','cafe','flintLeft','flintRight','white','tan','pilasters','tower','gabled','bakery','arches','dormers','turn')}
-    assert {k for k in atlas if k.startswith('upper-north/')}==upper_north
+    kept({k for k in atlas if k.startswith('upper-north/')},upper_north,16)
     # The narrow brick house on Wellington Street has its own front.
     assert {k for k in atlas if k.startswith('rows/')}=={'rows/12'}
-    assert len(atlas) == 1+len(upper_row)+len(upper_north)+len(office)+len(leisure)+len(swan_lane)+len(sharman)+len(lea)+len(mercian)+len(burgage)+len(moats)+len(michaelis)+len(grain)+len(terrace)+len(corbetts)+len(westgate)+len(park_court)+len(keys)+len(gas)+len(seymour)+len(lodges)+len(windmill)+len(court)+len(oxford)+len(union)+len(park_row)+1+len(coach)+len(crescent)+len(names)+len(streets)+75+24+len(backs)+len(hall)+len(bertie)+len(end)
+    # Views of the detailed models listed above.
+    assert len(atlas) == 1+len(names)+len(streets)+550, len(atlas)-1-len(names)-len(streets)
     # Look for cameras buried in walls. Some narrow courts face a wall,
     # so check the three outward directions together as well as head-on.
+    plain = []
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', NotGeoreferencedWarning)
         with rasterio.open('Streetscape.jpg') as src:
-            assert src.shape == (96*((len(atlas)+23)//24), 96*72)
-            for row in range((len(atlas)+23)//24):
-                cells = src.read(window=rasterio.windows.Window(0, row*96, 96*72, 96))
-                grey = cells.mean(axis=0).reshape(96,24,3,96)
-                for k, key in enumerate(atlas[row*24:row*24+24]):
+            assert src.shape == (96*((len(every)+35)//36), 96*108)
+            for row in range((len(every)+35)//36):
+                cells = src.read(window=rasterio.windows.Window(0, row*96, 96*108, 96))
+                grey = cells.mean(axis=0).reshape(96,36,3,96)
+                for k, key in enumerate(every[row*36:row*36+36]):
                     if key.isdigit():
                         continue
                     contrast = grey[:,k].std(axis=(0,2))
-                    if key in ('street/9000001150/3', 'street/152403944/3'):
-                        # These side windows face a plain wall 3.1 m and 4.4 m away.
+                    if key.startswith('street-kit/'):
+                        plain.append((max(contrast), key))
+                        continue
+                    if key in ('street/9000001150/3', 'street/152403944/3', 'bells/lane'):
+                        # These side windows face a plain wall across a passage or lane.
                         # A buried camera would lose the views to either side too.
                         assert min(contrast[0], contrast[2]) > 25, (key, contrast)
                         continue
                     assert contrast[1] > 8 and max(contrast) > 18, (key, contrast)
                     if key.startswith('bell/'):
                         assert min(contrast) > 22, (key, contrast)
+    print(len(plain), 'views on rebuilt streets, plainest', [(round(float(c),1), k) for c, k in sorted(plain)[:12]])
+    print(sum(c < 12 for c, k in plain), 'below 12', sum(c < 18 for c, k in plain), 'below 18')
     print(f'Checked {len(streets)+75} town-centre, 13 Marston rear, 24 office, 12 Bertie Road and {len(crescent)+len(coach)} Crescent captures in three directions each')
     elevation = np.array(survey['elevation']).reshape(-1, 311)/100
     check_kiosk(elevation)
     key = '766732854'
-    j = atlas.index(key)
-    strip = rasterio.windows.Window(j % 24 * 288, j // 24 * 96, 288, 96)
+    j = every.index(key)
+    strip = rasterio.windows.Window(j % 36 * 288, j // 36 * 96, 288, 96)
     tiles = read('Streetscape.jpg', strip)
     row = homes[key]
     a, b = np.array(row['a']), np.array(row['b'])

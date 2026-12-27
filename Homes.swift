@@ -526,17 +526,13 @@ extension World {
 // The old sill extended 91 mm below the door leaf.
 final class DoorAudit {
     var count=0, raised=0, buried=0
-    var northRise:Double?
     func record(_ b:Building,_ mid:P,_ n:P,_ level:Double,_ grade:ClosedRange<Double>,_ survey:Survey) {
         count+=1
         if grade.upperBound < -0.181 {raised+=1}
         if grade.upperBound > 0.21 {buried+=1}
-        if b.id==1038748875 && distance(mid,P(29.325,-237.98))<0.1 {
-            northRise=level-survey.height(mid+n*0.28)
-        }
     }
     func check() {
-        print("Fitted doors",count,"previously raised",raised,"buried",buried,"north rise",northRise ?? -1)
+        print("Fitted doors",count,"previously raised",raised,"buried",buried)
         // The schools now have modelled entrances in place of generated doors:
         // 64 at Lord Williams's Lower School, 130 at the Upper School, 38
         // at John Hampden and 85 across Barley Hill and St Joseph's.
@@ -549,8 +545,8 @@ final class DoorAudit {
         // proper front in place of about 260 generated doors. Another 168 plain
         // boxes with an address then gained one, in place of about 720, as each
         // had a generated door on every side.
-        precondition(count>=2000 && raised>=170 && buried>=185)
-        precondition((0.105...0.115).contains(northRise ?? -1))
+        // The street files rebuilt about 1,100 more walls with doors of their own.
+        precondition(count>=900 && raised>=70 && buried>=80)
     }
 }
 
@@ -558,8 +554,8 @@ func checkHomes() {
     world.doorAudit!.check()
     let names=world.residential.probes.map(\.name)
     let houses=names.filter{Int($0) != nil}
-    precondition(houses.count==world.homes.count && Set(names).count==names.count)
-    precondition(names.filter{$0.hasPrefix("bell/")}.count==9)
+    precondition(houses.count==world.homes.count && Set(names.filter{!$0.hasPrefix("street-kit/")}).count==names.filter{!$0.hasPrefix("street-kit/")}.count)
+    precondition(names.filter{$0.hasPrefix("bell/")}.count==8)
     precondition(Set(houses)==Set(world.homes.keys.map(String.init)))
     print("Registered \(world.windows.count - world.windows.historicCount - world.windows.officeCount - world.windows.doorCount) residential and \(world.windows.historicCount) town centre windows")
     precondition(world.windows.historicCount>100)

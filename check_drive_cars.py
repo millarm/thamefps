@@ -11,7 +11,7 @@ def check(renders):
     assert sites == fit()
     home = load('homes')
     probes = np.array(load('Vehicles'))
-    assert probes.shape[1] == 3 and len(probes) > 160+len(sites)+8
+    assert probes.shape[1] == 3 and len(probes) > 156+len(sites)+8
     survey = load('survey')
     ground = np.array(survey['elevation']).reshape(-1,311)/100
     ground -= ground[110,155]
@@ -21,7 +21,7 @@ def check(renders):
     plates = 0
     trees = sh.MultiPoint([q[:2] for q in load('survey')['trees']+load('town')['trees']]+
                          [(q['x'],q['z']) for q in load('gardens') if q['height'] > .8])
-    for i, site in enumerate(sites,160):
+    for i, site in enumerate(sites,156):
         plan = home[str(site['home'])]
         j = site['bay']
         assert plan['drives'][j]
