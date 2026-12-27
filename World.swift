@@ -240,6 +240,12 @@ final class Batch {
             return (dot(step(z,a),l.xyyx*t.yyxx)+dot(step(z,b),l.zwwz*t.yyxx)
                    +dot(step(z,c),l.xyyx*t.wwzz)+dot(step(z,d),l.zwwz*t.wwzz))*0.0625;
         }
+        // How much of four neighbouring points of the sun map is in sunlight.
+        float thameOpen(texture2d<float> tex,float2 q,float height) {
+            constexpr sampler sm(coord::normalized,filter::nearest,address::repeat);
+            float2 uv=(q+float2(1.38,-0.77)*height)/512.0+0.5;
+            return dot(1.0-smoothstep(height+0.1,height+0.5,tex.gather(sm,uv)),float4(0.25));
+        }
         float thameMoving(texture2d<float> map,float2 projected,float height,float extent) {
             float4 state=map.read(uint2(0,0));
             float2 q=(projected-state.xy)/extent;
@@ -844,6 +850,7 @@ final class Batch {
             float loss=saturate(field.x+1.570796*dot(field.yz-.5,look));
             float fadeSky=(1.0-smoothstep(5.0,10.0,height))*(1.0-smoothstep(78.0,120.0,length(_surface.position)));
             skyLight*=1.0-\(skyStrength)*loss*fadeSky;
+            \(Daylight.bounce)
         }
         float3 direct=\(Daylight.sun(1.48,1.306,1.073))*cosSun*(1.0-occlusion);
         float3 daylight=(skyLight+direct)*(1.0-0.66*ambientBlock);

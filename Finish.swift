@@ -42,6 +42,25 @@ enum Daylight {
             }
         }
         """:""
+    /// Sunlit ground in front of a wall lights the wall. Three strips are tested
+    /// against the sun map. Each counts by how much of the wall's view it fills.
+    /// One warm grey stands for all paving, which is an estimate.
+    static let bounce=late ? """
+        {
+            float base=low.w*32.0-16.0, rise=max(0.15,height), edge=1.0;
+            float2 along=float2(-look.y,look.x);
+            float3 depth=float3(1.1,3.6,9.5), end=float3(2.2,6.0,16.0);
+            float glow=0.0;
+            for (int i=0;i<3;i++) {
+                float next=rise*rsqrt(rise*rise+end[i]*end[i]);
+                float2 middle=p.xz+look*depth[i], side=along*(0.45*depth[i]);
+                glow+=(edge-next)*(thameOpen(sunFar,middle-side,base)+thameOpen(sunFar,middle+side*0.7,base));
+                edge=next;
+            }
+            float fadeGlow=1.0-smoothstep(78.0,120.0,length(_surface.position));
+            skyLight+=\(sun(1.48,1.306,1.073))*float3(0.150,0.137,0.118)*(0.25*glow*fadeGlow);
+        }
+        """:""
     /// The sun in a window, only where the baked view shows open sky.
     static func glint(_ ray:String,_ strength:Double)->String {late ? """
         {
