@@ -127,7 +127,9 @@ final class SteadyPicture {
         // The shade has one sample per 2 x 2 pixels, taken at the first.
         float tolerance=1/(.012+centre*4.6/v.lens.z), sum=0, weights=1e-4;
         int2 middle=(p+1)/2, last=int2(v.part-1)/2;
+        // Five of nine samples are enough, because later frames add the rest.
         for (int j=-1;j<=1;j++) for (int i=-1;i<=1;i++) {
+            if (((i+j)&1)!=0) continue;
             int2 q=clamp(middle+int2(i,j),int2(0),last);
             float2 away=float2(q*2-p)*0.34;
             float dz=(distanceAt(z,q*2,v)-centre)*tolerance;
@@ -160,7 +162,7 @@ final class SteadyPicture {
             sum+=c*w;weight+=w;best=max(best,w);
             first+=c;second+=c*c;low=min(low,c);high=max(high,c);
             // The closest surface decides the motion, so outlines stay whole.
-            nearest=min(nearest,distanceAt(z,s,v));
+            if (((i+j)&1)==0) nearest=min(nearest,distanceAt(z,s,v));
         }
         float3 now=sum/max(weight,1e-5);
         float own=distanceAt(z,middle,v);

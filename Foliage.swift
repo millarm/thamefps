@@ -470,13 +470,14 @@ extension World {
         float dist=max(delta.x,delta.y);
         constexpr sampler leafSample(coord::normalized,filter::nearest,address::repeat);
         float shade=0.0;
+        \(Daylight.dapple)
         if (dist<46.0) {
             float2 uv=coord/128.0+0.5;
-            shade=smoothstep(0.12,0.65,sunNear.sample(leafSample,uv).r-p.y);
+            shade=\(Daylight.leafShade("sunNear.sample(leafSample,uv).r-p.y","0.12,0.65"));
         }
         if (dist>36.0 && dist<189.0) {
             float2 uv=coord/512.0+0.5;
-            float outer=smoothstep(0.36,1.1,sunFar.sample(leafSample,uv).r-p.y);
+            float outer=\(Daylight.leafShade("sunFar.sample(leafSample,uv).r-p.y","0.36,1.1"));
             shade=mix(shade,outer,smoothstep(36.0,46.0,dist))*(1.0-smoothstep(165.0,189.0,dist));
         }
         half through=half(saturate(dot(p-scn_frame.inverseViewTransform[3].xyz,float3(-0.7380,0.5348,0.4118))*rsqrt(range2)));
