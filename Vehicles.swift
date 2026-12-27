@@ -801,6 +801,7 @@ final class Vehicles {
             material.lightingModel = .constant
             material.setValue(SCNMaterialProperty(contents:atlas),forKey:"street")
             material.setValue(SCNMaterialProperty(contents:origins),forKey:"origins")
+            LiveMirror.attach(material)
             material.setValue(SCNMaterialProperty(contents:lettering),forKey:"lettering")
             material.setValue(NSNumber(value:Float(tile+1)),forKey:"kerbTile")
             sun.bind(material)
@@ -831,11 +832,13 @@ final class Vehicles {
     #pragma arguments
     texture2d<float> street;
     texture2d<float> origins;
+    \(LiveMirror.arguments)
     texture2d<float> lettering;
     texture2d<float> sunNear;
     texture2d<float> sunFar;
     float kerbTile;
     #pragma declaration
+    \(LiveMirror.declaration)
     float carShade(texture2d<float> tex,float2 q,float y,float scale) {
         constexpr sampler s(coord::normalized,filter::nearest,address::repeat);
         float4 shadow=tex.gather(s,q,int2(0),component::x);
@@ -914,6 +917,7 @@ final class Vehicles {
         float2 st=clamp(uv*float2(0.5,-0.5)+0.5,float2(pad),float2(1.0-pad));
         constexpr sampler s(coord::normalized,filter::linear,mip_filter::linear);
         float3 env=street.sample(s,(tile+st)/dims,level(lod)).rgb;
+        \(LiveMirror.sample("env","p","r","-dot(ray,N)"))
         float grazing=pow(1.0-saturate(-dot(ray,N)),4.0);
         float sparkle=pow(saturate(dot(r,L)),kind==1.0 ? 126.0:380.0)*visibility;
         if(kind==2.0) col=rgb*0.5+env*float3(0.48,0.60,0.66)*(0.58+grazing*0.77);

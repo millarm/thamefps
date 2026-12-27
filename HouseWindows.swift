@@ -68,6 +68,7 @@ final class HouseWindows {
         atlas.mipFilter = .linear
         material.setValue(atlas,forKey:"neighbourhood")
         if let mirror {material.setValue(SCNMaterialProperty(contents:mirror.texture),forKey:"droneGlass")}
+        LiveMirror.attach(material)
         material.shaderModifiers=[.surface:Self.shader(mirror)]
         return material
     }
@@ -89,7 +90,10 @@ final class HouseWindows {
     static func shader(_ mirror:DroneMirror?)->String {"""
     #pragma arguments
     texture2d<float> neighbourhood;
+    \(LiveMirror.arguments)
     \(mirror == nil ? "" : "texture2d<float> droneGlass;")
+    #pragma declaration
+    \(LiveMirror.declaration)
     #pragma body
     float2 packed=_surface.diffuseTexcoord;
     float index=floor(packed.x/64.0), variant=floor(packed.y/16.0);
@@ -112,6 +116,7 @@ final class HouseWindows {
     street=mix(street,float3(0.30,0.49,0.73),smoothstep(0.88,1.28,screen.y));
     street=mix(street,float3(0.14,0.13,0.12),smoothstep(0.9,1.4,-screen.y));
     \(Daylight.glint("reflected",1.0))
+    \(LiveMirror.sample("street","(scn_frame.inverseViewTransform*float4(_surface.position,1)).xyz","reflected","abs(dot(V,N))"))
     uint mirrorBase=128;
     float3 mirrorRay=reflected;
     \(mirror == nil ? "" : DroneMirror.sample)

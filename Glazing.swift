@@ -93,11 +93,15 @@ final class Glazing {
         atlas.mipFilter = .linear
         material.setValue(atlas,forKey:"streetMap")
         if let mirror {material.setValue(SCNMaterialProperty(contents:mirror.texture),forKey:"droneGlass")}
+        LiveMirror.attach(material)
         material.shaderModifiers=[.fragment:"""
         #pragma arguments
         texture2d<float> streetMap;
+        \(LiveMirror.arguments)
         \(mirror == nil ? "" : "texture2d<float> droneGlass;")
         #pragma transparent
+        #pragma declaration
+        \(LiveMirror.declaration)
         #pragma body
         float2 packedUV = _surface.diffuseTexcoord;
         bool lowGlare=packedUV.x<0.0;
@@ -126,6 +130,7 @@ final class Glazing {
         float3 tint=float3(0.76,0.9,0.97);
         street=mix(street,float3(0.35,0.53,0.71)/tint,sky);
         \(Daylight.glint("R",1.0))
+        \(LiveMirror.sample("street","(scn_frame.inverseViewTransform*float4(_surface.position,1)).xyz","R","abs(dot(eyeRay,N))","1.15"))
         uint mirrorBase=0;
         float3 mirrorRay=R;
         \(mirror == nil ? "" : DroneMirror.sample)

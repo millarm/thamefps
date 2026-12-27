@@ -96,6 +96,7 @@ final class Water {
         material.setValue(SCNMaterialProperty(contents:atlas),forKey:"banks")
         material.setValue(SCNMaterialProperty(contents:locations),forKey:"locations")
         material.setValue(SCNMaterialProperty(contents:sun.fine),forKey:"brookSun")
+        LiveMirror.attach(material)
         material.shaderModifiers=[.surface:Self.shader]
         for (key,vertices) in sections {
             let g=StaticMesh.geometry(vertices)
@@ -114,7 +115,9 @@ final class Water {
     texture2d<float> banks;
     texture2d<float> locations;
     texture2d<float> brookSun;
+    \(LiveMirror.arguments)
     #pragma declaration
+    \(LiveMirror.declaration)
     float3 brookView(texture2d<float> atlas, float3 direction, float id, float lod) {
         float3 a=abs(direction);
         float face;
@@ -174,6 +177,7 @@ final class Water {
     float depth=clamp(4.0/max(abs(dot(reflected.xz,v)),reflected.y*0.73),4.0,16.0);
     float3 hit=p+reflected*depth;
     float3 view=mix(brookView(banks,hit-a,idx,lod),brookView(banks,hit-b,idx+1.0,lod),smoothstep(0.0,1.0,fraction));
+    \(LiveMirror.sample("view","p","reflected","-dot(ray,n)"))
     float2 coords=p.xz+float2(1.38,-0.77)*p.y;
     constexpr sampler light(coord::normalized,filter::linear,address::repeat);
     float2 st=coords/128.0+0.5;

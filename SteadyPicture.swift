@@ -98,6 +98,7 @@ final class SteadyPicture {
         e.setFragmentBytes(&shaded,length:4,index:1)
         e.drawPrimitives(type:.triangle,vertexStart:0,vertexCount:3)
         e.endEncoding()
+        if LiveMirror.on {LiveMirror.shared.keep(new,size,camera,buffer)}
         return copy ? shown!:new
     }
 
