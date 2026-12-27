@@ -3549,6 +3549,21 @@ Tests, bakes, `--look` and `--plain-picture` leave this out. `--no-steady` turns
 
 On the M4 at 1920 × 1080, eight tours a side gave 50.1 fps, 9.3 ms median GPU time and 60% of frames at full resolution, against 50.4 fps, 8.9 ms and 55% for `main` at `147ae77`. Sixteen simulated controller fights a side gave 51.1 fps for both, with 9.2 and 9.0 ms.
 
+### Bounced light and tree shade
+
+`Daylight.bounce` in [Finish.swift](Finish.swift) lights shaded walls from the sunlit surfaces in front of them, so a wall facing a bright pavement is lighter and warmer than one facing a dark yard. It has no baked data. It reads the sun maps that the live game already keeps.
+
+- **Ground.** Three strips in front of the wall, out to 16 m, are tested for open sun. Each counts by how much of the wall's view it fills, so the light is strongest near the ground.
+- **Fronts opposite.** Where buildings hide the sky, some light returns from them if the sun reaches the street between and their fronts are turned towards it.
+- **Where it applies.** Walls in full sun skip it, and it fades out between 65 and 95 m.
+- **Estimates.** One warm grey stands for all paving and one brick tone for all fronts. The strengths were set by eye, not measured. A second bounce is left out.
+
+`Daylight.leafShade` and `Daylight.dapple` replace the hard patches of sun and shade on tree crowns. The sun fades with the depth of leaves above, and small groups of leaves look it up at slightly different points. The rate of fading is also set by eye.
+
+Both are left out of tests, bakes, `--look` without `--finish`, and `--plain-picture`.
+
+On the M4 at 1920 × 1080, eight tours a side gave 49.8 fps, 9.4 ms median GPU time and 59% of frames at full resolution with both changes and the combined frames above, against 50.2 fps, 8.8 ms and 58% for `main` at `147ae77`. Sixteen simulated controller fights a side gave 51.1 and 50.7 fps, with 9.3 and 8.9 ms.
+
 ### Directional skylight on buildings
 
 [Sunlight.swift](Sunlight.swift) reuses the static opaque geometry to draw the town from overhead once at load time. A Metal compute pass scans 16 directions at 12 distances out to 27 m, looking for the steepest visible obstruction at 1 m and 5 m above the local terrain. The result stores the angular average and the first two directional coefficients of the sine of the horizon angle, together with the coarse survey elevation. The grid has one sample per metre. The two layers occupy 56.25 MiB. The temporary height buffer is released after loading.
