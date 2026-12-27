@@ -14,6 +14,20 @@ enum Daylight {
     private static func text(_ c:SIMD3<Double>)->String {"float3(\(c.x),\(c.y),\(c.z))"}
     static func sun(_ r:Double,_ g:Double,_ b:Double)->String {text(SIMD3(r,g,b)*(late ? SIMD3(1.46,1.20,0.90):SIMD3(repeating:1)))}
     static func sky(_ r:Double,_ g:Double,_ b:Double)->String {text(SIMD3(r,g,b)*(late ? SIMD3(0.70,0.79,0.98):SIMD3(repeating:1)))}
+    /// Sun fades with depth in a crown, so clumps darken gradually instead of
+    /// switching to full shade. Deep shade, as from a building, is unchanged.
+    static func leafShade(_ depth:String,_ edges:String)->String {
+        late ? "(1.0-exp2(-0.85*max(0.0,\(depth)-0.15)))":"smoothstep(\(edges),\(depth))"
+    }
+    /// Small groups of leaves look up the sun at slightly different points,
+    /// which breaks straight shadow lines into dapples.
+    static let dapple=late ? """
+        {
+            float2 tuft=floor(_surface.diffuseTexcoord*22.0);
+            float2 h=fract(float2(dot(tuft,float2(0.7549,0.5698)),dot(tuft,float2(0.3247,0.8191)))*float2(17.0,23.0));
+            coord+=(h-0.5)*0.9;
+        }
+        """:""
     /// Light passing through a leaf towards the camera.
     static let leafGlow=late ? "1.0":"0.0"
     /// Sunlight reflected by the ground and by roofs. Uses the shadow and the
