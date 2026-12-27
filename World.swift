@@ -814,7 +814,7 @@ final class Batch {
             if (dist>36.0) {
                 q=p+N*0.185;
                 coord=q.xz+sunRay*q.y;
-                float coarse=thameShade(sunFar,coord*8.0+2048.0,q.y+0.083);
+                float coarse=\(Daylight.shadow("sunFar","coord*8.0+2048.0","q.y+0.083"));
                 occlusion=mix(occlusion,coarse,farBlend)*(1.0-smoothstep(165.0,189.0,dist));
             }
         }
