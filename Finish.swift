@@ -46,24 +46,26 @@ enum Daylight {
     /// against the sun map. Each counts by how much of the wall's view it fills.
     /// Fronts across the street do the same. One warm grey stands for all paving
     /// and one brick tone for all fronts, which are estimates.
+    /// Walls in full sun skip it, because it would hardly show there.
     static let bounce=late ? """
-        {
+        float need=1.0-smoothstep(0.25,0.6,cosSun*(1.0-occlusion));
+        if (need>0.0 && dot(_surface.position,_surface.position)<9025.0) {
             float base=low.w*32.0-16.0, rise=max(0.15,height), edge=1.0;
             float2 along=float2(-look.y,look.x);
             float3 depth=float3(1.1,3.6,9.5), end=float3(2.2,6.0,16.0);
             float glow=0.0;
             for (int i=0;i<3;i++) {
                 float next=rise*rsqrt(rise*rise+end[i]*end[i]);
-                float2 middle=p.xz+look*depth[i], side=along*(0.45*depth[i]);
-                glow+=(edge-next)*(thameOpen(sunFar,middle-side,base)+thameOpen(sunFar,middle+side*0.7,base));
+                float2 middle=p.xz+look*depth[i]+along*((i==1 ? -0.3:0.2)*depth[i]);
+                glow+=2.0*(edge-next)*thameOpen(sunFar,middle,base);
                 edge=next;
             }
+            float fadeGlow=need*(1.0-smoothstep(65.0,95.0,length(_surface.position)));
             // Buildings that hide the sky return light instead, if sun reaches
             // the street between and their fronts are turned towards it.
             float facing=0.15+0.85*saturate(dot(look,float2(0.873,-0.487)));
-            float air=0.5*(thameOpen(sunFar,p.xz+look*5.0,base+3.5)+thameOpen(sunFar,p.xz+look*11.0,base+3.5));
-            skyLight+=\(sun(1.48,1.306,1.073))*float3(0.30,0.245,0.19)*(facing*air*loss*fadeSky);
-            float fadeGlow=1.0-smoothstep(78.0,120.0,length(_surface.position));
+            float air=thameOpen(sunFar,p.xz+look*7.0,base+3.5);
+            skyLight+=\(sun(1.48,1.306,1.073))*float3(0.30,0.245,0.19)*(facing*air*loss*fadeSky*fadeGlow);
             skyLight+=\(sun(1.48,1.306,1.073))*float3(0.150,0.137,0.118)*(0.25*glow*fadeGlow);
         }
         """:""
