@@ -1,0 +1,30 @@
+name: Build
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Sound.swift calls AVAudioEngine.connectNode, which needs the macOS 27 SDK.
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Show the toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swiftc --version
+      - name: Check the frame timing scripts
+        run: python3 -B test_frame_latency.py
+      - name: Compile the game and run its tests
+        run: bash build.sh
